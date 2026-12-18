@@ -94,3 +94,52 @@ jobs:
 
       - name: Migration planner and deploy workflow tests
         run: python3 -m unittest discover -s supabase/tests -p "test_*.py"
+
+  web-build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # web/package.json requires node >= 20.11.1 and npm >= 10.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (ChromeHeadless)
+        run: npm run test:ci
+
+      # ZH_API_BASE_URL is intentionally unset: CI only proves the build; deployments set it.
+      - name: Production build
+        run: npm run build
+
+  ci-gate:
+    # One check for both layers: it succeeds only when every job above succeeded.
+    name: ci-gate
+    if: always()
+    needs: [build-test, database-migrations, migration-planner-tests, web-build-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A CI job finished with '$result'."
+              exit 1
+            fi
+          done
+          echo "All CI jobs succeeded."
