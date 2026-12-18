@@ -24,6 +24,9 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: api
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,14 +58,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-results
-          path: TestResults/**/*.cobertura.xml
+          path: api/TestResults/**/*.cobertura.xml
 
       - name: Upload test result artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: TestResults/**/*.trx
+          path: api/TestResults/**/*.trx
 
   database-migrations:
     # Applies every migration and runs the SQL regression suite against a
