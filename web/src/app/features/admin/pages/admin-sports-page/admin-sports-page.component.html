@@ -1,0 +1,109 @@
+<div class="sports-page">
+  <!-- Page Header -->
+  <div class="sports-page__header">
+    <div class="sports-page__title-row">
+      <div>
+        <h1 class="sports-page__title">{{ 'admin.sports.title' | t }}</h1>
+        <p class="sports-page__subtitle">{{ 'admin.sports.subtitle' | t }}</p>
+        @if (!isSystemAdmin()) {
+          <p class="sports-page__governance-notice">{{ 'admin.sports.governance.readOnly' | t }}</p>
+        }
+      </div>
+      <div class="sports-page__header-actions">
+        <app-help-button
+          [titleKey]="'admin.sports.help.title'"
+          [sections]="helpSections">
+        </app-help-button>
+        @if (isSystemAdmin() && !showFormPanel()) {
+          <app-async-button variant="primary" (clicked)="openCreate()">
+            {{ 'admin.sports.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Form Panel (sysadmin global mode) -->
+  @if (isSystemAdmin() && showFormPanel()) {
+    <div class="sports-page__form-panel">
+      <div class="sports-page__form-panel-header">
+        <h3 class="sports-page__form-panel-title">
+          {{ (editingSport() ? 'admin.sports.edit.title' : 'admin.sports.create.title') | t }}
+        </h3>
+        <button
+          class="sports-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="sports-page__form-panel-body">
+        <app-sports-form-panel
+          [sport]="editingSport()"
+          [modalities]="facade.modalities()"
+          [saving]="facade.saving()"
+          (saved)="closeFormPanel()"
+          (cancelled)="closeFormPanel()">
+        </app-sports-form-panel>
+      </div>
+    </div>
+  }
+
+  <!-- Filter Panel -->
+  <app-filter-panel
+    [fields]="filterFields"
+    [collapsible]="true"
+    [defaultCollapsed]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-sports"
+    [items]="tableData()"
+    [columns]="columns()"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [selectable]="false"
+    [reorderable]="false"
+    [rowActions]="sportRowActions()"
+    emptyMessageKey="admin.sports.emptyState"
+    (sorted)="onSorted($event)"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            <span class="zh-list-card__eyebrow">
+              <app-sport-icon [icon]="row.icon" [source]="row.iconSource" [size]="16"></app-sport-icon>
+              · {{ row.key }}
+            </span>
+            <h3 class="zh-list-card__name">{{ row.name }}</h3>
+          </div>
+          <app-active-toggle
+            [value]="row.isActive"
+            mode="toggle"
+            (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
+          </app-active-toggle>
+        </div>
+        <div class="zh-list-card__meta">
+          <span><strong>{{ 'admin.sports.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
+        </div>
+      </div>
+    </ng-template>
+  </zh-collection-view>
+
+  @if (showDeleteDialog()) {
+    <app-confirm-dialog
+      titleKey="admin.sports.confirm.deleteTitle"
+      messageKey="admin.sports.confirm.deleteMessage"
+      confirmLabelKey="common.delete"
+      confirmVariant="danger"
+      [loading]="facade.deleting()"
+      (confirmed)="executeDelete()"
+      (cancelled)="cancelDelete()">
+    </app-confirm-dialog>
+  }
+</div>

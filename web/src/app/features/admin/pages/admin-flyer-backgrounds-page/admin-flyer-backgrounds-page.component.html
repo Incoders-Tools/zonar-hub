@@ -1,0 +1,145 @@
+<div class="flyer-backgrounds">
+  <!-- Page Header -->
+  <div class="flyer-backgrounds__header">
+    <div class="flyer-backgrounds__title-row">
+      <div>
+        <h1 class="flyer-backgrounds__title">{{ 'flyers.title' | t }}</h1>
+        <p class="flyer-backgrounds__subtitle">{{ 'flyers.subtitle' | t }}</p>
+      </div>
+      <div class="flyer-backgrounds__header-actions">
+        <app-help-button
+          [titleKey]="'flyers.help.title'"
+          [sections]="helpSections">
+        </app-help-button>
+        @if (!showForm()) {
+          <app-async-button [loading]="false" (clicked)="openCreate()">
+            {{ 'flyers.addBackground' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline form panel -->
+  @if (showForm()) {
+    <div class="flyer-backgrounds__form-panel" @slideDown>
+      <div class="flyer-backgrounds__form-panel-header">
+        <h3 class="flyer-backgrounds__form-panel-title">
+          {{ (editing() ? 'flyers.form.editTitle' : 'flyers.form.createTitle') | t }}
+        </h3>
+        <button
+          class="flyer-backgrounds__form-panel-close"
+          (click)="cancelForm()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <app-form-shell [descriptionKey]="'flyers.form.description'">
+        <form [formGroup]="form">
+          <div class="form-grid">
+            <div class="form-field">
+              <label>{{ 'flyers.form.name' | t }} *</label>
+              <input type="text" formControlName="name" matInput />
+              @if (form.get('name')?.invalid && form.get('name')?.touched) {
+                <span class="error-message">{{ 'common.required' | t }}</span>
+              }
+            </div>
+            <div class="form-field form-field--full">
+              <label>{{ 'flyers.form.imageUrl' | t }} *</label>
+              <app-image-upload
+                [currentImageUrl]="editing()?.imageUrl ?? null"
+                [accept]="'image/png, image/jpeg, image/webp'"
+                [maxSizeMb]="5"
+                (imageChanged)="onImageChanged($event)"
+                (imageRemoved)="onImageRemoved()">
+              </app-image-upload>
+            </div>
+            <div class="form-field">
+              <label>{{ 'flyers.form.category' | t }}</label>
+              <select formControlName="category">
+                @for (opt of categoryOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.labelKey | t }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field">
+              <label>{{ 'flyers.form.sortOrder' | t }}</label>
+              <input type="number" formControlName="sortOrder" min="0" matInput />
+            </div>
+            <div class="form-field">
+              <app-active-toggle
+                [value]="form.value.isActive ?? true"
+                [mode]="'toggle'"
+                (toggled)="form.patchValue({ isActive: $event })">
+              </app-active-toggle>
+            </div>
+          </div>
+          <div formActions class="form-actions">
+            <button type="button" (click)="cancelForm()" class="btn-cancel">
+              {{ 'common.cancel' | t }}
+            </button>
+            <app-async-button
+              [loading]="saving()"
+              [disabled]="!formValid()"
+              (clicked)="save()">
+              {{ (editing() ? 'common.update' : 'common.create') | t }}
+            </app-async-button>
+          </div>
+        </form>
+      </app-form-shell>
+    </div>
+  }
+
+  <!-- Filter panel -->
+  <app-filter-panel
+    [fields]="filterFields"
+    [collapsible]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-flyer-backgrounds"
+    [items]="tableData()"
+    [columns]="columns()"
+    [loading]="false"
+    [error]="false"
+    [paginated]="true"
+    [pageSize]="25"
+    [rowActions]="rowActions"
+    emptyMessageKey="flyers.emptyState"
+    (rowAction)="onRowAction($event)">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            @if (row.categoryLabel) {
+              <span class="zh-list-card__eyebrow">{{ row.categoryLabel | t }}</span>
+            }
+            <h3 class="zh-list-card__name">{{ row.name }}</h3>
+          </div>
+          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+            {{ row.statusLabel | t }}
+          </span>
+        </div>
+        @if (row.thumbnailUrl) {
+          <img [src]="row.thumbnailUrl" [alt]="row.name" class="flyer-backgrounds__card-thumb" />
+        }
+        <div class="zh-list-card__meta">
+          <span><strong>{{ 'flyers.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
+        </div>
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+@if (confirmDeleteId()) {
+  <app-confirm-dialog
+    [titleKey]="'flyers.confirm.deleteTitle'"
+    [messageKey]="'flyers.confirm.deleteMessage'"
+    [loading]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}

@@ -1,0 +1,396 @@
+// ── Registration Wizard — Layout ──
+
+.rw {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: var(--zh-space-xl) var(--zh-space-md);
+
+  &__state {
+    text-align: center;
+    padding: var(--zh-space-2xl) var(--zh-space-md);
+    color: var(--zh-text-secondary);
+  }
+
+  &__state-title {
+    font-size: var(--zh-font-size-xl);
+    font-weight: 700;
+    margin: 0 0 var(--zh-space-sm);
+    color: var(--zh-text-primary);
+  }
+
+  &__state-window {
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__state-link {
+    display: inline-block;
+    margin-top: var(--zh-space-md);
+    color: var(--zh-text-link);
+    font-weight: 600;
+  }
+
+  &__header {
+    text-align: center;
+    margin-bottom: var(--zh-space-xl);
+  }
+
+  &__badge {
+    display: inline-block;
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    border-radius: var(--zh-radius-full);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: var(--zh-space-sm);
+  }
+
+  &__title {
+    font-size: var(--zh-font-size-2xl);
+    font-weight: 800;
+    margin: 0 0 var(--zh-space-xs);
+  }
+
+  &__tournament-name {
+    font-size: var(--zh-font-size-lg);
+    font-weight: 600;
+    margin: 0 0 var(--zh-space-xs);
+    color: var(--zh-text-primary);
+  }
+
+  &__tournament-meta {
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-secondary);
+    margin: 0;
+  }
+
+  &__capacity {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--zh-space-sm);
+    margin-top: var(--zh-space-md);
+  }
+
+  &__capacity-item {
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-muted);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+
+    &--warning {
+      background: var(--zh-status-warning-bg);
+      color: var(--zh-status-warning-text);
+    }
+  }
+
+  &__tutorial-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin-top: var(--zh-space-md);
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    border: 1px solid var(--zh-primary);
+    border-radius: var(--zh-radius-full);
+    background: transparent;
+    color: var(--zh-primary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background var(--zh-transition-fast),
+      color var(--zh-transition-fast);
+
+    &:hover {
+      background: var(--zh-primary);
+      color: var(--zh-on-primary);
+    }
+  }
+
+  &__participants {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-lg);
+  }
+}
+
+// ── Card (step container) ──
+
+.rw-card {
+  background: var(--zh-surface-card);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--zh-elevation-sm);
+
+  &__header {
+    padding: var(--zh-space-lg) var(--zh-space-xl);
+    border-bottom: 1px solid var(--zh-border-subtle);
+
+    h2 {
+      margin: 0 0 var(--zh-space-xs);
+      font-size: var(--zh-font-size-xl);
+      font-weight: 700;
+    }
+  }
+
+  &__desc {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    margin: 0;
+  }
+
+  &__hint {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+    margin: var(--zh-space-xs) 0 0;
+  }
+
+  &__body {
+    padding: var(--zh-space-xl);
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--zh-space-md);
+    padding: var(--zh-space-lg) var(--zh-space-xl);
+    border-top: 1px solid var(--zh-border-subtle);
+    background: var(--zh-surface-muted);
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-md);
+    text-align: right;
+  }
+}
+
+// ── Buttons ──
+
+.rw-btn {
+  padding: var(--zh-space-sm) var(--zh-space-xl);
+  border: none;
+  border-radius: var(--zh-radius-md);
+  font-weight: 600;
+  font-size: var(--zh-font-size-sm);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zh-space-xs);
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &--ghost {
+    background: transparent;
+    color: var(--zh-text-secondary);
+
+    &:hover:not(:disabled) {
+      color: var(--zh-text-primary);
+      background: var(--zh-surface-hover);
+    }
+  }
+
+  &--primary {
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+
+    &:hover {
+      background: var(--zh-primary-hover);
+    }
+  }
+}
+
+// ── Participant slots ──
+
+.rw-slot {
+  margin: 0;
+  padding: var(--zh-space-lg);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-radius-md);
+
+  &__title {
+    padding: 0 var(--zh-space-xs);
+    font-weight: 700;
+    color: var(--zh-text-primary);
+  }
+
+  &__optional {
+    font-weight: 400;
+    color: var(--zh-text-muted);
+  }
+
+  &__rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-xs);
+    margin-bottom: var(--zh-space-md);
+  }
+
+  &__rule {
+    padding: 2px var(--zh-space-sm);
+    border-radius: var(--zh-radius-sm);
+    background: var(--zh-primary-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--zh-space-md);
+  }
+
+  &__errors {
+    margin: var(--zh-space-md) 0 0;
+    padding-left: var(--zh-space-lg);
+  }
+}
+
+// ── Fields ──
+
+.rw-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-xs);
+
+  &__label {
+    font-weight: 600;
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-secondary);
+  }
+
+  &__input {
+    width: 100%;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: 1px solid var(--zh-border-default);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-input);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    font-family: inherit;
+
+    &:focus {
+      outline: none;
+      border-color: var(--zh-border-focus);
+      box-shadow: 0 0 0 3px var(--zh-primary-alpha-20);
+    }
+  }
+
+  &__hint {
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-text-muted);
+  }
+
+  &__error {
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-error);
+  }
+}
+
+// ── Verification step ──
+
+.rw-verification {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+
+  &__countdown,
+  &__sent {
+    margin: 0;
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-secondary);
+  }
+
+  &__code-error,
+  &__email-changed,
+  &__submit-error {
+    margin: 0;
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__code {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--zh-space-sm);
+  }
+
+  &__consent-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--zh-space-sm);
+    cursor: pointer;
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-primary);
+  }
+
+  &__checkbox {
+    margin-top: 2px;
+    accent-color: var(--zh-primary);
+  }
+}
+
+// ── Result ──
+
+.rw-result {
+  &__reference,
+  &__payment {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--zh-space-sm);
+    margin: 0;
+  }
+
+  &__label {
+    font-weight: 600;
+    color: var(--zh-text-secondary);
+  }
+
+  &__code {
+    padding: 2px var(--zh-space-sm);
+    border-radius: var(--zh-radius-sm);
+    background: var(--zh-surface-muted);
+    font-size: var(--zh-font-size-md);
+    word-break: break-all;
+  }
+
+  &__status {
+    margin: var(--zh-space-lg) 0;
+    padding: var(--zh-space-md);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-subtle);
+    color: var(--zh-text-primary);
+  }
+}
+
+// ── Responsive ──
+
+@media (max-width: 600px) {
+  .rw-slot__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rw-card__footer,
+  .rw-card__action {
+    flex-direction: column-reverse;
+    gap: var(--zh-space-sm);
+
+    .rw-btn,
+    app-async-button {
+      width: 100%;
+    }
+  }
+}
