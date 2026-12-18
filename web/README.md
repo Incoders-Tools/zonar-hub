@@ -1,6 +1,8 @@
-# Zonar Hub Angular Template
+# Zonar Hub web app
 
-Minimal Angular template ready to bootstrap a new application with a structured Copilot ecosystem.
+The Angular application that organizers and players use. It lives in `web/` of the Zonar Hub monorepo; the server it talks to lives in [`../api`](../api/README.md), and the product overview is in the [root README](../README.md).
+
+Run every command in this file from `web/`.
 
 ---
 
@@ -55,26 +57,13 @@ http://localhost:4200
 The app reads the API base URL at runtime from `ZH_API_BASE_URL`; no API address is hardcoded in `src/`.
 
 - `npm start` and `npm run build` first run `scripts/write-runtime-config.mjs` (`prestart` / `prebuild`).
-- The script takes `ZH_API_BASE_URL` from the process environment, else from the gitignored `.env` at the repository root, and writes the gitignored `public/runtime-config.js` (`window.__ZH_API_BASE_URL__ = "...";`). `src/index.html` loads that file before the application bundle.
+- The script takes `ZH_API_BASE_URL` from the process environment, else from the gitignored `web/.env`, and writes the gitignored `public/runtime-config.js` (`window.__ZH_API_BASE_URL__ = "...";`). `src/index.html` loads that file before the application bundle.
 - The value must be an absolute `http`/`https` URL including the `/api` prefix (for example `https://api.example.com/api`); any other value stops the script with an error.
 - When the value is empty or unset, the script prints a warning and the app calls the API on its own origin: `${location.origin}/api`.
 - Local development: copy `.env.example` to `.env`; it points to the local API (`http://localhost:5336/api`).
 - Deployed environments set `ZH_API_BASE_URL` as a build-time variable instead of using a `.env` file.
 
 Requests to anonymous public endpoints set the `PUBLIC_REQUEST` HTTP context flag (`src/app/core/http/public-request.context.ts`), so the auth and tenant interceptors attach no `Authorization`, `X-Tenant-Id` or `X-Organization-Id` header to them, even for logged-in visitors.
-
----
-
-## Creating a new repository from this template
-
-1. Click **Use this template** on GitHub
-2. Clone your new repository
-3. Run:
-
-```bash
-npm install
-npm start
-```
 
 ---
 
@@ -85,13 +74,13 @@ Check:
 - Node version is 20+
 - `npm install` completed without errors
 - port 4200 is available
-- you are running commands from project root
+- you are running commands from `web/`
 
 ---
 
 ## Project structure
 
-- `.github/` → Copilot ecosystem (instructions, skills, agents)
+- `.github/` → Copilot ecosystem for the web app (instructions, skills, agents); CI lives in the repository-level `.github/workflows/`
 - `AGENTS.md` → entry contract for reasoning
 - `docs/` → templates and architecture references (if present)
 - `src/` → Angular application
@@ -118,7 +107,7 @@ Check:
 - Framework: **Jasmine**
 - All components MUST have `.spec.ts`
 - Behavior-driven tests only (no implementation coupling)
-- CI: `.github/workflows/ci.yml` runs the `ci-gate` job (`npm ci`, `npm run test:ci`, `npm run build`) on every pull request and push to `dev` and `main`; merge only when `ci-gate` is green on the PR head commit
+- CI: the repository-level `.github/workflows/ci.yml` runs the `web-build-test` job (`npm ci`, `npm run test:ci`, `npm run build` in `web/`) next to the API jobs on every pull request and push to `dev` and `main`; the aggregate `ci-gate` job passes only when every job passed. Merge only when `ci-gate` is green on the PR head commit
 
 ---
 

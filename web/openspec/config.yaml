@@ -11,7 +11,7 @@ context: |
   Testing: Karma 6.4 + Jasmine 6; npm test (interactive), npm run test:ci (--watch=false --browsers=ChromeHeadless)
   Coverage: karma-coverage 2.2 via ng test --code-coverage
   Style: semantic design tokens only (_tokens.scss, _themes.scss, _mixins.scss); three themes: court-energy, clay-match, night-arena
-  Backend: .NET HTTP API at sibling zonar-hub-api; components must NOT call HttpClient directly (use repositories)
+  Backend: .NET HTTP API in ../api of the same repository; components must NOT call HttpClient directly (use repositories)
   i18n: no hardcoded UI text; translation keys for locales es/en/pt
 
 strict_tdd: true

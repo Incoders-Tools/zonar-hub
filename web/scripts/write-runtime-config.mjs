@@ -1,5 +1,5 @@
 // Writes public/runtime-config.js with the API base URL the browser app should call.
-// Source: ZH_API_BASE_URL from the process environment, else from the repo-root .env file.
+// Source: ZH_API_BASE_URL from the process environment, else from the web app's .env file (web/.env).
 // Without a value the file sets an empty string and the app falls back to `${location.origin}/api`.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

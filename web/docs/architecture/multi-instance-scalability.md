@@ -4,7 +4,7 @@ ZonarHub is a shared-instance multi-tenant system.
 
 The canonical multi-tenant architecture documentation lives in:
 
-* `../../zonar-hub-api/docs/architecture/multi-tenant-architecture.md`
+* [`api/docs/architecture/multi-tenant-architecture.md`](../../../api/docs/architecture/multi-tenant-architecture.md)
 
 Frontend rules:
 
