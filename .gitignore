@@ -23,6 +23,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# Local Pi runtime state
+.atl/
 
 # Generated runtime configuration (scripts/write-runtime-config.mjs)
 public/runtime-config.js
