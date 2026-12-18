@@ -1,0 +1,230 @@
+<div class="tournament-statuses-page">
+  <!-- Page Header -->
+  <div class="tournament-statuses-page__header">
+    <div class="tournament-statuses-page__title-row">
+      <div>
+        <h1 class="tournament-statuses-page__title">{{ 'admin.tournament-statuses.title' | t }}</h1>
+        <p class="tournament-statuses-page__subtitle">{{ 'admin.tournament-statuses.subtitle' | t }}</p>
+      </div>
+      <div class="tournament-statuses-page__header-actions">
+        <app-help-button [titleKey]="'admin.tournament-statuses.help.title'" [sections]="helpSections"></app-help-button>
+        @if (hasSelection()) {
+          <app-async-button
+            variant="danger"
+            [loading]="facade.deleting()"
+            (clicked)="openBulkDelete()">
+            {{ 'admin.bulkDelete' | t }}
+          </app-async-button>
+        }
+        @if (!showFormPanel()) {
+          <app-async-button variant="primary" (clicked)="openCreate()">
+            {{ 'admin.tournament-statuses.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Form Panel -->
+  @if (showFormPanel()) {
+    <div class="tournament-statuses-page__form-panel" @slideDown>
+      <div class="tournament-statuses-page__form-panel-header">
+        <h3 class="tournament-statuses-page__form-panel-title">
+          {{ (editingStatus() ? 'admin.tournament-statuses.form.editTitle' : 'admin.tournament-statuses.form.createTitle') | t }}
+        </h3>
+        <button
+          class="tournament-statuses-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="tournament-statuses-page__form-panel-body">
+        <form [formGroup]="form" class="form-content">
+          <div class="form-grid">
+            @if (isSystemAdmin()) {
+              <!-- Sysadmin: edit all 3 locales -->
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.nameEs' | t }} *</label>
+                <input type="text" formControlName="nameEs"
+                  [placeholder]="'admin.tournament-statuses.form.namePlaceholder' | t"
+                  [class.error]="isFieldInvalid('nameEs')">
+                @if (isFieldInvalid('nameEs')) {
+                  <span class="error-message">{{ 'common.required' | t }}</span>
+                }
+              </div>
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.nameEn' | t }} *</label>
+                <input type="text" formControlName="nameEn"
+                  [placeholder]="'admin.tournament-statuses.form.namePlaceholder' | t">
+              </div>
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.namePt' | t }} *</label>
+                <input type="text" formControlName="namePt"
+                  [placeholder]="'admin.tournament-statuses.form.namePlaceholder' | t">
+              </div>
+
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.descriptionEs' | t }}</label>
+                <input type="text" formControlName="descriptionEs"
+                  [placeholder]="'admin.tournament-statuses.form.descriptionPlaceholder' | t">
+              </div>
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.descriptionEn' | t }}</label>
+                <input type="text" formControlName="descriptionEn"
+                  [placeholder]="'admin.tournament-statuses.form.descriptionPlaceholder' | t">
+              </div>
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.descriptionPt' | t }}</label>
+                <input type="text" formControlName="descriptionPt"
+                  [placeholder]="'admin.tournament-statuses.form.descriptionPlaceholder' | t">
+              </div>
+            } @else {
+              <!-- Admin: edit only the locale of their preference -->
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.name' | t }} *</label>
+                <input type="text" [formControlName]="localeNameControlName()"
+                  [placeholder]="'admin.tournament-statuses.form.namePlaceholder' | t"
+                  [class.error]="isFieldInvalid(localeNameControlName())">
+                @if (isFieldInvalid(localeNameControlName())) {
+                  <span class="error-message">{{ 'common.required' | t }}</span>
+                }
+              </div>
+              <div class="form-field form-field--full">
+                <label>{{ 'admin.tournament-statuses.form.description' | t }}</label>
+                <input type="text" [formControlName]="localeDescriptionControlName()"
+                  [placeholder]="'admin.tournament-statuses.form.descriptionPlaceholder' | t">
+              </div>
+            }
+
+            <!-- Active -->
+            <div class="form-field">
+              <app-active-toggle
+                [value]="form.get('isActive')!.value"
+                mode="toggle"
+                (toggled)="form.get('isActive')!.setValue($event); form.markAsDirty()">
+              </app-active-toggle>
+              <span class="hint">{{ 'admin.tournament-statuses.form.isActiveHint' | t }}</span>
+            </div>
+          </div>
+
+          <!-- Technical Fields (system_admin only) -->
+          @if (isSystemAdmin()) {
+            <app-collapsible-section [titleKey]="'common.technicalFields'">
+              <div class="form-grid">
+                <!-- Key -->
+                <div class="form-field">
+                  <label>{{ 'admin.tournament-statuses.form.key' | t }} {{ isEditing ? '' : '*' }}</label>
+                  <input type="text" formControlName="key"
+                    [placeholder]="'admin.tournament-statuses.form.keyPlaceholder' | t"
+                    [class.error]="isFieldInvalid('key')">
+                  @if (isFieldInvalid('key')) {
+                    <span class="error-message">{{ 'common.required' | t }}</span>
+                  }
+                </div>
+
+                <!-- Sort Order -->
+                <div class="form-field">
+                  <label>{{ 'admin.tournament-statuses.form.sortOrder' | t }}</label>
+                  <input type="number" formControlName="sortOrder" min="0"
+                    [placeholder]="'admin.tournament-statuses.form.sortOrderPlaceholder' | t"
+                    [class.error]="isFieldInvalid('sortOrder')">
+                </div>
+              </div>
+            </app-collapsible-section>
+          }
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+              {{ 'common.cancel' | t }}
+            </button>
+            <app-async-button
+              [loading]="facade.saving()"
+              [disabled]="form.invalid || (isEditing && !form.dirty)"
+              (clicked)="onFormSave()">
+              {{ (isEditing ? 'common.update' : 'common.create') | t }}
+            </app-async-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Filter Panel -->
+  <app-filter-panel
+    [fields]="filterFields"
+    [collapsible]="true"
+    [defaultCollapsed]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-tournament-statuses"
+    [items]="tableData()"
+    [columns]="columns()"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [selectable]="true"
+    [reorderable]="true"
+    [rowActions]="statusRowActions"
+    emptyMessageKey="admin.tournament-statuses.emptyState"
+    (selectionChanged)="onSelectionChanged($event)"
+    (sorted)="onSorted($event)"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            <h3 class="zh-list-card__name">{{ row.name }}</h3>
+            @if (row.description) {
+              <p class="zh-list-card__subtitle">{{ row.description }}</p>
+            }
+          </div>
+          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+            {{ row.statusLabel | t }}
+          </span>
+        </div>
+        @if (isSystemAdmin()) {
+          <div class="zh-list-card__meta">
+            <span><strong>{{ 'admin.tournament-statuses.column.key' | t }}:</strong> {{ row.key }}</span>
+            @if (row.sortOrder !== null) {
+              <span><strong>{{ 'admin.tournament-statuses.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
+            }
+          </div>
+        }
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+<!-- Delete Confirmation Dialog -->
+@if (showDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.tournament-statuses.confirm.deleteTitle"
+    messageKey="admin.tournament-statuses.confirm.deleteMessage"
+    warningKey="admin.tournament-statuses.confirm.deleteWarning"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Bulk Delete Confirmation Dialog -->
+@if (showBulkDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.tournament-statuses.confirm.bulkDeleteTitle"
+    messageKey="admin.confirmBulkDelete"
+    warningKey="admin.tournament-statuses.confirm.deleteWarning"
+    confirmLabelKey="admin.bulkDelete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeBulkDelete()"
+    (cancelled)="cancelBulkDelete()">
+  </app-confirm-dialog>
+}

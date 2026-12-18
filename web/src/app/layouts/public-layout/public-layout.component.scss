@@ -1,0 +1,164 @@
+.public-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--zh-surface-elevated);
+  border-bottom: 1px solid var(--zh-border-subtle);
+  backdrop-filter: blur(12px);
+
+  &__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 var(--zh-space-md);
+    height: var(--zh-toolbar-height);
+  }
+
+  &__logo {
+    font-size: var(--zh-font-size-xl);
+    font-weight: 800;
+    color: var(--zh-primary);
+    text-decoration: none;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+
+    &-img {
+      height: 64px;
+      width: auto;
+      object-fit: contain;
+    }
+  }
+
+  &__hamburger {
+    display: none;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: var(--zh-text-primary);
+    cursor: pointer;
+  }
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-lg);
+
+    a {
+      color: var(--zh-text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: var(--zh-font-size-sm);
+      transition: color var(--zh-transition-fast);
+
+      &:hover,
+      &.active {
+        color: var(--zh-primary);
+      }
+    }
+  }
+
+  &__login {
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary) !important;
+    border-radius: var(--zh-radius-md);
+
+    &:hover {
+      background: var(--zh-primary-hover);
+    }
+  }
+
+  &__logout {
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
+    background: none;
+    color: var(--zh-text-secondary);
+    font-weight: 500;
+    font-size: var(--zh-font-size-sm);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--zh-surface-muted);
+    }
+  }
+}
+
+.public-content {
+  min-height: calc(100vh - var(--zh-toolbar-height) - 60px);
+}
+
+.public-footer {
+  border-top: 1px solid var(--zh-border-subtle);
+  background: var(--zh-surface-muted);
+
+  &__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--zh-space-lg) var(--zh-space-md);
+    text-align: center;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__links {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    flex-wrap: wrap;
+    justify-content: center;
+
+    a {
+      color: var(--zh-text-secondary);
+      text-decoration: none;
+      font-size: var(--zh-font-size-sm);
+      transition: color var(--zh-transition-fast);
+
+      &:hover {
+        color: var(--zh-primary);
+      }
+    }
+  }
+
+  &__separator {
+    color: var(--zh-text-secondary);
+    opacity: 0.5;
+    user-select: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .public-header__hamburger {
+    display: block;
+  }
+
+  // Add padding-bottom so the fixed chatbot button (≈80px) doesn't overlap footer content
+  .public-footer {
+    padding-bottom: 88px;
+  }
+
+  .public-header__nav {
+    display: none;
+    position: absolute;
+    top: var(--zh-toolbar-height);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    background: var(--zh-surface-elevated);
+    border-bottom: 1px solid var(--zh-border-subtle);
+    padding: var(--zh-space-md);
+    gap: var(--zh-space-md);
+    box-shadow: var(--zh-elevation-md);
+
+    &--open {
+      display: flex;
+    }
+  }
+}

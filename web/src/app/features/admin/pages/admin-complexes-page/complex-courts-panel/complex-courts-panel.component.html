@@ -1,0 +1,126 @@
+<div class="courts-panel">
+  <div class="courts-panel__header">
+    <h3 class="courts-panel__title">{{ 'admin.complexes.courts.title' | t }}</h3>
+    <div class="courts-panel__actions">
+      @if (!availabilityOnly() && !showForm()) {
+        <app-async-button variant="primary" [disabled]="loading() || mutationsBlocked()" (clicked)="openCreate()">
+          {{ 'admin.complexes.courts.form.create' | t }}
+        </app-async-button>
+      }
+    </div>
+  </div>
+
+  <!-- Inline Court Form -->
+  @if (!availabilityOnly() && showForm()) {
+    <div class="courts-panel__form" @slideDown>
+      <div class="courts-panel__form-header">
+        <h4 class="courts-panel__form-title">
+          {{ (editingCourt() ? 'admin.complexes.courts.form.editTitle' : 'admin.complexes.courts.form.createTitle') | t }}
+        </h4>
+        <button
+          class="courts-panel__form-close"
+          type="button"
+          (click)="closeForm()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div [formGroup]="courtForm" class="courts-panel__form-body">
+        <div class="courts-panel__form-grid">
+          <!-- Name -->
+          <div class="courts-panel__form-field">
+            <label>{{ 'admin.complexes.courts.form.name' | t }} *</label>
+            <input
+              type="text"
+              formControlName="name"
+              [attr.disabled]="mutationsBlocked() ? true : null"
+              [class.error]="courtForm.get('name')?.invalid && courtForm.get('name')?.touched"
+            />
+          </div>
+
+          <!-- Surface Type -->
+          <div class="courts-panel__form-field">
+            <label>{{ 'admin.complexes.courts.form.surfaceType' | t }}</label>
+            <select formControlName="surfaceType" [attr.disabled]="mutationsBlocked() ? true : null">
+              @for (surface of surfaceTypes; track surface) {
+                <option [value]="surface">{{ ('admin.complexes.courts.surfaceType.' + surface) | t }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- Sports (multiselect) -->
+          <div class="courts-panel__form-field courts-panel__form-field--full">
+            <label>{{ 'admin.complexes.courts.form.sport' | t }}</label>
+            <div class="courts-panel__sport-checkboxes">
+              @for (sport of sports(); track sport.id) {
+                <label class="courts-panel__sport-option">
+                  <input
+                    type="checkbox"
+                    [disabled]="mutationsBlocked()"
+                    [checked]="isSportSelected(sport.id)"
+                    (change)="toggleSport(sport.id)" />
+                  {{ sport.name }}
+                </label>
+              }
+            </div>
+          </div>
+
+          <!-- Is Indoor -->
+          <div class="courts-panel__form-field courts-panel__form-field--checkbox">
+            <label>
+              <input type="checkbox" formControlName="isIndoor" [attr.disabled]="mutationsBlocked() ? true : null" />
+              {{ 'admin.complexes.courts.form.isIndoor' | t }}
+            </label>
+          </div>
+
+          <!-- Is Active -->
+          <div class="courts-panel__form-field">
+            <app-active-toggle
+              [value]="courtForm.get('isActive')!.value"
+              [disabled]="mutationsBlocked()"
+              mode="toggle"
+              (toggled)="courtForm.get('isActive')!.setValue($event); courtForm.markAsDirty()">
+            </app-active-toggle>
+          </div>
+        </div>
+
+        <div class="courts-panel__form-actions">
+          <button type="button" class="courts-panel__btn-cancel" (click)="closeForm()">
+            {{ 'common.cancel' | t }}
+          </button>
+          <app-async-button
+            [loading]="saving()"
+            [disabled]="loading() || mutationsBlocked() || courtForm.invalid || (!!editingCourt() && !courtForm.dirty)"
+            (clicked)="saveCourt()">
+            {{ (editingCourt() ? 'common.update' : 'common.create') | t }}
+          </app-async-button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Courts Table -->
+  <app-data-table
+    [columns]="columns"
+    [data]="tableData"
+    [loading]="loading()"
+    [activeRowId]="activeCourtId()"
+    [rowActions]="rowActions"
+    emptyMessageKey="admin.complexes.courts.emptyState"
+    (rowAction)="onRowAction($event)">
+  </app-data-table>
+</div>
+
+<!-- Delete Court Dialog -->
+@if (!availabilityOnly() && showDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.complexes.courts.confirm.deleteTitle"
+    messageKey="admin.complexes.courts.confirm.deleteMessage"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="saving()"
+    (confirmed)="executeDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}

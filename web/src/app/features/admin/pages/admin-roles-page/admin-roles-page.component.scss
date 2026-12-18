@@ -1,0 +1,102 @@
+.roles-page {
+  padding: var(--zh-space-lg);
+  max-width: 1200px;
+  margin: 0 auto;
+
+  &__header {
+    margin-bottom: var(--zh-space-lg);
+  }
+
+  &__title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--zh-space-md);
+    flex-wrap: wrap;
+  }
+
+  &__title {
+    font-size: var(--zh-font-size-xl);
+    font-weight: 700;
+    color: var(--zh-text-primary);
+    margin: 0;
+  }
+
+  &__subtitle {
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-secondary);
+    margin: var(--zh-space-xs) 0 0;
+  }
+
+  &__header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+  }
+
+  &__form-panel {
+    margin-bottom: var(--zh-space-lg);
+    background: var(--zh-surface-elevated);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-lg);
+    overflow: hidden;
+  }
+
+  &__form-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--zh-space-md) var(--zh-space-lg);
+    border-bottom: 1px solid var(--zh-border-subtle);
+  }
+
+  &__form-panel-title {
+    font-size: var(--zh-font-size-md);
+    font-weight: 600;
+    color: var(--zh-text-primary);
+    margin: 0;
+  }
+
+  &__form-panel-close {
+    background: none;
+    border: none;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-lg);
+    cursor: pointer;
+    padding: var(--zh-space-xs);
+    border-radius: var(--zh-radius-sm);
+    line-height: 1;
+
+    &:hover {
+      background: var(--zh-surface-muted);
+      color: var(--zh-text-primary);
+    }
+  }
+
+  &__form-panel-body {
+    padding: var(--zh-space-lg);
+  }
+}
+
+@media (max-width: 599px) {
+  .roles-page {
+    padding: var(--zh-space-md);
+
+    &__title-row {
+      flex-direction: column;
+    }
+
+    &__header-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+
+    &__form-panel-header {
+      padding: var(--zh-space-sm) var(--zh-space-md);
+    }
+
+    &__form-panel-body {
+      padding: var(--zh-space-md);
+    }
+  }
+}

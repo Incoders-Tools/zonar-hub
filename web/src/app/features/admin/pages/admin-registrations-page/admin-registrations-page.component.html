@@ -1,0 +1,492 @@
+<div class="admin-registrations">
+  <!-- Page header -->
+  <header class="admin-registrations__header">
+    <div class="admin-registrations__header-left">
+      <h1 class="admin-registrations__title">{{ 'admin.registrations' | t }}</h1>
+      <p class="admin-registrations__subtitle">{{ 'registrations.subtitle' | t }}</p>
+    </div>
+    <div class="admin-registrations__header-actions">
+      <app-help-button
+        [titleKey]="'registrations.help.title'"
+        [sections]="helpSections"
+        [videoUrl]="'https://www.youtube.com/embed/dQw4w9WgXcQ'">
+      </app-help-button>
+      @if (activeTab() === 'list') {
+        <app-async-button
+          data-action="create"
+          [loading]="false"
+          [disabled]="!selectedTournament()"
+          (clicked)="openCreate()">
+          {{ 'registrations.newRegistration' | t }}
+        </app-async-button>
+      }
+      @if (activeTab() === 'tokens') {
+        <app-async-button
+          [loading]="false"
+          [disabled]="!selectedTournament()"
+          (clicked)="generateToken()">
+          {{ 'registrations.tokens.generate' | t }}
+        </app-async-button>
+      }
+    </div>
+  </header>
+
+  <!-- Tab navigation -->
+  <nav class="admin-registrations__tabs" role="tablist">
+    <button
+      class="admin-registrations__tab"
+      [class.admin-registrations__tab--active]="activeTab() === 'list'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'list'"
+      (click)="setTab('list')">
+      <mat-icon class="admin-registrations__tab-icon">list_alt</mat-icon>
+      {{ 'registrations.tabs.list' | t }}
+    </button>
+    <button
+      class="admin-registrations__tab"
+      [class.admin-registrations__tab--active]="activeTab() === 'agent'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'agent'"
+      (click)="setTab('agent')">
+      <mat-icon class="admin-registrations__tab-icon">smart_toy</mat-icon>
+      {{ 'registrations.tabs.agent' | t }}
+    </button>
+    <button
+      class="admin-registrations__tab"
+      [class.admin-registrations__tab--active]="activeTab() === 'importer'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'importer'"
+      (click)="setTab('importer')">
+      <mat-icon class="admin-registrations__tab-icon">upload_file</mat-icon>
+      {{ 'registrations.tabs.importer' | t }}
+    </button>
+    <button
+      class="admin-registrations__tab"
+      [class.admin-registrations__tab--active]="activeTab() === 'tokens'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'tokens'"
+      (click)="setTab('tokens')">
+      <mat-icon class="admin-registrations__tab-icon">token</mat-icon>
+      {{ 'registrations.tabs.tokens' | t }}
+    </button>
+  </nav>
+
+  <!-- Tournament picker: every tab works on the selected tournament -->
+  <section class="admin-registrations__picker" aria-labelledby="admin-registrations-picker-title">
+    <h2 class="admin-registrations__sr-only" id="admin-registrations-picker-title">{{ 'registrations.picker.label' | t }}</h2>
+    @if (tournamentOptions().length === 0) {
+      <app-empty-state message="registrations.picker.noTournaments" />
+    } @else {
+      <zh-select
+        data-field="tournament"
+        [label]="'registrations.picker.label' | t"
+        [placeholder]="'registrations.picker.placeholder' | t"
+        [hint]="'registrations.picker.hint' | t"
+        [options]="tournamentOptions()"
+        [formControl]="tournamentControl" />
+    }
+  </section>
+
+  <!-- Tab content -->
+  <div class="admin-registrations__content">
+
+    <!-- LIST TAB -->
+    @if (activeTab() === 'list') {
+      @if (!selectedTournament()) {
+        @if (tournamentOptions().length > 0) {
+          <app-empty-state data-state="no-tournament" message="registrations.picker.empty" />
+        }
+      } @else {
+      <!-- Places: confirmed over maxPairs, pending, waiting list -->
+      @if (facade.capacity(); as capacity) {
+        <section class="admin-registrations__capacity" aria-labelledby="admin-registrations-capacity-title">
+          <h3 class="admin-registrations__capacity-title" id="admin-registrations-capacity-title">{{ 'registrations.capacity.title' | t }}</h3>
+          <dl class="admin-registrations__capacity-stats">
+            <div class="admin-registrations__capacity-stat" data-stat="confirmed">
+              <dt>{{ 'registrations.capacity.confirmed' | t }}</dt>
+              <dd>{{ confirmedText() }}</dd>
+            </div>
+            <div class="admin-registrations__capacity-stat" data-stat="pending">
+              <dt>{{ 'registrations.capacity.pending' | t }}</dt>
+              <dd>{{ capacity.pending }}</dd>
+            </div>
+            <div class="admin-registrations__capacity-stat" data-stat="waitlisted">
+              <dt>{{ 'registrations.capacity.waitlisted' | t }}</dt>
+              <dd>{{ capacity.waitlisted }}</dd>
+            </div>
+            <div class="admin-registrations__capacity-stat" data-stat="placesLeft">
+              <dt>{{ 'registrations.capacity.placesLeft' | t }}</dt>
+              <dd>{{ placesLeftText() }}</dd>
+            </div>
+          </dl>
+          @if (facade.capacityFull()) {
+            <p class="admin-registrations__capacity-full" role="status" data-hint="capacity-full">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              {{ 'registrations.capacity.fullExplanation' | t }}
+            </p>
+          }
+        </section>
+      }
+
+      <!-- Inline form panel -->
+      @if (showFormPanel()) {
+        <div class="admin-registrations__form-panel" @slideDown>
+          <div class="admin-registrations__form-panel-header">
+            <h3 class="admin-registrations__form-panel-title">
+              {{ 'registrations.newRegistration' | t }}
+            </h3>
+            <button
+              class="admin-registrations__form-panel-close"
+              (click)="closeForm()"
+              [attr.aria-label]="'common.close' | t">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <div class="admin-registrations__form-panel-body">
+            <app-registration-form-panel
+              [tournament]="selectedTournament()!"
+              [capacity]="facade.capacity()"
+              [registrations]="facade.registrations()"
+              [saving]="facade.saving()"
+              (saved)="onFormSaved()"
+              (cancelled)="closeForm()">
+            </app-registration-form-panel>
+          </div>
+        </div>
+      }
+
+      <app-filter-panel
+        [fields]="filterFields"
+        [collapsible]="true"
+        [sortFields]="listSortOptions"
+        (filtersApplied)="onFiltersApplied($event)"
+        (filtersCleared)="onFiltersCleared()">
+      </app-filter-panel>
+
+      @if (facade.error(); as errorKey) {
+        <p class="admin-registrations__load-error" role="alert">{{ errorKey | t }}</p>
+      }
+
+      <zh-collection-view
+        viewKey="admin-registrations"
+        [items]="tableData()"
+        [columns]="listColumns"
+        [loading]="facade.loading()"
+        [error]="!!facade.error()"
+        [paginated]="true"
+        [pageSize]="50"
+        [rowActions]="listRowActions"
+        [rowActionsFilter]="listRowActionsFilter"
+        emptyMessageKey="registrations.emptyState"
+        (rowAction)="onRowActionClicked($event)"
+        (retried)="facade.load()">
+        <ng-template #cardTpl let-row>
+          <div class="zh-list-card">
+            <div class="zh-list-card__header">
+              <div class="zh-list-card__title">
+                @if (row.clubs) {
+                  <span class="zh-list-card__eyebrow">{{ row.clubs }}</span>
+                }
+                <h3 class="zh-list-card__name">{{ row.participantsDisplay }}</h3>
+                @if (row.contactEmail) {
+                  <p class="zh-list-card__subtitle">{{ row.contactEmail }}</p>
+                }
+              </div>
+              <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant }}">
+                {{ row.statusLabel | t }}
+              </span>
+            </div>
+            <div class="zh-list-card__meta">
+              <span><strong>{{ 'registrations.column.payment' | t }}:</strong> {{ row.paymentLabel | t }}</span>
+              <span><strong>{{ 'registrations.column.source' | t }}:</strong> {{ row.sourceLabel | t }}</span>
+              <span><strong>{{ 'registrations.column.registeredAt' | t }}:</strong> {{ row.createdAt }}</span>
+            </div>
+            @if (row.notes) {
+              <p class="zh-list-card__description">{{ row.notes }}</p>
+            }
+          </div>
+        </ng-template>
+      </zh-collection-view>
+      }
+    }
+
+    <!-- IMPORTER TAB -->
+    @if (activeTab() === 'importer') {
+      <div class="admin-registrations__importer">
+
+        @if (importerDone()) {
+          <div class="admin-registrations__importer-success">
+            <mat-icon class="admin-registrations__importer-success-icon">check_circle</mat-icon>
+            <h3>{{ 'registrations.importer.success' | t }}</h3>
+            <p>{{ 'registrations.importer.successHint' | t }}</p>
+            <button class="btn btn--secondary" (click)="resetImporter()">
+              {{ 'registrations.importer.importMore' | t }}
+            </button>
+          </div>
+        } @else {
+
+          <!-- Encabezado de zona de carga -->
+          <div class="admin-registrations__importer-zone">
+            <mat-icon class="admin-registrations__importer-icon">cloud_upload</mat-icon>
+            <h3 class="admin-registrations__importer-title">{{ 'registrations.importer.title' | t }}</h3>
+            <p class="admin-registrations__importer-desc">{{ 'registrations.importer.description' | t }}</p>
+          </div>
+
+          <!-- Selector de torneo (primero) -->
+          <div class="admin-registrations__importer-tournament">
+            <label class="form-field__label" for="importer-tournament">
+              {{ 'registrations.importer.selectTournament' | t }} *
+            </label>
+            <select
+              id="importer-tournament"
+              class="form-field__input"
+              [value]="importerTournamentId()"
+              (change)="importerTournamentId.set($any($event.target).value)">
+              <option value="">{{ 'registrations.importer.tournamentPlaceholder' | t }}</option>
+              @for (t of tournamentFilterOptions(); track t.value) {
+                <option [value]="t.value">{{ t.labelKey }}</option>
+              }
+            </select>
+            @if (importerTournamentId()) {
+              <span class="admin-registrations__importer-tournament-badge">
+                <mat-icon>check</mat-icon>
+                {{ 'registrations.importer.tournamentSelected' | t }}
+              </span>
+            }
+          </div>
+
+          <!-- Pasos -->
+          <div class="admin-registrations__importer-steps">
+
+            <!-- Paso 1: Descargar plantilla -->
+            <div class="admin-registrations__importer-step">
+              <span class="admin-registrations__importer-step-number">1</span>
+              <div class="admin-registrations__importer-step-body">
+                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step1' | t }}</span>
+                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step1Desc' | t }}</p>
+                <button
+                  class="btn btn--secondary btn--sm"
+                  [disabled]="!importerTournamentId()"
+                  (click)="downloadRegistrationTemplate()">
+                  <mat-icon>download</mat-icon>
+                  {{ 'registrations.importer.downloadBtn' | t }}
+                </button>
+                @if (!importerTournamentId()) {
+                  <span class="admin-registrations__importer-step-warn">{{ 'registrations.importer.selectTournamentFirst' | t }}</span>
+                }
+              </div>
+            </div>
+
+            <!-- Paso 2: Completar datos -->
+            <div class="admin-registrations__importer-step">
+              <span class="admin-registrations__importer-step-number">2</span>
+              <div class="admin-registrations__importer-step-body">
+                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step2' | t }}</span>
+                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step2Desc' | t }}</p>
+              </div>
+            </div>
+
+            <!-- Paso 3: Subir archivo -->
+            <div class="admin-registrations__importer-step">
+              <span class="admin-registrations__importer-step-number">3</span>
+              <div class="admin-registrations__importer-step-body">
+                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step3' | t }}</span>
+                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step3Desc' | t }}</p>
+                <input
+                  #regFileInput
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  class="admin-registrations__file-input"
+                  [disabled]="!importerTournamentId()"
+                  (change)="onImporterFileSelected($event)" />
+                <div class="admin-registrations__importer-step-actions">
+                  <button
+                    class="btn btn--primary btn--sm"
+                    [disabled]="!importerTournamentId()"
+                    (click)="triggerFileInput(regFileInput)">
+                    <mat-icon>attach_file</mat-icon>
+                    {{ 'registrations.importer.selectFile' | t }}
+                  </button>
+
+                  @if (importerFileName()) {
+                    <span class="admin-registrations__importer-file-chip">
+                      <mat-icon>description</mat-icon>
+                      {{ importerFileName() }}
+                    </span>
+                  }
+
+                  <app-async-button
+                    variant="secondary"
+                    [disabled]="!importerFile() || !importerTournamentId()"
+                    [loading]="importerProcessing()"
+                    (clicked)="processImporterFile()">
+                    {{ 'registrations.importer.processFile' | t }}
+                  </app-async-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview tabla -->
+          @if (importerPreview().length > 0) {
+            <div class="admin-registrations__importer-preview">
+              <h4>{{ 'registrations.importer.preview' | t }}</h4>
+              <p class="admin-registrations__importer-preview-count">
+                {{ importerPreview().length }} {{ 'registrations.importer.rowsFound' | t }}. {{ 'registrations.importer.previewHint' | t }}
+              </p>
+              <div class="admin-registrations__importer-preview-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{{ 'registrations.column.participants' | t }}</th>
+                      <th>{{ 'admin.players.form.phone' | t }}</th>
+                      <th>{{ 'registrations.importer.availability' | t }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of importerPreview(); track $index) {
+                      <tr>
+                        <td>{{ row['participants'] }}</td>
+                        <td>{{ row['phone'] }}</td>
+                        <td>{{ row['availability'] }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (importerError()) {
+                <p class="admin-registrations__importer-error">{{ importerError() | t }}</p>
+              }
+              <div class="admin-registrations__importer-actions">
+                <button class="btn btn--secondary" (click)="resetImporter()">
+                  {{ 'common.cancel' | t }}
+                </button>
+                <app-async-button
+                  variant="primary"
+                  [loading]="importerImporting()"
+                  (clicked)="confirmImport()">
+                  {{ 'registrations.importer.confirmImport' | t }}
+                </app-async-button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+
+
+    <!-- TOKENS TAB -->
+    @if (activeTab() === 'tokens') {
+      <app-filter-panel
+        [fields]="tokenFilterFields"
+        [collapsible]="true"
+        [sortFields]="tokenSortOptions"
+        (filtersApplied)="onTokenFiltersApplied($event)"
+        (filtersCleared)="onTokenFiltersCleared()">
+      </app-filter-panel>
+
+      <zh-collection-view
+        viewKey="admin-registration-tokens"
+        [items]="tokenTableData()"
+        [columns]="tokenColumns"
+        [loading]="facade.loading()"
+        [error]="!!facade.error()"
+        [paginated]="true"
+        [pageSize]="50"
+        [rowActions]="tokenRowActions"
+        emptyMessageKey="registrations.tokens.emptyState"
+        (rowAction)="onTokenAction($event)"
+        (retried)="facade.load()">
+        <ng-template #cardTpl let-row>
+          <div class="zh-list-card">
+            <div class="zh-list-card__header">
+              <div class="zh-list-card__title">
+                <span class="zh-list-card__eyebrow">{{ 'registrations.tokens.codeLabel' | t }}</span>
+                <h3 class="zh-list-card__name">{{ row.code }}</h3>
+                @if (row.assignedTo) {
+                  <p class="zh-list-card__subtitle">{{ row.assignedTo }}</p>
+                }
+              </div>
+              <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+                {{ row.statusLabel | t }}
+              </span>
+            </div>
+            <div class="zh-list-card__meta">
+              @if (row.createdBy) {
+                <span><strong>{{ 'registrations.tokens.createdBy' | t }}:</strong> {{ row.createdBy }}</span>
+              }
+              <span><strong>{{ 'registrations.tokens.expiresAt' | t }}:</strong> {{ row.expiresAt }}</span>
+            </div>
+          </div>
+        </ng-template>
+      </zh-collection-view>
+    }
+
+    <!-- AI AGENT TAB -->
+    @if (activeTab() === 'agent') {
+      <div class="admin-registrations__agent" [class.admin-registrations__agent--embedded]="showEmbeddedChat()">
+        @if (!showEmbeddedChat()) {
+          <div class="admin-registrations__agent-header">
+            <mat-icon class="admin-registrations__agent-icon">smart_toy</mat-icon>
+            <h3 class="admin-registrations__agent-title">{{ 'registrations.agent.title' | t }}</h3>
+            <p class="admin-registrations__agent-desc">{{ 'registrations.agent.description' | t }}</p>
+          </div>
+
+          <div class="admin-registrations__agent-how">
+            <h4>{{ 'registrations.agent.howTitle' | t }}</h4>
+            <ol class="admin-registrations__agent-how-list">
+              <li>{{ 'registrations.agent.how1' | t }}</li>
+              <li>{{ 'registrations.agent.how2' | t }}</li>
+              <li>{{ 'registrations.agent.how3' | t }}</li>
+            </ol>
+          </div>
+
+          <div class="admin-registrations__agent-example">
+            <h4>{{ 'registrations.agent.exampleTitle' | t }}</h4>
+            <blockquote class="admin-registrations__agent-example-text">
+              {{ 'registrations.agent.exampleText' | t }}
+            </blockquote>
+          </div>
+
+          <div class="admin-registrations__agent-cta">
+            <p>{{ 'registrations.agent.ctaHint' | t }}</p>
+            <button class="admin-registrations__agent-open-chat" (click)="openEmbeddedChat()">
+              <mat-icon>chat</mat-icon>
+              {{ 'registrations.agent.openChat' | t }}
+            </button>
+          </div>
+        } @else {
+          <div class="admin-registrations__agent-chat">
+            <app-chatbot-bubble
+              [mode]="chatbotMode()"
+              [context]="'registrations'"
+              (modeChanged)="onChatbotModeChanged($event)">
+            </app-chatbot-bubble>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Reject, cancel and refund run only after this confirmation -->
+@if (pendingActionKeys(); as keys) {
+  <app-confirm-dialog
+    [titleKey]="keys.title"
+    [messageKey]="keys.message"
+    [warningKey]="keys.warning"
+    [confirmLabelKey]="keys.confirm"
+    confirmVariant="danger"
+    [loading]="!!facade.busyId()"
+    (confirmed)="onPendingActionConfirmed()"
+    (cancelled)="onPendingActionCancelled()">
+  </app-confirm-dialog>
+}
+
+<!-- Social Share Preview -->
+@if (sharePayload()) {
+  <app-social-share-preview
+    [payload]="sharePayload()!"
+    (close)="closeSharePreview()">
+  </app-social-share-preview>
+}

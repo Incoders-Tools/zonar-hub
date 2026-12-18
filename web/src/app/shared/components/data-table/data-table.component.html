@@ -1,0 +1,144 @@
+<div class="data-table-wrapper">
+  @if (loading()) {
+    <app-loading-state [showMessage]="true"></app-loading-state>
+  } @else if (error()) {
+    <app-error-state (retried)="retried.emit()"></app-error-state>
+  } @else if (data().length === 0) {
+    <app-empty-state [message]="emptyMessageKey()"></app-empty-state>
+    @if (serverSide() && totalItems() > 0) {
+      <!-- Out-of-range server page: keep the pager so the user can navigate back -->
+      <ng-container *ngTemplateOutlet="paginationTpl"></ng-container>
+    }
+  } @else {
+    <!-- Top pagination -->
+    @if (showPagination() && (paginationPosition() === 'top' || paginationPosition() === 'both')) {
+      <ng-container *ngTemplateOutlet="paginationTpl"></ng-container>
+    }
+
+    <table class="data-table" role="grid">
+      <thead>
+        <tr>
+          @if (selectable()) {
+            <th class="data-table__th data-table__th--checkbox">
+              <input
+                type="checkbox"
+                [checked]="allSelected()"
+                (change)="toggleAll()"
+                aria-label="Select all rows" />
+            </th>
+          }
+          @for (col of orderedColumns(); track col.key) {
+            @if (col.key !== 'actions') {
+              <th class="data-table__th"
+                  [class.data-table__th--sortable]="col.sortable"
+                  [attr.draggable]="reorderable()"
+                  (dragstart)="onDragStart(col.key)"
+                  (dragover)="onDragOver($event)"
+                  (drop)="onDrop(col.key)"
+                  (click)="sortBy(col)">
+                {{ col.labelKey | t }}
+                @if (col.sortable && sortKey() === col.key) {
+                  <span class="data-table__sort-icon">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+            }
+          }
+          @if (rowActions().length > 0) {
+            <th class="data-table__th data-table__th--actions">{{ 'common.actions' | t }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of paginatedData(); track getRowId(row)) {
+          <tr class="data-table__row"
+              [class.data-table__row--selected]="isSelected(row)"
+              [class.data-table__row--active]="isActiveRow(row)">
+            @if (selectable()) {
+              <td class="data-table__td data-table__td--checkbox">
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(row)"
+                  (change)="toggleRow(row)"
+                  [attr.aria-label]="'Select row'" />
+              </td>
+            }
+            @for (col of orderedColumns(); track col.key) {
+              @if (col.key !== 'actions') {
+                <td class="data-table__td">
+                  @if (col.renderType === 'pill') {
+                    @if (hasPillValue(row[col.key])) {
+                      <span class="data-table__pill" [attr.data-variant]="row[col.pillVariantKey ?? col.key]">
+                        {{ col.translate ? ($any(row[col.key]) | t) : row[col.key] }}
+                      </span>
+                    }
+                  } @else if (col.renderType === 'toggle') {
+                    <mat-slide-toggle
+                      [checked]="!!row[col.key]"
+                      (change)="onRowAction(col.toggleAction ?? 'toggle', row); $event.source.checked = !!row[col.key]"
+                      [attr.aria-label]="col.labelKey | t">
+                    </mat-slide-toggle>
+                  } @else if (col.renderType === 'date') {
+                    {{ $any(row[col.key]) | formatDate }}
+                  } @else if (col.renderType === 'icon') {
+                    @if (row[col.key]) {
+                      <div class="data-table__icon-cell">
+                        <mat-icon class="data-table__icon-preview">{{ row[col.key] }}</mat-icon>
+                        <span class="data-table__icon-name">{{ row[col.key] }}</span>
+                      </div>
+                    } @else {
+                      <span class="data-table__icon-empty">—</span>
+                    }
+                  } @else if (col.renderType === 'sportIcon') {
+                    @if (row[col.key]) {
+                      <app-sport-icon [icon]="$any(row[col.key])" [source]="getIconSource(row, col)" [size]="24"></app-sport-icon>
+                    } @else {
+                      <span class="data-table__icon-empty">—</span>
+                    }
+                  } @else if (col.translate) {
+                    {{ $any(row[col.key]) | t }}
+                  } @else {
+                    {{ row[col.key] }}
+                  }
+                </td>
+              }
+            }
+            @if (rowActions().length > 0) {
+              <td class="data-table__td data-table__td--actions">
+                <div class="data-table__row-actions">
+                  @for (act of getActionsForRow(row); track act.action) {
+                    <button
+                      class="data-table__action-btn"
+                      [class.data-table__action-btn--primary]="act.variant === 'primary'"
+                      [class.data-table__action-btn--warn]="act.variant === 'warn'"
+                      [class.data-table__action-btn--danger]="act.variant === 'danger'"
+                      [title]="act.labelKey | t"
+                      [attr.aria-label]="act.labelKey | t"
+                      (click)="onRowAction(act.action, row); $event.stopPropagation()">
+                      <mat-icon class="data-table__action-icon">{{ act.icon }}</mat-icon>
+                    </button>
+                  }
+                </div>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <!-- Bottom pagination -->
+    @if (showPagination() && (paginationPosition() === 'bottom' || paginationPosition() === 'both')) {
+      <ng-container *ngTemplateOutlet="paginationTpl"></ng-container>
+    }
+  }
+
+  <!-- Pagination template -->
+  <ng-template #paginationTpl>
+    <app-data-table-paginator
+      [page]="activePage()"
+      [pageSize]="pageSize()"
+      [totalCount]="totalItems()"
+      [visibleCount]="paginatedData().length"
+      (pageChange)="goToPage($event)">
+    </app-data-table-paginator>
+  </ng-template>
+</div>
