@@ -1,0 +1,197 @@
+<div class="email-templates-page">
+  <div class="email-templates-page__header">
+    <div class="email-templates-page__title-row">
+      <div>
+        <h1 class="email-templates-page__title">{{ 'admin.email-templates.title' | t }}</h1>
+        <p class="email-templates-page__subtitle">{{ 'admin.email-templates.subtitle' | t }}</p>
+      </div>
+      <div class="email-templates-page__header-actions">
+        <app-help-button
+          [titleKey]="'admin.email-templates.help.title'"
+          [sections]="helpSections">
+        </app-help-button>
+        @if (!showFormPanel()) {
+          <app-async-button variant="primary" (clicked)="openCreateForm()">
+            {{ 'admin.email-templates.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (showFormPanel()) {
+    <div class="email-templates-page__form-panel" @slideDown>
+      <div class="email-templates-page__form-panel-header">
+        <h3 class="email-templates-page__form-panel-title">
+          {{ (editingTemplate() ? 'admin.email-templates.form.edit' : 'admin.email-templates.form.create') | t }}
+        </h3>
+        <button
+          type="button"
+          class="email-templates-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div class="email-templates-page__form-panel-body">
+        <form class="form-content" [formGroup]="form" (submit)="$event.preventDefault(); onSave()">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="template-key">{{ 'admin.email-templates.form.key' | t }}</label>
+              <input id="template-key" type="text" formControlName="key" />
+              @if (keyInvalid) {
+                <span class="error-message">{{ 'common.required' | t }}</span>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="template-subject">{{ 'admin.email-templates.form.subject' | t }} *</label>
+              <input
+                id="template-subject"
+                type="text"
+                formControlName="subject"
+                [placeholder]="'admin.email-templates.form.subjectPlaceholder' | t"
+                [class.error]="subjectInvalid" />
+              @if (subjectInvalid) {
+                <span class="error-message">{{ 'admin.email-templates.error.subjectRequired' | t }}</span>
+              }
+            </div>
+
+            <div class="form-field form-field--full">
+              <label for="template-description">{{ 'admin.email-templates.form.descriptionLabel' | t }}</label>
+              <textarea
+                id="template-description"
+                formControlName="description"
+                rows="2"
+                [placeholder]="'admin.email-templates.form.descriptionPlaceholder' | t">
+              </textarea>
+            </div>
+
+            <div class="form-field form-field--full">
+              <div class="email-templates-page__editor-header">
+                <label for="template-html">{{ 'admin.email-templates.form.htmlBody' | t }} *</label>
+                <div class="email-templates-page__editor-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="htmlEditorTab() === 'code'"
+                    class="email-templates-page__editor-tab"
+                    [class.email-templates-page__editor-tab--active]="htmlEditorTab() === 'code'"
+                    (click)="setHtmlEditorTab('code')">
+                    {{ 'admin.email-templates.editor.codeTab' | t }}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="htmlEditorTab() === 'preview'"
+                    class="email-templates-page__editor-tab"
+                    [class.email-templates-page__editor-tab--active]="htmlEditorTab() === 'preview'"
+                    (click)="setHtmlEditorTab('preview')">
+                    {{ 'admin.email-templates.editor.previewTab' | t }}
+                  </button>
+                </div>
+              </div>
+
+              @if (htmlEditorTab() === 'code') {
+                <textarea
+                  id="template-html"
+                  formControlName="htmlBody"
+                  rows="14"
+                  [placeholder]="'admin.email-templates.form.htmlBodyPlaceholder' | t"
+                  [class.error]="htmlBodyInvalid">
+                </textarea>
+              } @else {
+                <iframe
+                  class="email-templates-page__preview-frame"
+                  sandbox="allow-same-origin"
+                  [srcdoc]="form.get('htmlBody')?.value || ''"
+                  [attr.title]="'admin.email-templates.editor.previewTab' | t">
+                </iframe>
+              }
+
+              @if (htmlBodyInvalid) {
+                <span class="error-message">{{ 'admin.email-templates.error.htmlBodyRequired' | t }}</span>
+              }
+            </div>
+
+            <div class="form-field form-field--full">
+              <app-active-toggle
+                [value]="form.get('isActive')!.value"
+                mode="toggle"
+                (toggled)="form.get('isActive')!.setValue($event); form.markAsDirty()">
+              </app-active-toggle>
+              <span class="hint">{{ 'admin.email-templates.form.isActiveHint' | t }}</span>
+            </div>
+
+            <div class="form-field form-field--full">
+              <h4 class="email-templates-page__tokens-title">{{ 'admin.email-templates.form.tokensTitle' | t }}</h4>
+              <p class="email-templates-page__tokens-help">{{ 'admin.email-templates.form.tokensHelp' | t }}</p>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-cancel" (click)="closeFormPanel()" [disabled]="facade.saving()">
+              {{ 'common.cancel' | t }}
+            </button>
+            <app-async-button
+              variant="primary"
+              [loading]="facade.saving()"
+              [disabled]="form.invalid"
+              (clicked)="onSave()">
+              {{ (editingTemplate() ? 'common.update' : 'common.create') | t }}
+            </app-async-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <app-filter-panel
+    [fields]="filterFields"
+    [collapsible]="true"
+    [defaultCollapsed]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <zh-collection-view
+    viewKey="admin-email-templates"
+    [items]="tableData()"
+    [columns]="columns"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [rowActions]="rowActions"
+    emptyMessageKey="admin.email-templates.emptyState"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            <span class="zh-list-card__eyebrow">{{ row.key }}</span>
+            <h3 class="zh-list-card__name">{{ row.subject }}</h3>
+            @if (row.description) {
+              <p class="zh-list-card__subtitle">{{ row.description }}</p>
+            }
+          </div>
+          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+            {{ row.statusLabel | t }}
+          </span>
+        </div>
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+@if (showDeleteDialog()) {
+  <app-confirm-dialog
+    [titleKey]="'admin.email-templates.delete.title'"
+    [messageKey]="'admin.email-templates.delete.message'"
+    [confirmLabelKey]="'common.delete'"
+    [confirmVariant]="'danger'"
+    [loading]="facade.saving()"
+    (confirmed)="onDelete()"
+    (cancelled)="closeDeleteDialog()">
+  </app-confirm-dialog>
+}

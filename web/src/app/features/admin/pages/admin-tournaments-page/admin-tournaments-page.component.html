@@ -1,0 +1,156 @@
+<div class="tournaments-page">
+  <!-- Page Header -->
+  <div class="tournaments-page__header">
+    <div class="tournaments-page__title-row">
+      <div>
+        <h1 class="tournaments-page__title">{{ 'admin.tournaments.title' | t }}</h1>
+        <p class="tournaments-page__subtitle">{{ 'admin.tournaments.subtitle' | t }}</p>
+      </div>
+      <div class="tournaments-page__header-actions">
+        <app-help-button
+          [titleKey]="'admin.tournaments.help.title'"
+          [sections]="helpSections">
+        </app-help-button>
+        @if (hasSelection()) {
+          <app-async-button
+            variant="danger"
+            [loading]="facade.deleting()"
+            (clicked)="openBulkDelete()">
+            {{ 'admin.bulkDelete' | t }}
+          </app-async-button>
+        }
+        @if (!showFormPanel()) {
+          <app-async-button variant="primary" (clicked)="openCreate()">
+            {{ 'admin.tournaments.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Form Panel -->
+  @if (showFormPanel()) {
+    <div class="tournaments-page__form-panel" @slideDown>
+      <div class="tournaments-page__form-panel-header">
+        <h3 class="tournaments-page__form-panel-title">
+          {{ (editingTournament() ? 'admin.tournaments.edit.title' : 'admin.tournaments.create.title') | t }}
+        </h3>
+        <button
+          class="tournaments-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="tournaments-page__form-panel-body">
+        <app-tournaments-form
+          [tournament]="editingTournament()"
+          [saving]="facade.saving()"
+          (saved)="closeFormPanel()"
+          (cancelled)="closeFormPanel()">
+        </app-tournaments-form>
+      </div>
+    </div>
+  }
+
+  <!-- Filter Panel -->
+  <app-filter-panel
+    [fields]="filterFields()"
+    [sortFields]="sortFields"
+    [defaultSortRules]="defaultSortRules"
+    [collapsible]="true"
+    [defaultCollapsed]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()"
+    (sortRulesChanged)="onSortRulesChanged($event)">
+  </app-filter-panel>
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-tournaments"
+    [items]="tableData()"
+    [columns]="columns"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [selectable]="true"
+    [reorderable]="true"
+    [rowActions]="tournamentRowActions"
+    [rowActionsFilter]="tournamentRowActionsFor"
+    emptyMessageKey="admin.tournaments.emptyState"
+    (selectionChanged)="onSelectionChanged($event)"
+    (sorted)="onSorted($event)"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            @if (row.tournamentTypeName) {
+              <span class="zh-list-card__eyebrow">{{ row.tournamentTypeName }}</span>
+            }
+            <h3 class="zh-list-card__name">{{ row.name }}</h3>
+          </div>
+          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+            {{ row.statusLabel | t }}
+          </span>
+        </div>
+        <div class="zh-list-card__meta">
+          @if (row.complexName) {
+            <span><strong>{{ 'admin.tournaments.column.complex' | t }}:</strong> {{ row.complexName }}</span>
+          }
+          <span><strong>{{ 'admin.tournaments.column.startDate' | t }}:</strong> {{ row.startDate }}</span>
+          <span><strong>{{ 'admin.tournaments.column.endDate' | t }}:</strong> {{ row.endDate }}</span>
+          @if (row.maxPairs) {
+            <span><strong>{{ 'admin.tournaments.column.maxPairs' | t }}:</strong> {{ row.maxPairs }}</span>
+          }
+        </div>
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+<!-- Delete Confirmation Dialog -->
+@if (showDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.tournaments.confirm.deleteTitle"
+    messageKey="admin.tournaments.confirm.deleteMessage"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Bulk Delete Confirmation Dialog -->
+@if (showBulkDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.tournaments.confirm.bulkDeleteTitle"
+    messageKey="admin.tournaments.confirm.bulkDeleteMessage"
+    confirmLabelKey="admin.bulkDelete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeBulkDelete()"
+    (cancelled)="cancelBulkDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Plan Enforcement Dialog -->
+@if (showPlanEnforcement()) {
+  <app-confirm-dialog
+    titleKey="plan.enforcement.title"
+    messageKey="plan.enforcement.description"
+    confirmLabelKey="plan.enforcement.selectPlan"
+    confirmVariant="primary"
+    (confirmed)="goToBilling()"
+    (cancelled)="dismissPlanEnforcement()">
+  </app-confirm-dialog>
+}
+
+<!-- Social Share Preview -->
+@if (sharePayload()) {
+  <app-social-share-preview
+    [payload]="sharePayload()!"
+    (close)="closeSharePreview()">
+  </app-social-share-preview>
+}

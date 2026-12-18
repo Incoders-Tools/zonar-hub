@@ -1,0 +1,127 @@
+<div class="genders-page">
+  <!-- Page Header -->
+  <div class="genders-page__header">
+    <div class="genders-page__title-row">
+      <div>
+        <h1 class="genders-page__title">{{ 'genders.title' | t }}</h1>
+        <p class="genders-page__subtitle">{{ 'genders.subtitle' | t }}</p>
+      </div>
+      <div class="genders-page__header-actions">
+        <app-help-button
+          [titleKey]="'genders.help.title'"
+          [sections]="helpSections">
+        </app-help-button>
+        @if (hasSelection() && isSystemAdmin()) {
+          <app-async-button
+            variant="danger"
+            [loading]="facade.deleting()"
+            (clicked)="openBulkDelete()">
+            {{ 'admin.bulkDelete' | t }}
+          </app-async-button>
+        }
+        @if (isSystemAdmin()) {
+          <app-async-button variant="primary" (clicked)="openCreate()">
+            {{ 'genders.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Form Panel -->
+  @if (showFormPanel()) {
+    <div class="genders-page__form-panel" @slideDown>
+      <div class="genders-page__form-panel-header">
+        <h3 class="genders-page__form-panel-title">
+          {{ (editingGender() ? 'genders.form.editTitle' : 'genders.form.createTitle') | t }}
+        </h3>
+        <button
+          class="genders-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          ✕
+        </button>
+      </div>
+      <app-gender-form-panel
+        [gender]="editingGender()"
+        [saving]="facade.saving()"
+        (saved)="closeFormPanel()"
+        (cancelled)="closeFormPanel()">
+      </app-gender-form-panel>
+    </div>
+  }
+
+  <!-- Filter Panel -->
+  <app-filter-panel
+    [fields]="filterFields"
+    [collapsible]="true"
+    [defaultCollapsed]="true"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-genders"
+    [items]="tableData()"
+    [columns]="columns()"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [selectable]="true"
+    [reorderable]="true"
+    [rowActions]="genderRowActions()"
+    emptyMessageKey="genders.emptyState"
+    (selectionChanged)="onSelectionChanged($event)"
+    (sorted)="onSorted($event)"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            <h3 class="zh-list-card__name">{{ row.name }}</h3>
+          </div>
+          <app-active-toggle
+            [value]="row.isActive"
+            mode="toggle"
+            (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
+          </app-active-toggle>
+        </div>
+        @if (isSystemAdmin()) {
+          <div class="zh-list-card__meta">
+            <span><strong>{{ 'genders.column.key' | t }}:</strong> {{ row.key }}</span>
+            <span><strong>{{ 'genders.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
+          </div>
+        }
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+<!-- Delete Confirmation Dialog -->
+@if (showDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="genders.confirm.deleteTitle"
+    messageKey="genders.confirm.deleteMessage"
+    warningKey="genders.confirm.deleteWarning"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Bulk Delete Confirmation Dialog -->
+@if (showBulkDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="genders.confirm.bulkDeleteTitle"
+    messageKey="admin.confirmBulkDelete"
+    warningKey="genders.confirm.deleteWarning"
+    confirmLabelKey="admin.bulkDelete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeBulkDelete()"
+    (cancelled)="cancelBulkDelete()">
+  </app-confirm-dialog>
+}

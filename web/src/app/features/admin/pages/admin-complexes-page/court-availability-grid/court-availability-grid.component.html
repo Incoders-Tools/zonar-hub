@@ -1,0 +1,115 @@
+<div class="availability-grid">
+  <h4 class="availability-grid__title">{{ 'admin.complexes.availability.title' | t }}</h4>
+
+  <!-- Future-Ready Tournament Date Range (disabled) -->
+  <div class="availability-grid__date-range">
+    <div class="availability-grid__date-field"
+         [matTooltip]="'admin.complexes.availability.comingSoon' | t">
+      <label class="availability-grid__date-label">{{ 'admin.complexes.availability.startDate' | t }}</label>
+      <app-date-input [externalDisabled]="true"></app-date-input>
+    </div>
+    <div class="availability-grid__date-field"
+         [matTooltip]="'admin.complexes.availability.comingSoon' | t">
+      <label class="availability-grid__date-label">{{ 'admin.complexes.availability.endDate' | t }}</label>
+      <app-date-input [externalDisabled]="true"></app-date-input>
+    </div>
+  </div>
+
+  <!-- Day Selector Bar -->
+  <div class="availability-grid__day-bar">
+    <!-- Prev arrow -->
+    <button
+      type="button"
+      class="availability-grid__nav"
+      (click)="previousDay()"
+      [attr.aria-label]="'common.previous' | t">
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+
+    <!-- Day buttons -->
+    @for (day of days; track day; let i = $index) {
+      <button
+        type="button"
+        class="availability-grid__day-btn"
+        [class.availability-grid__day-btn--active]="selectedDay() === day"
+        [class.availability-grid__day-btn--weekend]="isWeekendDay(day)"
+        (click)="selectDay(day)">
+        {{ dayKeys[i] | t }}
+      </button>
+    }
+
+    <!-- Next arrow -->
+    <button
+      type="button"
+      class="availability-grid__nav"
+      (click)="nextDay()"
+      [attr.aria-label]="'common.next' | t">
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+
+    <!-- Weekend shortcut -->
+    <button
+      type="button"
+      class="availability-grid__weekend-btn"
+      (click)="goToWeekend()">
+      <mat-icon>weekend</mat-icon>
+      {{ 'admin.complexes.availability.weekend' | t }}
+    </button>
+  </div>
+
+  <!-- Time Slot List -->
+  <div class="availability-grid__slots">
+    @for (slot of currentDaySlots(); track slot.hour; let idx = $index) {
+      <button
+        type="button"
+        class="availability-grid__slot"
+        (click)="toggleSlot(idx)"
+        [attr.aria-label]="slot.timeFrom + ' - ' + slot.timeTo + ' (' + slot.state + ')'">
+        <span class="availability-grid__slot-time">
+          {{ slot.timeFrom }} - {{ slot.timeTo }}
+        </span>
+        <span class="availability-grid__slot-status"
+              [class.availability-grid__slot-status--available]="slot.state === 'available'"
+              [class.availability-grid__slot-status--blocked]="slot.state === 'blocked'"
+              [class.availability-grid__slot-status--partial]="slot.state === 'partial'">
+          @switch (slot.state) {
+            @case ('available') { {{ 'admin.complexes.availability.available' | t }} }
+            @case ('blocked') { {{ 'admin.complexes.availability.blocked' | t }} }
+            @case ('partial') { {{ 'admin.complexes.availability.partial' | t }} }
+          }
+        </span>
+      </button>
+    }
+  </div>
+
+  <!-- Color Legend -->
+  <div class="availability-grid__legend">
+    <span class="availability-grid__legend-item">
+      <span class="availability-grid__legend-swatch availability-grid__legend-swatch--available"></span>
+      {{ 'admin.complexes.availability.available' | t }}
+    </span>
+    <span class="availability-grid__legend-item">
+      <span class="availability-grid__legend-swatch availability-grid__legend-swatch--blocked"></span>
+      {{ 'admin.complexes.availability.blocked' | t }}
+    </span>
+    <span class="availability-grid__legend-item">
+      <span class="availability-grid__legend-swatch availability-grid__legend-swatch--partial"></span>
+      {{ 'admin.complexes.availability.partial' | t }}
+    </span>
+  </div>
+
+  <!-- Save Actions -->
+  <div class="availability-grid__actions">
+    <app-async-button
+      variant="secondary"
+      [loading]="saving()"
+      (clicked)="saveDay()">
+      {{ 'admin.complexes.availability.saveDay' | t }}
+    </app-async-button>
+    <app-async-button
+      [loading]="saving()"
+      (clicked)="saveAll()">
+      {{ 'admin.complexes.availability.saveAll' | t }}
+    </app-async-button>
+  </div>
+</div>

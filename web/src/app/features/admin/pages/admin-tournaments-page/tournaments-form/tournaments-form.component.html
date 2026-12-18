@@ -1,0 +1,404 @@
+<app-form-shell
+  [titleKey]="isEditing ? 'admin.tournaments.edit.title' : 'admin.tournaments.create.title'"
+  [descriptionKey]="isEditing ? 'admin.tournaments.edit.description' : 'admin.tournaments.create.description'">
+
+  <form [formGroup]="form" class="tournaments-form">
+    <div class="tournaments-form__grid">
+      <!-- Name Field -->
+      <div class="tournaments-form__field">
+        <label>{{ 'admin.tournaments.form.name' | t }} *</label>
+        <input
+          type="text"
+          formControlName="name"
+          [class.error]="isFieldInvalid('name')"
+          matInput
+        />
+        @if (isFieldInvalid('name')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('name') | t }}</span>
+        }
+      </div>
+
+      <!-- Sport Field -->
+      <zh-select
+        [label]="('admin.tournaments.form.sportId' | t)"
+        [required]="true"
+        [placeholder]="('admin.tournaments.form.selectSport' | t)"
+        [options]="sportOptions()"
+        [error]="isFieldInvalid('sportId')"
+        [errorMessage]="(getErrorMessage('sportId') | t)"
+        formControlName="sportId">
+      </zh-select>
+
+      <!-- Modality Field (required, filtered by selected sport) -->
+      <zh-select
+        [label]="('admin.tournaments.form.modalityId' | t)"
+        [required]="true"
+        [placeholder]="('admin.tournaments.form.selectModality' | t)"
+        [options]="modalityOptionsForSport()"
+        [hint]="('admin.tournaments.form.modalityHint' | t)"
+        [error]="isFieldInvalid('modalityId')"
+        [errorMessage]="('common.required' | t)"
+        formControlName="modalityId">
+      </zh-select>
+
+      <!-- Complexes Multi-Select -->
+      <div class="tournaments-form__field tournaments-form__field--full">
+        <label class="tournaments-form__label">
+          {{ 'admin.tournaments.form.complexId' | t }} *
+        </label>
+        <div class="tournaments-form__complex-grid">
+          @for (complex of complexOptions(); track complex.value) {
+            <button type="button"
+              class="tournaments-form__complex-option"
+              [class.tournaments-form__complex-option--active]="isComplexSelected(complex.value)"
+              (click)="toggleComplex(complex.value)">
+              {{ complex.label }}
+            </button>
+          }
+        </div>
+        @if (isFieldInvalid('complexId')) {
+          <span class="tournaments-form__error">{{ ('admin.tournaments.error.complexRequired' | t) }}</span>
+        }
+      </div>
+
+      <!-- Courts from selected complexes -->
+      @if (hasSelectedComplexes()) {
+        <div class="tournaments-form__field tournaments-form__field--full">
+          <app-child-collection-grid
+            mode="select"
+            [columns]="courtColumns"
+            [items]="facade.courtsForComplex()"
+            [selectedIds]="selectedCourtIds()"
+            [loading]="facade.loadingCourts()"
+            [titleKey]="'admin.tournaments.courts.title'"
+            [emptyMessageKey]="getCourtEmptyMessageKey()"
+            [collapsible]="true"
+            [initialExpanded]="false"
+            (selectionChanged)="onCourtsSelectionChanged($event)">
+          </app-child-collection-grid>
+        </div>
+      }
+
+      <!-- Start Date -->
+      <div class="tournaments-form__field">
+        <label>{{ 'admin.tournaments.form.startDate' | t }} *</label>
+        <app-date-input
+          formControlName="startDate"
+          [min]="todayDate()"
+          [hasError]="isFieldInvalid('startDate')">
+        </app-date-input>
+        @if (isFieldInvalid('startDate')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('startDate') | t }}</span>
+        }
+      </div>
+
+      <!-- End Date -->
+      <div class="tournaments-form__field">
+        <label>{{ 'admin.tournaments.form.endDate' | t }} *</label>
+        <app-date-input
+          formControlName="endDate"
+          [min]="endDateMin()"
+          [hasError]="isFieldInvalid('endDate')">
+        </app-date-input>
+        @if (isFieldInvalid('endDate')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('endDate') | t }}</span>
+        }
+      </div>
+
+      <!-- Computed Status Badge -->
+      @if (computedStatus()) {
+        <div class="tournaments-form__field">
+          <label>{{ 'admin.tournaments.form.status' | t }}</label>
+          <div class="tournaments-form__status-display">
+            <span
+              class="tournaments-form__status-badge"
+              [class.tournaments-form__status-badge--upcoming]="computedStatus()?.key === 'upcoming'"
+              [class.tournaments-form__status-badge--in-progress]="computedStatus()?.key === 'in_progress'"
+              [class.tournaments-form__status-badge--finished]="computedStatus()?.key === 'finished'">
+              {{ computedStatus()!.labelKey | t }}
+            </span>
+          </div>
+        </div>
+      }
+
+      <!-- Gender -->
+      <zh-select
+        [label]="('admin.tournaments.form.genderId' | t)"
+        [required]="true"
+        [placeholder]="('admin.tournaments.form.selectGender' | t)"
+        [options]="genderOptions()"
+        [error]="isFieldInvalid('genderId')"
+        [errorMessage]="('common.required' | t)"
+        formControlName="genderId">
+      </zh-select>
+
+      <!-- Category -->
+      <zh-select
+        [label]="('admin.tournaments.form.categoryId' | t)"
+        [placeholder]="('admin.tournaments.form.selectCategory' | t)"
+        [options]="categoryOptions()"
+        formControlName="categoryId">
+      </zh-select>
+
+      <!-- Eligibility profile (R2b): overrides gender, category and modality while active (L8) -->
+      <div class="tournaments-form__eligibility-profile">
+        <zh-select
+          [label]="('admin.tournaments.form.eligibilityProfile' | t)"
+          [placeholder]="('admin.tournaments.form.eligibilityProfileNone' | t)"
+          [options]="eligibilityProfileOptions()"
+          [hint]="('admin.tournaments.form.eligibilityProfileHint' | t)"
+          [formControl]="eligibilityProfileControl">
+        </zh-select>
+        @if (loadingEligibilityProfile()) {
+          <span class="tournaments-form__hint" role="status">{{ 'admin.tournaments.form.eligibilityProfileLoading' | t }}</span>
+        }
+        @if (eligibilityProfileLoadError(); as loadError) {
+          <span class="tournaments-form__error" role="alert">{{ loadError | t }}</span>
+        }
+      </div>
+
+      <!-- Rule Set -->
+      <zh-select
+        [label]="('admin.tournaments.form.ruleSetId' | t)"
+        [placeholder]="('admin.tournaments.form.selectRuleSet' | t)"
+        [options]="ruleSetOptions()"
+        [hint]="('admin.tournaments.form.ruleSetHint' | t)"
+        formControlName="ruleSetId">
+      </zh-select>
+
+      <!-- Max Pairs -->
+      <div class="tournaments-form__field">
+        <label>{{ maxParticipantsLabelKey() | t }}</label>
+        <input
+          type="number"
+          formControlName="maxPairs"
+          min="2"
+          [class.error]="isFieldInvalid('maxPairs')"
+        />
+        <span class="tournaments-form__hint">{{ 'admin.tournaments.form.maxParticipants.hint' | t }}</span>
+        @if (isFieldInvalid('maxPairs')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('maxPairs') | t }}</span>
+        }
+      </div>
+
+      <!-- Active Status -->
+      <div class="tournaments-form__field tournaments-form__field--toggle">
+        <label>{{ 'admin.tournaments.form.status' | t }}</label>
+        <app-active-toggle
+          [value]="form.get('isActive')!.value"
+          mode="toggle"
+          (toggled)="form.get('isActive')!.setValue($event); form.markAsDirty()">
+        </app-active-toggle>
+      </div>
+    </div>
+
+    <!-- Public visibility and share link -->
+    <div class="tournaments-form__section-title">
+      {{ 'admin.tournaments.form.visibility.title' | t }}
+    </div>
+    <div class="tournaments-form__visibility">
+      <label class="tournaments-form__label" id="tournament-visibility-label">
+        {{ 'admin.tournaments.form.visibility.label' | t }}
+      </label>
+      <app-active-toggle
+        [value]="isPublic()"
+        mode="toggle"
+        activeLabelKey="admin.tournaments.form.visibility.public"
+        inactiveLabelKey="admin.tournaments.form.visibility.private"
+        (toggled)="onPublicToggled($event)">
+      </app-active-toggle>
+      <p class="tournaments-form__hint tournaments-form__visibility-help" id="tournament-visibility-help">
+        {{ 'admin.tournaments.form.visibility.help' | t }}
+      </p>
+
+      @if (publicShareUrl(); as shareUrl) {
+        <div class="tournaments-form__share" role="group" [attr.aria-label]="'admin.tournaments.share.linkLabel' | t">
+          <span class="tournaments-form__label">{{ 'admin.tournaments.share.linkLabel' | t }}</span>
+          <div class="tournaments-form__share-row">
+            <a
+              class="tournaments-form__share-link"
+              [href]="shareUrl"
+              target="_blank"
+              rel="noopener noreferrer">{{ shareUrl }}</a>
+            <button
+              type="button"
+              class="tournaments-form__share-copy"
+              [attr.aria-label]="'admin.tournaments.share.copy' | t"
+              (click)="copyPublicLink()">
+              <mat-icon aria-hidden="true">content_copy</mat-icon>
+              <span>{{ 'admin.tournaments.share.copy' | t }}</span>
+            </button>
+          </div>
+          <span class="tournaments-form__hint">{{ 'admin.tournaments.share.linkHint' | t }}</span>
+        </div>
+      } @else if (publicLinkPending()) {
+        <p class="tournaments-form__hint tournaments-form__share-pending" role="status">
+          {{ 'admin.tournaments.share.generatedOnSave' | t }}
+        </p>
+      }
+    </div>
+
+    <!-- Registration Window -->
+    <div class="tournaments-form__section-title">
+      {{ 'admin.tournaments.form.registrationWindow' | t }}
+    </div>
+    <div class="tournaments-form__grid">
+      <div class="tournaments-form__field">
+        <label>{{ 'admin.tournaments.form.registrationStartDate' | t }}</label>
+        <app-date-input
+          formControlName="registrationStartDate"
+          [max]="regStartMax()"
+          [hasError]="isFieldInvalid('registrationStartDate')">
+        </app-date-input>
+        @if (!registrationEnabled()) {
+          <span class="tournaments-form__hint">{{ 'admin.tournaments.form.registrationHint' | t }}</span>
+        }
+        @if (isFieldInvalid('registrationStartDate')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('registrationStartDate') | t }}</span>
+        }
+      </div>
+
+      <div class="tournaments-form__field">
+        <label>{{ 'admin.tournaments.form.registrationEndDate' | t }}
+          <span class="tournaments-form__tooltip" [title]="'admin.tournaments.form.registrationEndDateTooltip' | t">ⓘ</span>
+        </label>
+        <app-date-input
+          formControlName="registrationEndDate"
+          [min]="regEndMin()"
+          [max]="regEndMax()"
+          [hasError]="isFieldInvalid('registrationEndDate')">
+        </app-date-input>
+        @if (!registrationEnabled()) {
+          <span class="tournaments-form__hint">{{ 'admin.tournaments.form.registrationHint' | t }}</span>
+        }
+        @if (isFieldInvalid('registrationEndDate')) {
+          <span class="tournaments-form__error">{{ getErrorMessage('registrationEndDate') | t }}</span>
+        }
+      </div>
+    </div>
+
+    <!-- Optional Fields (Collapsible) -->
+    <app-collapsible-section [titleKey]="'admin.tournaments.form.optionalFields'">
+      <div class="tournaments-form__grid">
+        <!-- Registration Fee -->
+        <div class="tournaments-form__field">
+          <label>{{ 'admin.tournaments.form.registrationFeePerPair' | t }}</label>
+          <input
+            type="number"
+            formControlName="registrationFeePerPair"
+            min="0"
+          />
+        </div>
+
+        <!-- Prize Money -->
+        <div class="tournaments-form__field">
+          <label>{{ 'admin.tournaments.form.prizeMoney' | t }}</label>
+          <input
+            type="number"
+            formControlName="prizeMoney"
+            min="0"
+          />
+        </div>
+
+        <!-- Points to Award -->
+        <div class="tournaments-form__field">
+          <label>{{ 'admin.tournaments.form.pointsToAward' | t }}</label>
+          <input
+            type="number"
+            formControlName="pointsToAward"
+            min="0"
+          />
+        </div>
+
+        <!-- Cover Image URL -->
+        <div class="tournaments-form__field">
+          <label>{{ 'admin.tournaments.form.coverImageUrl' | t }}</label>
+          <input
+            type="text"
+            formControlName="coverImageUrl"
+            matInput
+          />
+        </div>
+
+        <!-- Observations -->
+        <div class="tournaments-form__field tournaments-form__field--full">
+          <label>{{ 'admin.tournaments.form.observations' | t }}</label>
+          <textarea
+            formControlName="observations"
+            rows="3"
+          ></textarea>
+        </div>
+
+        <!-- Description -->
+        <div class="tournaments-form__field tournaments-form__field--full">
+          <label>{{ 'admin.tournaments.form.description' | t }}</label>
+          <textarea
+            formControlName="description"
+            rows="3"
+          ></textarea>
+        </div>
+
+        <!-- Rules -->
+        <div class="tournaments-form__field tournaments-form__field--full">
+          <label>{{ 'admin.tournaments.form.rules' | t }}</label>
+          <textarea
+            formControlName="rules"
+            rows="3"
+          ></textarea>
+        </div>
+      </div>
+    </app-collapsible-section>
+
+    <!-- Technical Fields (System Admin only, Collapsible) -->
+    @if (isSystemAdmin()) {
+      <app-collapsible-section [titleKey]="'admin.tournaments.form.technicalFields'">
+        <div class="tournaments-form__grid">
+          <!-- Key -->
+          <div class="tournaments-form__field">
+            <label>{{ 'admin.tournaments.form.key' | t }}</label>
+            <input
+              type="text"
+              formControlName="key"
+              [class.error]="isFieldInvalid('key')"
+              matInput
+            />
+            @if (isFieldInvalid('key')) {
+              <span class="tournaments-form__error">{{ getErrorMessage('key') | t }}</span>
+            }
+            <span class="tournaments-form__hint">{{ 'admin.tournaments.form.keyHint' | t }}</span>
+          </div>
+
+          <!-- Sort Order -->
+          <div class="tournaments-form__field">
+            <label>{{ 'admin.tournaments.form.sortOrder' | t }}</label>
+            <input
+              type="number"
+              formControlName="sortOrder"
+              min="0"
+              [class.error]="isFieldInvalid('sortOrder')"
+            />
+            @if (isFieldInvalid('sortOrder')) {
+              <span class="tournaments-form__error">{{ getErrorMessage('sortOrder') | t }}</span>
+            }
+          </div>
+        </div>
+      </app-collapsible-section>
+    }
+
+    <!-- Form Actions -->
+    <div formActions class="tournaments-form__actions">
+      <button type="button" (click)="onCancel()" class="tournaments-form__btn-cancel">
+        {{ 'common.cancel' | t }}
+      </button>
+      <app-async-button
+        type="submit"
+        [loading]="saving()"
+        [disabled]="form.invalid"
+        (clicked)="onSave()"
+        class="tournaments-form__btn-save">
+        {{ (isEditing ? 'common.update' : 'common.create') | t }}
+      </app-async-button>
+    </div>
+  </form>
+
+</app-form-shell>

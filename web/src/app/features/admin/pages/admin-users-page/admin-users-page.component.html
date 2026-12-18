@@ -1,0 +1,366 @@
+<div class="users-page">
+  <!-- Page Header -->
+  <div class="users-page__header">
+    <div class="users-page__title-row">
+      <div>
+        <h1 class="users-page__title">{{ 'admin.users.title' | t }}</h1>
+        <p class="users-page__subtitle">{{ 'admin.users.subtitle' | t }}</p>
+      </div>
+      <div class="users-page__header-actions">
+        <app-help-button [titleKey]="'admin.users.help.title'" [sections]="helpSections"></app-help-button>
+        @if (hasSelection()) {
+          <app-async-button
+            variant="danger"
+            [loading]="facade.deleting()"
+            (clicked)="openBulkDelete()">
+            {{ 'admin.users.action.bulkDelete' | t }}
+          </app-async-button>
+        }
+        @if (!showFormPanel()) {
+          <app-async-button variant="primary" (clicked)="openCreateForm()">
+            {{ 'admin.users.action.create' | t }}
+          </app-async-button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Form Panel -->
+  @if (showFormPanel()) {
+    <div class="users-page__form-panel" @slideDown>
+      <div class="users-page__form-panel-header">
+        <h3 class="users-page__form-panel-title">
+          {{ (editingUser() ? 'admin.users.form.edit' : 'admin.users.form.create') | t }}
+        </h3>
+        <button
+          class="users-page__form-panel-close"
+          (click)="closeFormPanel()"
+          [attr.aria-label]="'common.close' | t">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="users-page__form-panel-body">
+        <form [formGroup]="form" class="form-content">
+          <div class="form-grid">
+            <!-- Email -->
+            <div class="form-field">
+              <label>{{ 'admin.users.form.email' | t }} *</label>
+              <input type="email" formControlName="email"
+                [placeholder]="'admin.users.form.emailPlaceholder' | t"
+                [class.error]="isFieldInvalid('email')">
+              @if (isFieldInvalid('email')) {
+                <span class="error-message">{{ 'common.required' | t }}</span>
+              }
+            </div>
+
+            <!-- Full Name -->
+            <div class="form-field">
+              <label>{{ 'admin.users.form.fullName' | t }} *</label>
+              <input type="text" formControlName="fullName"
+                [placeholder]="'admin.users.form.fullNamePlaceholder' | t"
+                [class.error]="isFieldInvalid('fullName')">
+              @if (isFieldInvalid('fullName')) {
+                <span class="error-message">{{ 'common.required' | t }}</span>
+              }
+            </div>
+
+            <!-- Phone -->
+            <div class="form-field">
+              <label>{{ 'admin.users.form.phone' | t }}</label>
+              <app-phone-input formControlName="phone"></app-phone-input>
+            </div>
+
+            <!-- Role -->
+            <div class="form-field">
+              <label>{{ 'admin.users.form.role' | t }}</label>
+              <select formControlName="roleId">
+                <option value="">{{ 'admin.users.form.selectRole' | t }}</option>
+                @if (isSystemAdmin()) {
+                  <option value="role001">{{ 'admin.users.role.systemAdmin' | t }}</option>
+                }
+                <option value="role002">{{ 'admin.users.role.admin' | t }}</option>
+                <option value="role003">{{ 'admin.users.role.viewer' | t }}</option>
+                <option value="role004">{{ 'admin.users.role.editor' | t }}</option>
+              </select>
+            </div>
+
+            <!-- Active -->
+            <div class="form-field">
+              <app-active-toggle
+                [value]="form.get('isActive')!.value"
+                mode="toggle"
+                (toggled)="form.get('isActive')!.setValue($event); form.markAsDirty()">
+              </app-active-toggle>
+              <span class="hint">{{ 'admin.users.form.isActiveHint' | t }}</span>
+            </div>
+          </div>
+
+          <!-- Company Assignment -->
+          <app-child-collection-grid
+            mode="select"
+            [titleKey]="'admin.users.company.title'"
+            [columns]="tenantColumns"
+            [items]="tenantItems()"
+            [selectedIds]="userTenantIds()"
+            [initialOrderedIds]="orderedTenantIds()"
+            [emptyMessageKey]="'admin.users.company.empty'"
+            [selectAllLabelKey]="'childGrid.selectAll'"
+            [deselectAllLabelKey]="'childGrid.deselectAll'"
+            [reorderable]="true"
+            [disabled]="!canManageOrganizationAssignments()"
+            [collapsible]="true"
+            [initialExpanded]="false"
+            (selectionChanged)="onTenantSelectionChanged($event)"
+            (selectionReordered)="onTenantOrderChanged($event)">
+          </app-child-collection-grid>
+
+          <!-- Permissions -->
+          <app-collapsible-section
+            [titleKey]="'admin.users.form.permissions'"
+            [initialExpanded]="true">
+            <p class="users-page__permissions-hint">{{ 'admin.users.form.permissionsHint' | t }}</p>
+
+            @if (selectedTenantItems().length === 0) {
+              <p class="users-page__permissions-empty">{{ 'admin.users.permissions.emptyOrgSelection' | t }}</p>
+            } @else {
+              <div class="users-page__permissions-toolbar">
+                <div class="form-field users-page__permissions-field">
+                  <label>{{ 'admin.users.permissions.organizationSelector' | t }}</label>
+                  <select
+                    [value]="selectedPermissionOrganizationId() ?? ''"
+                    (change)="onPermissionOrganizationChanged($any($event.target).value)">
+                    <option value="">{{ 'admin.users.permissions.selectOrganization' | t }}</option>
+                    @for (tenant of selectedTenantItems(); track tenant.id) {
+                      <option [value]="tenant.id">{{ tenant.name }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="form-field users-page__permissions-field users-page__permissions-field--copy">
+                  <label for="admin-users-source-search">{{ 'admin.users.permissions.sourceSearch.label' | t }}</label>
+                  <input
+                    id="admin-users-source-search"
+                    type="search"
+                    autocomplete="off"
+                    aria-describedby="admin-users-source-search-hint"
+                    [placeholder]="'admin.users.permissions.sourceSearch.placeholder' | t"
+                    [value]="sourceSearchTerm()"
+                    [disabled]="replicatingPermissions()"
+                    (input)="onSourceSearchInput($any($event.target).value)"
+                    (keydown.enter)="onSourceSearchEnter($event)">
+                  <span id="admin-users-source-search-hint" class="form-field__hint">
+                    {{ 'admin.users.permissions.sourceSearch.minChars' | t }}
+                  </span>
+
+                  <label for="admin-users-source-user">{{ 'admin.users.permissions.replicateFromUser' | t }}</label>
+                  <div class="users-page__permissions-copy-row">
+                    <select
+                      id="admin-users-source-user"
+                      aria-describedby="admin-users-source-status admin-users-source-copy-hint"
+                      (change)="onCopySourceUserChanged($any($event.target).value)"
+                      [disabled]="sourceOptions().length === 0 || replicatingPermissions()">
+                      <option value="" [selected]="!copySourceUserId()">
+                        {{ 'admin.users.permissions.selectSourceUser' | t }}
+                      </option>
+                      @for (sourceUser of sourceOptions(); track sourceUser.id) {
+                        <option [value]="sourceUser.id" [selected]="sourceUser.id === copySourceUserId()">
+                          {{ sourceUser.fullName }} ({{ sourceUser.email }})
+                        </option>
+                      }
+                    </select>
+                    <app-async-button
+                      variant="secondary"
+                      [loading]="replicatingPermissions()"
+                      [disabled]="!canCopyPermissionsFromUser() || replicatingPermissions()"
+                      (clicked)="copyPermissionsFromUser()">
+                      {{ 'admin.users.permissions.replicateAction' | t }}
+                    </app-async-button>
+                  </div>
+                  <div class="users-page__source-status-row">
+                    <p
+                      id="admin-users-source-status"
+                      class="users-page__source-status"
+                      [class.users-page__source-status--error]="sourceSearchStatus() === 'error'"
+                      role="status"
+                      aria-live="polite">{{ sourceSearchMessage() }}</p>
+                    @if (sourceSearchStatus() === 'error') {
+                      <button type="button" class="users-page__source-retry" (click)="retrySourceSearch()">
+                        {{ 'common.retry' | t }}
+                      </button>
+                    }
+                  </div>
+                  <span id="admin-users-source-copy-hint" class="form-field__hint">
+                    @if (replicatingPermissions()) {
+                      {{ 'admin.users.permissions.replicating' | t }}
+                    } @else {
+                      {{ 'admin.users.permissions.replicateHint' | t }}
+                    }
+                  </span>
+                </div>
+              </div>
+
+              <app-permission-matrix
+                [moduleCatalog]="visiblePermissionCatalog()"
+                [value]="selectedOrganizationPermissionTools()"
+                [disabled]="loadingUserPermissions() || loadingPermissionCatalog() || replicatingPermissions()"
+                [disabledToolKeys]="disabledToolKeys()"
+                (changed)="onPermissionsChanged($event)">
+              </app-permission-matrix>
+
+              @if (!hasValidPermissionSelection()) {
+                <span class="error-message">{{ 'admin.users.permissions.invalidSelection' | t }}</span>
+              }
+            }
+          </app-collapsible-section>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+              {{ 'common.cancel' | t }}
+            </button>
+            <app-async-button
+              [disabled]="form.invalid || !hasValidPermissionSelection()"
+              [loading]="facade.saving()"
+              (clicked)="onFormSave()">
+              {{ (isEditing ? 'common.update' : 'common.create') | t }}
+            </app-async-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Filter Panel -->
+  <app-filter-panel
+    [fields]="filterFields()"
+    [collapsible]="true"
+    [defaultCollapsed]="false"
+    (filtersApplied)="onFiltersApplied($event)"
+    (filtersCleared)="onFiltersCleared()">
+  </app-filter-panel>
+
+  <!-- Scope bar: organization context + system admin "all organizations" toggle -->
+  <div class="users-page__scope-bar">
+    <p
+      class="users-page__scope-context"
+      data-testid="users-scope-context"
+      [attr.data-scope]="facade.scope()">
+      @if (facade.scope() === 'all') {
+        {{ 'admin.users.scope.allToggle' | t }}
+      } @else if (activeOrganizationName()) {
+        {{ 'admin.users.scope.organizationLabel' | t }}: {{ activeOrganizationName() }}
+      } @else {
+        {{ 'admin.users.scope.noOrganization' | t }}
+      }
+    </p>
+    @if (isSystemAdmin()) {
+      <div class="users-page__scope-toggle-row">
+        <label class="users-page__scope-toggle" for="admin-users-scope-all">
+          <input
+            id="admin-users-scope-all"
+            data-testid="users-scope-all-toggle"
+            type="checkbox"
+            [checked]="facade.scope() === 'all'"
+            aria-describedby="admin-users-scope-all-hint"
+            (change)="onAllScopeChanged($any($event.target).checked)">
+          <span class="users-page__scope-toggle-label">{{ 'admin.users.scope.allToggle' | t }}</span>
+        </label>
+        <span id="admin-users-scope-all-hint" class="users-page__scope-toggle-hint">
+          {{ 'admin.users.scope.allToggleHint' | t }}
+        </span>
+      </div>
+    }
+  </div>
+
+  <!-- Scope-aware loading / error help (aria-live status) -->
+  @if (facade.loading() || facade.error()) {
+    <p class="users-page__state-help" role="status" aria-live="polite" data-testid="users-state-help">
+      @if (facade.loading()) {
+        {{ 'admin.users.state.loading' | t }}
+      } @else {
+        {{ 'admin.users.state.error' | t }}
+      }
+    </p>
+  }
+
+  <!-- Collection (table + cards toggle) -->
+  <zh-collection-view
+    viewKey="admin-users"
+    [items]="tableData()"
+    [columns]="columns"
+    [loading]="facade.loading()"
+    [error]="!!facade.error()"
+    [selectable]="true"
+    [rowActions]="rowActions"
+    [rowActionsFilter]="userRowActionsFilter"
+    [serverSide]="true"
+    [page]="facade.page()"
+    [pageSize]="facade.pageSize"
+    [totalCount]="facade.totalCount()"
+    [emptyMessageKey]="emptyMessageKey()"
+    (pageChange)="onPageChange($event)"
+    (selectionChanged)="onSelectionChanged($event)"
+    (rowAction)="onRowActionClicked($event)"
+    (retried)="facade.load()">
+    <ng-template #cardTpl let-row>
+      <div class="zh-list-card">
+        <div class="zh-list-card__header">
+          <div class="zh-list-card__title">
+            @if (row.roleName || row.role) {
+              <span class="zh-list-card__eyebrow">{{ (row.roleName || row.role) | t }}</span>
+            }
+            <h3 class="zh-list-card__name">{{ row.fullName }}</h3>
+            <p class="zh-list-card__subtitle">{{ row.email }}</p>
+          </div>
+          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+            {{ row.status | t }}
+          </span>
+        </div>
+        @if (row.organizations) {
+          <div class="zh-list-card__meta">
+            <span><strong>{{ 'admin.users.column.organizations' | t }}:</strong> {{ row.organizations }}</span>
+          </div>
+        }
+      </div>
+    </ng-template>
+  </zh-collection-view>
+</div>
+
+<!-- Delete Confirmation Dialog -->
+@if (showDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.users.confirm.deleteTitle"
+    messageKey="admin.users.confirm.deleteMessage"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeDelete()"
+    (cancelled)="cancelDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Bulk Delete Confirmation Dialog -->
+@if (showBulkDeleteDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.users.confirm.bulkDeleteTitle"
+    messageKey="admin.users.confirm.bulkDeleteMessage"
+    confirmLabelKey="common.delete"
+    confirmVariant="danger"
+    [loading]="facade.deleting()"
+    (confirmed)="executeBulkDelete()"
+    (cancelled)="cancelBulkDelete()">
+  </app-confirm-dialog>
+}
+
+<!-- Role Defaults Suggestion Dialog -->
+@if (showRoleDefaultsDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.users.roleDefaults.title"
+    messageKey="admin.users.roleDefaults.message"
+    confirmLabelKey="admin.users.roleDefaults.confirm"
+    cancelLabelKey="admin.users.roleDefaults.dismiss"
+    confirmVariant="primary"
+    (confirmed)="acceptRoleDefaults()"
+    (cancelled)="dismissRoleDefaults()">
+  </app-confirm-dialog>
+}

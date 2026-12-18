@@ -1,0 +1,141 @@
+<app-form-shell
+  [titleKey]="isEditing ? 'admin.sports.edit.title' : 'admin.sports.create.title'"
+  [descriptionKey]="isEditing ? 'admin.sports.edit.description' : 'admin.sports.create.description'">
+
+  <form [formGroup]="form" class="sports-form">
+    <div class="sports-form__grid">
+      <!-- Name Field -->
+      <div class="sports-form__field">
+        <label>{{ 'admin.sports.form.name' | t }} *</label>
+        <input
+          type="text"
+          formControlName="name"
+          [class.error]="isFieldInvalid('name')"
+          matInput
+        />
+        @if (isFieldInvalid('name')) {
+          <span class="sports-form__error">{{ getErrorMessage('name') | t }}</span>
+        }
+      </div>
+
+      <!-- Icon Field -->
+      <div class="sports-form__field">
+        <label>{{ 'admin.sports.form.icon' | t }}</label>
+        <div class="sports-form__icon-row">
+          <input
+            type="text"
+            formControlName="icon"
+            matInput
+          />
+          @if (form.get('icon')!.value) {
+            <app-sport-icon
+              [icon]="form.get('icon')!.value"
+              [source]="form.get('iconSource')!.value"
+              [size]="32"
+              [alt]="form.get('name')!.value" />
+          }
+        </div>
+        <span class="sports-form__hint">{{ 'admin.sports.form.iconHint' | t }}</span>
+      </div>
+
+      <!-- Icon Source -->
+      <div class="sports-form__field">
+        <label>{{ 'admin.sports.form.iconSource' | t }}</label>
+        <mat-radio-group formControlName="iconSource">
+          <mat-radio-button value="unicode">{{ 'admin.sports.form.iconSourceUnicode' | t }}</mat-radio-button>
+          <mat-radio-button value="svg">{{ 'admin.sports.form.iconSourceSvg' | t }}</mat-radio-button>
+        </mat-radio-group>
+        <span class="sports-form__hint">{{ 'admin.sports.form.iconSourceHint' | t }}</span>
+      </div>
+
+      <!-- Active Status -->
+      <div class="sports-form__field">
+        <app-active-toggle
+          [value]="form.get('isActive')!.value"
+          mode="toggle"
+          (toggled)="form.get('isActive')!.setValue($event); form.markAsDirty()">
+        </app-active-toggle>
+        <span class="sports-form__hint">{{ 'admin.sports.form.isActiveHint' | t }}</span>
+      </div>
+    </div>
+
+    <!-- Modalities Selection (required, multi-select with drag-drop) -->
+    <app-child-collection-grid
+      mode="select"
+      [titleKey]="'admin.sports.form.modalitiesTitle'"
+      [columns]="modalityColumns()"
+      [items]="activeModalities()"
+      [selectedIds]="selectedModalityIds()"
+      [initialOrderedIds]="orderedModalityIds()"
+      [emptyMessageKey]="'admin.sports.form.modalitiesEmpty'"
+      [selectAllLabelKey]="'childGrid.selectAll'"
+      [deselectAllLabelKey]="'childGrid.deselectAll'"
+      [reorderable]="true"
+      [collapsible]="true"
+      [initialExpanded]="true"
+      (selectionChanged)="onModalitySelectionChanged($event)"
+      (selectionReordered)="onModalityOrderChanged($event)">
+    </app-child-collection-grid>
+    <div class="sports-form__field" style="margin-top: 0.25rem;">
+      @if (modalityRequiredError()) {
+        <span class="sports-form__error">{{ 'admin.sports.error.modalityRequired' | t }}</span>
+      }
+      <span class="sports-form__hint">{{ 'admin.sports.form.modalitiesPrimaryHint' | t }}</span>
+    </div>
+
+    <!-- Technical Fields (system_admin only) -->
+    @if (isSystemAdmin()) {
+      <app-collapsible-section [titleKey]="'common.technicalFields'">
+        <div class="sports-form__grid">
+          <!-- Key Field -->
+          <div class="sports-form__field">
+            <label>{{ 'admin.sports.form.key' | t }} {{ isEditing ? '' : '*' }}</label>
+            <input
+              type="text"
+              formControlName="key"
+              [class.error]="isFieldInvalid('key')"
+              [disabled]="isEditing"
+              matInput
+            />
+            @if (isFieldInvalid('key')) {
+              <span class="sports-form__error">{{ getErrorMessage('key') | t }}</span>
+            }
+            <span class="sports-form__hint">{{ 'admin.sports.form.keyHint' | t }}</span>
+          </div>
+
+          <!-- Sort Order Field -->
+          <div class="sports-form__field">
+            <label>{{ 'admin.sports.form.sortOrder' | t }}</label>
+            <input
+              type="number"
+              formControlName="sortOrder"
+              min="0"
+              [class.error]="isFieldInvalid('sortOrder')"
+              matInput
+            />
+            @if (isFieldInvalid('sortOrder')) {
+              <span class="sports-form__error">{{ getErrorMessage('sortOrder') | t }}</span>
+            }
+            <span class="sports-form__hint">{{ 'admin.sports.form.sortOrderHint' | t }}</span>
+          </div>
+        </div>
+      </app-collapsible-section>
+    }
+
+    <!-- Form Actions -->
+    <div formActions class="sports-form__actions">
+      <button type="button" (click)="onCancel()" class="sports-form__btn-cancel">
+        {{ 'common.cancel' | t }}
+      </button>
+      <app-async-button
+        type="submit"
+        [loading]="saving()"
+        [disabled]="form.invalid"
+        (clicked)="onSave()"
+        class="sports-form__btn-save">
+        {{ (isEditing ? 'common.update' : 'common.create') | t }}
+      </app-async-button>
+    </div>
+  </form>
+
+</app-form-shell>

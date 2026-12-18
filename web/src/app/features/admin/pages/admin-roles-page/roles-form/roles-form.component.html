@@ -1,0 +1,86 @@
+<app-form-shell [titleKey]="formTitle()">
+  <form [formGroup]="form()!" (ngSubmit)="onSubmit()">
+    <!-- System role warning -->
+    @if (isSystemRole()) {
+      <div class="roles-form__warning">
+        <span class="roles-form__warning-icon">⚠️</span>
+        <span>{{ 'admin.roles.form.systemRoleWarning' | t }}</span>
+      </div>
+    }
+
+    <!-- Name Field -->
+    <div class="form-field">
+      <label class="form-field__label" for="role-name">{{ 'admin.roles.field.name' | t }} *</label>
+      <input
+        class="form-field__input form-field__input--mono"
+        id="role-name"
+        type="text"
+        formControlName="name"
+        [placeholder]="'admin.roles.placeholder.name' | t"
+        maxlength="50" />
+      @if (nameField()?.hasError('required') && nameField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.name.required' | t }}</span>
+      }
+      @if (nameField()?.hasError('minlength') && nameField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.name.minlength' | t }}</span>
+      }
+      @if (nameField()?.hasError('maxlength') && nameField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.name.maxlength' | t }}</span>
+      }
+      @if (nameField()?.hasError('pattern') && nameField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.name.pattern' | t }}</span>
+      }
+      @if (!nameField()?.invalid || !nameField()?.touched) {
+        <span class="form-field__hint">{{ 'admin.roles.hint.name' | t }}</span>
+      }
+    </div>
+
+    <!-- Description Field -->
+    <div class="form-field">
+      <label class="form-field__label" for="role-description">{{ 'admin.roles.field.description' | t }} *</label>
+      <textarea
+        class="form-field__input"
+        id="role-description"
+        formControlName="description"
+        [placeholder]="'admin.roles.placeholder.description' | t"
+        rows="4"
+        maxlength="500"></textarea>
+      @if (descriptionField()?.hasError('required') && descriptionField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.description.required' | t }}</span>
+      }
+      @if (descriptionField()?.hasError('minlength') && descriptionField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.description.minlength' | t }}</span>
+      }
+      @if (descriptionField()?.hasError('maxlength') && descriptionField()?.touched) {
+        <span class="form-field__error">{{ 'admin.roles.error.description.maxlength' | t }}</span>
+      }
+      @if (!descriptionField()?.invalid || !descriptionField()?.touched) {
+        <span class="form-field__hint">{{ 'admin.roles.hint.description' | t }}</span>
+      }
+    </div>
+
+    <!-- Active Toggle -->
+    <div class="form-field">
+      <app-active-toggle
+        [value]="form()?.get('isActive')?.value ?? true"
+        mode="toggle"
+        (toggled)="form()?.get('isActive')?.setValue($event); form()?.markAsDirty()">
+      </app-active-toggle>
+      <span class="form-field__hint">{{ 'admin.roles.hint.isActive' | t }}</span>
+    </div>
+
+    <!-- Actions -->
+    <div formActions class="form-actions">
+      <button type="button" class="form-actions__cancel" (click)="onCancel()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <app-async-button
+        type="submit"
+        variant="primary"
+        [disabled]="submitButtonDisabled()"
+        [loading]="isSubmitting()">
+        {{ isEditMode() ? ('common.update' | t) : ('common.create' | t) }}
+      </app-async-button>
+    </div>
+  </form>
+</app-form-shell>

@@ -1,0 +1,30 @@
+.tournament-list {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--zh-space-xl) var(--zh-space-md);
+
+  &__header {
+    margin-bottom: var(--zh-space-xl);
+
+    h1 {
+      font-size: var(--zh-font-size-2xl);
+      font-weight: 800;
+      color: var(--zh-text-primary);
+      margin: 0 0 var(--zh-space-xs);
+    }
+
+    p {
+      color: var(--zh-text-secondary);
+      margin: 0;
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: var(--zh-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}

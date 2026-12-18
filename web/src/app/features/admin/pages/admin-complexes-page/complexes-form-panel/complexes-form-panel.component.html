@@ -1,0 +1,202 @@
+<app-form-shell
+  [titleKey]="isEditing ? 'admin.complexes.edit.title' : 'admin.complexes.create.title'"
+  [descriptionKey]="isEditing ? 'admin.complexes.edit.description' : 'admin.complexes.create.description'">
+
+  <form [formGroup]="form" class="form-content" @slideDown>
+    <fieldset [disabled]="savePending() || saving()" class="parent-fields">
+    <div class="form-grid">
+      <!-- Name Field -->
+      <div class="form-field">
+        <label>{{ 'admin.complexes.form.name' | t }} *</label>
+        <input
+          type="text"
+          formControlName="name"
+          [class.error]="isFieldInvalid('name')"
+          matInput
+        />
+        @if (isFieldInvalid('name')) {
+          <span class="error-message">{{ getErrorMessage('name') | t }}</span>
+        }
+      </div>
+
+      <!-- Location Field -->
+      <div class="form-field">
+        <label>{{ 'admin.complexes.form.location' | t }}</label>
+        <input
+          type="text"
+          formControlName="location"
+          matInput
+        />
+      </div>
+
+      <!-- Address Field -->
+      <div class="form-field">
+        <label>{{ 'admin.complexes.form.address' | t }}</label>
+        <input
+          type="text"
+          formControlName="address"
+          matInput
+        />
+      </div>
+
+      <!-- Description Field -->
+      <div class="form-field form-field--full">
+        <label>{{ 'admin.complexes.form.description' | t }}</label>
+        <input
+          type="text"
+          formControlName="description"
+          [class.error]="isFieldInvalid('description')"
+          matInput
+        />
+        <span class="hint">{{ 'admin.complexes.form.descriptionHint' | t }}</span>
+        @if (isFieldInvalid('description')) {
+          <span class="error-message">{{ getErrorMessage('description') | t }}</span>
+        }
+      </div>
+
+      <!-- Active Status -->
+      <div class="form-field">
+        <app-active-toggle
+          [value]="form.get('isActive')!.value"
+          mode="toggle"
+          [disabled]="savePending() || saving()"
+          (toggled)="onActiveToggled($event)">
+        </app-active-toggle>
+      </div>
+    </div>
+
+    <!-- Collapsible optional section -->
+    <app-collapsible-section [titleKey]="'admin.complexes.form.optional.title'">
+      <div class="form-grid">
+        <!-- Logo Image Upload -->
+        <div class="form-field">
+          <label>{{ 'admin.complexes.form.logoImagePath' | t }}</label>
+          <app-image-upload
+            [currentImageUrl]="currentLogoUrl"
+            [compact]="true"
+            [disabled]="savePending() || saving()"
+            [maxSizeMb]="2"
+            (imageChanged)="onLogoChanged($event)"
+            (imageRemoved)="onLogoRemoved()">
+          </app-image-upload>
+          <span class="hint">{{ 'admin.complexes.form.logoHint' | t }}</span>
+        </div>
+
+        <!-- Cover Image Path -->
+        <div class="form-field">
+          <label>{{ 'admin.complexes.form.coverImagePath' | t }}</label>
+          <input
+            type="text"
+            formControlName="coverImagePath"
+            matInput
+          />
+          <span class="hint">{{ 'admin.complexes.form.coverHint' | t }}</span>
+        </div>
+
+        <!-- Layout Diagram Path -->
+        <div class="form-field">
+          <label>{{ 'admin.complexes.form.layoutDiagramPath' | t }}</label>
+          <input
+            type="text"
+            formControlName="layoutDiagramPath"
+            matInput
+          />
+          <span class="hint">{{ 'admin.complexes.form.layoutHint' | t }}</span>
+        </div>
+      </div>
+    </app-collapsible-section>
+
+    <!-- Technical Fields (system_admin only, last in form). Values always
+         travel in the request even if the section is collapsed/hidden. -->
+    @if (isSystemAdmin()) {
+      <app-collapsible-section [titleKey]="'common.technicalFields'">
+        <div class="form-grid">
+          <!-- Key Field -->
+          <div class="form-field">
+            <label>{{ 'admin.complexes.form.key' | t }} {{ isEditing ? '' : '*' }}</label>
+            <input
+              type="text"
+              formControlName="key"
+              [class.error]="isFieldInvalid('key')"
+              matInput
+            />
+            @if (isFieldInvalid('key')) {
+              <span class="error-message">{{ getErrorMessage('key') | t }}</span>
+            }
+          </div>
+
+          <!-- Sort Order Field -->
+          <div class="form-field">
+            <label>{{ 'admin.complexes.form.sortOrder' | t }}</label>
+            <input
+              type="number"
+              formControlName="sortOrder"
+              min="0"
+              [class.error]="isFieldInvalid('sortOrder')"
+              matInput
+            />
+            @if (isFieldInvalid('sortOrder')) {
+              <span class="error-message">{{ getErrorMessage('sortOrder') | t }}</span>
+            }
+          </div>
+
+          <!-- Preponderance Field -->
+          <div class="form-field">
+            <label>{{ 'admin.complexes.form.preponderance' | t }}</label>
+            <input
+              type="number"
+              formControlName="preponderance"
+              min="0"
+              [class.error]="isFieldInvalid('preponderance')"
+              matInput
+            />
+            @if (isFieldInvalid('preponderance')) {
+              <span class="error-message">{{ getErrorMessage('preponderance') | t }}</span>
+            }
+          </div>
+        </div>
+      </app-collapsible-section>
+    }
+
+    </fieldset>
+
+    @if (courtsLoadFailed()) {
+      <div class="courts-load-alert" role="alert">
+        <p class="courts-load-alert__message">{{ 'admin.complexes.courts.loadError' | t }}</p>
+        <app-async-button
+          type="button"
+          variant="secondary"
+          [loading]="courtsLoading()"
+          (clicked)="retryCourtsLoad()">
+          {{ 'common.retry' | t }}
+        </app-async-button>
+      </div>
+    }
+    <app-complex-courts-panel
+      [complexId]="complex()?.id ?? ''"
+      [draftMode]="true"
+      [courts]="draftCourts"
+      [sports]="sports()"
+      [loading]="courtsLoading()"
+      [mutationsBlocked]="courtMutationsBlocked"
+      (courtSaved)="onCourtSaved($event)"
+      (courtDeleted)="onCourtDeleted($event)"
+      (editorOpen)="courtEditorOpen.set($event)" />
+
+    <!-- Form Actions -->
+    <div formActions class="form-actions">
+      <button type="button" (click)="onCancel()" [disabled]="savePending() || saving()" class="btn-cancel">
+        {{ 'common.cancel' | t }}
+      </button>
+      <app-async-button
+        type="submit"
+        [loading]="saving()"
+        [disabled]="form.invalid || saving() || savePending() || courtsLoading() || courtsLoadFailed() || courtEditorOpen() || (isEditing && !form.dirty && !courtsChanged())"
+        (clicked)="onSave()"
+        class="btn-save">
+        {{ (isEditing ? 'common.update' : 'common.create') | t }}
+      </app-async-button>
+    </div>
+  </form>
+
+</app-form-shell>

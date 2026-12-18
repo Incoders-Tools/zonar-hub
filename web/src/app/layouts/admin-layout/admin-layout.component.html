@@ -1,0 +1,240 @@
+<div class="admin-layout" [class.admin-layout--collapsed]="sidebarCollapsed()" [class.admin-layout--onboarding]="onboarding.needsWizard()">
+  <!-- Impersonation Banner — mounts when an impersonation session is active (REQ-IMP-014) -->
+  @if (imp.active()) {
+    <zh-impersonation-banner
+      [targetName]="imp.target()!.fullName"
+      [targetEmail]="imp.target()!.email"
+      [tenantName]="imp.target()!.tenantName ?? ''"
+      [expiresAt]="imp.expiresAt()!"
+      (exit)="onExitImpersonation()" />
+  }
+
+  <!-- Mobile Header -->
+  <header class="admin-mobile-header">
+    <button class="admin-mobile-header__toggle" (click)="toggleMobileSidebar()" aria-label="Toggle menu">☰</button>
+    <span class="admin-mobile-header__title">
+      <img src="/uploads/zonar-hub/zonar-hub-logos/logo_horizontal_green.png" alt="Zonar Hub" class="admin-mobile-header__logo-img" />
+    </span>
+    <div class="admin-mobile-header__actions">
+      <a class="admin-mobile-header__avatar" routerLink="/admin/profile">{{ userInitials() }}</a>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="admin-sidebar" [class.admin-sidebar--mobile-open]="mobileSidebarOpen()">
+    <div class="admin-sidebar__header">
+      <a routerLink="/" class="admin-sidebar__logo">
+        @if (sidebarCollapsed()) {
+          <img src="/uploads/zonar-hub/zonar-hub-logos/isotype_512.png" alt="Zonar Hub" class="admin-sidebar__logo-icon" />
+        } @else {
+          <img src="/uploads/zonar-hub/zonar-hub-logos/logo_horizontal_white.png" alt="Zonar Hub" class="admin-sidebar__logo-img" />
+        }
+      </a>
+      <button
+        class="admin-sidebar__collapse"
+        (click)="toggleSidebar()"
+        [title]="(sidebarCollapsed() ? 'admin.nav.expand' : 'admin.nav.collapse') | t"
+        [attr.aria-label]="(sidebarCollapsed() ? 'admin.nav.expand' : 'admin.nav.collapse') | t">
+        {{ sidebarCollapsed() ? '▶' : '◀' }}
+      </button>
+    </div>
+
+    <!-- Organization Selector -->
+    @if (!sidebarCollapsed()) {
+      <div class="admin-sidebar__org-selector">
+        <app-org-selector></app-org-selector>
+      </div>
+    }
+
+    <nav class="admin-sidebar__nav">
+      <!-- Dashboard (always top-level) -->
+      <a
+        class="admin-sidebar__link"
+        [routerLink]="dashboardItem.route"
+        routerLinkActive="admin-sidebar__link--active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="mobileSidebarOpen.set(false)">
+        <span class="admin-sidebar__icon">{{ dashboardItem.icon }}</span>
+        @if (!sidebarCollapsed()) {
+          <span class="admin-sidebar__label">{{ dashboardItem.labelKey | t }}</span>
+        }
+      </a>
+
+      <!-- Grouped navigation -->
+      @for (group of filteredNavGroups(); track group.labelKey) {
+        <div class="admin-sidebar__group">
+          @if (sidebarCollapsed()) {
+            <!-- Collapsed: show only the group icon -->
+            <a
+              class="admin-sidebar__link admin-sidebar__link--group-icon"
+              [routerLink]="group.items[0]?.route"
+              [title]="group.labelKey | t"
+              routerLinkActive="admin-sidebar__link--active"
+              (click)="mobileSidebarOpen.set(false)">
+              <span class="admin-sidebar__icon">{{ group.icon }}</span>
+            </a>
+          } @else {
+            <button class="admin-sidebar__group-header" (click)="toggleGroup(group)">
+              <span class="admin-sidebar__icon">{{ group.icon }}</span>
+              <span class="admin-sidebar__group-label">{{ group.labelKey | t }}</span>
+              <span class="admin-sidebar__group-chevron" [class.admin-sidebar__group-chevron--open]="group.expanded">▸</span>
+            </button>
+            @if (group.expanded) {
+              @for (item of group.items; track item.route || item.labelKey) {
+                @if (item.isSubMenu) {
+                  <!-- Sub-menu header (collapsible group within a group) -->
+                  <button
+                    class="admin-sidebar__link admin-sidebar__link--nested admin-sidebar__link--submenu-header"
+                    (click)="toggleItemChildren(item)">
+                    <span class="admin-sidebar__icon">{{ item.icon }}</span>
+                    <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                    <span class="admin-sidebar__item-chevron" [class.admin-sidebar__item-chevron--open]="item.expanded">▸</span>
+                  </button>
+                  @if (item.expanded && item.children) {
+                    @for (child of item.children; track child.route) {
+                      <a
+                        class="admin-sidebar__link admin-sidebar__link--nested admin-sidebar__link--submenu-child"
+                        [routerLink]="child.route"
+                        routerLinkActive="admin-sidebar__link--active"
+                        (click)="mobileSidebarOpen.set(false)">
+                        <span class="admin-sidebar__icon">{{ child.icon }}</span>
+                        <span class="admin-sidebar__label">{{ child.labelKey | t }}</span>
+                      </a>
+                    }
+                  }
+                } @else {
+                  <!-- Regular nav item -->
+                  <a
+                    class="admin-sidebar__link admin-sidebar__link--nested"
+                    [routerLink]="item.route"
+                    routerLinkActive="admin-sidebar__link--active"
+                    (click)="mobileSidebarOpen.set(false)">
+                    <span class="admin-sidebar__icon">{{ item.icon }}</span>
+                    <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                    @if (item.children) {
+                      <span class="admin-sidebar__item-chevron" [class.admin-sidebar__item-chevron--open]="item.expanded"
+                            (click)="$event.preventDefault(); $event.stopPropagation(); toggleItemChildren(item)">▸</span>
+                    }
+                  </a>
+                  @if (item.children && item.expanded) {
+                    @for (child of item.children; track child.route) {
+                      <a
+                        class="admin-sidebar__link admin-sidebar__link--nested nav-child"
+                        [routerLink]="child.route"
+                        routerLinkActive="admin-sidebar__link--active"
+                        (click)="mobileSidebarOpen.set(false)">
+                        <span class="admin-sidebar__icon">{{ child.icon }}</span>
+                        <span class="admin-sidebar__label">{{ child.labelKey | t }}</span>
+                      </a>
+                    }
+                  }
+                }
+              }
+            }
+          }
+        </div>
+      }
+    </nav>
+
+    <div class="admin-sidebar__footer">
+      <a class="admin-sidebar__user" routerLink="/admin/profile" (click)="mobileSidebarOpen.set(false)">
+        <span class="admin-sidebar__user-avatar">{{ userInitials() }}</span>
+        @if (!sidebarCollapsed()) {
+          <span class="admin-sidebar__user-info">
+            <span class="admin-sidebar__user-name">{{ auth.currentUser()?.fullName }}</span>
+            <span class="admin-sidebar__user-role">{{ userRoleLabelKey() | t }}</span>
+            <span class="admin-sidebar__user-email">{{ auth.currentUser()?.email }}</span>
+          </span>
+        }
+      </a>
+      <button class="admin-sidebar__chatbot-toggle" (click)="toggleChatbot()">
+        <span class="admin-sidebar__icon">💬</span>
+        @if (!sidebarCollapsed()) {
+          <span>{{ (showChatbot() ? 'admin.chatbot.hide' : 'admin.chatbot.show') | t }}</span>
+        }
+      </button>
+      <button class="admin-sidebar__logout" (click)="logout()">
+        <span class="admin-sidebar__icon">🚪</span>
+        @if (!sidebarCollapsed()) {
+          <span>{{ 'nav.logout' | t }}</span>
+        }
+      </button>
+    </div>
+  </aside>
+
+  <!-- Overlay -->
+  @if (mobileSidebarOpen()) {
+    <div class="admin-overlay" (click)="mobileSidebarOpen.set(false)"></div>
+  }
+
+  <!-- Main content -->
+  <main class="admin-main">
+    <router-outlet></router-outlet>
+  </main>
+
+  <!-- Guided Tour -->
+  @if (showTour()) {
+    <app-guided-tour
+      [steps]="tourSteps"
+      (completed)="onTourCompleted()"
+      (cancelled)="onTourCancelled()">
+    </app-guided-tour>
+  }
+
+  <!-- Chatbot -->
+  @if (showChatbot()) {
+    <app-chatbot-bubble></app-chatbot-bubble>
+  }
+
+  <!-- Session timeout warning -->
+  @if (sessionTimeout.showWarning()) {
+    <app-session-timeout-dialog></app-session-timeout-dialog>
+  }
+
+  <!-- Organization switch overlay -->
+  @if (activeOrg.isSwitching()) {
+    <div class="admin-org-switching" role="status" aria-live="polite">
+      <div class="admin-org-switching__panel">
+        <app-progress-bar
+          [progress]="100"
+          titleKey="admin.org.switching.title"
+          messageKey="admin.org.switching.message"
+          [showPercentage]="false">
+        </app-progress-bar>
+      </div>
+    </div>
+  }
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="admin-bottom-nav">
+    <a class="admin-bottom-nav__item"
+       routerLink="/admin"
+       routerLinkActive="admin-bottom-nav__item--active"
+       [routerLinkActiveOptions]="{ exact: true }">
+      <span class="admin-bottom-nav__icon material-symbols-rounded">dashboard</span>
+      <span class="admin-bottom-nav__label">{{ 'admin.dashboard' | t }}</span>
+    </a>
+    <a class="admin-bottom-nav__item"
+       routerLink="/admin/tournaments"
+       routerLinkActive="admin-bottom-nav__item--active">
+      <span class="admin-bottom-nav__icon material-symbols-rounded">emoji_events</span>
+      <span class="admin-bottom-nav__label">{{ 'admin.tournaments' | t }}</span>
+    </a>
+    <a class="admin-bottom-nav__item"
+       routerLink="/admin/registrations"
+       routerLinkActive="admin-bottom-nav__item--active">
+      <span class="admin-bottom-nav__icon material-symbols-rounded">how_to_reg</span>
+      <span class="admin-bottom-nav__label">{{ 'admin.registrations' | t }}</span>
+    </a>
+    <a class="admin-bottom-nav__item"
+       routerLink="/admin/draw-planner"
+       routerLinkActive="admin-bottom-nav__item--active">
+      <span class="admin-bottom-nav__icon material-symbols-rounded">account_tree</span>
+      <span class="admin-bottom-nav__label">{{ 'admin.drawPlanner' | t }}</span>
+    </a>
+    <button class="admin-bottom-nav__item" (click)="toggleMobileSidebar()">
+      <span class="admin-bottom-nav__icon material-symbols-rounded">menu</span>
+      <span class="admin-bottom-nav__label">{{ 'admin.nav.more' | t }}</span>
+    </button>
+  </nav>
+</div>

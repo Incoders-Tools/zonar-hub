@@ -1,0 +1,356 @@
+<div class="players-page">
+  <!-- Page Header -->
+  <header class="players-page__header">
+    <div class="players-page__header-left">
+      <h1 class="players-page__title">{{ 'admin.players.title' | t }}</h1>
+      <p class="players-page__subtitle">{{ 'admin.players.subtitle' | t }}</p>
+    </div>
+    <div class="players-page__header-actions">
+      <app-help-button
+        [titleKey]="'admin.players.help.title'"
+        [sections]="helpSections">
+      </app-help-button>
+      @if (activeTab() === 'list') {
+        @if (hasActiveSelection()) {
+          <app-async-button
+            variant="danger"
+            [loading]="facade.updatingStatus()"
+            (clicked)="openBulkDeactivate()">
+            {{ 'admin.players.action.bulkDeactivate' | t }}
+          </app-async-button>
+        }
+        <app-async-button variant="primary" (clicked)="openCreate()">
+          {{ 'admin.players.action.create' | t }}
+        </app-async-button>
+      }
+    </div>
+  </header>
+
+  <!-- Tab navigation -->
+  <nav class="players-page__tabs" role="tablist">
+    <button
+      class="players-page__tab"
+      [class.players-page__tab--active]="activeTab() === 'list'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'list'"
+      (click)="setTab('list')">
+      <mat-icon class="players-page__tab-icon">people</mat-icon>
+      {{ 'admin.players.tabs.list' | t }}
+    </button>
+    <button
+      class="players-page__tab"
+      [class.players-page__tab--active]="activeTab() === 'agent'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'agent'"
+      (click)="setTab('agent')">
+      <mat-icon class="players-page__tab-icon">smart_toy</mat-icon>
+      {{ 'admin.players.tabs.agent' | t }}
+    </button>
+    <button
+      class="players-page__tab"
+      [class.players-page__tab--active]="activeTab() === 'importer'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'importer'"
+      (click)="setTab('importer')">
+      <mat-icon class="players-page__tab-icon">upload_file</mat-icon>
+      {{ 'admin.players.tabs.importer' | t }}
+    </button>
+  </nav>
+
+  <!-- Tab content -->
+  <div class="players-page__content">
+
+    <!-- LIST TAB -->
+    @if (activeTab() === 'list') {
+      <!-- Inline Form Panel -->
+      @if (showFormPanel()) {
+        <div class="players-page__form-panel" @slideDown #formPanel>
+          <div class="players-page__form-panel-header">
+            <h3 class="players-page__form-panel-title">
+              {{ (editingPlayer() ? 'admin.players.form.editTitle' : 'admin.players.form.createTitle') | t }}
+            </h3>
+            <button
+              class="players-page__form-panel-close"
+              (click)="closeFormPanel()"
+              [attr.aria-label]="'common.close' | t">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <div class="players-page__form-panel-body">
+            <app-player-form-panel
+              [player]="editingPlayer()"
+              [saving]="facade.saving()"
+              [categories]="facade.categories()"
+              [genders]="facade.genders()"
+              (saved)="closeFormPanel()"
+              (cancelled)="closeFormPanel()">
+            </app-player-form-panel>
+          </div>
+        </div>
+      }
+
+      <app-filter-panel
+        [fields]="filterFields"
+        [collapsible]="true"
+        [defaultCollapsed]="true"
+        (filtersApplied)="onFiltersApplied($event)"
+        (filtersCleared)="onFiltersCleared()">
+      </app-filter-panel>
+
+      @if (facade.error(); as errorKey) {
+        <p class="players-page__load-error" role="alert">{{ errorKey | t }}</p>
+      }
+
+      <zh-collection-view
+        viewKey="admin-players"
+        [items]="tableData()"
+        [columns]="columns"
+        [loading]="facade.loading()"
+        [error]="!!facade.error()"
+        [selectable]="true"
+        [serverSide]="true"
+        [page]="facade.page()"
+        [pageSize]="facade.pageSize"
+        [totalCount]="facade.totalCount()"
+        [rowActions]="playerRowActions"
+        [rowActionsFilter]="playerRowActionsFilter"
+        emptyMessageKey="admin.players.emptyState"
+        (pageChange)="onPageChange($event)"
+        (selectionChanged)="onSelectionChanged($event)"
+        (rowAction)="onRowActionClicked($event)"
+        (retried)="facade.load()">
+        <ng-template #cardTpl let-row>
+          <div class="zh-list-card">
+            <div class="zh-list-card__header">
+              <div class="zh-list-card__title">
+                @if (row.club) {
+                  <span class="zh-list-card__eyebrow">{{ row.club }}</span>
+                }
+                <h3 class="zh-list-card__name">{{ row.name }}</h3>
+                @if (row.email) {
+                  <p class="zh-list-card__subtitle">{{ row.email }}</p>
+                }
+              </div>
+              <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
+                {{ row.statusLabel | t }}
+              </span>
+            </div>
+            <div class="zh-list-card__meta">
+              @if (row.categoryName) {
+                <span><strong>{{ 'admin.players.column.category' | t }}:</strong> {{ row.categoryName }}</span>
+              }
+              @if (row.genderLabel) {
+                <span><strong>{{ 'admin.players.column.gender' | t }}:</strong> {{ row.genderLabel }}</span>
+              }
+              @if (row.documentId) {
+                <span><strong>{{ 'admin.players.column.documentId' | t }}:</strong> {{ row.documentId }}</span>
+              }
+            </div>
+          </div>
+        </ng-template>
+      </zh-collection-view>
+    }
+
+    <!-- IMPORTER TAB -->
+    @if (activeTab() === 'importer') {
+      <div class="players-page__importer">
+
+        @if (importerDone()) {
+          <div class="players-page__importer-success">
+            <mat-icon class="players-page__importer-success-icon">check_circle</mat-icon>
+            <h3>{{ 'players.importer.success' | t }}</h3>
+            <button class="btn btn--secondary" (click)="resetImporter()">
+              {{ 'players.importer.importMore' | t }}
+            </button>
+          </div>
+        } @else {
+
+          <!-- Zone de subida -->
+          <div class="players-page__importer-zone">
+            <mat-icon class="players-page__importer-icon">upload_file</mat-icon>
+            <h3 class="players-page__importer-title">{{ 'players.importer.title' | t }}</h3>
+            <p class="players-page__importer-desc">{{ 'players.importer.description' | t }}</p>
+          </div>
+
+          <!-- Pasos -->
+          <div class="players-page__importer-steps">
+            <!-- Paso 1: Descargar plantilla -->
+            <div class="players-page__importer-step">
+              <span class="players-page__importer-step-number">1</span>
+              <div class="players-page__importer-step-body">
+                <span class="players-page__importer-step-title">{{ 'players.importer.step1' | t }}</span>
+                <p class="players-page__importer-step-desc">{{ 'players.importer.step1Desc' | t }}</p>
+                <button class="btn btn--secondary btn--sm" (click)="downloadPlayerTemplate()">
+                  <mat-icon>download</mat-icon>
+                  {{ 'players.importer.downloadBtn' | t }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Paso 2: Completar datos -->
+            <div class="players-page__importer-step">
+              <span class="players-page__importer-step-number">2</span>
+              <div class="players-page__importer-step-body">
+                <span class="players-page__importer-step-title">{{ 'players.importer.step2' | t }}</span>
+                <p class="players-page__importer-step-desc">{{ 'players.importer.step2Desc' | t }}</p>
+              </div>
+            </div>
+
+            <!-- Paso 3: Subir archivo -->
+            <div class="players-page__importer-step">
+              <span class="players-page__importer-step-number">3</span>
+              <div class="players-page__importer-step-body">
+                <span class="players-page__importer-step-title">{{ 'players.importer.step3' | t }}</span>
+                <p class="players-page__importer-step-desc">{{ 'players.importer.step3Desc' | t }}</p>
+                <input
+                  #playerFileInput
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  class="players-page__file-input"
+                  (change)="onImporterFileSelected($event)" />
+                <div class="players-page__importer-step-actions">
+                  <button class="btn btn--primary btn--sm" (click)="triggerFileInput(playerFileInput)">
+                    <mat-icon>attach_file</mat-icon>
+                    {{ 'players.importer.selectFile' | t }}
+                  </button>
+
+                  @if (importerFileName()) {
+                    <span class="players-page__importer-file-chip">
+                      <mat-icon>description</mat-icon>
+                      {{ importerFileName() }}
+                    </span>
+                  }
+
+                  <app-async-button
+                    variant="secondary"
+                    [disabled]="!importerFile()"
+                    [loading]="importerProcessing()"
+                    (clicked)="processImporterFile()">
+                    {{ 'players.importer.processFile' | t }}
+                  </app-async-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview -->
+          @if (importerPreview().length > 0) {
+            <div class="players-page__importer-preview">
+              <h4 class="players-page__importer-preview-title">{{ 'players.importer.preview' | t }}</h4>
+              <p class="players-page__importer-preview-count">
+                {{ importerPreview().length }} {{ 'players.importer.rowsFound' | t }}. {{ 'players.importer.previewHint' | t }}
+              </p>
+              <div class="players-page__importer-preview-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{{ 'admin.players.form.firstName' | t }}</th>
+                      <th>{{ 'admin.players.form.lastName' | t }}</th>
+                      <th>{{ 'admin.players.column.email' | t }}</th>
+                      <th>{{ 'admin.players.form.phone' | t }}</th>
+                      <th>{{ 'admin.players.column.sport' | t }}</th>
+                      <th>{{ 'admin.players.column.category' | t }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of importerPreview(); track $index) {
+                      <tr>
+                        <td>{{ row['firstName'] }}</td>
+                        <td>{{ row['lastName'] }}</td>
+                        <td>{{ row['email'] }}</td>
+                        <td>{{ row['phone'] }}</td>
+                        <td>{{ row['sport'] }}</td>
+                        <td>{{ row['category'] }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (importerError()) {
+                <p class="players-page__importer-error">{{ importerError() | t }}</p>
+              }
+              <div class="players-page__importer-actions">
+                <button class="btn btn--secondary" (click)="resetImporter()">
+                  {{ 'common.cancel' | t }}
+                </button>
+                <app-async-button
+                  variant="primary"
+                  [loading]="importerImporting()"
+                  (clicked)="confirmImport()">
+                  {{ 'players.importer.confirmImport' | t }}
+                </app-async-button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- AI AGENT TAB -->
+    @if (activeTab() === 'agent') {
+      <div class="players-page__agent" [class.players-page__agent--embedded]="showEmbeddedChat()">
+        @if (!showEmbeddedChat()) {
+          <div class="players-page__agent-header">
+            <mat-icon class="players-page__agent-icon">smart_toy</mat-icon>
+            <h3 class="players-page__agent-title">{{ 'players.agent.title' | t }}</h3>
+            <p class="players-page__agent-desc">{{ 'players.agent.description' | t }}</p>
+          </div>
+
+          <div class="players-page__agent-how">
+            <h4 class="players-page__agent-how-title">{{ 'players.agent.howTitle' | t }}</h4>
+            <ol class="players-page__agent-how-list">
+              <li>{{ 'players.agent.how1' | t }}</li>
+              <li>{{ 'players.agent.how2' | t }}</li>
+              <li>{{ 'players.agent.how3' | t }}</li>
+            </ol>
+          </div>
+
+          <div class="players-page__agent-cta">
+            <p class="players-page__agent-cta-hint">{{ 'players.agent.ctaHint' | t }}</p>
+            <button class="players-page__agent-open-chat" (click)="openEmbeddedChat()">
+              <mat-icon>chat</mat-icon>
+              {{ 'players.agent.openChat' | t }}
+            </button>
+          </div>
+        } @else {
+          <div class="players-page__agent-chat">
+            <app-chatbot-bubble
+              [mode]="chatbotMode()"
+              [context]="'players'"
+              (modeChanged)="onChatbotModeChanged($event)">
+            </app-chatbot-bubble>
+          </div>
+        }
+      </div>
+    }
+
+  </div>
+</div>
+
+<!-- Deactivate Confirmation Dialog (players are never deleted) -->
+@if (showDeactivateDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.players.confirm.deactivateTitle"
+    messageKey="admin.players.confirm.deactivateMessage"
+    warningKey="admin.players.confirm.deactivateWarning"
+    confirmLabelKey="admin.players.action.deactivate"
+    confirmVariant="danger"
+    [loading]="facade.updatingStatus()"
+    (confirmed)="executeDeactivate()"
+    (cancelled)="cancelDeactivate()">
+  </app-confirm-dialog>
+}
+
+<!-- Bulk Deactivate Confirmation Dialog -->
+@if (showBulkDeactivateDialog()) {
+  <app-confirm-dialog
+    titleKey="admin.players.confirm.bulkDeactivateTitle"
+    messageKey="admin.players.confirm.bulkDeactivateMessage"
+    warningKey="admin.players.confirm.deactivateWarning"
+    confirmLabelKey="admin.players.action.bulkDeactivate"
+    confirmVariant="danger"
+    [loading]="facade.updatingStatus()"
+    (confirmed)="executeBulkDeactivate()"
+    (cancelled)="cancelBulkDeactivate()">
+  </app-confirm-dialog>
+}
