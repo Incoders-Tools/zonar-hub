@@ -1,20 +1,24 @@
 # Zonar Hub API
 
-The .NET server behind Zonar Hub: it stores tournaments, registrations and draws, and applies the rules. It lives in `api/` of the Zonar Hub monorepo; the web app is in [`../web`](../web/README.md), the database structure in [`../supabase`](../supabase/README-migration-delivery.md), and the product overview in the [root README](../README.md).
+The .NET server behind Zonar Hub: it stores tournaments, registrations and draws, and applies the rules. It lives in `api/` of the Zonar Hub monorepo; the web app is in [`../web`](../web/README.md), the database structure in [`docs/persistence/data-dictionary.md`](docs/persistence/data-dictionary.md), and the product overview in the [root README](../README.md).
 
 Run every command in this file from `api/`.
 
 ## Requirements
 
 - .NET 10 SDK
-- Docker, only to run the database regression tests locally
+- Docker, for the local PostgreSQL database and the persistence tests (they start PostgreSQL with Testcontainers)
 
 ## Getting started
 
 ```bash
-cp .env.example .env   # then fill in Supabase__Key; see docs/supabase-api-key-rotation.md
+docker run -d --name zonarhub-postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=zonarhub postgres:17
+cp .env.example .env   # optional: every setting has a Development default
+dotnet run --project ZonarHub.ApiService -- --migrate   # creates or updates the schema, then exits
 dotnet run --project ZonarHub.ApiService --launch-profile http
 ```
+
+Development connects to `Host=localhost;Port=5432;Database=zonarhub;Username=postgres;Password=postgres` (`appsettings.Development.json`); set `ConnectionStrings__ZonarHub` to use another database. The Aspire AppHost (`dotnet run --project ZonarHub.AppHost`) starts its own PostgreSQL instead.
 
 The API listens on `http://localhost:5336`. In Development it reads the gitignored `api/.env` (next to `ZonarHub.slnx`) and never overrides variables already set in the process; `.env.example` documents every setting.
 
@@ -24,11 +28,12 @@ The API listens on `http://localhost:5336`. In Development it reads the gitignor
 dotnet test ZonarHub.slnx
 ```
 
-From the repository root, the database checks run with:
+The persistence tests start a disposable PostgreSQL in Docker. After changing the data model, add a migration and check that none is missing:
 
 ```bash
-bash supabase/tests/run_complex_courts_atomic.sh                # migrations and SQL regression tests (Docker)
-python3 -m unittest discover -s supabase/tests -p "test_*.py"   # migration planner and deploy workflow tests
+dotnet tool restore
+dotnet ef migrations add <Name> --project ZonarHub.Infrastructure --startup-project ZonarHub.Infrastructure --output-dir Persistence/Relational/Migrations/PostgreSql
+dotnet ef migrations has-pending-model-changes --project ZonarHub.Infrastructure --startup-project ZonarHub.Infrastructure
 ```
 
 ## Documentation
@@ -37,6 +42,7 @@ python3 -m unittest discover -s supabase/tests -p "test_*.py"   # migration plan
 - [`docs/PRD.md`](docs/PRD.md) and [`docs/SDD.md`](docs/SDD.md): product requirements and system design.
 - [`docs/api/`](docs/api): public and admin endpoint references.
 - [`docs/architecture/`](docs/architecture): multi-tenant architecture.
+- [`docs/persistence/`](docs/persistence): data dictionary (which tables to preserve on a migration) and how to switch database engine.
 - [`docs/deployment/railway.md`](docs/deployment/railway.md): hosting on Railway (container image, pre-deploy migration, healthcheck, variables).
 
 ## Hosting
