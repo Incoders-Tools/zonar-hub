@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Any unknown path goes to index.html with the path in ?p=, so the app URL lives in one file. -->
+<title>Zonar Hub</title>
+<script>
+  var prefix = "/zonar-hub/";
+  var path = location.pathname.indexOf(prefix) === 0 ? location.pathname.slice(prefix.length) : "";
+  var query = location.search ? "&" + location.search.slice(1) : "";
+  location.replace(prefix + "?p=" + encodeURIComponent(path) + query + location.hash);
+</script>
+</head>
+<body><a href="/zonar-hub/">Zonar Hub</a></body>
+</html>

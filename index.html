@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Stable public link for Zonar Hub. When the app moves, change APP_URL here
+     (meta refresh, script and fallback link); nothing else. -->
+<meta http-equiv="refresh" content="0; url=https://web-production-52eb867b.up.railway.app/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zonar Hub</title>
+<meta name="description" content="The tournament builder for any competition with rules.">
+<link rel="canonical" href="https://incoders-tools.github.io/zonar-hub/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://incoders-tools.github.io/zonar-hub/">
+<meta property="og:title" content="Zonar Hub">
+<meta property="og:description" content="The tournament builder for any competition with rules.">
+<style>body{background:#0d0d0d;color:#f3f3f1;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}a{color:#7cc4ff}</style>
+<script>
+  var APP_URL = "https://web-production-52eb867b.up.railway.app/";
+  // 404.html forwards deep links as ?p=<path>; keep them so shared app links still work.
+  var params = new URLSearchParams(location.search);
+  var path = (params.get("p") || "").replace(/^\/+/, "");
+  params.delete("p");
+  var query = params.toString();
+  location.replace(APP_URL + path + (query ? "?" + query : "") + location.hash);
+</script>
+</head>
+<body>
+<p>Opening <a href="https://web-production-52eb867b.up.railway.app/">Zonar Hub</a>…</p>
+</body>
+</html>
