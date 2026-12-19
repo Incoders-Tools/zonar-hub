@@ -1,0 +1,91 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using ZonarHub.Infrastructure.Persistence.Relational;
+
+namespace ZonarHub.Tests.Infrastructure.Persistence.Relational;
+
+[Collection(PostgreSqlCollection.Name)]
+public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
+{
+    [Theory]
+    [InlineData(new[] { "--migrate" }, true)]
+    [InlineData(new[] { "--urls", "http://+:8080", "--MIGRATE" }, true)]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { "--migrations" }, false)]
+    public void IsRequested_OnlyForTheMigrateSwitch(string[] args, bool expected)
+    {
+        Assert.Equal(expected, DatabaseMigrationCommand.IsRequested(args));
+    }
+
+    [Fact]
+    public async Task Run_AppliesPendingMigrations_ThenFindsNothingToApply()
+    {
+        var connectionString = await fixture.CreateEmptyDatabaseAsync();
+        var configuration = Configuration("PostgreSql", connectionString);
+
+        var first = await RunAsync(configuration);
+        var second = await RunAsync(configuration);
+
+        Assert.Equal((0, "Database migration completed with PostgreSql: 1 migration(s) applied.", ""), first);
+        Assert.Equal((0, "Database migration completed with PostgreSql: 0 migration(s) applied.", ""), second);
+        await using var context = PostgreSqlFixture.CreateContext(connectionString);
+        Assert.Equal(5, await context.Sports.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("Supabase", "Host=localhost", "Persistence provider 'Supabase' has no relational database to migrate.")]
+    [InlineData("Oracle", "Host=localhost", "Unsupported persistence provider: 'Oracle'. Supported providers: PostgreSql, Supabase.")]
+    [InlineData("PostgreSql", null, "ConnectionStrings:ZonarHub is required when Persistence:Provider is a relational provider.")]
+    public async Task Run_FailsWithExitCodeOne_AndTheReason(string provider, string? connectionString, string reason)
+    {
+        var result = await RunAsync(Configuration(provider, connectionString));
+
+        Assert.Equal((1, "", $"Database migration failed: {reason}"), result);
+    }
+
+    [Fact]
+    public async Task Run_WhenCanceled_PropagatesTheCancellation_InsteadOfReportingAFailure()
+    {
+        var configuration = Configuration("PostgreSql", await fixture.CreateEmptyDatabaseAsync());
+        using var canceled = new CancellationTokenSource();
+        await canceled.CancelAsync();
+        using var error = new StringWriter();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => DatabaseMigrationCommand.RunAsync(configuration, TextWriter.Null, error, canceled.Token));
+        Assert.Empty(error.ToString());
+    }
+
+    [Fact]
+    public async Task Run_FromTheCommandLine_ReadsTheHostConfiguration()
+    {
+        var connectionString = await fixture.CreateEmptyDatabaseAsync();
+
+        var migrated = await DatabaseMigrationCommand.RunAsync(
+            ["--migrate", "--Persistence:Provider=PostgreSql", $"--ConnectionStrings:ZonarHub={connectionString}"]);
+        var rejected = await DatabaseMigrationCommand.RunAsync(["--migrate", "--Persistence:Provider=Supabase"]);
+
+        Assert.Equal((0, 1), (migrated, rejected));
+        await using var context = PostgreSqlFixture.CreateContext(connectionString);
+        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+    }
+
+    private static IConfiguration Configuration(string provider, string? connectionString) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Persistence:Provider"] = provider,
+                ["ConnectionStrings:ZonarHub"] = connectionString,
+            })
+            .Build();
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(IConfiguration configuration)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exitCode = await DatabaseMigrationCommand.RunAsync(configuration, output, error, CancellationToken.None);
+
+        return (exitCode, output.ToString().TrimEnd(), error.ToString().TrimEnd());
+    }
+}

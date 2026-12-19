@@ -11,8 +11,19 @@ public sealed class PersistenceOptions
     public const string SectionName = "Persistence";
 
     /// <summary>
-    /// The persistence provider to activate.
-    /// Supported value: <c>Supabase</c>.
+    /// EF Core on PostgreSQL; requires <c>ConnectionStrings:ZonarHub</c>. The tracked <c>appsettings.json</c> default.
     /// </summary>
-    public string Provider { get; init; } = "Supabase";
+    public const string PostgreSqlProvider = "PostgreSql";
+
+    /// <summary>
+    /// The Supabase PostgREST adapter, kept until the relational repositories replace it.
+    /// </summary>
+    public const string SupabaseProvider = "Supabase";
+
+    /// <summary>
+    /// The persistence provider to activate, case-insensitive.
+    /// Supported values: <c>PostgreSql</c> and <c>Supabase</c>. When the key is absent the value stays
+    /// <c>Supabase</c> until the Supabase adapter is removed; <c>appsettings.json</c> sets <c>PostgreSql</c>.
+    /// </summary>
+    public string Provider { get; init; } = SupabaseProvider;
 }
