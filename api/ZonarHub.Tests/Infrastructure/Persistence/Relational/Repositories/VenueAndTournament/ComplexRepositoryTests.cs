@@ -1,5 +1,5 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
+using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Complexes;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Infrastructure.Persistence.Relational;
@@ -146,9 +146,10 @@ public sealed partial class ComplexRepositoryTests(PostgreSqlFixture fixture)
             changed.Id, changed.OrganizationId, "Renamed", "taken", changed.Address, null, null, 0, 0, null, null, null,
             true, changed.CreatedAtUtc, VenueData.Now);
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => repository.UpdateAsync(renamed));
+        var error = await Assert.ThrowsAsync<PersistenceConflictException>(() => repository.UpdateAsync(renamed));
 
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal(PersistenceErrors.Conflict, error.Error);
+        Assert.Contains("ix_complexes_key_org", error.Message);
         await using var verify = VenueData.Context(connection);
         Assert.Equal("Mine", (await verify.Complexes.SingleAsync(c => c.Id == row.Id)).Name);
     }
@@ -167,7 +168,7 @@ public sealed partial class ComplexRepositoryTests(PostgreSqlFixture fixture)
 
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Repository(context).UpdateAsync(tooLong));
 
-        Assert.IsNotType<HttpRequestException>(error);
+        Assert.IsNotType<PersistenceConflictException>(error);
     }
 
     [Fact]

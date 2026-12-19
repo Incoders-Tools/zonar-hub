@@ -34,7 +34,7 @@ public static class ListPermissionSourcesLimits
     /// <summary>
     /// Characters removed from the search before it reaches persistence: wildcards (<c>*</c>, <c>%</c>) so they
     /// cannot broaden matching, and delimiters/quoting (<c>,</c>, <c>(</c>, <c>)</c>, <c>"</c>, <c>\</c>) so they
-    /// cannot alter a provider filter expression such as PostgREST <c>or=(...)</c>.
+    /// cannot alter a provider filter expression.
     /// </summary>
     /// <remarks>
     /// <c>_</c> is preserved because it is common in emails, even though it is a single-character wildcard for

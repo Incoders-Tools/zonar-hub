@@ -7,8 +7,8 @@ The engine is chosen by configuration; repositories, the model and the domain do
 
 | Setting | Environment variable | Value |
 | --- | --- | --- |
-| `Persistence:Provider` | `Persistence__Provider` | `PostgreSql` (the `appsettings.json` default) or `Supabase` (the PostgREST adapter, kept until the relational repositories replace it). |
-| `ConnectionStrings:ZonarHub` | `ConnectionStrings__ZonarHub` | The engine's connection string. Never commit one with credentials. |
+| `Persistence:Provider` | `Persistence__Provider` | `PostgreSql`, the only engine today and the default when the key is absent. Any other value stops the API at startup with the list of supported providers. |
+| `ConnectionStrings:ZonarHub` | `ConnectionStrings__ZonarHub` | The engine's connection string. Never commit one with credentials. `appsettings.Development.json` points at a local PostgreSQL (`localhost:5432`, database `zonarhub`); the AppHost starts one in a container and passes its connection string. |
 
 Apply pending migrations before a release starts the new version:
 
@@ -43,6 +43,7 @@ The command reads the same configuration as the API, applies the pending migrati
 5. Set `Persistence:Provider` and `ConnectionStrings:ZonarHub`, run `--migrate`, then copy the tables the [data dictionary](data-dictionary.md) marks to preserve.
 
 PostgreSQL migrations live in `Persistence/Relational/Migrations/PostgreSql` and are generated with the repository's local tool (`dotnet tool restore`, then `dotnet ef` from `api/`).
+CI runs `dotnet ef migrations has-pending-model-changes` and fails when the model changed without a migration.
 
 ## Review per engine
 

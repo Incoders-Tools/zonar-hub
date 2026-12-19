@@ -3,12 +3,13 @@
  *
  * Concrete implementations:
  *  - MockFileStorageRepository  → keeps a local in-memory/Data-URL map (dev / mock mode)
- *  - ApiFileStorageRepository   → delegates to the .NET API which proxies to Supabase Storage
+ *  - ApiFileStorageRepository   → stub until the .NET API exposes file storage: it returns the file as a Data URL
  *
- * The API implementation is responsible for:
+ * File storage is not implemented in the API yet, so stored files are Data URLs. A future API implementation will be
+ * responsible for:
  *  - authenticating the multipart upload
  *  - sanitising / re-encoding the image server-side if needed
- *  - returning the permanent public CDN URL (with Supabase image transformation params baked in)
+ *  - returning the permanent public URL of the stored file
  */
 export interface FileStorageRepository {
   /**
@@ -31,8 +32,8 @@ export interface FileStorageRepository {
 
   /**
    * Build a URL with inline transformation hints (resize + format).
-   * Implementations backed by Supabase Storage can append query params;
-   * others may return the URL as-is.
+   * Implementations backed by a storage service with image transformations can
+   * append query params; others may return the URL as-is.
    */
   buildTransformUrl(url: string, options: ImageTransformOptions): string;
 }

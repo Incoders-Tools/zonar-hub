@@ -15,9 +15,9 @@ using static ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.R
 namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Registrations;
 
 /// <summary>
-/// EF Core tournament registrations (S4, D1, D2): every case of <c>supabase/tests/tournament_registrations.sql</c> against
-/// the C# create, transition and payment writes, the reads the PostgREST repository offered, and the capacity race between
-/// concurrent writers of one tournament.
+/// EF Core tournament registrations (S4, D1, D2): every case of the former SQL test <c>tournament_registrations.sql</c>
+/// against the C# create, transition and payment writes, the reads the repository port offers, and the capacity race
+/// between concurrent writers of one tournament.
 /// </summary>
 [Collection(PostgreSqlCollection.Name)]
 public sealed class TournamentRegistrationRepositoryTests(PostgreSqlFixture fixture)

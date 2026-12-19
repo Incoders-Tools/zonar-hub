@@ -4,7 +4,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Catalog;
 
 /// <summary>
 /// Shared row operations of the catalog repositories: the change tracking that <c>IUnitOfWork</c> commits, the
-/// writes that run at once, and the list filters and paging the former PostgREST queries applied.
+/// writes that run at once, and the list filters and paging the former HTTP queries applied.
 /// </summary>
 internal static class CatalogRowWrites
 {
@@ -63,7 +63,7 @@ internal static class CatalogRowWrites
 
     /// <summary>
     /// The lowercase search term of a case-insensitive "contains" filter, or <see langword="null"/> when there is
-    /// nothing to search: like the former PostgREST filter, <c>*</c> and <c>%</c> are dropped and the term is trimmed.
+    /// nothing to search: like the former HTTP filter, <c>*</c> and <c>%</c> are dropped and the term is trimmed.
     /// </summary>
     internal static string? ContainsTerm(string? value)
     {

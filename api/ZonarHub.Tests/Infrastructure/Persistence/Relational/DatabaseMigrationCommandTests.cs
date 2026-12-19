@@ -33,8 +33,7 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("Supabase", "Host=localhost", "Persistence provider 'Supabase' has no relational database to migrate.")]
-    [InlineData("Oracle", "Host=localhost", "Unsupported persistence provider: 'Oracle'. Supported providers: PostgreSql, Supabase.")]
+    [InlineData("Oracle", "Host=localhost", "Unsupported persistence provider: 'Oracle'. Supported providers: PostgreSql.")]
     [InlineData("PostgreSql", null, "ConnectionStrings:ZonarHub is required when Persistence:Provider is a relational provider.")]
     public async Task Run_FailsWithExitCodeOne_AndTheReason(string provider, string? connectionString, string reason)
     {
@@ -63,7 +62,7 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
 
         var migrated = await DatabaseMigrationCommand.RunAsync(
             ["--migrate", "--Persistence:Provider=PostgreSql", $"--ConnectionStrings:ZonarHub={connectionString}"]);
-        var rejected = await DatabaseMigrationCommand.RunAsync(["--migrate", "--Persistence:Provider=Supabase"]);
+        var rejected = await DatabaseMigrationCommand.RunAsync(["--migrate", "--Persistence:Provider=Oracle"]);
 
         Assert.Equal((0, 1), (migrated, rejected));
         await using var context = PostgreSqlFixture.CreateContext(connectionString);

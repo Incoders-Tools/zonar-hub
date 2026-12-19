@@ -7,7 +7,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational;
 
 /// <summary>
 /// The provider-independent relational model of Zonar Hub. Tables, columns, keys and index names mirror the
-/// former Supabase schema in snake_case; every mapping lives in <c>Configurations/</c>, one class per table.
+/// former SQL schema in snake_case; every mapping lives in <c>Configurations/</c>, one class per table.
 /// </summary>
 public sealed class ZonarHubDbContext(DbContextOptions<ZonarHubDbContext> options) : DbContext(options)
 {

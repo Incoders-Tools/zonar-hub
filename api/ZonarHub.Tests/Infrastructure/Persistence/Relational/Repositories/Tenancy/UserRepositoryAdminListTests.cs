@@ -7,7 +7,7 @@ namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Tena
 
 /// <summary>
 /// The organization membership list of <see cref="IUserRepository.ListAsync"/>: every case of the former SQL test
-/// <c>supabase/tests/list_admin_users_by_organization.sql</c>, over the same data. Offsets and limits of the SQL
+/// <c>list_admin_users_by_organization.sql</c>, over the same data. Offsets and limits of the SQL
 /// cases are expressed as page and page size.
 /// </summary>
 [Collection(PostgreSqlCollection.Name)]

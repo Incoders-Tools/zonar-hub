@@ -9,7 +9,7 @@ using ZonarHub.Tests.Application.TournamentDraws;
 namespace ZonarHub.Tests.Application.PublicTournaments;
 
 /// <summary>
-/// Wires the real public tournament handlers to a store fake (which, like the Supabase repository, only ever holds
+/// Wires the real public tournament handlers to a store fake (which, like the EF Core repository, only ever holds
 /// showcase tournaments) and in-memory catalogs.
 /// </summary>
 internal sealed class PublicTournamentsTestHarness

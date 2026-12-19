@@ -7,7 +7,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.VenueAndTo
 /// <summary>
 /// EF Core store of the flat admin tournament. Every write is immediate and returns the stored row. A save that
 /// hits <c>ux_tournaments_public_slug</c> raises <see cref="TournamentPublicSlugConflictException"/>; any other
-/// unique or foreign key violation raises a <c>409</c> <see cref="HttpRequestException"/>.
+/// unique or foreign key violation raises a <see cref="PersistenceConflictException"/> with
+/// <see cref="PersistenceErrors.Conflict"/>.
 /// </summary>
 internal sealed class TournamentAdminRepository(
     ZonarHubDbContext context,
@@ -47,7 +48,8 @@ internal sealed class TournamentAdminRepository(
         {
             throw new TournamentPublicSlugConflictException(tournament.PublicSlug!);
         }
-        catch (DbUpdateException exception) when (StoreRefusals.Conflict(classifier, exception) is { } conflict)
+        catch (DbUpdateException exception)
+            when (StoreRefusals.Conflict(classifier, exception, PersistenceErrors.Conflict) is { } conflict)
         {
             throw conflict;
         }
@@ -112,7 +114,8 @@ internal sealed class TournamentAdminRepository(
         {
             throw new TournamentPublicSlugConflictException(tournament.PublicSlug!);
         }
-        catch (Exception exception) when (StoreRefusals.Conflict(classifier, exception) is { } conflict)
+        catch (Exception exception)
+            when (StoreRefusals.Conflict(classifier, exception, PersistenceErrors.Conflict) is { } conflict)
         {
             throw conflict;
         }

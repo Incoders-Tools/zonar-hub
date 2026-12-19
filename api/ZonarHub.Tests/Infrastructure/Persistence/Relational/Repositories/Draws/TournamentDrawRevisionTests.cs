@@ -7,7 +7,7 @@ using static ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.D
 namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Draws;
 
 /// <summary>
-/// Revision rules of tournament draw writes (D12), ported from <c>supabase/tests/tournament_draw_revisions.sql</c>:
+/// Revision rules of tournament draw writes (D12), ported from the former SQL test <c>tournament_draw_revisions.sql</c>:
 /// every write checks the expected revision and bumps it, refused writes store nothing, results other than scheduled
 /// block replacing and deleting a draft unless their match is no longer in the structure (orphans), and concurrent
 /// writers of the same draw are refused through the revision token and the unique keys instead of row locks.

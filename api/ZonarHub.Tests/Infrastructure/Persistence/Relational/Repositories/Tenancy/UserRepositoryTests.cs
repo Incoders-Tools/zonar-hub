@@ -255,6 +255,7 @@ public sealed class UserRepositoryTests(PostgreSqlFixture fixture) : IAsyncLifet
     [InlineData(null, null, null, false, null, "c-filter@tenancy.test")]
     [InlineData(null, null, null, true, null, "a-filter@tenancy.test,b-filter@tenancy.test,d-filter@tenancy.test")]
     [InlineData("filter", null, null, null, "global", "a-filter@tenancy.test,b-filter@tenancy.test,c-filter@tenancy.test,d-filter@tenancy.test,z-filter@tenancy.test")]
+    [InlineData("filter", null, UserRole.SystemAdmin, null, "global", "a-filter@tenancy.test,b-filter@tenancy.test,c-filter@tenancy.test,z-filter@tenancy.test")]
     public async Task List_WithoutMembership_AppliesSearchRoleExcludedRoleAndActiveFilters(
         string? search, UserRole? role, UserRole? excludeRole, bool? isActive, string? scopeName, string expected)
     {

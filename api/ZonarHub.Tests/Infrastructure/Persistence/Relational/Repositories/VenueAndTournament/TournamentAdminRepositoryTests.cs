@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Infrastructure.Persistence.Relational;
@@ -8,7 +7,8 @@ namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Venu
 
 /// <summary>
 /// The admin tournament store against PostgreSQL: immediate writes that return the stored row, the public slug
-/// conflict the slug generator retries on, and the 409 failure for every other unique or foreign key violation.
+/// conflict the slug generator retries on, and <see cref="PersistenceErrors.Conflict"/> for every other unique or
+/// foreign key violation.
 /// </summary>
 [Collection(PostgreSqlCollection.Name)]
 public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
@@ -126,9 +126,10 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
             ? Dto(organizationId, true, Slug()) with { Key = "taken" }
             : Dto(Guid.NewGuid(), true, Slug());
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => repository.AddAsync(dto));
+        var error = await Assert.ThrowsAsync<PersistenceConflictException>(() => repository.AddAsync(dto));
 
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal(PersistenceErrors.Conflict, error.Error);
+        Assert.NotNull(error.InnerException);
         Assert.Empty(context.ChangeTracker.Entries());
     }
 
@@ -218,9 +219,10 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
         await repository.AddAsync(Dto(organizationId) with { Key = "taken" });
         var mine = await repository.AddAsync(Dto(organizationId) with { Key = "mine" });
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => repository.UpdateAsync(mine with { Key = "taken" }));
+        var error = await Assert.ThrowsAsync<PersistenceConflictException>(() => repository.UpdateAsync(mine with { Key = "taken" }));
 
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal(PersistenceErrors.Conflict, error.Error);
+        Assert.NotNull(error.InnerException);
         Assert.Equal("mine", (await repository.GetByIdAsync(mine.Id))!.Key);
     }
 
@@ -235,7 +237,7 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
         var error = await Assert.ThrowsAnyAsync<Exception>(
             () => repository.UpdateAsync(mine with { Name = new string('n', 201) }));
 
-        Assert.IsNotType<HttpRequestException>(error);
+        Assert.IsNotType<PersistenceConflictException>(error);
         Assert.IsNotType<TournamentPublicSlugConflictException>(error);
     }
 

@@ -50,4 +50,4 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `impersonation_sessions` | Audit | API | no | |
 | `impersonation_audit` | Audit | API | no | Append-only. |
 
-The legacy `registrations` table of the Supabase schema is not part of the model.
+The legacy `registrations` table of the former SQL schema is not part of the model.

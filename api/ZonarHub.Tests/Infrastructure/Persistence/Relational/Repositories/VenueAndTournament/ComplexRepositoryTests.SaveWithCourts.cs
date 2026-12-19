@@ -1,15 +1,17 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.Complexes.SaveWithCourts;
+using ZonarHub.Domain.Common;
 using ZonarHub.Infrastructure.Persistence.Relational;
 using ZonarHub.Infrastructure.Persistence.Relational.Repositories.VenueAndTournament;
 
 namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.VenueAndTournament;
 
 /// <summary>
-/// <see cref="ComplexRepository.SaveWithCourtsAsync"/>: every case of the former
-/// <c>supabase/tests/complex_courts_atomic.sql</c> plus each refusal of <c>save_complex_with_courts</c>. Refusals
-/// answer 400, unique and foreign key violations 409, and nothing of a failed save is stored or left tracked.
+/// <see cref="ComplexRepository.SaveWithCourtsAsync"/>: every case of the former SQL test
+/// <c>complex_courts_atomic.sql</c> plus each refusal of the former <c>save_complex_with_courts</c> function. Refusals
+/// raise <see cref="ComplexAggregateErrors.Invalid"/>, unique and foreign key violations
+/// <see cref="ComplexAggregateErrors.Conflict"/>, and nothing of a failed save is stored or left tracked.
 /// </summary>
 public sealed partial class ComplexRepositoryTests
 {
@@ -38,11 +40,11 @@ public sealed partial class ComplexRepositoryTests
         var scenario = await InitialAsync();
         var third = Guid.NewGuid();
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, "Changed",
             [Court(third, "Third"), Court(Guid.NewGuid(), "Invalid", [Guid.NewGuid()])]));
 
-        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Equal(ComplexAggregateErrors.Conflict, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.Equal("Original", (await verify.Complexes.SingleAsync(c => c.Id == scenario.ComplexId)).Name);
         Assert.False(await verify.Courts.AnyAsync(c => c.Id == third));
@@ -97,6 +99,20 @@ public sealed partial class ComplexRepositoryTests
     }
 
     [Fact]
+    public async Task SaveWithCourts_EmptySports_ClearTheCourtsSports_WhileNullSportsKeepThem()
+    {
+        var scenario = await InitialAsync();
+
+        await SaveAsync(scenario.Connection, Aggregate(
+            scenario.ComplexId, scenario.OrganizationId,
+            courts: [Court(scenario.First, "First", []), Court(scenario.Second, "Second", sports: null)]));
+
+        await using var verify = VenueData.Context(scenario.Connection);
+        Assert.Empty(await SportsOfAsync(verify, scenario.First));
+        Assert.Equal([VenueData.PadelSportId], await SportsOfAsync(verify, scenario.Second));
+    }
+
+    [Fact]
     public async Task SaveWithCourts_WithoutIds_GeneratesDistinctComplexAndCourtIds()
     {
         var connection = await DatabaseAsync();
@@ -122,11 +138,11 @@ public sealed partial class ComplexRepositoryTests
     {
         var scenario = await InitialAsync();
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, "Changed",
             [Court(scenario.Second, "Updated", []), Court(null, "New", [Guid.NewGuid()])]));
 
-        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Equal(ComplexAggregateErrors.Conflict, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.Equal("Second", (await verify.Courts.SingleAsync(c => c.Id == scenario.Second)).Name);
         Assert.Equal([VenueData.PadelSportId], await SportsOfAsync(verify, scenario.Second));
@@ -140,10 +156,10 @@ public sealed partial class ComplexRepositoryTests
         var foreign = await SaveAsync(scenario.Connection, Aggregate(
             null, scenario.OrganizationId, "Other", [Court(null, "Foreign")]));
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, "Changed", [Court(foreign.CourtIds[0], "Stolen")]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.Equal("Original", (await verify.Complexes.SingleAsync(c => c.Id == scenario.ComplexId)).Name);
         var court = await verify.Courts.SingleAsync(c => c.Id == foreign.CourtIds[0]);
@@ -160,9 +176,9 @@ public sealed partial class ComplexRepositoryTests
         var betaCourt = VenueData.Court(betaComplex.Id, "Beta court");
         await VenueData.StoreAsync(connection, betaComplex, betaCourt);
 
-        var status = await FailedStatusAsync(connection, Aggregate(betaComplex.Id, alpha.Id, "Stolen"));
+        var refusal = await FailedRefusalAsync(connection, Aggregate(betaComplex.Id, alpha.Id, "Stolen"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(connection);
         var complex = await verify.Complexes.SingleAsync(c => c.Id == betaComplex.Id);
         Assert.Equal((beta.Id, "Beta complex"), (complex.OrganizationId, complex.Name));
@@ -174,11 +190,11 @@ public sealed partial class ComplexRepositoryTests
     {
         var scenario = await InitialAsync();
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId,
             courts: [Court(scenario.Second, "One"), Court(scenario.Second, "Two")]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
     }
 
     [Fact]
@@ -186,10 +202,10 @@ public sealed partial class ComplexRepositoryTests
     {
         var scenario = await InitialAsync();
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, courts: [Court(scenario.Second, "One")], deletes: [scenario.Second]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.Equal("Second", (await verify.Courts.SingleAsync(c => c.Id == scenario.Second)).Name);
     }
@@ -202,9 +218,9 @@ public sealed partial class ComplexRepositoryTests
         var connection = await DatabaseAsync();
         var complexId = Guid.NewGuid();
 
-        var status = await FailedStatusAsync(connection, Aggregate(complexId, emptyId ? Guid.Empty : Guid.NewGuid()));
+        var refusal = await FailedRefusalAsync(connection, Aggregate(complexId, emptyId ? Guid.Empty : Guid.NewGuid()));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(connection);
         Assert.False(await verify.Complexes.AnyAsync(c => c.Id == complexId));
     }
@@ -222,7 +238,7 @@ public sealed partial class ComplexRepositoryTests
             DeleteCourtIds = missing == "deletes" ? null! : [],
         };
 
-        Assert.Equal(HttpStatusCode.BadRequest, await FailedStatusAsync(connection, data));
+        Assert.Equal(ComplexAggregateErrors.Invalid, await FailedRefusalAsync(connection, data));
     }
 
     [Theory]
@@ -236,7 +252,7 @@ public sealed partial class ComplexRepositoryTests
         var organization = await VenueData.OrganizationAsync(connection);
         var data = Aggregate(null, organization.Id) with { Name = name!, Address = address! };
 
-        Assert.Equal(HttpStatusCode.BadRequest, await FailedStatusAsync(connection, data));
+        Assert.Equal(ComplexAggregateErrors.Invalid, await FailedRefusalAsync(connection, data));
     }
 
     [Theory]
@@ -247,10 +263,10 @@ public sealed partial class ComplexRepositoryTests
         var scenario = await InitialAsync();
         Guid[] deletes = kind == "empty" ? [Guid.Empty] : [scenario.First, scenario.First];
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, deletes: deletes));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.True(await verify.Courts.AnyAsync(c => c.Id == scenario.First));
     }
@@ -264,9 +280,9 @@ public sealed partial class ComplexRepositoryTests
         var organization = await VenueData.OrganizationAsync(connection);
         SaveCourtData court = nullCourt ? null! : Court(null, "  ");
 
-        var status = await FailedStatusAsync(connection, Aggregate(null, organization.Id, courts: [Court(null, "Fine"), court]));
+        var refusal = await FailedRefusalAsync(connection, Aggregate(null, organization.Id, courts: [Court(null, "Fine"), court]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
     }
 
     [Theory]
@@ -277,10 +293,10 @@ public sealed partial class ComplexRepositoryTests
         var scenario = await InitialAsync();
         Guid[] sports = kind == "empty" ? [Guid.Empty] : [VenueData.TenisSportId, VenueData.TenisSportId];
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, courts: [Court(scenario.First, "First", sports)]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.Equal([VenueData.PadelSportId], await SportsOfAsync(verify, scenario.First));
     }
@@ -294,11 +310,11 @@ public sealed partial class ComplexRepositoryTests
         var other = await SaveAsync(scenario.Connection, Aggregate(null, scenario.OrganizationId, "Other", [Court(null, "Other court")]));
         var newCourt = Guid.NewGuid();
 
-        var status = await FailedStatusAsync(scenario.Connection, Aggregate(
+        var refusal = await FailedRefusalAsync(scenario.Connection, Aggregate(
             scenario.ComplexId, scenario.OrganizationId, "Changed",
             [Court(newCourt, "New")], [unknownCourt ? Guid.NewGuid() : other.CourtIds[0]]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(ComplexAggregateErrors.Invalid, refusal);
         await using var verify = VenueData.Context(scenario.Connection);
         Assert.False(await verify.Courts.AnyAsync(c => c.Id == newCourt));
         Assert.True(await verify.Courts.AnyAsync(c => c.Id == other.CourtIds[0]));
@@ -334,15 +350,15 @@ public sealed partial class ComplexRepositoryTests
         await VenueData.StoreAsync(connection, VenueData.Complex(organization.Id, "Taken", key: "taken"));
         var complexId = Guid.NewGuid();
 
-        var status = await FailedStatusAsync(connection, Aggregate(complexId, organization.Id, key: "taken"));
+        var refusal = await FailedRefusalAsync(connection, Aggregate(complexId, organization.Id, key: "taken"));
 
-        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Equal(ComplexAggregateErrors.Conflict, refusal);
         await using var verify = VenueData.Context(connection);
         Assert.False(await verify.Complexes.AnyAsync(c => c.Id == complexId));
     }
 
     [Fact]
-    public async Task SaveWithCourts_AnotherStoreFailure_IsNotMappedToAnHttpFailure()
+    public async Task SaveWithCourts_AnotherStoreFailure_IsNotMappedToARefusal()
     {
         var connection = await DatabaseAsync();
         var organization = await VenueData.OrganizationAsync(connection);
@@ -391,12 +407,12 @@ public sealed partial class ComplexRepositoryTests
         return saved;
     }
 
-    private static async Task<HttpStatusCode?> FailedStatusAsync(string connection, SaveComplexWithCourtsData data)
+    private static async Task<Error> FailedRefusalAsync(string connection, SaveComplexWithCourtsData data)
     {
         await using var context = VenueData.Context(connection);
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Repository(context).SaveWithCourtsAsync(data));
+        var refused = await Assert.ThrowsAsync<PersistenceConflictException>(() => Repository(context).SaveWithCourtsAsync(data));
         Assert.Empty(context.ChangeTracker.Entries());
-        return error.StatusCode;
+        return refused.Error;
     }
 
     private static Task<List<Guid>> SportsOfAsync(ZonarHubDbContext context, Guid courtId) =>

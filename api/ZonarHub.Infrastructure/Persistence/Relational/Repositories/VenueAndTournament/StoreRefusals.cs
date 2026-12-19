@@ -1,28 +1,35 @@
-using System.Net;
+using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.Complexes.SaveWithCourts;
+using ZonarHub.Domain.Common;
 
 namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.VenueAndTournament;
 
 /// <summary>
-/// Raises the failures the PostgREST adapter raised, so the use cases keep mapping them unchanged: a business
-/// refusal of the former stored function answered <c>400</c>, and a unique or foreign key violation answered
-/// <c>409</c>. Both surface as <see cref="HttpRequestException"/> with that status code.
+/// The <see cref="PersistenceConflictException"/> of a write the store refuses: a business refusal of the complex
+/// aggregate, or a unique or foreign key violation reported with the error the caller chooses.
 /// </summary>
 internal static class StoreRefusals
 {
-    /// <summary>A write the store refuses for a business rule; nothing was written.</summary>
-    internal static HttpRequestException Refused(string reason) =>
-        new(reason, inner: null, HttpStatusCode.BadRequest);
+    /// <summary>
+    /// An aggregate the store refuses for a business rule (<see cref="ComplexAggregateErrors.Invalid"/>); nothing was
+    /// written.
+    /// </summary>
+    internal static PersistenceConflictException Refused(string reason) =>
+        new(ComplexAggregateErrors.Invalid, reason);
 
     /// <summary>
-    /// The <c>409</c> failure for a unique or foreign key violation, or null when the failure is another kind.
+    /// The refusal with <paramref name="error"/> for a unique or foreign key violation, or null when the failure is
+    /// another kind.
     /// </summary>
-    internal static HttpRequestException? Conflict(IDatabaseErrorClassifier classifier, Exception exception)
+    internal static PersistenceConflictException? Conflict(
+        IDatabaseErrorClassifier classifier,
+        Exception exception,
+        Error error)
     {
-        var error = classifier.Classify(exception);
+        var classified = classifier.Classify(exception);
 
-        return error.Kind is DatabaseErrorKind.UniqueViolation or DatabaseErrorKind.ForeignKeyViolation
-            ? new HttpRequestException(
-                $"The store refused the write ({error.ConstraintName}).", exception, HttpStatusCode.Conflict)
+        return classified.Kind is DatabaseErrorKind.UniqueViolation or DatabaseErrorKind.ForeignKeyViolation
+            ? new PersistenceConflictException(error, classified.ConstraintName, exception)
             : null;
     }
 }

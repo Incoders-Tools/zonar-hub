@@ -29,8 +29,7 @@ Persistence must remain replaceable.
 
 Application and domain layers must not depend directly on:
 
-* Supabase
-* PostgreSQL
+* PostgreSQL or any other database engine
 * SQL vendor features
 * ORM-specific implementations
 * filesystem persistence

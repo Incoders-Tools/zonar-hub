@@ -4,7 +4,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Seeds;
 
 /// <summary>
 /// Rows of the fixed catalogs (<see cref="DataClass.System"/>), applied as model seeds (<c>HasData</c>) so every
-/// provider's migrations create them. Values are the final state of the former Supabase seed and data migrations.
+/// provider's migrations create them. Values are the final state of the former SQL seed and data migrations.
 /// </summary>
 internal static class CatalogSeeds
 {

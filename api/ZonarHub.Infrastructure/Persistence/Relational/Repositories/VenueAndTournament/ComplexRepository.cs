@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.Complexes.SaveWithCourts;
 using ZonarHub.Domain.Complexes;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
@@ -20,7 +21,8 @@ internal sealed class ComplexRepository(
     /// Saves the complex, its listed courts with their sports and the listed court deletions in one transaction;
     /// any refusal or store failure leaves every row unchanged. Refusals (unknown organization, a complex or court
     /// owned elsewhere, missing names, duplicate or overlapping ids, a deletion outside the complex) raise a
-    /// <c>400</c> <see cref="HttpRequestException"/>; unique and foreign key violations raise a <c>409</c> one.
+    /// <see cref="PersistenceConflictException"/> with <see cref="ComplexAggregateErrors.Invalid"/>; unique and foreign
+    /// key violations raise one with <see cref="ComplexAggregateErrors.Conflict"/>.
     /// </summary>
     public async Task<SavedComplexWithCourtsData> SaveWithCourtsAsync(
         SaveComplexWithCourtsData data,
@@ -36,7 +38,8 @@ internal sealed class ComplexRepository(
             await transaction.CommitAsync(cancellationToken);
             return saved;
         }
-        catch (DbUpdateException exception) when (StoreRefusals.Conflict(classifier, exception) is { } conflict)
+        catch (DbUpdateException exception)
+            when (StoreRefusals.Conflict(classifier, exception, ComplexAggregateErrors.Conflict) is { } conflict)
         {
             throw conflict;
         }
@@ -98,7 +101,8 @@ internal sealed class ComplexRepository(
                         .SetProperty(c => c.UpdatedAtUtc, complex.UpdatedAtUtc),
                     cancellationToken);
         }
-        catch (Exception exception) when (StoreRefusals.Conflict(classifier, exception) is { } conflict)
+        catch (Exception exception)
+            when (StoreRefusals.Conflict(classifier, exception, PersistenceErrors.Conflict) is { } conflict)
         {
             throw conflict;
         }

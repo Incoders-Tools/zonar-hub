@@ -1,8 +1,8 @@
 # Public tournaments API
 
 Anonymous, read-only showcase of tournaments that organizations chose to make public.
-Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicTournamentsEndpoints.cs`, `ZonarHub.Application/Features/PublicTournaments/`, `ZonarHub.Infrastructure/Persistence/Supabase/PublicTournamentReadRepository.cs`.
-The draw route also uses `ZonarHub.Application/Features/TournamentDraws/TournamentDrawResponseMapper.cs` and `ZonarHub.Infrastructure/Persistence/Supabase/TournamentDrawRepository.cs`.
+Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicTournamentsEndpoints.cs`, `ZonarHub.Application/Features/PublicTournaments/`, `ZonarHub.Infrastructure/Persistence/Relational/Repositories/VenueAndTournament/PublicTournamentReadRepository.cs`.
+The draw route also uses `ZonarHub.Application/Features/TournamentDraws/TournamentDrawResponseMapper.cs` and `ZonarHub.Infrastructure/Persistence/Relational/Repositories/Draws/TournamentDrawRepository.cs`.
 
 ## Endpoints
 

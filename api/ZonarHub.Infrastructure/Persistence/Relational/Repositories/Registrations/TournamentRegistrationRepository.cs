@@ -6,7 +6,6 @@ using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Registrations;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
-using ZonarHub.Infrastructure.Persistence.Supabase.Registrations;
 
 namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrations;
 

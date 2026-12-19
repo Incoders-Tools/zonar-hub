@@ -397,19 +397,6 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 
-# -----------------------------
-# Supabase (CLI local state)
-# -----------------------------
-supabase/.temp/
-supabase/.branches/
-supabase/.cache/
-
-# Opcional (si usás local dev con containers)
-supabase/.docker/
-
-# Archivos locales sensibles (si aparecen)
-supabase/.env
-supabase/.env.local
 # Local Pi runtime state
 .atl/
 # Local API environment (copy .env.example to .env); never commit real values
