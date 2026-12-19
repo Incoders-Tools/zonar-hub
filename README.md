@@ -4,6 +4,8 @@
 
 Zonar Hub is a Builder Zone for tournaments. It gives organizers one place to set up a competition, sign up the people who play in it, build the draw and share it with everyone involved. No spreadsheets, group chats or hand-drawn brackets.
 
+**Try it:** https://incoders-tools.github.io/zonar-hub/
+
 Today we focus on racket sports and team sports such as **padel, tennis and football**. A tournament is just a set of rules, though, so the same tools work for a **poker night, a card game league, a chess open or an esports cup**. If you can describe the rules, Zonar Hub can build the tournament.
 
 ---
@@ -74,6 +76,10 @@ The server needs a few local settings first; [`api/README.md`](api/README.md) ex
 - Work happens on a branch and reaches `dev` through a pull request.
 - Every pull request runs the checks for both the web app and the server. The `ci-gate` check turns green only when all of them pass.
 - `dev` is promoted to `main` through a pull request. Database changes reach production automatically after that promotion; see [`supabase/README-migration-delivery.md`](supabase/README-migration-delivery.md).
+
+### Where it runs
+
+Railway deploys the product from `main`: a PostgreSQL database, the server and the web app, in a single `production` environment. Before each server deploy, Railway applies pending database migrations. Always share the stable link https://incoders-tools.github.io/zonar-hub/. It redirects to the current Railway address, so the link keeps working when that address changes. [`api/docs/deployment/railway.md`](api/docs/deployment/railway.md) explains the services, their settings and how to point the link elsewhere.
 
 ## License
 

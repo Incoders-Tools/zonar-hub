@@ -106,6 +106,12 @@ public static class Extensions
         return builder;
     }
 
+    /// <summary>
+    /// Maps the health endpoints. <c>/alive</c> is mapped in every environment, anonymous, and answers only the
+    /// aggregate status of the checks tagged <c>live</c> as plain text (200 <c>Healthy</c>, 503 <c>Unhealthy</c>), never
+    /// check names, descriptions or exception text; hosts use it as their deploy healthcheck. <c>/health</c> (every
+    /// check) stays Development only.
+    /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         // Adding health checks endpoints to applications in non-development environments has security implications.
@@ -114,13 +120,14 @@ public static class Extensions
         {
             // All health checks must pass for app to be considered ready to accept traffic after starting
             app.MapHealthChecks(HealthEndpointPath);
-
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-            {
-                Predicate = r => r.Tags.Contains("live")
-            });
         }
+
+        // Only health checks tagged with the "live" tag must pass for app to be considered alive.
+        // The default response writer emits the status alone, so this is safe outside Development.
+        app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+        {
+            Predicate = r => r.Tags.Contains("live")
+        }).AllowAnonymous();
 
         return app;
     }

@@ -37,3 +37,8 @@ python3 -m unittest discover -s supabase/tests -p "test_*.py"   # migration plan
 - [`docs/PRD.md`](docs/PRD.md) and [`docs/SDD.md`](docs/SDD.md): product requirements and system design.
 - [`docs/api/`](docs/api): public and admin endpoint references.
 - [`docs/architecture/`](docs/architecture): multi-tenant architecture.
+- [`docs/deployment/railway.md`](docs/deployment/railway.md): hosting on Railway (container image, pre-deploy migration, healthcheck, variables).
+
+## Hosting
+
+Railway builds the API from [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) when `main` changes. Before each deploy it runs `dotnet ZonarHub.ApiService.dll --migrate`, and it uses `GET /alive` as the healthcheck. The product is live at https://incoders-tools.github.io/zonar-hub/.
