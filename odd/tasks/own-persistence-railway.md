@@ -15,15 +15,15 @@ Branch `feature/own-persistence-railway` → PR into `dev` → promotion to `mai
 
 ## Tasks
 
-- [ ] T1 (S1, S3, S4) Foundation: EF Core DbContext, row entities and configurations for every table, catalog seeds, data-class annotations, provider switch, database error classifier, transactional unit of work, initial PostgreSQL migration, Testcontainers fixture, SQL Server portability check, data dictionary doc — inline — commit: _
-- [ ] T2 (S1, S4) Catalog and configuration repositories: Sport, Gender, Category, Role, TournamentModality, TournamentStatus, TournamentRule, EmailTemplate, SystemSetting, SystemPermissionCatalog — worker — commit: _
-- [ ] T3 (S1, S4) Tenant, organization and user repositories: Tenant, TenantSport, Organization, OrganizationSport, User (admin list), UserOrganizationAssignment, UserOrganizationPermission, impersonation store — worker — commit: _
-- [ ] T4 (S1, S4) Complex/Court (save with courts), Tournament, TournamentAdmin, PublicTournamentRead — worker — commit: _
-- [ ] T5 (S1, S4) Player, EligibilityProfile, TournamentRegistration (create, transition, payment), RegistrationRead — worker — commit: _
-- [ ] T6 (S1, S4) TournamentDraw (save draft, status, delete, match result) — worker — commit: _
-- [ ] T7 (S1, S4) Remove Supabase: provider code and tests, `supabase/`, deploy workflow, CI jobs, config keys, docs and agent contracts; AppHost PostgreSQL resource — inline — commit: _
-- [ ] T8 (S5) Railway: Dockerfiles, config as code, pre-deploy migrator, project with PostgreSQL, api and web services in sortea-clients, one environment, verified health — inline — commit: _
-- [ ] T9 (S6) GitHub Pages redirect (`gh-pages`) and README links — inline — commit: _
+- [x] T1 (S1, S3, S4) Foundation: EF Core DbContext, row entities and configurations for every table, catalog seeds, data-class annotations, provider switch, database error classifier, transactional unit of work, initial PostgreSQL migration, Testcontainers fixture, SQL Server portability check, data dictionary doc — inline — commit: 6099781
+- [x] T2 (S1, S4) Catalog and configuration repositories: Sport, Gender, Category, Role, TournamentModality, TournamentStatus, TournamentRule, EmailTemplate, SystemSetting, SystemPermissionCatalog — worker — commit: 09a2cf3
+- [x] T3 (S1, S4) Tenant, organization and user repositories: Tenant, TenantSport, Organization, OrganizationSport, User (admin list), UserOrganizationAssignment, UserOrganizationPermission, impersonation store — worker — commit: 2b17339
+- [x] T4 (S1, S4) Complex/Court (save with courts), Tournament, TournamentAdmin, PublicTournamentRead — worker — commit: 7e4decf
+- [x] T5 (S1, S4) Player, EligibilityProfile, TournamentRegistration (create, transition, payment), RegistrationRead — worker — commit: 7eb8200
+- [x] T6 (S1, S4) TournamentDraw (save draft, status, delete, match result) — worker — commit: 397fcda
+- [x] T7 (S1, S4) Remove Supabase: provider code and tests, `supabase/`, deploy workflow, CI jobs, config keys, docs and agent contracts; AppHost PostgreSQL resource — inline — commit: c0ed84a, docs follow-up in the next commit
+- [ ] T8 (S5) Railway: Dockerfiles, config as code, pre-deploy migrator, project with PostgreSQL, api and web services in sortea-clients, one environment, verified health — inline — commit: c4ec310 (code); Railway source connection pending
+- [x] T9 (S6) GitHub Pages redirect (`gh-pages`) and README links — inline — commit: gh-pages 682ffb1, README c4ec310
 - [ ] T10 Close: PR into `dev`, `ci-gate`, merge, promotion to `main`, deploy verification — inline
 
 ## Log
@@ -44,3 +44,6 @@ Branch `feature/own-persistence-railway` → PR into `dev` → promotion to `mai
   - Migrations: one initial PostgreSQL migration generated with `dotnet ef` (local tool manifest at the repository root `.config/dotnet-tools.json`), plus an `IDesignTimeDbContextFactory`. A `--migrate` startup argument (or equivalent hosted entry) applies pending migrations and exits, for Railway's pre-deploy command.
   - Tests: `Testcontainers.PostgreSql` fixture that migrates one template database and gives each test class a fresh database cloned from it; a test that the model has no pending changes against the migration; a portability test that generates the create script with the SQL Server provider and creates the schema plus seeds on SQLite in-memory and reads the seeds back.
 - **L5** (decision) Hosting for S5: Railway environment `production` deploys from `main`, keeping the rule that promotion to `main` applies pending migrations; migrations run as the API's pre-deploy command.
+- **L7** (evidence) T2–T6 ran as parallel workers in isolated worktrees and were cherry-picked one commit per task. Accepted deviations from the Supabase behavior: updating or removing a missing row now fails at save time (`DbUpdateConcurrencyException`) instead of silently doing nothing; `_` in search text is literal; lists that had no explicit order now order by creation time and id; registrations use Serializable transactions with up to 3 retries for the capacity race. Left for T7: `SaveComplexWithCourtsHandler` still catches `HttpRequestException` (the EF repository raises it through `StoreRefusals` only for parity); `Supabase/Registrations/RegistrationWireNames.cs` is shared with the EF registration repository; `TournamentDrawJson` exists twice; the code default provider and `appsettings.Development.json` still say Supabase.
+- **L8** (decision) Delivery slices: one commit per task on the feature branch (T1 alone because it holds the schema and migration), one PR into `dev`.
+- **L9** (evidence) Railway project `zonar-hub` (sortea-clients) created with one environment `production` and services `Postgres`, `api`, `web`; web domain https://web-production-52eb867b.up.railway.app; api and web variables set by name (see api/docs/deployment/railway.md). GitHub Pages redirect live at https://incoders-tools.github.io/zonar-hub/ (gh-pages 682ffb1), repository homepage updated. Integrated T1–T6: 3089 tests pass; the API starts with `Persistence:Provider=PostgreSql` (the T8 worker's startup failure came from a build before T2–T6 were integrated).
