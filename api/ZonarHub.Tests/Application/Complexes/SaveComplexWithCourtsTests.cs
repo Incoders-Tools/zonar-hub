@@ -1,4 +1,3 @@
-using System.Net;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.Complexes.SaveWithCourts;
 using ZonarHub.Domain.Complexes;
@@ -158,12 +157,14 @@ public class SaveComplexWithCourtsTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "complexes.aggregate_invalid")]
-    [InlineData(HttpStatusCode.Conflict, "complexes.aggregate_conflict")]
-    public async Task ExpectedRpcRejection_ReturnsStableError(HttpStatusCode status, string code)
+    [InlineData("invalid", "complexes.aggregate_invalid")]
+    [InlineData("conflict", "complexes.aggregate_conflict")]
+    public async Task ExpectedStoreRefusal_ReturnsStableError(string refusal, string code)
     {
         var h = await Setup(UserRole.Admin);
-        h.Repository.Failure = new HttpRequestException("SQL details must not escape", null, status);
+        h.Repository.Failure = new PersistenceConflictException(
+            refusal == "invalid" ? ComplexAggregateErrors.Invalid : ComplexAggregateErrors.Conflict,
+            "SQL details must not escape");
         var result = await h.Handler.Handle(Command(h.OrganizationId), CancellationToken.None);
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Code);
@@ -172,11 +173,11 @@ public class SaveComplexWithCourtsTests
     }
 
     [Fact]
-    public async Task UnexpectedRpcFailure_Propagates()
+    public async Task UnexpectedStoreFailure_Propagates()
     {
         var h = await Setup(UserRole.Admin);
-        h.Repository.Failure = new HttpRequestException("Server failure", null, HttpStatusCode.InternalServerError);
-        await Assert.ThrowsAsync<HttpRequestException>(() => h.Handler.Handle(Command(h.OrganizationId), CancellationToken.None));
+        h.Repository.Failure = new InvalidOperationException("Server failure");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Handler.Handle(Command(h.OrganizationId), CancellationToken.None));
         Assert.Equal(1, h.Repository.SaveCount);
     }
 
@@ -224,7 +225,7 @@ public class SaveComplexWithCourtsTests
         public Complex? Existing { get; set; }
         public SaveComplexWithCourtsData? Saved { get; private set; }
         public int SaveCount { get; private set; }
-        public HttpRequestException? Failure { get; set; }
+        public Exception? Failure { get; set; }
         public Task<SavedComplexWithCourtsData> SaveWithCourtsAsync(SaveComplexWithCourtsData data, CancellationToken cancellationToken = default)
         {
             SaveCount++;

@@ -1,0 +1,73 @@
+namespace ZonarHub.Infrastructure.Persistence.Relational.Rows;
+
+/// <summary>
+/// Row of <c>tournaments</c>: a tournament of an organization.
+/// </summary>
+public sealed class TournamentRow
+{
+    public Guid Id { get; set; }
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid? ComplexId { get; set; }
+
+    public Guid SportId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public DateOnly StartDate { get; set; }
+
+    public DateOnly EndDate { get; set; }
+
+    public string? Status { get; set; }
+
+    public bool IsActive { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
+
+    public string? Key { get; set; }
+
+    public Guid? CategoryId { get; set; }
+
+    public Guid? GenderId { get; set; }
+
+    public Guid? ModalityId { get; set; }
+
+    public Guid? TournamentTypeId { get; set; }
+
+    public Guid? RuleSetId { get; set; }
+
+    public DateOnly? RegistrationStartDate { get; set; }
+
+    public DateOnly? RegistrationEndDate { get; set; }
+
+    public int? MaxPairs { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Rules { get; set; }
+
+    public string? ImageUrl { get; set; }
+
+    public string? CoverImageUrl { get; set; }
+
+    public decimal? RegistrationFeePerPair { get; set; }
+
+    public decimal? PrizeMoney { get; set; }
+
+    public int? PointsToAward { get; set; }
+
+    public decimal? SumValue { get; set; }
+
+    public string? Observations { get; set; }
+
+    public List<Guid> SelectedCourtIds { get; set; } = [];
+
+    public bool IsPublic { get; set; }
+
+    public string? PublicSlug { get; set; }
+
+    public Guid? EligibilityProfileId { get; set; }
+}

@@ -166,7 +166,7 @@ Prefer pluggable logging through infrastructure/composition modules, not ad-hoc 
 
 ### Local and environment configuration
 
-- Runtime secrets and per-environment values come from environment variables using the `__` section separator (`Supabase__Key` → `Supabase:Key`), never from tracked files.
+- Runtime secrets and per-environment values come from environment variables using the `__` section separator (`ConnectionStrings__ZonarHub` → `ConnectionStrings:ZonarHub`), never from tracked files.
 - For local development, copy `.env.example` to the gitignored `.env` at the repository root; the API loads it only in Development and never overrides variables already set.
 - CORS origins come from `Cors:AllowedOrigins` (`Cors__AllowedOrigins__0`, `__1`, ...); localhost origins live only in `appsettings.Development.json`. Do not hardcode hosts or origins in code.
 - When adding a required runtime variable without a safe tracked default, list its name (no value) in `.env.example`.
@@ -196,9 +196,14 @@ Rules:
 
 - domain/application must not depend on a specific database vendor
 - favor repositories, specifications/query abstractions, and persistence adapters
-- Supabase is the current target, but changing to MySQL/PostgreSQL/other providers should be low-friction
-- if Entity Framework is feasible, isolate provider-specific concerns
-- if raw SQL/scripts are required, migrations/scripts must remain organized and traceable
+- the current provider is PostgreSQL through EF Core (`Persistence:Provider=PostgreSql`, connection string
+  `ConnectionStrings:ZonarHub`); the engine stays replaceable: provider-specific concerns live in one
+  `IRelationalProvider` per engine and the model uses portable schema features only (`docs/persistence/providers.md`)
+- schema changes are EF Core migrations generated with `dotnet ef` (local tool, `dotnet tool restore`) under
+  `ZonarHub.Infrastructure/Persistence/Relational/Migrations/<Provider>`; CI fails when the model has pending changes
+- every new table gets a data class and a row in `docs/persistence/data-dictionary.md` in the same change
+- hosted databases receive migrations only through the deploy's pre-deploy command (`--migrate`); follow the
+  `persistence-write-guard` skill before any write against a hosted database
 - never leak vendor-specific details into business rules without an isolation layer
 
 ---

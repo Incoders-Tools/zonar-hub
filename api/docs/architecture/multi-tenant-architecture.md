@@ -57,7 +57,7 @@ Possible enforcement strategies include:
 * Row Level Security (RLS)
 * provider-specific policies
 
-The current persistence provider is Supabase/PostgreSQL, but the tenant model must remain provider-agnostic.
+The current persistence provider is PostgreSQL through EF Core, but the tenant model must remain provider-agnostic.
 
 ## API rule
 
@@ -98,7 +98,7 @@ Examples:
 * one backend/API serving many organizations
 * one database serving many organizations
 
-Cloudflare, Hostinger, Supabase, PostgreSQL, or any other hosting/provider technology are deployment details, not architectural dependencies.
+Cloudflare, Hostinger, Railway, PostgreSQL, or any other hosting/provider technology are deployment details, not architectural dependencies.
 
 ## Agent rule
 

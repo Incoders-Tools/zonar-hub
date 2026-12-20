@@ -1,0 +1,35 @@
+namespace ZonarHub.Infrastructure.Persistence.Relational.Rows;
+
+/// <summary>
+/// Row of <c>tournament_registrations</c>: a registration to a tournament.
+/// </summary>
+public sealed class TournamentRegistrationRow
+{
+    public Guid Id { get; set; }
+
+    public Guid TournamentId { get; set; }
+
+    public Guid OrganizationId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public string Source { get; set; } = string.Empty;
+
+    public string PaymentStatus { get; set; } = string.Empty;
+
+    public string? ContactEmail { get; set; }
+
+    public string? Notes { get; set; }
+
+    public bool PublicNameConsent { get; set; }
+
+    /// <summary>False once the status is rejected or cancelled; set by the API.</summary>
+    public bool IsActive { get; set; }
+
+    /// <summary>Optimistic concurrency token; the API increments it on every change.</summary>
+    public int Revision { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
+}

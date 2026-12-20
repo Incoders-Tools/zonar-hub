@@ -8,15 +8,6 @@
 # Local agent runtime state
 .atl/
 
-# Supabase CLI local state
-supabase/.temp/
-supabase/.branches/
-supabase/.cache/
-supabase/.docker/
-
-# Python bytecode from the migration planner tests
-__pycache__/
-
 # Editors and operating systems
 .vs/
 .vscode/

@@ -1,11 +1,8 @@
-using System.Net;
-using System.Text;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminUsers;
 using ZonarHub.Application.Features.AdminUsers.GetAll;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Users;
-using ZonarHub.Infrastructure.Persistence.Supabase;
 
 namespace ZonarHub.Tests.Application.AdminUsers;
 
@@ -489,26 +486,6 @@ public class AdminUsersListScopeTests
         Assert.Equal(new[] { "Org A", "Foreign Org" }, item.TenantNames);
     }
 
-    [Fact]
-    public async Task SupabaseUserRepository_WithoutMembership_KeepsTenantQuery()
-    {
-        var tenant = Guid.NewGuid();
-        string? requestedQuery = null;
-        var repository = CreateSupabaseRepository(request =>
-        {
-            requestedQuery = Uri.UnescapeDataString(request.RequestUri!.Query);
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") };
-            response.Content.Headers.TryAddWithoutValidation("Content-Range", "*/0");
-            return response;
-        });
-
-        var (items, total) = await repository.ListAsync(new UserQuery(tenant, null, null, true, 1, 20));
-
-        Assert.Empty(items);
-        Assert.Equal(0, total);
-        Assert.Contains($"tenant_id=eq.{tenant}", requestedQuery);
-    }
-
     private static async Task<User> SeedMemberAsync(
         AdminUsersTestHarness h,
         Guid tenantId,
@@ -530,22 +507,5 @@ public class AdminUsersListScopeTests
         }
 
         return user;
-    }
-
-    private static IUserRepository CreateSupabaseRepository(Func<HttpRequestMessage, HttpResponseMessage> send)
-    {
-        var client = new HttpClient(new Handler(send)) { BaseAddress = new Uri("https://example.invalid") };
-        return new UserRepository(new Factory(client), new SupabaseOperationContext());
-    }
-
-    private sealed class Factory(HttpClient client) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => client;
-    }
-
-    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> send) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(send(request));
     }
 }

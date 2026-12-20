@@ -58,8 +58,8 @@ public sealed class DevelopmentMasterCodeTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [DevelopmentMasterCode.ConfigurationKey] = "246810",
-                ["Supabase:Url"] = "https://synthetic.supabase.test",
-                ["Supabase:Key"] = "sb_secret_synthetic-test-value",
+                // Building the container opens no connection; the string only has to be present.
+                ["ConnectionStrings:ZonarHub"] = "Host=db.example.test;Database=zonarhub;Username=app",
             })
             .Build();
         var services = new ServiceCollection();

@@ -61,7 +61,19 @@ The app reads the API base URL at runtime from `ZH_API_BASE_URL`; no API address
 - The value must be an absolute `http`/`https` URL including the `/api` prefix (for example `https://api.example.com/api`); any other value stops the script with an error.
 - When the value is empty or unset, the script prints a warning and the app calls the API on its own origin: `${location.origin}/api`.
 - Local development: copy `.env.example` to `.env`; it points to the local API (`http://localhost:5336/api`).
-- Deployed environments set `ZH_API_BASE_URL` as a build-time variable instead of using a `.env` file.
+- Deployed environments set `ZH_API_BASE_URL` as a build-time variable instead of using a `.env` file. The Railway image builds with an empty value, so the app calls `/api` on its own origin and nginx forwards it to the API.
+
+---
+
+## Hosting
+
+Railway builds the web app from [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) when `main` changes. nginx (`deploy/nginx/default.conf.template`) serves the build and handles the rest:
+
+- It sends every unknown path to `index.html`, so client-side routes load directly.
+- It caches the hashed assets for one year. `index.html` and `runtime-config.js` are never cached.
+- It forwards `/api/` to the API over Railway private networking, at `API_INTERNAL_URL`.
+
+The product is live at https://incoders-tools.github.io/zonar-hub/. See [`../api/docs/deployment/railway.md`](../api/docs/deployment/railway.md) for the services and their settings.
 
 Requests to anonymous public endpoints set the `PUBLIC_REQUEST` HTTP context flag (`src/app/core/http/public-request.context.ts`), so the auth and tenant interceptors attach no `Authorization`, `X-Tenant-Id` or `X-Organization-Id` header to them, even for logged-in visitors.
 

@@ -4,5 +4,5 @@ Use for:
 
 - repository design
 - persistence abstraction
-- Supabase integration strategy
+- EF Core provider strategy (PostgreSQL today, replaceable engine)
 - database replaceability

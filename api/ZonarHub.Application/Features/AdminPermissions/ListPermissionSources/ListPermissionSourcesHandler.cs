@@ -74,8 +74,8 @@ public sealed class ListPermissionSourcesHandler
         return Result.Success(new PageResult<PermissionSourceUserResponse>(mapped, page, pageSize, totalCount));
     }
 
-    // Wildcards (*, %) cannot broaden the pattern, and PostgREST logic-tree delimiters (, ( )) plus quoting
-    // characters (" \) cannot alter the provider's or=(...) search expression.
+    // Wildcards (*, %) cannot broaden the pattern, and delimiters (, ( )) plus quoting characters (" \) cannot
+    // alter a provider's search expression.
     private static string NormalizeSearch(string? search)
     {
         var builder = new StringBuilder((search ?? string.Empty).Length);
@@ -90,7 +90,7 @@ public sealed class ListPermissionSourcesHandler
         return builder.ToString().Trim();
     }
 
-    // '_' is kept for email searches but, being a single-character wildcard in ilike, never counts as meaningful.
+    // '_' is kept for email searches but, being a LIKE single-character wildcard, never counts as meaningful.
     private static int CountMeaningfulCharacters(string search) =>
         search.Count(character => character != '_' && !char.IsWhiteSpace(character));
 }

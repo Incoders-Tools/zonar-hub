@@ -67,8 +67,8 @@ Always:
 
 ## Persistence strategy
 
-* Default provider: in-memory or cache
-* Optional provider: Supabase (PostgreSQL)
+* Current provider: PostgreSQL through EF Core (`ZonarHub.Infrastructure/Persistence/Relational/`)
+* Tests use in-memory repositories for use cases and disposable PostgreSQL containers for the EF Core stores
 
 Rules:
 
@@ -118,7 +118,7 @@ Never:
 * leave endpoints undocumented
 * introduce hidden side effects
 * commit or push without explicit user permission
-* execute any Supabase write operation without explicit user authorization
+* execute any write operation against a hosted database without explicit user authorization
 
 ---
 
@@ -132,12 +132,11 @@ Before any commit:
 
 ---
 
-## Supabase safety rules
+## Hosted database safety rules
 
-* treat Supabase as an external provider
-* never perform write operations without explicit approval
-* never rely on local CLI state (.temp, etc.)
-* use migrations and declarative schema only
+* follow the `persistence-write-guard` skill
+* never perform write operations against a hosted database without explicit approval
+* change the schema only through EF Core migrations, applied by the deploy's pre-deploy command
 
 ---
 

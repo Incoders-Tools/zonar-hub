@@ -4,8 +4,8 @@ using static ZonarHub.Domain.Registrations.RegistrationStatus;
 namespace ZonarHub.Tests.Domain.Registrations;
 
 /// <summary>
-/// D2 status rules and capacity (S4). The SQL functions of migration 20261110100000_tournament_registrations enforce
-/// the same table and raise the same codes, so these cases mirror supabase/tests/tournament_registrations.sql.
+/// D2 status rules and capacity (S4). The registration store enforces the same table and raises the same codes, so these
+/// cases mirror the store cases of TournamentRegistrationRepositoryTests.
 /// </summary>
 public class RegistrationRulesTests
 {

@@ -24,7 +24,7 @@ public sealed class DotEnvFileTests : IDisposable
             "# comment",
             "",
             "   ",
-            "Supabase__Key=sb_secret_value",
+            "Authentication__Jwt__Secret=jwt_secret_value",
             "  Cors__AllowedOrigins__0 = https://app.example.com  ",
             "export Email__Smtp__Host=smtp.example.com",
             "DOUBLE=\"quoted value\"",
@@ -40,7 +40,7 @@ public sealed class DotEnvFileTests : IDisposable
         Assert.Equal(
             new Dictionary<string, string>
             {
-                ["Supabase__Key"] = "sb_secret_value",
+                ["Authentication__Jwt__Secret"] = "jwt_secret_value",
                 ["Cors__AllowedOrigins__0"] = "https://app.example.com",
                 ["Email__Smtp__Host"] = "smtp.example.com",
                 ["DOUBLE"] = "quoted value",
@@ -155,7 +155,7 @@ public sealed class DotEnvFileTests : IDisposable
     public void LoadForDevelopment_LoadsOnlyWhenTheEnvironmentIsDevelopment(string? aspNetCoreEnvironment, string? dotNetEnvironment, bool expectLoaded)
     {
         File.WriteAllText(Path.Combine(_root, DotEnvFile.RepositoryMarker), string.Empty);
-        WriteEnvFile(_root, "Supabase__Key=sb_secret_local");
+        WriteEnvFile(_root, "Authentication__Jwt__Secret=jwt_secret_local");
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
             ["ASPNETCORE_ENVIRONMENT"] = aspNetCoreEnvironment,
@@ -166,7 +166,7 @@ public sealed class DotEnvFileTests : IDisposable
 
         Assert.Equal(expectLoaded ? 1 : 0, result.LoadedCount);
         Assert.Equal(expectLoaded ? Path.Combine(_root, DotEnvFile.FileName) : null, result.Path);
-        Assert.Equal(expectLoaded ? "sb_secret_local" : null, environment.GetValueOrDefault("Supabase__Key"));
+        Assert.Equal(expectLoaded ? "jwt_secret_local" : null, environment.GetValueOrDefault("Authentication__Jwt__Secret"));
     }
 
     [Fact]

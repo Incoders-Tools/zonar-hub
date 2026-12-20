@@ -38,8 +38,8 @@ public static class AdminPermissionsEndpointsExtensions
                 "Returns a paged, minimal list of users (id, fullName, email, roleId, isActive) matching search, " +
                 "independent of the Users page organization or paging. System administrators search every tenant; " +
                 "tenant administrators search only their own tenant and never see system administrators, filtered " +
-                "before paging and counting. Inactive users are included. search is required: PostgREST " +
-                "wildcards and expression delimiters are removed; at least 2 non-underscore, non-whitespace " +
+                "before paging and counting. Inactive users are included. search is required: wildcards " +
+                "and expression delimiters are removed; at least 2 non-underscore, non-whitespace " +
                 "characters must remain, otherwise 400 is returned. " +
                 "page is normalized to at least 1 and pageSize is capped at 20. Organization metadata is not returned.")
             .Produces<PageResult<PermissionSourceUserResponse>>(StatusCodes.Status200OK)
