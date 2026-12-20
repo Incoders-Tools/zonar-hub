@@ -136,7 +136,7 @@ Before any commit:
 
 * follow the `persistence-write-guard` skill
 * never perform write operations against a hosted database without explicit approval
-* change the schema only through EF Core migrations, applied by the deploy's pre-deploy command
+* change the schema only through EF Core migrations, applied when the API container starts (`api/deploy/start.sh`)
 
 ---
 

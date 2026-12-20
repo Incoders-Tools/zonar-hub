@@ -67,7 +67,7 @@ The app reads the API base URL at runtime from `ZH_API_BASE_URL`; no API address
 
 ## Hosting
 
-Railway builds the web app from [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) when `main` changes. nginx (`deploy/nginx/default.conf.template`) serves the build and handles the rest:
+Railway builds the web app from [`Dockerfile`](Dockerfile) when `main` changes (root directory `/web`). nginx (`deploy/nginx/default.conf.template`) serves the build and handles the rest:
 
 - It sends every unknown path to `index.html`, so client-side routes load directly.
 - It caches the hashed assets for one year. `index.html` and `runtime-config.js` are never cached.

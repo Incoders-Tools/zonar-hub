@@ -13,5 +13,5 @@ Zonar Hub is one product in one repository. Each application keeps its own contr
 - A change that spans both applications is one branch and one pull request; record cross-cutting work notes in `odd/tasks/`.
 - CI lives only in the repository-level `.github/workflows/`. Merge a pull request only when `ci-gate` is green on its head commit.
 - `.github/workflows/`, `.config/dotnet-tools.json` and `LICENSE` stay at the repository root: GitHub reads workflows and the license only there, and the `dotnet ef` tool manifest serves the whole repository.
-- Pull requests target `dev`; only `dev` is promoted to `main`, and that promotion deploys production, where the API's Railway pre-deploy command (`--migrate`) applies pending EF Core migrations before the new version starts.
+- Pull requests target `dev`; only `dev` is promoted to `main`, and that promotion deploys production, where the API applies pending EF Core migrations (`--migrate`) when its container starts, before the new version serves requests.
 - Never commit secrets. Local settings go in the gitignored `web/.env` and `api/.env`.

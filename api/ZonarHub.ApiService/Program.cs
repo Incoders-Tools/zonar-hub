@@ -36,7 +36,7 @@ using ZonarHub.Infrastructure.Persistence.Relational;
 // Development only: load the gitignored repository .env before configuration is built; never overrides set variables.
 var dotEnv = DotEnvFile.LoadForDevelopment([Directory.GetCurrentDirectory(), AppContext.BaseDirectory]);
 
-// Pre-deploy step: apply pending database migrations and exit without starting the web host.
+// Deploy step (api/deploy/start.sh): apply pending database migrations and exit without starting the web host.
 if (DatabaseMigrationCommand.IsRequested(args))
 {
     return await DatabaseMigrationCommand.RunAsync(args);
