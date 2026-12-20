@@ -120,7 +120,7 @@ https://incoders-tools.github.io/zonar-hub/ is a GitHub Pages page served from t
 domain or a custom domain, people keep using the same link:
 
 1. Check out the `gh-pages` branch.
-2. In `index.html`, change the `APP_URL` value to the new URL.
+2. In `index.html`, replace the old URL in its three places: the meta refresh, the `APP_URL` script value and the fallback link (visitors without JavaScript use the first and the last).
 3. Commit and push to `gh-pages`. GitHub Pages publishes the change within a few minutes.
 
 ## Known limits

@@ -42,6 +42,19 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
         Assert.Equal((1, "", $"Database migration failed: {reason}"), result);
     }
 
+    [Theory]
+    [InlineData("Host=127.0.0.1;Port=1;Database=x;Username=u;Password=SuperSecretPw123;Timeout=3")]
+    [InlineData("postgresql://u:SuperSecretPw123@127.0.0.1:1/db")]
+    [InlineData("Host=127.0.0.1;Password=SuperSecretPw123;Bogus Key=1")]
+    public async Task Run_WhenTheConnectionFails_ExitsOne_WithoutPrintingThePassword(string connectionString)
+    {
+        var (exitCode, output, error) = await RunAsync(Configuration("PostgreSql", connectionString));
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Database migration failed: ", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("SuperSecretPw123", output + error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Run_WhenCanceled_PropagatesTheCancellation_InsteadOfReportingAFailure()
     {
