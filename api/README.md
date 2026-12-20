@@ -43,8 +43,8 @@ dotnet ef migrations has-pending-model-changes --project ZonarHub.Infrastructure
 - [`docs/api/`](docs/api): public and admin endpoint references.
 - [`docs/architecture/`](docs/architecture): multi-tenant architecture.
 - [`docs/persistence/`](docs/persistence): data dictionary (which tables to preserve on a migration) and how to switch database engine.
-- [`docs/deployment/railway.md`](docs/deployment/railway.md): hosting on Railway (container image, pre-deploy migration, healthcheck, variables).
+- [`docs/deployment/railway.md`](docs/deployment/railway.md): hosting on Railway (container image, migration at container start, healthcheck, variables).
 
 ## Hosting
 
-Railway builds the API from [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) when `main` changes. Before each deploy it runs `dotnet ZonarHub.ApiService.dll --migrate`, and it uses `GET /alive` as the healthcheck. The product is live at https://incoders-tools.github.io/zonar-hub/.
+Railway builds the API from [`Dockerfile`](Dockerfile) when `main` changes (root directory `/api`). The container start ([`deploy/start.sh`](deploy/start.sh)) runs `dotnet ZonarHub.ApiService.dll --migrate` and starts the API only when the migration succeeds. The product is live at https://incoders-tools.github.io/zonar-hub/.

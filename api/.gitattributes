@@ -1,0 +1,2 @@
+# The container start script runs under /bin/sh in Linux images; CRLF endings would break it.
+deploy/*.sh text eol=lf

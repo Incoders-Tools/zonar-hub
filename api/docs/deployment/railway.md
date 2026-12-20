@@ -1,7 +1,8 @@
 # Deployment on Railway
 
 Zonar Hub runs on Railway in the project `zonar-hub`, with one environment, `production`. Railway deploys it from the
-`main` branch, so promoting `dev` to `main` releases the product and applies pending database migrations.
+`main` branch, so promoting `dev` to `main` releases the product; the new API container applies pending database
+migrations when it starts.
 
 Stable link: **https://incoders-tools.github.io/zonar-hub/**. Share this link instead of the Railway URL; see
 [Stable link](#stable-link).
@@ -11,8 +12,8 @@ Stable link: **https://incoders-tools.github.io/zonar-hub/**. Share this link in
 | Service | Source | What it runs |
 | --- | --- | --- |
 | `Postgres` | Railway PostgreSQL template | The database. It is reachable only over private networking. |
-| `api` | Branch `main`, root directory `api`, config `api/railway.json` | The .NET API image from `api/Dockerfile`. It has no public domain. |
-| `web` | Branch `main`, root directory `web`, config `web/railway.json` | nginx with the Angular build from `web/Dockerfile`. It has the public domain https://web-production-52eb867b.up.railway.app. |
+| `api` | Repository `Incoders-Tools/zonar-hub`, branch `main`, root directory `/api` | The .NET API image from `api/Dockerfile`. It has no public domain. |
+| `web` | Repository `Incoders-Tools/zonar-hub`, branch `main`, root directory `/web` | nginx with the Angular build from `web/Dockerfile`. It has the public domain https://web-production-52eb867b.up.railway.app. |
 
 Requests flow like this:
 
@@ -25,25 +26,36 @@ browser ──https──▶ Railway edge ──▶ web (nginx :PORT)
 The browser app calls the API on its own origin (`${location.origin}/api`), because the web image is built with an
 empty `ZH_API_BASE_URL`. Requests are same-origin, so the API needs no CORS origins.
 
-In the service settings, set the config-as-code path with a leading slash (`/api/railway.json`,
-`/web/railway.json`). Railway resolves that path from the repository root, not from the root directory.
+## Service settings
 
-## Configuration as code
+The only settings in Railway are the source and the root directory of each service. The repository holds no Railway
+configuration file (Railway deprecated `railway.json`), so the rest comes from the Dockerfiles:
 
-- `api/railway.json`: Dockerfile build, and deploys only when `api/**` changes. Before each deploy it runs
-  `dotnet ZonarHub.ApiService.dll --migrate`. The healthcheck is `/alive`, and the service restarts on failure.
-- `web/railway.json`: Dockerfile build, and deploys only when `web/**` changes. The healthcheck is `/`, and the
-  service restarts on failure.
+| Service | Source repository and branch | Root directory |
+| --- | --- | --- |
+| `api` | `Incoders-Tools/zonar-hub`, `main` | `/api` |
+| `web` | `Incoders-Tools/zonar-hub`, `main` | `/web` |
 
-### Pre-deploy migration
+Railway finds the `Dockerfile` in the root directory and builds it. Leave the start command and the pre-deploy command
+empty: a custom start command replaces the image's `CMD` and would skip the migration. Without watch paths, every
+push to `main` redeploys both services.
 
-Railway runs the `preDeployCommand` in the new API image before it switches traffic. The command applies pending
-migrations with the configured provider and connection string, then exits:
+### Migration at container start
 
-- With exit code `0`, the deploy goes ahead.
-- With exit code `1`, Railway does not deploy the new image, and the previous one keeps serving.
+The API container starts with `deploy/start.sh`, which runs in this order:
 
-The command never starts the web host; see `ZonarHub.Infrastructure/Persistence/Relational/DatabaseMigrationCommand.cs`.
+1. `dotnet ZonarHub.ApiService.dll --migrate` applies pending migrations with the configured provider and connection
+   string, then exits. It never starts the web host; see
+   `ZonarHub.Infrastructure/Persistence/Relational/DatabaseMigrationCommand.cs`.
+2. Only when the migration exits with `0`, `exec dotnet ZonarHub.ApiService.dll` starts the API on `PORT`.
+
+When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
+container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
+
+No healthcheck is configured in Railway. Without one, Railway treats the deploy as live as soon as the container
+starts, so a failed migration shows as a crashed deploy instead of keeping the previous one serving. To keep the
+previous deployment until the new API answers, the owner can set the healthcheck path to `/alive` in the `api`
+service settings (Deploy → Healthcheck Path).
 
 ### Healthcheck
 
@@ -81,10 +93,16 @@ Values live only in Railway. This page lists names, never values.
 | `Authentication__Jwt__Secret` | A long random secret, unique to this environment. |
 | `Security__TrustForwardedHeaders` | `true`. Every request reaches the API through the edge and nginx. |
 | `ASPNETCORE_ENVIRONMENT` | `Production`. The image also sets it by default. |
-| `Email__Provider` | `Smtp` |
-| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. |
-| `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__UseSsl` | The SMTP server. |
-| `Email__Smtp__Username`, `Email__Smtp__Password` | The SMTP credentials. |
+| `Email__Provider` | `Resend`. Railway Hobby blocks outbound SMTP, so the `Smtp` provider cannot deliver from Railway. |
+| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. |
+| `Email__Resend__ApiKey` | A Resend API key with sending access only, dedicated to zonar-hub. The owner sets it directly in Railway; it never goes in chat or Git. |
+
+The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
+the error names the setting, never its value.
+
+The Resend sending quota belongs to the owner's Resend account and is shared with the other products that use it. A
+dedicated key per product makes its usage visible in Resend and lets the owner revoke it without touching the
+others. Each request carries an `Idempotency-Key`, so an HTTP retry never sends the same email twice.
 
 ### `web`
 
@@ -110,8 +128,8 @@ docker run -d --name web --network zonar-hub -p 8080:8080 \
   -e API_INTERNAL_URL=http://api:8080 -e DNS_RESOLVER=127.0.0.11 zonar-hub-web
 ```
 
-Open `http://localhost:8080`. To run migrations the way Railway does, run the API image with the command
-`dotnet ZonarHub.ApiService.dll --migrate`.
+Open `http://localhost:8080`. The API container applies pending migrations before it starts listening, the same way
+it does on Railway. To only migrate, run the API image with the command `dotnet ZonarHub.ApiService.dll --migrate`.
 
 ## Stable link
 

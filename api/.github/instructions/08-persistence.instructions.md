@@ -55,7 +55,7 @@ Rules:
 * every new table needs a data class annotation and a row in `docs/persistence/data-dictionary.md`
 * keep migrations cohesive, feature-oriented, readable and auditable
 * avoid undocumented live-only schema changes
-* hosted databases receive migrations only through the deploy's pre-deploy command (`--migrate`); see the
+* hosted databases receive migrations only when the API container starts (`--migrate`); see the
   `persistence-write-guard` skill before any write against a hosted database
 * verify migrations locally (the persistence tests apply them to a disposable PostgreSQL) before considering the task
   complete
