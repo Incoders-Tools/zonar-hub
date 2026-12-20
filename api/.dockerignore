@@ -17,4 +17,3 @@ ZonarHub.AppHost/
 ZonarHub.Web/
 Dockerfile
 .dockerignore
-railway.json

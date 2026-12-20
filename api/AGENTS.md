@@ -202,8 +202,8 @@ Rules:
 - schema changes are EF Core migrations generated with `dotnet ef` (local tool, `dotnet tool restore`) under
   `ZonarHub.Infrastructure/Persistence/Relational/Migrations/<Provider>`; CI fails when the model has pending changes
 - every new table gets a data class and a row in `docs/persistence/data-dictionary.md` in the same change
-- hosted databases receive migrations only through the deploy's pre-deploy command (`--migrate`); follow the
-  `persistence-write-guard` skill before any write against a hosted database
+- hosted databases receive migrations only when the deployed API container starts (`deploy/start.sh` runs
+  `--migrate`); follow the `persistence-write-guard` skill before any write against a hosted database
 - never leak vendor-specific details into business rules without an isolation layer
 
 ---

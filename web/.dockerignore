@@ -17,4 +17,3 @@ openspec/
 docs/
 Dockerfile
 .dockerignore
-railway.json

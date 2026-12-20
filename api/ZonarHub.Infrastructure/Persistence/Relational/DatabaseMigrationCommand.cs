@@ -7,7 +7,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational;
 /// <summary>
 /// <c>dotnet ZonarHub.ApiService.dll --migrate</c>: applies pending migrations with the configured provider and
 /// connection string, then exits (0 on success, 1 on failure) without starting the web host. Used as the
-/// deploy's pre-deploy command.
+/// container start script (api/deploy/start.sh) before the API starts.
 /// </summary>
 public static class DatabaseMigrationCommand
 {
