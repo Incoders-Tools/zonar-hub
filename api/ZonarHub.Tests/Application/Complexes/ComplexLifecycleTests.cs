@@ -31,7 +31,7 @@ public class ComplexLifecycleTests
         Assert.Equal("Sample Venue", created.Value.Name);
 
         // Regression guard: when the handler calls AddAsync against a
-        // repository that enqueues writes (the Supabase pattern), it MUST
+        // repository that enqueues writes (the EF Core pattern), it MUST
         // also flush the unit of work. Without this assertion the
         // "complex returned 201 but never reached the DB" bug slips
         // through because the in-memory repo writes synchronously.

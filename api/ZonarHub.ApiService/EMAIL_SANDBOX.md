@@ -33,4 +33,4 @@ After starting API + frontend:
 3. Complete registration (welcome email)
 4. Review generated messages in Mailpit Web UI
 
-The email body/subject comes from `email_templates` (Supabase table). If a template is inactive or missing, the API falls back to a safe built-in message.
+The email body/subject comes from the `email_templates` table. If a template is inactive or missing, the API falls back to a safe built-in message.

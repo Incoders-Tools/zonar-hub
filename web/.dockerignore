@@ -1,0 +1,20 @@
+# Dependencies are installed with npm ci in the image; keep secrets, caches and local output out of the context.
+node_modules/
+dist/
+.angular/
+coverage/
+.git
+.github
+.claude
+.atl/
+.vscode/
+.idea/
+.env
+.env.*
+public/runtime-config.js
+odd/
+openspec/
+docs/
+Dockerfile
+.dockerignore
+railway.json

@@ -4,13 +4,13 @@ namespace ZonarHub.ApiService.Configuration;
 
 /// <summary>
 /// Loads a local, gitignored <c>.env</c> file into the process environment for Development runs,
-/// so developers can keep runtime secrets such as <c>Supabase__Key</c> out of tracked files.
+/// so developers can keep runtime secrets such as <c>Authentication__Jwt__Secret</c> out of tracked files.
 /// </summary>
 /// <remarks>
 /// Lines use <c>KEY=VALUE</c> with the standard <c>__</c> configuration section separator
-/// (<c>Supabase__Key</c> maps to <c>Supabase:Key</c>). Comments must be on their own line (<c>#</c>);
-/// an optional <c>export </c> prefix and matching surrounding quotes are tolerated; malformed lines are ignored.
-/// Variables already present in the process environment are never overridden, and empty values are not applied
+/// (<c>Authentication__Jwt__Secret</c> maps to <c>Authentication:Jwt:Secret</c>). Comments must be on their own
+/// line (<c>#</c>); an optional <c>export </c> prefix and matching surrounding quotes are tolerated; malformed
+/// lines are ignored. Variables already present in the process environment are never overridden, and empty values are not applied
 /// so they cannot blank out tracked JSON settings. Values are never logged.
 /// </remarks>
 internal static partial class DotEnvFile

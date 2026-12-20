@@ -1,7 +1,14 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+// Local PostgreSQL container; the API receives it as ConnectionStrings__ZonarHub (Persistence:Provider=PostgreSql).
+var database = builder.AddPostgres("postgres")
+    .WithDataVolume()
+    .AddDatabase("ZonarHub", databaseName: "zonarhub");
+
 var apiService = builder.AddProject<Projects.ZonarHub_ApiService>("apiservice")
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithReference(database)
+    .WaitFor(database);
 
 builder.AddProject<Projects.ZonarHub_Web>("webfrontend")
     .WithExternalHttpEndpoints()

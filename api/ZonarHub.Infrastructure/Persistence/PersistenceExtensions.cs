@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ZonarHub.Infrastructure.Persistence.Supabase;
+using ZonarHub.Infrastructure.Persistence.Relational;
+using ZonarHub.Infrastructure.Persistence.Relational.PostgreSql;
 
 namespace ZonarHub.Infrastructure.Persistence;
 
@@ -10,7 +11,7 @@ namespace ZonarHub.Infrastructure.Persistence;
 public static class PersistenceExtensions
 {
     /// <summary>
-    /// Registers Supabase persistence.
+    /// Registers the EF Core persistence on the relational engine selected by <c>Persistence:Provider</c>.
     /// </summary>
     public static IServiceCollection AddPersistence(
         this IServiceCollection services,
@@ -19,16 +20,24 @@ public static class PersistenceExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var options = configuration
-            .GetSection(PersistenceOptions.SectionName)
-            .Get<PersistenceOptions>() ?? new PersistenceOptions();
+        return services.AddRelationalPersistence(configuration, ResolveRelationalProvider(configuration));
+    }
 
-        if (!options.Provider.Equals("Supabase", StringComparison.OrdinalIgnoreCase))
+    /// <summary>
+    /// Returns the relational engine selected by <c>Persistence:Provider</c>.
+    /// </summary>
+    internal static IRelationalProvider ResolveRelationalProvider(IConfiguration configuration)
+    {
+        var provider = (configuration
+            .GetSection(PersistenceOptions.SectionName)
+            .Get<PersistenceOptions>() ?? new PersistenceOptions()).Provider;
+
+        if (provider.Equals(PersistenceOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                $"Unsupported persistence provider: '{options.Provider}'. Supported provider: Supabase.");
+            return new PostgreSqlProvider();
         }
 
-        return services.AddSupabasePersistence(configuration);
+        throw new InvalidOperationException(
+            $"Unsupported persistence provider: '{provider}'. Supported providers: {PersistenceOptions.PostgreSqlProvider}.");
     }
 }

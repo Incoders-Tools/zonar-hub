@@ -1,12 +1,8 @@
-using System.Net;
-using System.Text;
-using System.Text.Json;
 using ZonarHub.Application.Common.Pagination;
 using ZonarHub.Application.Features.AdminPermissions;
 using ZonarHub.Application.Features.AdminPermissions.ListPermissionSources;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Users;
-using ZonarHub.Infrastructure.Persistence.Supabase;
 using ZonarHub.Tests.Application.AdminUsers;
 
 namespace ZonarHub.Tests.Application.AdminPermissions;
@@ -177,59 +173,6 @@ public class ListPermissionSourcesTests
     }
 
     [Theory]
-    [InlineData("__")]
-    [InlineData("(),%")]
-    [InlineData("_(,)_")]
-    public async Task SupabaseRepository_RejectedSearch_SendsNoListRequest(string search)
-    {
-        var tenantId = Guid.NewGuid();
-        var (handler, listRequests) = SupabaseBackedHandler("admin", tenantId);
-
-        var result = await handler.Handle(new ListPermissionSourcesQuery(search), CancellationToken.None);
-
-        Assert.Equal(ListPermissionSourcesErrors.SearchTooShort, result.Error);
-        Assert.Empty(listRequests);
-    }
-
-    [Fact]
-    public async Task SupabaseRepository_TenantAdmin_PunctuationCannotAlterOrExpression()
-    {
-        var tenantId = Guid.NewGuid();
-        var (handler, listRequests) = SupabaseBackedHandler("admin", tenantId);
-
-        var result = await handler.Handle(
-            new ListPermissionSourcesQuery(" ma_ria),role.eq.system_admin,(\"\\ "),
-            CancellationToken.None);
-
-        Assert.True(result.IsSuccess);
-        var path = Assert.Single(listRequests);
-        var parts = path[(path.IndexOf('?') + 1)..].Split('&');
-        Assert.Contains($"tenant_id=eq.{tenantId}", parts);
-        Assert.Contains("role=neq.system_admin", parts);
-        Assert.Contains("or=(email.ilike.*ma_riarole.eq.system_admin*,full_name.ilike.*ma_riarole.eq.system_admin*)", parts);
-        Assert.Single(parts, part => part.StartsWith("or=", StringComparison.Ordinal));
-        Assert.DoesNotContain("%2C", path, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("%28", path, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("%29", path, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("%22", path, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("%5C", path, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task SupabaseRepository_SystemAdmin_SearchesGloballyWithoutTenantOrRoleFilters()
-    {
-        var (handler, listRequests) = SupabaseBackedHandler("system_admin", tenantId: null);
-
-        var result = await handler.Handle(new ListPermissionSourcesQuery("(ana)"), CancellationToken.None);
-
-        Assert.True(result.IsSuccess);
-        var parts = Assert.Single(listRequests).Split('?')[1].Split('&');
-        Assert.Contains("or=(email.ilike.*ana*,full_name.ilike.*ana*)", parts);
-        Assert.DoesNotContain(parts, part => part.StartsWith("tenant_id=", StringComparison.Ordinal));
-        Assert.DoesNotContain(parts, part => part.StartsWith("role=", StringComparison.Ordinal));
-    }
-
-    [Theory]
     [InlineData(0, 0, 1, ListPermissionSourcesLimits.MaxPageSize)]
     [InlineData(-3, 500, 1, ListPermissionSourcesLimits.MaxPageSize)]
     [InlineData(2, 5, 2, 5)]
@@ -260,75 +203,6 @@ public class ListPermissionSourcesTests
         var update = user.UpdateAdminProfile(user.FullName, user.Phone, user.Role, isActive: false, user.OrganizationId, Now);
         Assert.True(update.IsSuccess);
         h.Users.Update(user);
-    }
-
-    /// <summary>
-    /// Builds the handler over the real Supabase repository with a recording HTTP handler, so tests observe
-    /// the exact PostgREST list request. The caller lookup is answered; list requests are recorded.
-    /// </summary>
-    private static (ListPermissionSourcesHandler Handler, List<string> ListRequests) SupabaseBackedHandler(
-        string callerRole,
-        Guid? tenantId)
-    {
-        var callerId = Guid.NewGuid();
-        var listRequests = new List<string>();
-        var http = new HttpClient(new RecordingHandler(request =>
-        {
-            var path = request.RequestUri!.PathAndQuery;
-            if (path.Contains($"id=eq.{callerId}", StringComparison.Ordinal))
-            {
-                return Json(new[] { CallerRow(callerId, callerRole, tenantId) });
-            }
-
-            listRequests.Add(path);
-            var response = Json(Array.Empty<object>());
-            response.Content.Headers.TryAddWithoutValidation("Content-Range", "*/0");
-            return response;
-        }))
-        {
-            BaseAddress = new Uri("https://example.invalid"),
-        };
-
-        var currentUser = new TestCurrentUser();
-        currentUser.Authenticate(callerId, "caller@example.test");
-        var repository = new UserRepository(new ClientFactory(http), new SupabaseOperationContext());
-        return (new ListPermissionSourcesHandler(currentUser, repository), listRequests);
-    }
-
-    private static HttpResponseMessage Json(object payload) => new(HttpStatusCode.OK)
-    {
-        Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
-    };
-
-    private static Dictionary<string, object?> CallerRow(Guid id, string role, Guid? tenantId) => new()
-    {
-        ["id"] = id,
-        ["email"] = "caller@example.test",
-        ["full_name"] = "Caller",
-        ["phone"] = null,
-        ["birth_date"] = null,
-        ["password_hash"] = "not-a-real-hash",
-        ["role"] = role,
-        ["tenant_id"] = tenantId,
-        ["organization_id"] = null,
-        ["avatar_url"] = null,
-        ["locale"] = "es",
-        ["date_format"] = null,
-        ["is_email_verified"] = true,
-        ["is_active"] = true,
-        ["created_at_utc"] = "2026-10-02T10:00:00+00:00",
-        ["updated_at_utc"] = "2026-10-02T11:00:00+00:00",
-    };
-
-    private sealed class ClientFactory(HttpClient client) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => client;
-    }
-
-    private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> send) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(send(request));
     }
 
     private static void AssertForbidden(Result<PageResult<PermissionSourceUserResponse>> result)

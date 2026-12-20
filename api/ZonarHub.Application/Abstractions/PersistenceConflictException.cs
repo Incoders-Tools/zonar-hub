@@ -5,12 +5,22 @@ namespace ZonarHub.Application.Abstractions;
 /// <summary>
 /// Raised by a repository write that the store refused for a business reason (a unique rule, a referenced row, a state
 /// or concurrency check); nothing was written. <see cref="Error"/> is the domain error with the stable code the use case
-/// returns to the client, e.g. <c>registrations.capacity_reached</c> or <c>players.email_taken</c>.
+/// returns to the client, e.g. <c>registrations.capacity_reached</c> or <c>players.email_taken</c>. The optional
+/// <paramref name="detail"/> (a refusal reason or a constraint name) and inner exception are for diagnostics only.
 /// </summary>
-public sealed class PersistenceConflictException(Error error)
-    : Exception($"The store refused the write: {error.Code}.")
+public sealed class PersistenceConflictException(Error error, string? detail = null, Exception? innerException = null)
+    : Exception(
+        detail is null ? $"The store refused the write: {error.Code}." : $"The store refused the write: {error.Code} ({detail}).",
+        innerException)
 {
     public Error Error { get; } = error;
+}
+
+/// <summary>Errors a store raises when no use case gives the refused write a more specific one.</summary>
+public static class PersistenceErrors
+{
+    /// <summary>A unique or foreign key rule of the store refused the write.</summary>
+    public static readonly Error Conflict = Error.Conflict("persistence.conflict", "persistence.errors.conflict");
 }
 
 /// <summary>Runs one repository write and returns a refused write as its <see cref="PersistenceConflictException.Error"/>.</summary>

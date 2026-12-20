@@ -6,9 +6,9 @@ import {
 } from '../file-storage.repository';
 
 /**
- * Lightweight FE-only storage stub. Until the API exposes a real upload
- * endpoint we keep the file in-memory and surface a Data URL the UI can
- * render so flows that already wired image upload don't blow up.
+ * Lightweight FE-only storage stub. File storage is not implemented in the API
+ * yet, so the file stays in memory and the UI receives a Data URL it can render;
+ * flows that already wired image upload keep working.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiFileStorageRepository implements FileStorageRepository {

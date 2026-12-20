@@ -1,0 +1,53 @@
+# Data dictionary
+
+Which tables to keep when the database moves to another engine, host or provider.
+The model is the source of truth: every entity carries the `ZonarHub:DataClass` annotation, and a test fails when this table and the model disagree.
+
+## Data classes
+
+| Class | Meaning | On migration |
+| --- | --- | --- |
+| `System` | Fixed catalogs that move with the system. The model seeds them (`HasData`), so every provider's migrations create them. | Preserve: re-created by the migrations; copy rows only if they were edited at run time. |
+| `Configuration` | Settings edited at run time. | Preserve: copy the rows. |
+| `Tenant` | Data created by tenants and their users. | Do not preserve while the product has no real customers; copy it once it does. |
+| `Audit` | Impersonation sessions and their append-only audit trail. | Do not preserve while the product has no real customers; copy it once it does. |
+
+## Tables
+
+Columns: table, data class, seeded by (`HasData` = model seed, `API` = written by the API at run time), preserve on migration, notes.
+
+| Table | Data class | Seeded by | Preserve on migration | Notes |
+| --- | --- | --- | --- | --- |
+| `sports` | System | HasData | yes | 5 sports; `modality_ids` is a JSON array stored as text. |
+| `genders` | System | HasData | yes | 3 genders. |
+| `categories` | System | HasData | yes | 8 categories; `promotional` is inactive. |
+| `tournament_modalities` | System | HasData | yes | 3 modalities. |
+| `tournament_statuses` | System | HasData | yes | 4 statuses. |
+| `tournament_rules` | System | HasData | yes | 3 rule sets. |
+| `roles` | System | HasData | yes | 6 system roles. |
+| `system_modules` | System | HasData | yes | 4 permission modules. |
+| `system_tools` | System | HasData | yes | 26 tools; `key` is the alternate key referenced by permissions. |
+| `email_templates` | System | HasData | yes | 7 templates; administrators can edit them, so copy edited rows. |
+| `system_settings` | Configuration | API | yes | `owner_scope_key` (`lower(key)\|scope\|tenant id or empty\|user id or empty`) is unique. |
+| `tenants` | Tenant | API | no | |
+| `users` | Tenant | API | no | Holds password hashes and tokens. |
+| `organizations` | Tenant | API | no | |
+| `user_organization_assignments` | Tenant | API | no | |
+| `user_organization_permissions` | Tenant | API | no | `tool_key` references `system_tools.key`. |
+| `organization_sports` | Tenant | API | no | |
+| `tenant_sports` | Tenant | API | no | |
+| `complexes` | Tenant | API | no | |
+| `courts` | Tenant | API | no | |
+| `court_sports` | Tenant | API | no | |
+| `tournaments` | Tenant | API | no | `selected_court_ids` is a JSON array stored as text. |
+| `players` | Tenant | API | no | `email` is stored lowercase. |
+| `tournament_eligibility_profiles` | Tenant | API | no | `name_normalized` (lowercase name) is unique per organization. |
+| `tournament_eligibility_profile_slots` | Tenant | API | no | |
+| `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. |
+| `tournament_registration_participants` | Tenant | API | no | `active_tournament_id` is the tournament while the registration is active, otherwise null. |
+| `tournament_draws` | Tenant | API | no | `options`, `request` and `structure` are JSON stored as text; `revision` is a concurrency token. |
+| `tournament_draw_match_results` | Tenant | API | no | `sets` is JSON stored as text. |
+| `impersonation_sessions` | Audit | API | no | |
+| `impersonation_audit` | Audit | API | no | Append-only. |
+
+The legacy `registrations` table of the former SQL schema is not part of the model.

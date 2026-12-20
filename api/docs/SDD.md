@@ -38,13 +38,15 @@ Responsibilities:
 
 ## 4. Persistence Strategy
 
-* Default: In-memory / cache
-* Optional: Supabase (PostgreSQL)
+* EF Core on a relational engine; PostgreSQL today (`ZonarHub.Infrastructure/Persistence/Relational/`)
+* The engine stays replaceable: one `IRelationalProvider` per engine and a portable model (see `docs/persistence/providers.md`)
+* Use-case tests use in-memory repositories
 
 Selection via configuration:
 
 ```json
-Persistence:Provider = "Memory" | "Supabase"
+Persistence:Provider = "PostgreSql"
+ConnectionStrings:ZonarHub = "<connection string>"
 ```
 
 ---
@@ -53,7 +55,7 @@ Persistence:Provider = "Memory" | "Supabase"
 
 * MercadoLibre (external API)
 * WhatsApp via n8n (future)
-* Supabase (optional persistence)
+* PostgreSQL (persistence, hosted on Railway)
 
 ---
 

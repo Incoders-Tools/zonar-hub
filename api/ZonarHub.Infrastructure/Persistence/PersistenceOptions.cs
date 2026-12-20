@@ -11,8 +11,13 @@ public sealed class PersistenceOptions
     public const string SectionName = "Persistence";
 
     /// <summary>
-    /// The persistence provider to activate.
-    /// Supported value: <c>Supabase</c>.
+    /// EF Core on PostgreSQL; requires <c>ConnectionStrings:ZonarHub</c>.
     /// </summary>
-    public string Provider { get; init; } = "Supabase";
+    public const string PostgreSqlProvider = "PostgreSql";
+
+    /// <summary>
+    /// The relational engine to use, case-insensitive. Supported values: <c>PostgreSql</c> (the default when the key
+    /// is absent). Another engine is added as one more <see cref="Relational.IRelationalProvider"/>.
+    /// </summary>
+    public string Provider { get; init; } = PostgreSqlProvider;
 }

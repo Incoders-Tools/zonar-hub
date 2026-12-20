@@ -41,8 +41,7 @@ public sealed class CreateSystemSettingHandler
         // POSTs from the frontend (the user-preferences sync fans out 4
         // parallel upserts on every value change) where the find-then-create
         // pattern would otherwise race and a second insert would hit the
-        // Supabase UNIQUE(key, scope, tenant_id, user_id) constraint with a
-        // 409 — which previously surfaced as a 500 from EnsureSuccessStatusCode.
+        // store's unique (key, scope, tenant, user) rule and surface as a 500.
         if (existing is not null)
         {
             var updateResult = existing.Update(

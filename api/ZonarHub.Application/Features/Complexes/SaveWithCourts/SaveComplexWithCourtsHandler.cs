@@ -1,4 +1,3 @@
-using System.Net;
 using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Common;
@@ -14,8 +13,8 @@ public sealed class SaveComplexWithCourtsHandler(
     IComplexRepository complexes)
     : IRequestHandler<SaveComplexWithCourtsCommand, Result<SavedComplexWithCourtsData>>
 {
-    private static Error Invalid => Error.Validation("complexes.aggregate_invalid", "complexes.errors.aggregate_invalid");
-    private static Error Forbidden => Error.Failure("complexes.aggregate_forbidden", "complexes.errors.aggregate_forbidden");
+    private static Error Invalid => ComplexAggregateErrors.Invalid;
+    private static Error Forbidden => ComplexAggregateErrors.Forbidden;
 
     public async Task<Result<SavedComplexWithCourtsData>> Handle(SaveComplexWithCourtsCommand request, CancellationToken ct)
     {
@@ -54,18 +53,7 @@ public sealed class SaveComplexWithCourtsHandler(
             request.Name.Trim(), request.Address.Trim(), request.Key, request.Location,
             request.Description, request.SortOrder, request.Preponderance, request.LogoImagePath,
             request.CoverImagePath, request.LayoutDiagramPath, request.IsActive, request.Courts, request.DeleteCourtIds);
-        try
-        {
-            return Result.Success(await complexes.SaveWithCourtsAsync(data, ct));
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
-        {
-            return Result.Failure<SavedComplexWithCourtsData>(Invalid);
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
-        {
-            return Result.Failure<SavedComplexWithCourtsData>(
-                Error.Conflict("complexes.aggregate_conflict", "complexes.errors.aggregate_conflict"));
-        }
+        // The store refuses an invalid or conflicting aggregate with ComplexAggregateErrors.Invalid or .Conflict.
+        return await PersistenceWrites.TryAsync(() => complexes.SaveWithCourtsAsync(data, ct));
     }
 }

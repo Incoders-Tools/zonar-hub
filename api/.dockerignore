@@ -1,0 +1,20 @@
+# Only the projects the API image publishes are needed; keep secrets and build output out of the context.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/.env
+**/.env.*
+.git
+.github
+.claude
+.agents
+.mcp.json
+docs/
+odd/
+ZonarHub.Tests/
+ZonarHub.AppHost/
+ZonarHub.Web/
+Dockerfile
+.dockerignore
+railway.json

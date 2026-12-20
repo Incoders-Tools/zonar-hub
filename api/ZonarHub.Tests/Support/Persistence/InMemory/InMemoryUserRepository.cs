@@ -59,7 +59,7 @@ public sealed class InMemoryUserRepository : IUserRepository
         UserQuery query,
         CancellationToken cancellationToken = default)
     {
-        // Mirrors the Supabase repository, whose membership RPC cannot exclude a role yet.
+        // Mirrors the EF Core repository, whose membership list cannot exclude a role yet.
         if (query.Membership is not null && query.ExcludeRole is not null)
         {
             throw new NotSupportedException("Excluding a role is not supported together with an organization membership filter.");
@@ -99,7 +99,7 @@ public sealed class InMemoryUserRepository : IUserRepository
         {
             source = source.Where(u => IsMember(u, membership));
 
-            // Mirrors the membership RPC: tenant-scoped lists never include system administrators.
+            // Mirrors the store's membership list: tenant-scoped lists never include system administrators.
             if (query.TenantId is not null)
             {
                 source = source.Where(u => u.Role != UserRole.SystemAdmin);
