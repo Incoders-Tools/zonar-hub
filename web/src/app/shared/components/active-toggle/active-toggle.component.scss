@@ -1,6 +1,7 @@
 .active-toggle {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   gap: var(--zh-space-sm);
   margin-top: var(--zh-space-sm);
   margin-bottom: var(--zh-space-sm);
@@ -80,10 +81,12 @@
     letter-spacing: 0.04em;
     line-height: 1.2;
     transition: all var(--zh-transition-fast);
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    // Long labels ("No aparece públicamente") show in full and wrap only when the container is too narrow.
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
 
     &--active {
       background: var(--zh-success-soft, rgba(34, 197, 94, 0.12));

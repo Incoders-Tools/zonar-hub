@@ -59,6 +59,19 @@ describe('ActiveToggleComponent', () => {
     expect(spy).toHaveBeenCalledWith(false);
   });
 
+  it('shows a long status label in full instead of cutting it with an ellipsis', () => {
+    fixture = TestBed.createComponent(ActiveToggleComponent);
+    fixture.componentRef.setInput('value', false);
+    fixture.componentRef.setInput('mode', 'toggle');
+    fixture.componentRef.setInput('inactiveLabelKey', 'admin.organizations.publicProfile.disabled');
+    fixture.detectChanges();
+
+    const badge = fixture.nativeElement.querySelector('.active-toggle__badge') as HTMLElement;
+    expect(badge.textContent?.trim()).toBe('No aparece públicamente');
+    expect(getComputedStyle(badge).textOverflow).not.toBe('ellipsis');
+    expect(badge.scrollWidth).toBeLessThanOrEqual(badge.clientWidth);
+  });
+
   it('should respect disabled input', () => {
     fixture = TestBed.createComponent(ActiveToggleComponent);
     fixture.componentRef.setInput('value', true);

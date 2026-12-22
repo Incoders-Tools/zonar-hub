@@ -81,6 +81,33 @@ describe('ComplexCourtsPanelComponent', () => {
     expect(requested).toHaveBeenCalledOnceWith('ct1');
   });
 
+  it('labels a court without surface or roof data as not defined instead of a raw key', () => {
+    fixture.componentRef.setInput('courts', [
+      { id: 'ct3', complexId: 'cx1', name: 'Cancha 3', sportIds: [], surfaceType: null as unknown as string, isIndoor: null as unknown as boolean, isActive: true }
+    ]);
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Sin definir');
+    expect(text).not.toContain('admin.complexes.courts.surfaceType');
+    expect(text).not.toContain('Al aire libre');
+  });
+
+  it('labels known surfaces and roof states and shows a free-text surface as stored', () => {
+    fixture.componentRef.setInput('courts', [
+      { id: 'ct4', complexId: 'cx1', name: 'Cancha 4', sportIds: [], surfaceType: 'synthetic', isIndoor: true, isActive: true },
+      { id: 'ct5', complexId: 'cx1', name: 'Cancha 5', sportIds: [], surfaceType: 'hard', isIndoor: false, isActive: true }
+    ]);
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Sintético');
+    expect(text).toContain('Techado');
+    expect(text).toContain('hard');
+    expect(text).toContain('Al aire libre');
+    expect(text).not.toContain('admin.complexes.courts.surfaceType');
+  });
+
   it('should emit availabilityRequested', () => {
     spyOn(component.availabilityRequested, 'emit');
     component.onRowAction({ action: 'availability', row: { id: 'ct1', name: 'Cancha 1', surfaceType: 'sintético', surfaceTypeLabel: 'admin.complexes.courts.surfaceType.synthetic', isIndoor: false, isActive: true, indoorLabel: '', statusLabel: '', statusVariant: 'active' } });
