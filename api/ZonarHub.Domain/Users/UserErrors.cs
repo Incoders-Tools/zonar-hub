@@ -13,6 +13,7 @@ public static class UserErrors
     public static readonly Error EmailNotVerified = Error.Validation("user.email_not_verified", "users.errors.email_not_verified");
     public static readonly Error InvalidOrExpiredCode = Error.Validation("user.invalid_or_expired_code", "users.errors.invalid_or_expired_code");
     public static readonly Error InvalidOrExpiredResetToken = Error.Validation("user.invalid_or_expired_reset_token", "users.errors.invalid_or_expired_reset_token");
+    public static readonly Error InvalidRefreshToken = Error.Validation("user.invalid_refresh_token", "users.errors.invalid_refresh_token");
     public static readonly Error Inactive = Error.Validation("user.inactive", "users.errors.inactive");
     public static readonly Error OrganizationIdRequired = Error.Validation("user.organization_id_required", "users.errors.organization_id_required");
 }

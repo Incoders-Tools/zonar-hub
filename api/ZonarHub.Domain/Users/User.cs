@@ -172,6 +172,9 @@ public sealed class User : Entity<UserId>
         PasswordHash = newPasswordHash;
         PasswordResetToken = null;
         PasswordResetTokenExpiresAtUtc = null;
+        // A new password ends every session that could still renew itself with the old one.
+        RefreshToken = null;
+        RefreshTokenExpiresAtUtc = null;
         UpdatedAtUtc = nowUtc;
         return Result.Success();
     }
