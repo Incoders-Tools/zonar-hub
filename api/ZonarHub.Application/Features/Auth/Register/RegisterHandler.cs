@@ -128,8 +128,11 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, Result<Au
         if (!isMasterCode)
             await _cache.RemoveAsync(cacheKey, cancellationToken);
 
-        // Welcome email (fire-and-forget, don't block registration)
-        _ = SendWelcomeEmailAsync(emailLower, user.FullName);
+        // Welcome email: compose inside the request (it reads the template through the request's DbContext), then
+        // send without blocking registration; sending uses no scoped persistence.
+        var welcome = await ComposeWelcomeEmailAsync(emailLower, user.FullName, cancellationToken);
+        if (welcome is not null)
+            _ = SendWelcomeEmailAsync(welcome);
 
         return Result.Success(BuildResponse(user, accessToken, refreshToken, tenant));
     }
@@ -175,11 +178,14 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, Result<Au
             .Trim();
     }
 
-    private async Task SendWelcomeEmailAsync(string to, string fullName)
+    private async Task<EmailMessage?> ComposeWelcomeEmailAsync(
+        string to,
+        string fullName,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var message = await _templates.ComposeAsync(
+            return await _templates.ComposeAsync(
                 to,
                 AuthEmailTemplateKeys.Welcome,
                 "¡Bienvenido a ZonarHub!",
@@ -188,8 +194,19 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, Result<Au
                 {
                     ["full_name"] = fullName,
                 },
-                CancellationToken.None);
+                cancellationToken);
+        }
+        catch
+        {
+            // Registration should not fail if the welcome email cannot be composed.
+            return null;
+        }
+    }
 
+    private async Task SendWelcomeEmailAsync(EmailMessage message)
+    {
+        try
+        {
             await _email.SendAsync(message, CancellationToken.None);
         }
         catch

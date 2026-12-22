@@ -52,6 +52,8 @@ The API container starts with `deploy/start.sh`, which runs in this order:
 
 When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
 container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
+After the migrations succeed, the same command creates the first system administrator; see
+[System administrator](#system-administrator).
 
 The `api` service has the healthcheck path `/alive`. Railway sends traffic to a new deployment only after `/alive`
 answers `200`, so a failed migration fails that deployment and the previous one keeps serving.
@@ -87,7 +89,7 @@ Values live only in Railway. This page lists names, never values.
 
 | Name | Value |
 | --- | --- |
-| `ConnectionStrings__ZonarHub` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}`. Railway reference variables, resolved at deploy time; the password never appears in the repository. |
+| `ConnectionStrings__ZonarHub` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}`. Railway reference variables, resolved at deploy time; the password never appears in the repository. The API adds `GSS Encryption Mode=Disable` unless the string sets that key, because the image has no Kerberos library (`libgssapi_krb5`). |
 | `Persistence__Provider` | `PostgreSql` |
 | `Authentication__Jwt__Secret` | A long random secret, unique to this environment. |
 | `Security__TrustForwardedHeaders` | `true`. Every request reaches the API through the edge and nginx. |
@@ -95,6 +97,8 @@ Values live only in Railway. This page lists names, never values.
 | `Email__Provider` | `Resend`. Railway Hobby blocks outbound SMTP, so the `Smtp` provider cannot deliver from Railway. |
 | `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. Until zonar-hub has its own domain, the sender is `onboarding@resend.dev` with the name `Zonar Hub`; see [Known limits](#known-limits). |
 | `Email__Resend__ApiKey` | A Resend API key with sending access only, dedicated to zonar-hub. The owner sets it directly in Railway; it never goes in chat or Git. |
+| `Bootstrap__SystemAdmin__Email` | The email of the first system administrator; see [System administrator](#system-administrator). |
+| `Bootstrap__SystemAdmin__Password` | That administrator's initial password, at least 8 characters. Generated straight into Railway; it never goes in chat or Git. |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
 the error names the setting, never its value.
@@ -102,6 +106,23 @@ the error names the setting, never its value.
 The Resend sending quota belongs to the owner's Resend account and is shared with the other products that use it. A
 dedicated key per product makes its usage visible in Resend and lets the owner revoke it without touching the
 others. Each request carries an `Idempotency-Key`, so an HTTP retry never sends the same email twice.
+
+### System administrator
+
+The `--migrate` step creates the first system administrator from `Bootstrap__SystemAdmin__Email` and
+`Bootstrap__SystemAdmin__Password` (`ZonarHub.Infrastructure/Bootstrap/SystemAdminBootstrap.cs`):
+
+- Without an email it does nothing.
+- When a user with that email exists, it changes nothing: never the password, the role or the verification. Changing
+  the variables later does not change the account.
+- Otherwise it creates an active user named `System Administrator`, with the role `system_admin`, no tenant or
+  organization, the email already verified and the password hashed with BCrypt.
+- A missing or shorter than 8 characters password, or an invalid email, is reported in the deploy log by setting name,
+  and the account is skipped; a database error while saving it is reported the same way. Either way the deploy
+  still succeeds. The log never contains the password.
+
+To read the password, the owner opens the `api` service in the Railway dashboard, goes to **Variables** and reveals
+`Bootstrap__SystemAdmin__Password`, then signs in with the email and that password.
 
 ### `web`
 
