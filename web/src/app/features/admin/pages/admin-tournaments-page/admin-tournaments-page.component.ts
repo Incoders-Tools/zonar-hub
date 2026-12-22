@@ -16,6 +16,9 @@ import { TournamentsFormComponent } from './tournaments-form/tournaments-form.co
 import { TenantContextService } from '../../../../core/services/tenant-context.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { SocialSharePreviewComponent, SocialSharePayload } from '../../../../shared/components/social-share-preview/social-share-preview.component';
+import { formatDateRange } from '../../../../shared/components/social-share-preview/social-share-layout';
+import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PublicTournamentLinkService } from '../../../../core/services/public-tournament-link.service';
 import { PermissionService } from '../../../../core/auth/permission.service';
@@ -76,6 +79,9 @@ export class AdminTournamentsPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly publicLink = inject(PublicTournamentLinkService);
   private readonly permissions = inject(PermissionService);
+  private readonly i18n = inject(I18nService);
+  /** Formats share-image dates with the user's date format, as the rest of the app shows them. */
+  private readonly formatDate = new FormatDatePipe();
 
   readonly showFormPanel = signal(false);
   readonly showDeleteDialog = signal(false);
@@ -320,14 +326,27 @@ export class AdminTournamentsPageComponent implements OnInit {
   openShare(row: TournamentRow): void {
     const tournament = this.facade.filteredTournaments().find(t => t.id === row.id);
     if (!tournament) return;
+    const t = (key: string) => this.i18n.translate(key);
     this.sharePayload.set({
       type: 'tournament',
       title: tournament.name,
-      subtitle: tournament.complexName,
-      lines: [
-        `📅 ${tournament.startDate} → ${tournament.endDate}`,
-        `🏆 ${tournament.tournamentTypeName}`,
-        `👥 ${tournament.maxPairs != null ? tournament.maxPairs + ' máx.' : 'Sin límite'}`
+      subtitle: tournament.organizationName || this.activeOrg.activeOrganizationName(),
+      details: [
+        { label: t('share.detail.venue'), value: tournament.complexName },
+        {
+          label: t('share.detail.dates'),
+          value: formatDateRange(this.formatDate.transform(tournament.startDate), this.formatDate.transform(tournament.endDate))
+        },
+        {
+          label: t('share.detail.format'),
+          value: [tournament.modalityName, tournament.categoryName].filter(part => (part ?? '').trim() !== '').join(' · ')
+        },
+        {
+          label: t('share.detail.capacity'),
+          value: tournament.maxPairs != null
+            ? t('share.capacity.max').replace('{count}', String(tournament.maxPairs))
+            : t('registrations.capacity.unlimited')
+        }
       ]
     });
   }

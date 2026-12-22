@@ -14,6 +14,7 @@ import { HelpButtonComponent, HelpSection } from '../../../../shared/components/
 import { ZhSelectComponent, ZhSelectOption } from '../../../../shared/components/zh-select/zh-select.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { RegistrationFacadeService } from './registration-facade.service';
@@ -130,6 +131,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   private readonly activeOrg = inject(ActiveOrganizationService);
   private readonly notifications = inject(NotificationService);
   private readonly i18n = inject(I18nService);
+  /** Formats the share-image date with the user's date format. */
+  private readonly formatDate = new FormatDatePipe();
 
   /** Tournament whose registrations are shown. */
   readonly tournamentControl = new FormControl('', { nonNullable: true });
@@ -462,9 +465,9 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       type: 'registration',
       title: row.participantsDisplay,
       subtitle: this.selectedTournament()?.name ?? '',
-      lines: [
-        `📋 ${this.i18n.translate(row.statusLabel)}`,
-        `📅 ${row.createdAt}`
+      details: [
+        { label: this.i18n.translate('share.detail.status'), value: this.i18n.translate(row.statusLabel) },
+        { label: this.i18n.translate('share.detail.registeredAt'), value: this.formatDate.transform(row.createdAt) }
       ]
     });
   }

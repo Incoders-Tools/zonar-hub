@@ -1,0 +1,71 @@
+<div class="share-overlay" (click)="onOverlayClick($event)">
+  <div class="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-dialog-title" (click)="$event.stopPropagation()">
+    <div class="share-dialog__header">
+      <h2 class="share-dialog__title" id="share-dialog-title">{{ 'share.previewTitle' | t }}</h2>
+      <button class="share-dialog__close" type="button" (click)="close.emit()" [attr.aria-label]="'share.close' | t">✕</button>
+    </div>
+
+    <div class="share-dialog__body">
+      <div class="share-dialog__controls">
+        <!-- Format selector -->
+        <fieldset class="share-dialog__field">
+          <legend class="share-dialog__label">{{ 'share.selectFormat' | t }}</legend>
+          <div class="share-dialog__formats">
+            @for (spec of formats; track spec.id) {
+              <button
+                type="button"
+                class="share-dialog__format"
+                [class.share-dialog__format--active]="format() === spec.id"
+                [attr.aria-pressed]="format() === spec.id"
+                [attr.data-format]="spec.id"
+                (click)="format.set(spec.id)">
+                <span class="share-dialog__format-shape share-dialog__format-shape--{{ spec.id }}" aria-hidden="true"></span>
+                <span class="share-dialog__format-name">{{ spec.labelKey | t }}</span>
+                <span class="share-dialog__format-ratio">{{ spec.ratioLabel }}</span>
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        <!-- Background selector -->
+        <fieldset class="share-dialog__field">
+          <legend class="share-dialog__label">{{ 'share.selectBackground' | t }}</legend>
+          <div class="share-dialog__bg-options">
+            @for (bg of backgroundOptions(); track bg.id) {
+              <button
+                type="button"
+                class="share-dialog__bg-thumb"
+                [class.share-dialog__bg-thumb--active]="selectedBackground().id === bg.id"
+                [style.background]="bg.swatch"
+                [attr.aria-pressed]="selectedBackground().id === bg.id"
+                [attr.aria-label]="bg.name"
+                [attr.title]="bg.name"
+                [attr.data-background]="bg.id"
+                (click)="selectedBackgroundId.set(bg.id)">
+              </button>
+            }
+          </div>
+        </fieldset>
+      </div>
+
+      <!-- Preview: the same canvas that is downloaded -->
+      <div class="share-dialog__preview">
+        <canvas #canvas class="share-dialog__canvas" role="img" [attr.aria-label]="previewLabel()"></canvas>
+      </div>
+
+      <p class="share-dialog__hint">{{ formatSpec().hintKey | t }}</p>
+    </div>
+
+    <div class="share-dialog__actions">
+      <button class="share-dialog__btn share-dialog__btn--secondary" type="button" (click)="close.emit()">
+        {{ 'share.close' | t }}
+      </button>
+      <app-async-button
+        variant="primary"
+        [loading]="downloading()"
+        (clicked)="downloadImage()">
+        {{ 'share.download' | t }}
+      </app-async-button>
+    </div>
+  </div>
+</div>
