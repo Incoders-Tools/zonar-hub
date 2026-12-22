@@ -28,13 +28,14 @@ empty `ZH_API_BASE_URL`. Requests are same-origin, so the API needs no CORS orig
 
 ## Service settings
 
-The only settings in Railway are the source and the root directory of each service. The repository holds no Railway
-configuration file (Railway deprecated `railway.json`), so the rest comes from the Dockerfiles:
+The only settings in Railway are the source, the root directory of each service and the API healthcheck. The
+repository holds no Railway configuration file (Railway deprecated `railway.json`), so the rest comes from the
+Dockerfiles:
 
-| Service | Source repository and branch | Root directory |
-| --- | --- | --- |
-| `api` | `Incoders-Tools/zonar-hub`, `main` | `/api` |
-| `web` | `Incoders-Tools/zonar-hub`, `main` | `/web` |
+| Service | Source repository and branch | Root directory | Healthcheck path |
+| --- | --- | --- | --- |
+| `api` | `Incoders-Tools/zonar-hub`, `main` | `/api` | `/alive` |
+| `web` | `Incoders-Tools/zonar-hub`, `main` | `/web` | none |
 
 Railway finds the `Dockerfile` in the root directory and builds it. Leave the start command and the pre-deploy command
 empty: a custom start command replaces the image's `CMD` and would skip the migration. Without watch paths, every
@@ -52,10 +53,8 @@ The API container starts with `deploy/start.sh`, which runs in this order:
 When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
 container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
 
-No healthcheck is configured in Railway. Without one, Railway treats the deploy as live as soon as the container
-starts, so a failed migration shows as a crashed deploy instead of keeping the previous one serving. To keep the
-previous deployment until the new API answers, the owner can set the healthcheck path to `/alive` in the `api`
-service settings (Deploy → Healthcheck Path).
+The `api` service has the healthcheck path `/alive`. Railway sends traffic to a new deployment only after `/alive`
+answers `200`, so a failed migration fails that deployment and the previous one keeps serving.
 
 ### Healthcheck
 
