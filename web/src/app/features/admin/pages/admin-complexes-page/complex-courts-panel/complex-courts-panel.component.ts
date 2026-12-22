@@ -14,7 +14,7 @@ import { ActiveToggleComponent } from '../../../../../shared/components/active-t
 interface CourtRow extends Record<string, unknown> {
   id: string;
   name: string;
-  surfaceType: string | undefined;
+  surfaceType: string | null | undefined;
   surfaceTypeLabel: string;
   isIndoor: boolean | undefined;
   isActive: boolean;
@@ -102,13 +102,32 @@ export class ComplexCourtsPanelComponent {
       id: ct.id,
       name: ct.name,
       surfaceType: ct.surfaceType,
-      surfaceTypeLabel: `admin.complexes.courts.surfaceType.${ct.surfaceType}`,
+      surfaceTypeLabel: this.surfaceTypeLabel(ct.surfaceType),
       isIndoor: ct.isIndoor,
       isActive: ct.isActive,
-      indoorLabel: ct.isIndoor ? 'admin.complexes.courts.indoor' : 'admin.complexes.courts.outdoor',
+      indoorLabel: this.indoorLabel(ct.isIndoor),
       statusLabel: ct.isActive ? 'admin.complexes.status.active' : 'admin.complexes.status.inactive',
       statusVariant: ct.isActive ? 'active' : 'inactive'
     }));
+  }
+
+  /** Surface values with a translated label; `indoor` comes from older court data. */
+  private readonly labelledSurfaceTypes = [...this.surfaceTypes, 'indoor'];
+
+  /**
+   * A court without a surface reads "Sin definir" instead of a raw key; a free-text surface the
+   * form does not offer (the API stores any string) is shown as stored.
+   */
+  private surfaceTypeLabel(surfaceType: string | null | undefined): string {
+    const value = surfaceType?.trim();
+    if (!value) return 'admin.complexes.courts.surfaceType.undefined';
+    return this.labelledSurfaceTypes.includes(value) ? `admin.complexes.courts.surfaceType.${value}` : value;
+  }
+
+  private indoorLabel(isIndoor: boolean | null | undefined): string {
+    if (isIndoor === true) return 'admin.complexes.courts.indoor';
+    if (isIndoor === false) return 'admin.complexes.courts.outdoor';
+    return 'admin.complexes.courts.surfaceType.undefined';
   }
 
   openCreate(): void {

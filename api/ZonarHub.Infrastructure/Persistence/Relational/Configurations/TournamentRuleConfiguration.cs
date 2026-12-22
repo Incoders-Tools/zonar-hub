@@ -14,6 +14,9 @@ internal sealed class TournamentRuleConfiguration : IEntityTypeConfiguration<Tou
 
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(160);
+        builder.Property(x => x.NameEs).HasColumnName("name_es").HasMaxLength(160);
+        builder.Property(x => x.NameEn).HasColumnName("name_en").HasMaxLength(160);
+        builder.Property(x => x.NamePt).HasColumnName("name_pt").HasMaxLength(160);
         builder.Property(x => x.DescriptionEs).HasColumnName("description_es");
         builder.Property(x => x.DescriptionEn).HasColumnName("description_en");
         builder.Property(x => x.DescriptionPt).HasColumnName("description_pt");

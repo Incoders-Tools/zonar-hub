@@ -24,7 +24,11 @@ const base: Tournament = {
 const tournaments: Tournament[] = [
   { ...base, id: 't-1', name: 'Copa Pública', isPublic: true, publicSlug: 'copa-publica-a1b2c3' },
   { ...base, id: 't-2', name: 'Copa Privada', isPublic: false, publicSlug: 'copa-privada-z9y8x7' },
-  { ...base, id: 't-3', name: 'Copa Sin Enlace', isPublic: true }
+  { ...base, id: 't-3', name: 'Copa Sin Enlace', isPublic: true },
+  {
+    ...base, id: 't-4', name: 'Copa Completa', organizationName: 'Club Norte', modalityName: 'Dobles', categoryName: '4ta',
+    maxPairs: null, startDate: '2030-12-05', endDate: '2030-12-05'
+  }
 ];
 
 describe('AdminTournamentsPageComponent public link action', () => {
@@ -34,6 +38,7 @@ describe('AdminTournamentsPageComponent public link action', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('zh.collection-view.mode.admin-tournaments');
+    localStorage.removeItem('zh-date-format');
     allowedTools = ['tournaments', 'draw-planner'];
     notification = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
     const facade = {
@@ -57,7 +62,10 @@ describe('AdminTournamentsPageComponent public link action', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { isSystemAdmin: signal(false) } },
         { provide: TenantContextService, useValue: { planType: signal('pro') } },
-        { provide: ActiveOrganizationService, useValue: { organizationChanged: signal(0), activeOrganizationId: signal('org-1') } },
+        {
+          provide: ActiveOrganizationService,
+          useValue: { organizationChanged: signal(0), activeOrganizationId: signal('org-1'), activeOrganizationName: signal('Organización Activa') }
+        },
         { provide: NotificationService, useValue: notification },
         { provide: PermissionService, useValue: { hasTool: (key: string) => allowedTools.includes(key) } }
       ]
@@ -127,6 +135,34 @@ describe('AdminTournamentsPageComponent public link action', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-social-share-preview')).toBeTruthy();
+  });
+
+  it('shares the tournament with its organization, venue, localized dates and capacity, leaving empty facts blank', async () => {
+    await render('table');
+
+    clickAction(container('Copa Privada', 'table'), 'share');
+
+    expect(fixture.componentInstance.sharePayload()).toEqual({
+      type: 'tournament',
+      title: 'Copa Privada',
+      subtitle: 'Organización Activa',
+      details: [
+        { label: 'Sede', value: 'Arena' },
+        { label: 'Fechas', value: '01/12/2030 – 03/12/2030' },
+        { label: 'Modalidad', value: '' },
+        { label: 'Cupo', value: '16 lugares' }
+      ]
+    });
+  });
+
+  it('shares modality and category together, a single-day date and an unlimited capacity', async () => {
+    await render('table');
+
+    clickAction(container('Copa Completa', 'table'), 'share');
+
+    const payload = fixture.componentInstance.sharePayload()!;
+    expect(payload.subtitle).toBe('Club Norte');
+    expect(payload.details.map(d => d.value)).toEqual(['Arena', '05/12/2030', 'Dobles · 4ta', 'Sin límite']);
   });
 
   it('opens the draw page of the row from the draw action', async () => {

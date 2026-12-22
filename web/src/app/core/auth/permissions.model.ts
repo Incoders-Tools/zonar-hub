@@ -21,6 +21,8 @@ export interface UserPermissions {
 
 export const SYSTEM_ADMIN_ONLY_TOOLS = [
   'roles',
+  'plans',
+  'tournament-modalities',
   'actions',
   'audit',
   'app-logs',
@@ -73,16 +75,16 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'dashboard',
     'tournaments', 'tournament-eligibility-profiles', 'tournament-rules',
     'registrations', 'players', 'teams', 'draw-planner',
-    'complexes', 'categories', 'genders', 'sports', 'tournament-statuses', 'tournament-modalities',
+    'complexes', 'categories', 'genders', 'sports', 'tournament-statuses',
     'users', 'organizations',
-    'settings', 'flyer-backgrounds', 'billing', 'plans',
+    'settings', 'flyer-backgrounds', 'billing',
   ],
 
   editor: [
     'dashboard',
     'tournaments', 'tournament-eligibility-profiles', 'tournament-rules',
     'registrations', 'players', 'teams', 'draw-planner',
-    'complexes', 'categories', 'genders', 'sports', 'tournament-statuses', 'tournament-modalities',
+    'complexes', 'categories', 'genders', 'sports', 'tournament-statuses',
   ],
 
   user: [

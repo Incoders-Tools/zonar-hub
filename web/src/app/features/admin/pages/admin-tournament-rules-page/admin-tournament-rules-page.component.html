@@ -60,10 +60,25 @@
                 @if (isFieldInvalid('name')) {
                   <span class="tournament-rules-page__error-message">{{ getErrorMessage('name') | t }}</span>
                 }
+                @if (isSystemAdmin()) {
+                  <span class="tournament-rules-page__hint">{{ 'admin.tournament-rules.form.nameHint' | t }}</span>
+                }
               </div>
 
               @if (isSystemAdmin()) {
                 <!-- Sysadmin: edit all 3 locales -->
+                <div class="tournament-rules-page__form-field">
+                  <label>{{ 'admin.tournament-rules.form.nameEs' | t }}</label>
+                  <input type="text" formControlName="nameEs" />
+                </div>
+                <div class="tournament-rules-page__form-field">
+                  <label>{{ 'admin.tournament-rules.form.nameEn' | t }}</label>
+                  <input type="text" formControlName="nameEn" />
+                </div>
+                <div class="tournament-rules-page__form-field">
+                  <label>{{ 'admin.tournament-rules.form.namePt' | t }}</label>
+                  <input type="text" formControlName="namePt" />
+                </div>
                 <div class="tournament-rules-page__form-field tournament-rules-page__form-field--full">
                   <label>{{ 'admin.tournament-rules.form.descriptionEs' | t }}</label>
                   <textarea formControlName="descriptionEs" rows="3"

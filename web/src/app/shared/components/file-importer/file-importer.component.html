@@ -1,0 +1,144 @@
+<section class="file-importer" [class.file-importer--disabled]="disabled()" [attr.aria-labelledby]="titleId">
+  <header class="file-importer__header">
+    <span class="file-importer__header-icon" aria-hidden="true">
+      <mat-icon>{{ icon() }}</mat-icon>
+    </span>
+    <div class="file-importer__header-text">
+      <h3 class="file-importer__title" [id]="titleId">{{ key('title') | t }}</h3>
+      <p class="file-importer__description">{{ key('description') | t }}</p>
+    </div>
+  </header>
+
+  <!-- Business prerequisites of the page (e.g. the tournament of the registrations importer) -->
+  <ng-content select="[fileImporterPrerequisite]" />
+
+  @if (disabled() && disabledHintKey()) {
+    <p class="file-importer__notice" role="status">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>{{ disabledHintKey() | t }}</span>
+    </p>
+  }
+
+  <ol class="file-importer__steps">
+    <!-- Step 1: download the template -->
+    <li class="file-importer__step">
+      <div class="file-importer__step-head">
+        <span class="file-importer__step-number" aria-hidden="true">1</span>
+        <h4 class="file-importer__step-title">{{ key('step1') | t }}</h4>
+      </div>
+      <p class="file-importer__step-desc">{{ key('step1Desc') | t }}</p>
+      <div class="file-importer__step-actions">
+        <app-async-button
+          data-action="download-template"
+          variant="secondary"
+          [block]="true"
+          [disabled]="disabled()"
+          (clicked)="templateRequested.emit()">
+          <mat-icon class="file-importer__button-icon" aria-hidden="true">download</mat-icon>
+          <span>{{ key('downloadBtn') | t }}</span>
+        </app-async-button>
+      </div>
+    </li>
+
+    <!-- Step 2: fill in the data -->
+    <li class="file-importer__step">
+      <div class="file-importer__step-head">
+        <span class="file-importer__step-number" aria-hidden="true">2</span>
+        <h4 class="file-importer__step-title">{{ key('step2') | t }}</h4>
+      </div>
+      <p class="file-importer__step-desc">{{ key('step2Desc') | t }}</p>
+      <div class="file-importer__step-actions">
+        <p class="file-importer__formats">
+          <mat-icon aria-hidden="true">table_view</mat-icon>
+          <span>{{ 'fileImporter.acceptedFormats' | t }}: {{ formatsLabel() }}</span>
+        </p>
+      </div>
+    </li>
+
+    <!-- Step 3: upload and process the file -->
+    <li class="file-importer__step">
+      <div class="file-importer__step-head">
+        <span class="file-importer__step-number" aria-hidden="true">3</span>
+        <h4 class="file-importer__step-title">{{ key('step3') | t }}</h4>
+      </div>
+      <p class="file-importer__step-desc">{{ key('step3Desc') | t }}</p>
+
+      <div
+        class="file-importer__drop-area"
+        [class.file-importer__drop-area--active]="dragOver()"
+        aria-live="polite"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)">
+        @if (file(); as selected) {
+          <div class="file-importer__file">
+            <mat-icon class="file-importer__file-icon" aria-hidden="true">description</mat-icon>
+            <div class="file-importer__file-meta">
+              <span class="file-importer__file-name" [title]="selected.name">{{ selected.name }}</span>
+              <span class="file-importer__file-size">{{ fileSize() }}</span>
+            </div>
+            <button
+              type="button"
+              class="file-importer__icon-button"
+              data-action="replace-file"
+              [disabled]="disabled() || processing()"
+              [attr.aria-label]="'fileImporter.replace' | t"
+              [title]="'fileImporter.replace' | t"
+              (click)="openPicker()">
+              <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="file-importer__icon-button file-importer__icon-button--danger"
+              data-action="clear-file"
+              [disabled]="processing()"
+              [attr.aria-label]="'fileImporter.clear' | t"
+              [title]="'fileImporter.clear' | t"
+              (click)="clear()">
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+        } @else {
+          <button
+            #dropzone
+            type="button"
+            class="file-importer__dropzone"
+            data-action="select-file"
+            [disabled]="disabled()"
+            (click)="openPicker()">
+            <mat-icon class="file-importer__dropzone-icon" aria-hidden="true">upload_file</mat-icon>
+            <span class="file-importer__dropzone-label">{{ key('selectFile') | t }}</span>
+            <span class="file-importer__dropzone-hint">{{ 'fileImporter.dropHint' | t }}</span>
+          </button>
+        }
+      </div>
+
+      @if (rejected()) {
+        <p class="file-importer__error" role="alert">{{ 'fileImporter.invalidType' | t }}</p>
+      }
+
+      <div class="file-importer__step-actions">
+        <app-async-button
+          data-action="process"
+          variant="primary"
+          [block]="true"
+          [disabled]="disabled() || !file()"
+          [loading]="processing()"
+          (clicked)="processRequested.emit()">
+          <mat-icon class="file-importer__button-icon" aria-hidden="true">play_arrow</mat-icon>
+          <span>{{ key('processFile') | t }}</span>
+        </app-async-button>
+      </div>
+    </li>
+  </ol>
+
+  <input
+    #fileInput
+    type="file"
+    class="file-importer__input"
+    tabindex="-1"
+    aria-hidden="true"
+    [accept]="accept()"
+    [disabled]="disabled()"
+    (change)="onInputChange($event)" />
+</section>

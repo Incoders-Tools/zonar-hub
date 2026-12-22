@@ -57,35 +57,27 @@ public sealed class GetAdminDashboardSummaryHandler
             return Result.Failure<AdminDashboardSummaryResponse>(AdminDashboardErrors.OrganizationNotFound);
         }
 
-        var tournamentsTask = _tournaments.ListByOrganizationAsync(organizationId, cancellationToken);
-        var complexesTask = _complexes.ListByOrganizationAsync(organizationId, cancellationToken);
-        var sportIdsTask = _organizationSports.GetEnabledSportIdsAsync(organizationId, cancellationToken);
-        var registrationsTask = _registrations.CountByOrganizationAsync(request.OrganizationId, cancellationToken);
-        var activeAdminsTask = ListUsersByRoleAsync(UserRole.Admin, cancellationToken);
-        var activePlayersTask = ListUsersByRoleAsync(UserRole.Player, cancellationToken);
+        // The repositories share the request's DbContext, which runs one query at a time: await each in turn.
+        var tournaments = await _tournaments.ListByOrganizationAsync(organizationId, cancellationToken);
+        var complexes = await _complexes.ListByOrganizationAsync(organizationId, cancellationToken);
+        var enabledSportIds = await _organizationSports.GetEnabledSportIdsAsync(organizationId, cancellationToken);
+        var registrationsCount = await _registrations.CountByOrganizationAsync(request.OrganizationId, cancellationToken);
+        var activeAdmins = await ListUsersByRoleAsync(UserRole.Admin, cancellationToken);
+        var activePlayers = await ListUsersByRoleAsync(UserRole.Player, cancellationToken);
 
-        await Task.WhenAll(
-            tournamentsTask,
-            complexesTask,
-            sportIdsTask,
-            registrationsTask,
-            activeAdminsTask,
-            activePlayersTask);
-
-        var tournaments = tournamentsTask.Result;
-        var complexes = complexesTask.Result;
-        var enabledSportIds = sportIdsTask.Result;
-
-        var courtCounts = await Task.WhenAll(
-            complexes.Select(complex => _courts.ListByComplexIdAsync(complex.Id, cancellationToken)));
+        var courtCount = 0;
+        foreach (var complex in complexes)
+        {
+            courtCount += (await _courts.ListByComplexIdAsync(complex.Id, cancellationToken)).Count;
+        }
 
         var adminCount = await CountUsersInOrganizationAsync(
-            activeAdminsTask.Result,
+            activeAdmins,
             request.OrganizationId,
             cancellationToken);
 
         var playersCount = await CountUsersInOrganizationAsync(
-            activePlayersTask.Result,
+            activePlayers,
             request.OrganizationId,
             cancellationToken);
 
@@ -95,9 +87,9 @@ public sealed class GetAdminDashboardSummaryHandler
             ActiveTournaments: tournaments.Count(t => t.Status is TournamentStatus.Upcoming or TournamentStatus.Active),
             FinishedTournaments: tournaments.Count(t => t.Status == TournamentStatus.Finished),
             TotalPlayers: playersCount,
-            TotalRegistrations: registrationsTask.Result,
+            TotalRegistrations: registrationsCount,
             ComplexCount: complexes.Count,
-            CourtCount: courtCounts.Sum(list => list.Count),
+            CourtCount: courtCount,
             AdminCount: adminCount,
             ActiveSportsCount: enabledSportIds.Count);
 

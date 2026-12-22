@@ -43,6 +43,7 @@ public sealed class TournamentRuleRepositoryTests(PostgreSqlFixture fixture)
 
         Assert.NotNull(rule);
         Assert.Equal("Pro Set 9 games", rule.Name);
+        Assert.Equal(("Pro set a 9 juegos", "Pro Set 9 games", "Pro set de 9 games"), (rule.NameEs, rule.NameEn, rule.NamePt));
         Assert.Equal("A pro set to 9 games with a tie-break at 8-8.", rule.DescriptionEn);
         Assert.Equal("Un set largo a 9 juegos con tie-break en 8-8.", rule.DescriptionEs);
         Assert.Equal("Pro set até 9 games com tie-break em 8-8.", rule.DescriptionPt);
@@ -80,7 +81,7 @@ public sealed class TournamentRuleRepositoryTests(PostgreSqlFixture fixture)
     {
         var rule = await SeedAsync(NewRule(70));
         await using var context = await OpenAsync(fixture, GetType());
-        var changed = new TournamentRuleDto(rule.Id, "Short sets", null, "Short sets to 4", null, 71, false, Now, Now);
+        var changed = new TournamentRuleDto(rule.Id, "Short sets", "Sets cortos", null, "Sets curtos", null, "Short sets to 4", null, 71, false, Now, Now);
 
         var updated = await new TournamentRuleRepository(context).UpdateAsync(changed);
 
@@ -112,7 +113,7 @@ public sealed class TournamentRuleRepositoryTests(PostgreSqlFixture fixture)
     }
 
     private static TournamentRuleDto NewRule(int sortOrder, bool isActive = true) =>
-        new(Guid.NewGuid(), "Rule " + Token(), "Regla", "Rule", "Regra", sortOrder, isActive, Created, Updated);
+        new(Guid.NewGuid(), "Rule " + Token(), "Regla " + Token(), "Rule", "Regra", "Regla", "Rule", "Regra", sortOrder, isActive, Created, Updated);
 
     private async Task<TournamentRuleDto> SeedAsync(TournamentRuleDto rule)
     {

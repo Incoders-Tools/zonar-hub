@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { Tournament, Court, Category, Gender, TournamentType, Complex, Sport, TournamentModality, TournamentEligibilityProfile } from '../../../../core/models';
-import { TournamentRule } from '../../../../core/models/tournament-rule.model';
+import { TournamentRule, tournamentRuleDescription, tournamentRuleLabel } from '../../../../core/models/tournament-rule.model';
 import { ApiTournamentAdminRepository } from '../../../../core/repositories/api/api-tournament-admin.repository';
 import { ApiComplexRepository } from '../../../../core/repositories/api/api-complex.repository';
 import { ApiCategoryRepository } from '../../../../core/repositories/api/api-category.repository';
@@ -224,22 +224,13 @@ export class TournamentsFacadeService {
 
   getRuleSetDescription(ruleSetId: string): string {
     const rule = this.ruleSetsState().find(r => r.id === ruleSetId);
-    if (!rule) return '';
-    return this.localizedRuleDescription(rule);
+    return rule ? tournamentRuleDescription(rule, this.i18n.locale()) : '';
   }
 
   /** Locale-aware label for a rule (used in the form selector and listings). */
   getRuleSetLabel(ruleSetId: string): string {
     const rule = this.ruleSetsState().find(r => r.id === ruleSetId);
-    return rule?.name ?? '';
-  }
-
-  private localizedRuleDescription(rule: TournamentRule): string {
-    const locale = this.i18n.locale();
-    if (locale === 'en' && rule.descriptionEn) return rule.descriptionEn;
-    if (locale === 'pt' && rule.descriptionPt) return rule.descriptionPt;
-    if (rule.descriptionEs) return rule.descriptionEs;
-    return rule.descriptionEn ?? rule.descriptionPt ?? '';
+    return rule ? tournamentRuleLabel(rule, this.i18n.locale()) : '';
   }
 
   async load(): Promise<void> {
@@ -315,7 +306,7 @@ export class TournamentsFacadeService {
       modalityName: modality?.nameEs ?? tournament.modalityName,
       modalityKey: modality?.key ?? tournament.modalityKey,
       tournamentTypeName: tournamentType?.name ?? tournament.tournamentTypeName ?? '',
-      ruleSetDescription: ruleSet ? this.localizedRuleDescription(ruleSet) : tournament.ruleSetDescription
+      ruleSetDescription: ruleSet ? tournamentRuleDescription(ruleSet, this.i18n.locale()) : tournament.ruleSetDescription
     };
   }
 

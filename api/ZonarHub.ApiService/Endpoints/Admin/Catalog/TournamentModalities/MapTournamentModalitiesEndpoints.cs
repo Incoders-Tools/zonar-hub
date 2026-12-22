@@ -14,6 +14,8 @@ public static class TournamentModalitiesEndpointsExtensions
 {
     private const string Tag = "Admin.TournamentModalities";
     private const string RoutePrefix = "/api/admin/tournament-modalities";
+    private const string SystemAdminOnlyDescription =
+        "The modalities catalog is global: only system administrators can change it. Other administrators get 403.";
 
     public static IEndpointRouteBuilder MapTournamentModalitiesEndpoints(this IEndpointRouteBuilder app)
     {
@@ -40,6 +42,8 @@ public static class TournamentModalitiesEndpointsExtensions
         group.MapPost("/", CreateAsync)
             .WithName("CreateTournamentModality")
             .WithSummary("Create a tournament modality")
+            .WithDescription(SystemAdminOnlyDescription)
+            .RequireAuthorization("SystemAdminOnly")
             .Produces<TournamentModalityResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -49,6 +53,8 @@ public static class TournamentModalitiesEndpointsExtensions
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateTournamentModality")
             .WithSummary("Update a tournament modality")
+            .WithDescription(SystemAdminOnlyDescription)
+            .RequireAuthorization("SystemAdminOnly")
             .Produces<TournamentModalityResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -58,6 +64,8 @@ public static class TournamentModalitiesEndpointsExtensions
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteTournamentModality")
             .WithSummary("Delete a tournament modality")
+            .WithDescription(SystemAdminOnlyDescription)
+            .RequireAuthorization("SystemAdminOnly")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status401Unauthorized)

@@ -9,7 +9,7 @@ import { FormShellComponent } from '../../../../../shared/components/form-shell/
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
-import { Tournament } from '../../../../../core/models';
+import { Tournament, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { DateFormatService } from '../../../../../core/services/date-format.service';
@@ -100,18 +100,11 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
   );
   readonly ruleSetOptions = computed(() => {
     const locale = this.i18n.locale();
-    return this.facade.ruleSets().filter(r => r.isActive).map(r => {
-      const description = locale === 'en'
-        ? (r.descriptionEn ?? r.descriptionEs ?? '')
-        : locale === 'pt'
-          ? (r.descriptionPt ?? r.descriptionEs ?? '')
-          : (r.descriptionEs ?? '');
-      return {
-        value: r.id,
-        label: r.name,
-        description: description ?? ''
-      };
-    });
+    return this.facade.ruleSets().filter(r => r.isActive).map(r => ({
+      value: r.id,
+      label: tournamentRuleLabel(r, locale),
+      description: tournamentRuleDescription(r, locale)
+    }));
   });
 
   readonly showGenderField = signal(true);

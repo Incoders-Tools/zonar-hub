@@ -4,6 +4,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
 import { PlansPricingComponent, PricingPlanKey } from '../../../../shared/components/plans-pricing/plans-pricing.component';
 import { TenantContextService } from '../../../../core/services/tenant-context.service';
+import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 
@@ -15,7 +16,9 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
   styleUrl: './admin-billing-page.component.scss'
 })
 export class AdminBillingPageComponent {
+  /** The subscription belongs to the account (tenant); the organization is the one being managed. */
   readonly tenantContext = inject(TenantContextService);
+  readonly activeOrg = inject(ActiveOrganizationService);
   private readonly notifications = inject(NotificationService);
   private readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder);

@@ -34,8 +34,12 @@
         class="admin-sidebar__collapse"
         (click)="toggleSidebar()"
         [title]="(sidebarCollapsed() ? 'admin.nav.expand' : 'admin.nav.collapse') | t"
-        [attr.aria-label]="(sidebarCollapsed() ? 'admin.nav.expand' : 'admin.nav.collapse') | t">
-        {{ sidebarCollapsed() ? '▶' : '◀' }}
+        [attr.aria-label]="(sidebarCollapsed() ? 'admin.nav.expand' : 'admin.nav.collapse') | t"
+        [attr.aria-expanded]="!sidebarCollapsed()">
+        <span
+          class="material-symbols-rounded admin-sidebar__collapse-icon"
+          [class.admin-sidebar__collapse-icon--collapsed]="sidebarCollapsed()"
+          aria-hidden="true">chevron_left</span>
       </button>
     </div>
 
@@ -74,10 +78,17 @@
               <span class="admin-sidebar__icon">{{ group.icon }}</span>
             </a>
           } @else {
-            <button class="admin-sidebar__group-header" (click)="toggleGroup(group)">
+            <button
+              class="admin-sidebar__group-header"
+              type="button"
+              [attr.aria-expanded]="group.expanded"
+              (click)="toggleGroup(group)">
               <span class="admin-sidebar__icon">{{ group.icon }}</span>
               <span class="admin-sidebar__group-label">{{ group.labelKey | t }}</span>
-              <span class="admin-sidebar__group-chevron" [class.admin-sidebar__group-chevron--open]="group.expanded">▸</span>
+              <span
+                class="material-symbols-rounded admin-sidebar__chevron"
+                [class.admin-sidebar__chevron--open]="group.expanded"
+                aria-hidden="true">expand_more</span>
             </button>
             @if (group.expanded) {
               @for (item of group.items; track item.route || item.labelKey) {
@@ -85,10 +96,15 @@
                   <!-- Sub-menu header (collapsible group within a group) -->
                   <button
                     class="admin-sidebar__link admin-sidebar__link--nested admin-sidebar__link--submenu-header"
+                    type="button"
+                    [attr.aria-expanded]="!!item.expanded"
                     (click)="toggleItemChildren(item)">
                     <span class="admin-sidebar__icon">{{ item.icon }}</span>
                     <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
-                    <span class="admin-sidebar__item-chevron" [class.admin-sidebar__item-chevron--open]="item.expanded">▸</span>
+                    <span
+                      class="material-symbols-rounded admin-sidebar__chevron"
+                      [class.admin-sidebar__chevron--open]="item.expanded"
+                      aria-hidden="true">expand_more</span>
                   </button>
                   @if (item.expanded && item.children) {
                     @for (child of item.children; track child.route) {
@@ -103,19 +119,31 @@
                     }
                   }
                 } @else {
-                  <!-- Regular nav item -->
-                  <a
-                    class="admin-sidebar__link admin-sidebar__link--nested"
-                    [routerLink]="item.route"
-                    routerLinkActive="admin-sidebar__link--active"
-                    (click)="mobileSidebarOpen.set(false)">
-                    <span class="admin-sidebar__icon">{{ item.icon }}</span>
-                    <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                  <!-- Regular nav item; one with children gets its own toggle button beside the link -->
+                  <div class="admin-sidebar__link-row">
+                    <a
+                      class="admin-sidebar__link admin-sidebar__link--nested"
+                      [class.admin-sidebar__link--has-toggle]="!!item.children"
+                      [routerLink]="item.route"
+                      routerLinkActive="admin-sidebar__link--active"
+                      (click)="mobileSidebarOpen.set(false)">
+                      <span class="admin-sidebar__icon">{{ item.icon }}</span>
+                      <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                    </a>
                     @if (item.children) {
-                      <span class="admin-sidebar__item-chevron" [class.admin-sidebar__item-chevron--open]="item.expanded"
-                            (click)="$event.preventDefault(); $event.stopPropagation(); toggleItemChildren(item)">▸</span>
+                      <button
+                        class="admin-sidebar__item-toggle"
+                        type="button"
+                        [attr.aria-expanded]="!!item.expanded"
+                        [attr.aria-label]="(item.labelKey | t) + ' — ' + ('admin.nav.submenu' | t)"
+                        (click)="toggleItemChildren(item)">
+                        <span
+                          class="material-symbols-rounded admin-sidebar__chevron"
+                          [class.admin-sidebar__chevron--open]="item.expanded"
+                          aria-hidden="true">expand_more</span>
+                      </button>
                     }
-                  </a>
+                  </div>
                   @if (item.children && item.expanded) {
                     @for (child of item.children; track child.route) {
                       <a

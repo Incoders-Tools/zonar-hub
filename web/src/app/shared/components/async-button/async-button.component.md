@@ -12,6 +12,7 @@ Botón compartido para acciones asíncronas. Evita doble emisión mientras está
 | `variant` | `'primary' \| 'secondary' \| 'danger'` | `'primary'` | Clase visual `async-btn--{variant}`. |
 | `disabled` | `boolean` | `false` | Deshabilita botón y bloquea emisión. |
 | `loading` | `boolean` | `false` | Deshabilita botón, muestra spinner y oculta visualmente el texto. |
+| `block` | `boolean` | `false` | Ocupa todo el ancho del contenedor (acciones de tarjetas, layouts mobile). |
 
 ### Outputs
 | Output | Payload | Cuándo emite |
@@ -19,7 +20,9 @@ Botón compartido para acciones asíncronas. Evita doble emisión mientras está
 | `clicked` | `void` | Al click si `disabled === false` y `loading === false`. |
 
 ### Content projection
-El label del botón se provee por `ng-content`.
+El label del botón se provee por `ng-content`. Un `<mat-icon aria-hidden="true">` seguido de un `<span>` con el texto
+queda alineado y separado por `--zh-space-sm` (el wrapper `async-btn__label` es `inline-flex`). El tamaño del ícono lo
+define el consumidor, que es quien declara el `mat-icon`.
 
 ## Dependencias
 | Tipo | Dependencia |
@@ -40,6 +43,7 @@ El label del botón se provee por `ng-content`.
 
 ## Accesibilidad
 - Usa botón nativo y `disabled` real.
+- Muestra un anillo de foco (`--zh-border-focus`) con `:focus-visible`.
 - Spinner tiene `role="status"`, pero `aria-label="loading"` está hardcodeado en inglés.
 - No setea `aria-busy`; puede añadirse si se extiende.
 

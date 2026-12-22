@@ -8,7 +8,7 @@ The engine is chosen by configuration; repositories, the model and the domain do
 | Setting | Environment variable | Value |
 | --- | --- | --- |
 | `Persistence:Provider` | `Persistence__Provider` | `PostgreSql`, the only engine today and the default when the key is absent. Any other value stops the API at startup with the list of supported providers. |
-| `ConnectionStrings:ZonarHub` | `ConnectionStrings__ZonarHub` | The engine's connection string. Never commit one with credentials. `appsettings.Development.json` points at a local PostgreSQL (`localhost:5432`, database `zonarhub`); the AppHost starts one in a container and passes its connection string. |
+| `ConnectionStrings:ZonarHub` | `ConnectionStrings__ZonarHub` | The engine's connection string. Never commit one with credentials. For PostgreSQL the API adds `GSS Encryption Mode=Disable` unless the string sets that key: the runtime image has no Kerberos library, so Npgsql's default attempt to use GSS encryption only logged a load error. `appsettings.Development.json` points at a local PostgreSQL (`localhost:5432`, database `zonarhub`); the AppHost starts one in a container and passes its connection string. |
 
 Apply pending migrations before a release starts the new version:
 
@@ -16,7 +16,7 @@ Apply pending migrations before a release starts the new version:
 dotnet ZonarHub.ApiService.dll --migrate
 ```
 
-The command reads the same configuration as the API, applies the pending migrations, prints how many it applied and exits with `0`; on failure it prints the reason and exits with `1`. It never starts the web host.
+The command reads the same configuration as the API, applies the pending migrations, prints how many it applied and exits with `0`; on failure it prints the reason and exits with `1`. It never starts the web host. After the migrations succeed it creates the system administrator configured in `Bootstrap:SystemAdmin` when it does not exist yet; see [Deployment on Railway](../deployment/railway.md#system-administrator).
 
 ## How the model stays portable
 

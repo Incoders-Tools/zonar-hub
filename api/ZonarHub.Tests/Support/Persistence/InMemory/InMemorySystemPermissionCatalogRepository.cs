@@ -78,7 +78,7 @@ public sealed class InMemorySystemPermissionCatalogRepository : ISystemPermissio
                     Tool("tool_genders", "genders", "catalog", "admin.genders", "/admin/catalogs/genders", 3),
                     Tool("tool_sports", "sports", "catalog", "admin.sports", "/admin/catalogs/sports", 4),
                     Tool("tool_tournament_statuses", "tournament-statuses", "catalog", "admin.tournamentStatuses", "/admin/catalogs/tournament-statuses", 5),
-                    Tool("tool_tournament_modalities", "tournament-modalities", "catalog", "admin.tournamentModalities", "/admin/catalogs/tournament-modalities", 6),
+                    Tool("tool_tournament_modalities", "tournament-modalities", "catalog", "admin.tournamentModalities", "/admin/catalogs/tournament-modalities", 6, true),
                     Tool("tool_flyer_backgrounds", "flyer-backgrounds", "catalog", "admin.flyerBackgrounds", "/admin/flyer-backgrounds", 7)
                 ]),
             new(
@@ -91,7 +91,7 @@ public sealed class InMemorySystemPermissionCatalogRepository : ISystemPermissio
                     Tool("tool_users", "users", "system", "admin.users", "/admin/system/users", 1),
                     Tool("tool_roles", "roles", "system", "admin.roles", "/admin/system/roles", 2, true),
                     Tool("tool_organizations", "organizations", "system", "admin.organizations", "/admin/system/organizations", 3),
-                    Tool("tool_plans", "plans", "system", "admin.plans", "/admin/system/plans", 4),
+                    Tool("tool_plans", "plans", "system", "admin.plans", "/admin/system/plans", 4, true),
                     Tool("tool_actions", "actions", "system", "admin.nav.actions", "/admin/system/actions", 5, true),
                     Tool("tool_audit", "audit", "system", "admin.audit", "/admin/system/audit", 6, true),
                     Tool("tool_app_logs", "app-logs", "system", "admin.appLogs", "/admin/system/logs", 7, true),

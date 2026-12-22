@@ -30,6 +30,9 @@ public sealed class CreateTournamentRuleHandler
         var dto = new TournamentRuleDto(
             Id: Guid.NewGuid(),
             Name: name,
+            NameEs: NullIfBlank(request.NameEs),
+            NameEn: NullIfBlank(request.NameEn),
+            NamePt: NullIfBlank(request.NamePt),
             DescriptionEs: NullIfBlank(request.DescriptionEs),
             DescriptionEn: NullIfBlank(request.DescriptionEn),
             DescriptionPt: NullIfBlank(request.DescriptionPt),

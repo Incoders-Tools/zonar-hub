@@ -14,7 +14,7 @@ public sealed class ZonarHubDesignTimeDbContextFactoryTests
             name => name == "ConnectionStrings__ZonarHub" ? connectionString : null);
 
         Assert.Equal("Npgsql.EntityFrameworkCore.PostgreSQL", context.Database.ProviderName);
-        Assert.Equal(connectionString, context.Database.GetConnectionString());
+        Assert.Equal(connectionString + ";GSS Encryption Mode=Disable", context.Database.GetConnectionString());
     }
 
     [Theory]
@@ -25,7 +25,7 @@ public sealed class ZonarHubDesignTimeDbContextFactoryTests
         using var context = ZonarHubDesignTimeDbContextFactory.Create(_ => configured);
 
         Assert.Equal(
-            "Host=localhost;Port=5432;Database=zonarhub;Username=postgres;Password=postgres",
+            "Host=localhost;Port=5432;Database=zonarhub;Username=postgres;Password=postgres;GSS Encryption Mode=Disable",
             context.Database.GetConnectionString());
     }
 

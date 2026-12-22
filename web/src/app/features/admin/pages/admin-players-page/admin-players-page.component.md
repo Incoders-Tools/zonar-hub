@@ -3,7 +3,8 @@
 ## Purpose
 Admin management screen for the players of the active organization (S3), backed by
 `/api/admin/organizations/{organizationId}/players`. Supports server-paged search, create, edit, deactivate and
-reactivate (single and bulk deactivate), plus the importer and AI agent tabs.
+reactivate (single and bulk deactivate), plus the importer and AI agent tabs. The importer tab uses the shared
+`app-file-importer` (keys `players.importer.*`); parsing and import are still simulated in the page.
 
 Players are never deleted: their registrations keep referencing them. Retiring a player sets `isActive: false`;
 new registrations then refuse it, and it can be reactivated at any time.

@@ -162,4 +162,54 @@ describe('AdminPlayersPageComponent', () => {
     component.closeFormPanel();
     expect(component.editingPlayer()).toBeNull();
   });
+
+  describe('importer tab', () => {
+    const importerButton = (action: string) =>
+      fixture.nativeElement.querySelector(`app-file-importer [data-action="${action}"] button, app-file-importer button[data-action="${action}"]`) as HTMLButtonElement;
+
+    const selectFile = (file: File) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      const input = fixture.nativeElement.querySelector('app-file-importer input[type="file"]') as HTMLInputElement;
+      input.files = dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      component.activeTab.set('importer');
+      fixture.detectChanges();
+    });
+
+    it('renders the shared importer with the player texts', () => {
+      expect(fixture.nativeElement.querySelector('app-file-importer .file-importer__title')?.textContent?.trim())
+        .toBe(TestBed.inject(I18nService).translate('players.importer.title'));
+    });
+
+    it('downloads the player template from step 1', () => {
+      const download = spyOn(component, 'downloadPlayerTemplate');
+      importerButton('download-template').click();
+      expect(download).toHaveBeenCalled();
+    });
+
+    it('keeps the selected file and processes it from step 3', () => {
+      const process = spyOn(component, 'processImporterFile').and.resolveTo();
+      expect(importerButton('process').disabled).toBeTrue();
+
+      selectFile(new File(['a'], 'jugadores.csv', { type: 'text/csv' }));
+
+      expect(component.importerFile()?.name).toBe('jugadores.csv');
+      importerButton('process').click();
+      expect(process).toHaveBeenCalled();
+    });
+
+    it('forgets the file when it is cleared in the importer', () => {
+      selectFile(new File(['a'], 'jugadores.csv', { type: 'text/csv' }));
+      importerButton('clear-file').click();
+      fixture.detectChanges();
+
+      expect(component.importerFile()).toBeNull();
+      expect(importerButton('process').disabled).toBeTrue();
+    });
+  });
 });

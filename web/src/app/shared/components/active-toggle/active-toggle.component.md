@@ -32,6 +32,7 @@ Every catalog entity in Zonar Hub has an `isActive` field. This component provid
 
 - **Badge (read-only):** Renders a colored pill. Green for active, muted for inactive.
 - **Toggle (interactive):** Renders a checkbox alongside the badge pill. Badge updates in real-time.
+- **Long labels:** the badge has no fixed maximum width; it shows the full label and wraps only when its container is narrower than the text (for example "No aparece públicamente" on the organization public profile). Never truncate a status label with an ellipsis.
 
 ## Accessibility
 

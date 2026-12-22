@@ -1,4 +1,8 @@
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+using ZonarHub.Application;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.Auth;
 using ZonarHub.Application.Features.Auth.CheckCode;
 using ZonarHub.Application.Features.Auth.Register;
 using ZonarHub.Domain.Tenants;
@@ -151,6 +155,56 @@ public sealed class AuthRegistrationTests
     }
 
     [Fact]
+    public async Task Register_ComposesTheWelcomeEmail_BeforeReturning_ThenSendsIt()
+    {
+        // Composing reads the email template through the request's DbContext, so it must finish inside the request.
+        var templates = new SlowRecordingEmailTemplateComposer();
+        var email = new RecordingEmailService();
+        var h = new AuthTestHarness(Now, templates: templates, email: email);
+
+        var result = await h.Register.Handle(
+            new RegisterCommand("Nicolas Morales", "nm@gmail.com", "Password123!", null, null, TestMasterCode),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(templates.Composed);
+        var sent = await email.Sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("nm@gmail.com", sent.To);
+        Assert.Equal(AuthEmailTemplateKeys.Welcome, templates.TemplateKey);
+    }
+
+    [Fact]
+    public async Task Register_Succeeds_WhenTheWelcomeEmailCannotBeComposed()
+    {
+        var email = new RecordingEmailService();
+        var h = new AuthTestHarness(Now, templates: new ThrowingEmailTemplateComposer(), email: email);
+
+        var result = await h.Register.Handle(
+            new RegisterCommand("Nicolas Morales", "nm@gmail.com", "Password123!", null, null, TestMasterCode),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(await h.Users.GetByEmailAsync("nm@gmail.com", CancellationToken.None));
+        Assert.False(email.Sent.Task.IsCompleted);
+    }
+
+    [Theory]
+    [InlineData("Pass123", false)]
+    [InlineData("        ", false)]
+    [InlineData("Pass1234", true)]
+    public async Task RegisterValidator_RequiresANonBlankPasswordOfEightCharacters(string password, bool valid)
+    {
+        using var services = new ServiceCollection().AddApplication().BuildServiceProvider();
+        var validator = services.GetRequiredService<IValidator<RegisterCommand>>();
+
+        var result = await validator.ValidateAsync(
+            new RegisterCommand("Nicolas Morales", "nm@gmail.com", password, null, null, "123456"));
+
+        Assert.Equal(valid, result.IsValid);
+        Assert.All(result.Errors, failure => Assert.Equal(nameof(RegisterCommand.Password), failure.PropertyName));
+    }
+
+    [Fact]
     public async Task CheckCode_WhenMasterCodeIsDisabled_RejectsAnUncachedCode()
     {
         var cache = new MemoryCacheStore(TimeProvider.System);
@@ -166,15 +220,19 @@ public sealed class AuthRegistrationTests
 
     private sealed class AuthTestHarness
     {
-        public AuthTestHarness(DateTime nowUtc, string? masterCode = TestMasterCode)
+        public AuthTestHarness(
+            DateTime nowUtc,
+            string? masterCode = TestMasterCode,
+            IEmailTemplateComposer? templates = null,
+            IEmailService? email = null)
         {
             Users = new InMemoryUserRepository(new InMemoryUserStore());
             Tenants = new InMemoryTenantRepository(new InMemoryTenantStore());
             var hasher = new PasswordHasher();
             var jwt = new StubJwtTokenService(nowUtc.AddMinutes(30));
             var cache = new MemoryCacheStore(TimeProvider.System);
-            var email = new NoopEmailService();
-            var templates = new StubEmailTemplateComposer();
+            email ??= new NoopEmailService();
+            templates ??= new StubEmailTemplateComposer();
             var uow = new InMemoryUnitOfWork();
             var clock = new TestClock(nowUtc);
 
@@ -232,5 +290,50 @@ public sealed class AuthRegistrationTests
             IReadOnlyDictionary<string, string>? variables = null,
             CancellationToken cancellationToken = default)
             => Task.FromResult(new EmailMessage(to, fallbackSubject, fallbackHtmlBody));
+    }
+
+    private sealed class SlowRecordingEmailTemplateComposer : IEmailTemplateComposer
+    {
+        public bool Composed { get; private set; }
+
+        public string? TemplateKey { get; private set; }
+
+        public async Task<EmailMessage> ComposeAsync(
+            string to,
+            string templateKey,
+            string fallbackSubject,
+            string fallbackHtmlBody,
+            IReadOnlyDictionary<string, string>? variables = null,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(50, cancellationToken);
+            TemplateKey = templateKey;
+            Composed = true;
+            return new EmailMessage(to, fallbackSubject, fallbackHtmlBody);
+        }
+    }
+
+    private sealed class ThrowingEmailTemplateComposer : IEmailTemplateComposer
+    {
+        public Task<EmailMessage> ComposeAsync(
+            string to,
+            string templateKey,
+            string fallbackSubject,
+            string fallbackHtmlBody,
+            IReadOnlyDictionary<string, string>? variables = null,
+            CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("template storage unavailable");
+    }
+
+    private sealed class RecordingEmailService : IEmailService
+    {
+        public TaskCompletionSource<EmailMessage> Sent { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+        {
+            Sent.TrySetResult(message);
+            return Task.CompletedTask;
+        }
     }
 }

@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { TournamentRule } from '../../../../core/models/tournament-rule.model';
+import { TournamentRule, tournamentRuleLabel } from '../../../../core/models/tournament-rule.model';
 import { ApiTournamentRuleRepository } from '../../../../core/repositories/api/api-tournament-rule.repository';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 
 export interface TournamentRulesFilters {
   name?: string;
@@ -10,6 +11,7 @@ export interface TournamentRulesFilters {
 @Injectable()
 export class TournamentRulesFacadeService {
   private readonly repository = inject(ApiTournamentRuleRepository);
+  private readonly i18n = inject(I18nService);
 
   private readonly entitiesState = signal<TournamentRule[]>([]);
   private readonly loadingState = signal(false);
@@ -28,11 +30,14 @@ export class TournamentRulesFacadeService {
   readonly filteredRules = computed(() => {
     const all = this.entitiesState();
     const filters = this.filtersState();
+    const locale = this.i18n.locale();
+    const label = (rule: TournamentRule) => tournamentRuleLabel(rule, locale);
     let result = [...all];
 
+    // Name filter and sort use the name shown to the user, in their language.
     if (filters.name?.trim()) {
       const term = filters.name.toLowerCase();
-      result = result.filter(r => r.name.toLowerCase().includes(term));
+      result = result.filter(r => label(r).toLowerCase().includes(term));
     }
 
     if (filters.isActive !== undefined && filters.isActive !== '') {
@@ -46,9 +51,9 @@ export class TournamentRulesFacadeService {
     } else if (sortOption === 'sortOrder_desc') {
       result.sort((a, b) => b.sortOrder - a.sortOrder);
     } else if (sortOption === 'name_asc') {
-      result.sort((a, b) => a.name.localeCompare(b.name));
+      result.sort((a, b) => label(a).localeCompare(label(b)));
     } else if (sortOption === 'name_desc') {
-      result.sort((a, b) => b.name.localeCompare(a.name));
+      result.sort((a, b) => label(b).localeCompare(label(a)));
     } else if (sortOption === 'createdAt_desc') {
       result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }

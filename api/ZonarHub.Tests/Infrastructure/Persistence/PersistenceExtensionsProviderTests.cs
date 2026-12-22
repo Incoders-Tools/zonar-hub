@@ -25,7 +25,7 @@ public sealed class PersistenceExtensionsProviderTests
 
         Assert.IsType<EfUnitOfWork>(scope.ServiceProvider.GetRequiredService<IUnitOfWork>());
         Assert.Equal("Npgsql.EntityFrameworkCore.PostgreSQL", context.Database.ProviderName);
-        Assert.Equal(ConnectionString, context.Database.GetConnectionString());
+        Assert.Equal(ConnectionString + ";GSS Encryption Mode=Disable", context.Database.GetConnectionString());
         Assert.IsType<NpgsqlDatabaseErrorClassifier>(scope.ServiceProvider.GetRequiredService<IDatabaseErrorClassifier>());
         Assert.Equal("PostgreSql", scope.ServiceProvider.GetRequiredService<IRelationalProvider>().Name);
     }

@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../config/api-base-url.token';
 import { AuthSession, LoginRequest, RegisterRequest, Tenant, User, UserRole } from '../models';
 import { extractApiErrorCode } from '../repositories/api/api-error.util';
 import { ImpersonationService } from '../impersonation/impersonation.service';
+import { publicRequestContext } from '../http/public-request.context';
 
 interface ApiTenantDto {
   id: string;
@@ -42,13 +43,22 @@ interface AuthApiResponse {
   tenant?: ApiTenantDto | null;
 }
 
+/**
+ * The stored session plus the refresh token that renews it (`POST /api/auth/refresh`).
+ * Older stored sessions may lack the refresh token; they end at the first 401.
+ */
+export interface StoredAuthSession extends AuthSession {
+  refreshToken?: string;
+}
+
 const SESSION_STORAGE_KEY = 'zh_auth_session';
 const TENANT_SESSION_KEY = 'zh_auth_session_tenant';
 const AUTH_REQUEST_TIMEOUT_MS = 15000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly sessionState = signal<AuthSession | null>(null);
+  private readonly sessionState = signal<StoredAuthSession | null>(null);
+  private refreshInFlight: Promise<boolean> | null = null;
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = inject(API_BASE_URL);
 
@@ -223,6 +233,18 @@ export class AuthService {
     }
   }
 
+  /**
+   * Renews the session with the stored refresh token. Concurrent callers share one request.
+   * Resolves `true` when a renewed session is active, `false` when renewal is impossible
+   * (no session or refresh token, or the API rejected it); the caller decides whether to log out.
+   */
+  refreshSession(): Promise<boolean> {
+    this.refreshInFlight ??= this.renewSession().finally(() => {
+      this.refreshInFlight = null;
+    });
+    return this.refreshInFlight;
+  }
+
   logout(): void {
     this.sessionState.set(null);
     this.clearSessionStorage();
@@ -283,23 +305,65 @@ export class AuthService {
     }
   }
 
-  private buildAndSetSession(response: AuthApiResponse): AuthSession {
+  private async renewSession(): Promise<boolean> {
+    const current = this.sessionState();
+    const refreshToken = current?.refreshToken;
+    if (!current || !refreshToken) {
+      return false;
+    }
+
+    try {
+      const response = await firstValueFrom(
+        this.http.post<AuthApiResponse>(
+          `${this.apiBaseUrl}/auth/refresh`,
+          { refreshToken },
+          { context: publicRequestContext() }
+        ).pipe(timeout(AUTH_REQUEST_TIMEOUT_MS))
+      );
+
+      this.buildAndSetSession(response, current);
+      return true;
+    } catch {
+      return this.adoptSessionRenewedElsewhere(refreshToken);
+    }
+  }
+
+  /**
+   * Tabs share one stored session. When another tab rotated the refresh token first, this tab's
+   * token is rejected; adopt the renewed session that tab stored instead of logging out.
+   */
+  private adoptSessionRenewedElsewhere(rejectedRefreshToken: string): boolean {
+    const stored = this.restoreSession();
+    if (!stored?.refreshToken || stored.refreshToken === rejectedRefreshToken) {
+      return false;
+    }
+
+    this.sessionState.set(stored);
+    return true;
+  }
+
+  /**
+   * Stores the session from a login, register or refresh response. A renewal keeps the
+   * organization the user selected in `previous` instead of resetting it to the primary one.
+   */
+  private buildAndSetSession(response: AuthApiResponse, previous?: StoredAuthSession): AuthSession {
     const user = this.mapApiUser(response.user);
     const tenant = response.tenant ? this.mapApiTenant(response.tenant) : undefined;
-    const session: AuthSession = {
+    const session: StoredAuthSession = {
       user,
       token: response.accessToken,
+      refreshToken: response.refreshToken,
       expiresAt: response.expiresAtUtc,
       tenant,
-      organizationId: user.organizationId,
-      organizationName: tenant?.name
+      organizationId: previous ? previous.organizationId : user.organizationId,
+      organizationName: previous ? previous.organizationName : tenant?.name
     };
 
     this.setSession(session);
     return session;
   }
 
-  private setSession(session: AuthSession): void {
+  private setSession(session: StoredAuthSession): void {
     this.sessionState.set(session);
 
     try {
@@ -331,19 +395,19 @@ export class AuthService {
     }
   }
 
-  private restoreSession(): AuthSession | null {
+  private restoreSession(): StoredAuthSession | null {
     try {
       const raw = localStorage.getItem(SESSION_STORAGE_KEY);
       if (!raw) {
         return null;
       }
 
-      const parsed = JSON.parse(raw) as Partial<AuthSession>;
+      const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
       if (!parsed || !parsed.user || !parsed.token || !parsed.expiresAt) {
         return null;
       }
 
-      return parsed as AuthSession;
+      return parsed as StoredAuthSession;
     } catch {
       return null;
     }
