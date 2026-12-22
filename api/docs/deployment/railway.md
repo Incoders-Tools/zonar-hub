@@ -93,7 +93,7 @@ Values live only in Railway. This page lists names, never values.
 | `Security__TrustForwardedHeaders` | `true`. Every request reaches the API through the edge and nginx. |
 | `ASPNETCORE_ENVIRONMENT` | `Production`. The image also sets it by default. |
 | `Email__Provider` | `Resend`. Railway Hobby blocks outbound SMTP, so the `Smtp` provider cannot deliver from Railway. |
-| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. |
+| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. Until zonar-hub has its own domain, the sender is `onboarding@resend.dev` with the name `Zonar Hub`; see [Known limits](#known-limits). |
 | `Email__Resend__ApiKey` | A Resend API key with sending access only, dedicated to zonar-hub. The owner sets it directly in Railway; it never goes in chat or Git. |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
@@ -143,5 +143,8 @@ domain or a custom domain, people keep using the same link:
 ## Known limits
 
 - One environment (`production`) and one API replica.
+- The sender is Resend's shared test address `onboarding@resend.dev`. Resend delivers from it only to the address that
+  owns the Resend account, so only that inbox receives verification and password-reset codes. When zonar-hub has a
+  domain verified in Resend, change `Email__FromAddress` to an address on it; no code changes.
 - ASP.NET Core data-protection keys live inside the container and are lost on every redeploy. JWT access and refresh
   tokens do not depend on them. Persist the keys before adding a feature that does.
