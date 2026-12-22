@@ -108,7 +108,6 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             await context.Sports.OrderBy(s => s.SortOrder).Select(s => s.Key).ToListAsync());
         var padel = await context.Sports.SingleAsync(s => s.Key == "padel");
         Assert.Equal(("padel", "svg"), (padel.Icon, padel.IconSource));
-        Assert.Empty(padel.ModalityIds);
 
         Assert.Equal(
             ["auth.change_email", "auth.invite_user", "auth.magic_link", "auth.password_reset", "auth.reauthentication",
@@ -141,6 +140,41 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task Seeds_LinkEverySportToItsModalities_PrimaryModalityFirst()
+    {
+        await using var context = await CreateContextAsync();
+
+        var modalityKeys = await context.TournamentModalities.ToDictionaryAsync(m => m.Id, m => m.Key);
+        var sports = await context.Sports.OrderBy(s => s.SortOrder).ToListAsync();
+
+        Assert.Equal(
+            [
+                ("padel", "doubles,single"),
+                ("tenis", "single,doubles"),
+                ("futbol", "teams"),
+                ("rugby", "teams"),
+                ("pickleball", "doubles,single"),
+            ],
+            sports.Select(s => (s.Key, string.Join(',', s.ModalityIds.Select(id => modalityKeys[id])))));
+    }
+
+    [Fact]
+    public async Task Seeds_NameTheDefaultRuleSetsInEverySupportedLocale()
+    {
+        await using var context = await CreateContextAsync();
+
+        var rules = await context.TournamentRules.OrderBy(r => r.SortOrder).ToListAsync();
+
+        Assert.Equal(
+            [
+                ("Al mejor de 3 + super tie-break", "Best of 3 + super tie-break", "Melhor de 3 + super tie-break"),
+                ("Pro set a 9 juegos", "Pro Set 9 games", "Pro set de 9 games"),
+                ("Fase de grupos + eliminatoria", "Round Robin + Knockout", "Fase de grupos + eliminatória"),
+            ],
+            rules.Select(r => (r.NameEs, r.NameEn, r.NamePt)));
+    }
+
+    [Fact]
     public async Task Seeds_ReadBackThePermissionCatalogAfterEveryDataMigration()
     {
         await using var context = await CreateContextAsync();
@@ -150,7 +184,7 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
         Assert.Equal(26, tools.Count);
         Assert.DoesNotContain(tools, t => t.Key == "tenants");
         Assert.Equal(
-            ["actions", "app-logs", "audit", "email-templates", "roles", "security"],
+            ["actions", "app-logs", "audit", "email-templates", "plans", "roles", "security", "tournament-modalities"],
             tools.Where(t => t.IsSystemAdminOnly).Select(t => t.Key).Order(StringComparer.Ordinal));
         Assert.Equal(
             [("module_catalog", 7), ("module_circuit", 7), ("module_dashboard", 1), ("module_system", 11)],

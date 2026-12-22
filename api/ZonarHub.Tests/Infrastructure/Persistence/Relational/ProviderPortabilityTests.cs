@@ -56,7 +56,9 @@ public sealed class ProviderPortabilityTests
 
         var padel = await context.Sports.SingleAsync(s => s.Key == "padel");
         Assert.Equal(("Padel", "padel", "svg"), (padel.Name, padel.Icon, padel.IconSource));
-        Assert.Empty(padel.ModalityIds);
+        Assert.Equal(
+            [Guid.Parse("550e8400-e29b-41d4-a716-446655440002"), Guid.Parse("550e8400-e29b-41d4-a716-446655440001")],
+            padel.ModalityIds);
         Assert.Equal("1ª Categoría", (await context.Categories.SingleAsync(c => c.Key == "first")).Name);
     }
 }

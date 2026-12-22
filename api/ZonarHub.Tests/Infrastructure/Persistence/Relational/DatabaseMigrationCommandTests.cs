@@ -26,7 +26,7 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
         var first = await RunAsync(configuration);
         var second = await RunAsync(configuration);
 
-        Assert.Equal((0, "Database migration completed with PostgreSql: 1 migration(s) applied.", ""), first);
+        Assert.Equal((0, "Database migration completed with PostgreSql: 2 migration(s) applied.", ""), first);
         Assert.Equal((0, "Database migration completed with PostgreSql: 0 migration(s) applied.", ""), second);
         await using var context = PostgreSqlFixture.CreateContext(connectionString);
         Assert.Equal(5, await context.Sports.CountAsync());

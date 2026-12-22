@@ -35,6 +35,9 @@ public sealed class UpdateTournamentRuleHandler
         var dto = existing with
         {
             Name = name,
+            NameEs = NullIfBlank(request.NameEs),
+            NameEn = NullIfBlank(request.NameEn),
+            NamePt = NullIfBlank(request.NamePt),
             DescriptionEs = NullIfBlank(request.DescriptionEs),
             DescriptionEn = NullIfBlank(request.DescriptionEn),
             DescriptionPt = NullIfBlank(request.DescriptionPt),

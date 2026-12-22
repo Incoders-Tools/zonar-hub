@@ -18,6 +18,9 @@ public interface ITournamentRuleRepository
 public sealed record TournamentRuleDto(
     Guid Id,
     string Name,
+    string? NameEs,
+    string? NameEn,
+    string? NamePt,
     string? DescriptionEs,
     string? DescriptionEn,
     string? DescriptionPt,

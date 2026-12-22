@@ -17,7 +17,9 @@ import { signal } from '@angular/core';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { Sport, Tournament, TournamentModality } from '../../../../core/models';
+import { Sport, Tournament, TournamentModality, TournamentRule } from '../../../../core/models';
+import { I18nService } from '../../../../core/i18n/i18n.service';
+import { provideEagerTranslations } from '../../../../core/i18n/i18n.testing';
 
 const mockSport: Sport = {
   id: 'sport-1',
@@ -36,6 +38,19 @@ const mockModalities: TournamentModality[] = [
   { id: 'mod-singles', key: 'single', nameEs: 'Individual', nameEn: 'Singles', namePt: 'Individual', sortOrder: 2, isActive: true, createdAt: '2024-01-01', updatedAt: '2024-01-01' },
   { id: 'mod-doubles', key: 'doubles', nameEs: 'Dobles', nameEn: 'Doubles', namePt: 'Duplas', sortOrder: 1, isActive: true, createdAt: '2024-01-01', updatedAt: '2024-01-01' },
   { id: 'mod-inactive', key: 'team', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Times', sortOrder: 3, isActive: false, createdAt: '2024-01-01', updatedAt: '2024-01-01' }
+];
+
+const mockRules: TournamentRule[] = [
+  {
+    id: 'rule-pro-set', name: 'Pro Set 9 games',
+    nameEs: 'Pro set a 9 juegos', nameEn: 'Pro Set 9 games', namePt: 'Pro set de 9 games',
+    descriptionEs: 'Un set largo', descriptionEn: 'A pro set', descriptionPt: 'Um pro set',
+    sortOrder: 2, isActive: true, createdAt: '2026-12-19', updatedAt: '2026-12-19'
+  },
+  {
+    id: 'rule-custom', name: 'Formato del club',
+    sortOrder: 4, isActive: true, createdAt: '2026-12-19', updatedAt: '2026-12-19'
+  }
 ];
 
 describe('TournamentsFacadeService.getModalitiesForSport', () => {
@@ -73,7 +88,7 @@ describe('TournamentsFacadeService.getModalitiesForSport', () => {
     modalityRepoSpy.getAll.and.resolveTo(mockModalities);
 
     const ruleRepoSpy = jasmine.createSpyObj('ApiTournamentRuleRepository', ['getAll', 'getById', 'create', 'update', 'delete']);
-    ruleRepoSpy.getAll.and.resolveTo([]);
+    ruleRepoSpy.getAll.and.resolveTo(mockRules);
 
     const courtRepoSpy = jasmine.createSpyObj('ApiCourtRepository', ['getAll', 'getById', 'create', 'update', 'delete', 'getByComplexId']);
     courtRepoSpy.getAll.and.resolveTo([]);
@@ -107,7 +122,8 @@ describe('TournamentsFacadeService.getModalitiesForSport', () => {
         { provide: NotificationService, useValue: notification },
         { provide: API_BASE_URL, useValue: 'http://localhost/api' },
         provideHttpClient(),
-        provideHttpClientTesting()
+        provideHttpClientTesting(),
+        provideEagerTranslations()
       ]
     });
 
@@ -147,6 +163,28 @@ describe('TournamentsFacadeService.getModalitiesForSport', () => {
     const result = service.getModalitiesForSport('sport-empty');
     expect(result).toEqual([]);
   });
+  describe('rule set labels (S14)', () => {
+    it('names a rule set in the user language', async () => {
+      const i18n = TestBed.inject(I18nService);
+
+      expect(service.getRuleSetLabel('rule-pro-set')).toBe('Pro set a 9 juegos');
+      await i18n.setLocale('pt');
+      expect(service.getRuleSetLabel('rule-pro-set')).toBe('Pro set de 9 games');
+      await i18n.setLocale('en');
+      expect(service.getRuleSetLabel('rule-pro-set')).toBe('Pro Set 9 games');
+      expect(service.getRuleSetDescription('rule-pro-set')).toBe('A pro set');
+    });
+
+    it('falls back to the base name for a rule set without translations', () => {
+      expect(service.getRuleSetLabel('rule-custom')).toBe('Formato del club');
+      expect(service.getRuleSetDescription('rule-custom')).toBe('');
+    });
+
+    it('returns an empty label for an unknown rule set', () => {
+      expect(service.getRuleSetLabel('missing')).toBe('');
+    });
+  });
+
   describe('saveTournament errors', () => {
     const tournament = { id: 't-1', name: 'Copa', startDate: '2030-12-01', endDate: '2030-12-03' } as Tournament;
 

@@ -15,7 +15,8 @@ import { HelpButtonComponent, HelpSection } from '../../../../shared/components/
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { TournamentRule } from '../../../../core/models/tournament-rule.model';
+import { TournamentRule, tournamentRuleDescription, tournamentRuleLabel } from '../../../../core/models/tournament-rule.model';
+import { AppLocale } from '../../../../core/i18n/i18n.types';
 import { TournamentRulesFacadeService, TournamentRulesFilters } from './tournament-rules-facade.service';
 
 interface TournamentRuleRow extends Record<string, unknown> {
@@ -107,8 +108,8 @@ export class AdminTournamentRulesPageComponent implements OnInit {
     const locale = this.i18n.locale();
     return this.facade.filteredRules().map(r => ({
       id: r.id,
-      name: r.name,
-      description: this.localizedDescription(r, locale),
+      name: tournamentRuleLabel(r, locale),
+      description: tournamentRuleDescription(r, locale),
       sortOrder: r.sortOrder,
       isActive: r.isActive,
       statusLabel: r.isActive ? 'admin.tournament-rules.status.active' : 'admin.tournament-rules.status.inactive',
@@ -132,6 +133,9 @@ export class AdminTournamentRulesPageComponent implements OnInit {
   private initializeForm(): void {
     this.form = this.fb.group({
       name: ['', [Validators.required]],
+      nameEs: [''],
+      nameEn: [''],
+      namePt: [''],
       descriptionEs: [''],
       descriptionEn: [''],
       descriptionPt: [''],
@@ -143,6 +147,9 @@ export class AdminTournamentRulesPageComponent implements OnInit {
   private resetForm(): void {
     this.form.reset({
       name: '',
+      nameEs: '',
+      nameEn: '',
+      namePt: '',
       descriptionEs: '',
       descriptionEn: '',
       descriptionPt: '',
@@ -153,13 +160,6 @@ export class AdminTournamentRulesPageComponent implements OnInit {
     this.isEditing = false;
   }
 
-  private localizedDescription(rule: TournamentRule, locale: string): string {
-    if (locale === 'en' && rule.descriptionEn) return rule.descriptionEn;
-    if (locale === 'pt' && rule.descriptionPt) return rule.descriptionPt;
-    if (rule.descriptionEs) return rule.descriptionEs;
-    return rule.descriptionEn ?? rule.descriptionPt ?? '';
-  }
-
   /** Translation key for the description label that matches the active locale.
    *  When the user is not a system_admin we only let them edit a single locale. */
   readonly localeDescriptionControlName = computed(() => {
@@ -168,6 +168,13 @@ export class AdminTournamentRulesPageComponent implements OnInit {
     if (locale === 'pt') return 'descriptionPt';
     return 'descriptionEs';
   });
+
+  /** Localized name control that a non-system admin edits through the single name field. */
+  private localeNameControlName(locale: AppLocale): 'nameEs' | 'nameEn' | 'namePt' {
+    if (locale === 'en') return 'nameEn';
+    if (locale === 'pt') return 'namePt';
+    return 'nameEs';
+  }
 
   onFiltersApplied(filters: Record<string, string>): void {
     const mapped: TournamentRulesFilters = {
@@ -201,8 +208,12 @@ export class AdminTournamentRulesPageComponent implements OnInit {
       this.editingRule.set(rule);
       this.isEditing = true;
       this.submitted = false;
+      // A non-system admin edits the name shown in their language; a system admin edits every locale.
       this.form.patchValue({
-        name: rule.name,
+        name: this.isSystemAdmin() ? rule.name : tournamentRuleLabel(rule, this.i18n.locale()),
+        nameEs: rule.nameEs ?? '',
+        nameEn: rule.nameEn ?? '',
+        namePt: rule.namePt ?? '',
         descriptionEs: rule.descriptionEs ?? '',
         descriptionEn: rule.descriptionEn ?? '',
         descriptionPt: rule.descriptionPt ?? '',
@@ -287,6 +298,8 @@ export class AdminTournamentRulesPageComponent implements OnInit {
       formValue.descriptionEs = activeLocale === 'es' ? formValue.descriptionEs : (formValue.descriptionEs || fallback);
       formValue.descriptionEn = activeLocale === 'en' ? formValue.descriptionEn : (formValue.descriptionEn || fallback);
       formValue.descriptionPt = activeLocale === 'pt' ? formValue.descriptionPt : (formValue.descriptionPt || fallback);
+      // The single name field is the name in the active language, so the list shows the edit at once.
+      formValue[this.localeNameControlName(activeLocale)] = formValue.name;
     }
 
     const payload = this.isEditing
