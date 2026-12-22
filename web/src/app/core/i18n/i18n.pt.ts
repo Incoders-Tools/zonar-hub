@@ -67,6 +67,11 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'imageUpload.invalidType': 'Tipo de arquivo inválido',
   'imageUpload.optimizing': 'Otimizando...',
   'imageUpload.uploading': 'Enviando...',
+  'fileImporter.dropHint': 'ou arraste e solte aqui',
+  'fileImporter.acceptedFormats': 'Formatos aceitos',
+  'fileImporter.replace': 'Substituir arquivo',
+  'fileImporter.clear': 'Remover arquivo',
+  'fileImporter.invalidType': 'O formato deste arquivo não é aceito. Escolha um arquivo em um dos formatos indicados.',
 
   // ---- Phone Input ----
   'phone.countryCode': 'Código do país',

@@ -44,7 +44,10 @@ None (route-level container).
 ## Other tabs
 
 - Tokens: registration tokens of the selected tournament (in-memory mock, unchanged).
-- Importer and AI agent: unchanged placeholders (simulated parsing and import).
+- Importer: the shared `app-file-importer` (keys `registrations.importer.*`) with the importer's own tournament
+  selector (`zh-select`, `importerTournamentControl`) projected as its prerequisite; every step stays disabled until a
+  tournament is chosen. Parsing and import are still simulated.
+- AI agent: unchanged placeholder.
 
 ## Accessibility notes
 

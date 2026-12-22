@@ -7,6 +7,7 @@ import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../sh
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { FileImporterComponent } from '../../../../shared/components/file-importer/file-importer.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ChatbotBubbleComponent, ChatbotMode } from '../../../../shared/components/chatbot-bubble/chatbot-bubble.component';
 import { PlayerFacadeService } from './player-facade.service';
@@ -43,6 +44,7 @@ export interface PlayerRow extends Record<string, unknown> {
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,
+    FileImporterComponent,
     PlayerFormPanelComponent,
     HelpButtonComponent,
     ChatbotBubbleComponent
@@ -299,9 +301,7 @@ export class AdminPlayersPageComponent implements OnDestroy {
 
   // ---- Importer ----
 
-  onImporterFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
+  onImporterFileChange(file: File | null): void {
     this.importerFile.set(file);
     this.importerFileName.set(file?.name ?? '');
     this.importerError.set('');
@@ -329,11 +329,6 @@ export class AdminPlayersPageComponent implements OnDestroy {
     } finally {
       this.importerProcessing.set(false);
     }
-  }
-
-  triggerFileInput(fileInput: HTMLInputElement): void {
-    fileInput.value = '';
-    fileInput.click();
   }
 
   downloadPlayerTemplate(): void {

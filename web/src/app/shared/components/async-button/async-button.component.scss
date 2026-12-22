@@ -1,3 +1,7 @@
+:host(.async-btn-host--block) {
+  display: block;
+}
+
 .async-btn {
   display: inline-flex;
   align-items: center;
@@ -12,6 +16,11 @@
   cursor: pointer;
   transition: background var(--zh-transition-fast), opacity var(--zh-transition-fast);
   position: relative;
+
+  &:focus-visible {
+    outline: 2px solid var(--zh-border-focus);
+    outline-offset: 2px;
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -44,6 +53,17 @@
       background: var(--zh-danger);
       opacity: 0.9;
     }
+  }
+
+  &--block {
+    width: 100%;
+  }
+
+  // Icon + text projected together stay centered with the same gap as the button itself.
+  &__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
   }
 
   &__spinner {

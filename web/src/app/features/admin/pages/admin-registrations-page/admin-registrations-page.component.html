@@ -219,113 +219,40 @@
             <mat-icon class="admin-registrations__importer-success-icon">check_circle</mat-icon>
             <h3>{{ 'registrations.importer.success' | t }}</h3>
             <p>{{ 'registrations.importer.successHint' | t }}</p>
-            <button class="btn btn--secondary" (click)="resetImporter()">
-              {{ 'registrations.importer.importMore' | t }}
-            </button>
+            <app-async-button variant="secondary" (clicked)="resetImporter()">
+              <mat-icon aria-hidden="true">restart_alt</mat-icon>
+              <span>{{ 'registrations.importer.importMore' | t }}</span>
+            </app-async-button>
           </div>
         } @else {
 
-          <!-- Encabezado de zona de carga -->
-          <div class="admin-registrations__importer-zone">
-            <mat-icon class="admin-registrations__importer-icon">cloud_upload</mat-icon>
-            <h3 class="admin-registrations__importer-title">{{ 'registrations.importer.title' | t }}</h3>
-            <p class="admin-registrations__importer-desc">{{ 'registrations.importer.description' | t }}</p>
-          </div>
-
-          <!-- Selector de torneo (primero) -->
-          <div class="admin-registrations__importer-tournament">
-            <label class="form-field__label" for="importer-tournament">
-              {{ 'registrations.importer.selectTournament' | t }} *
-            </label>
-            <select
-              id="importer-tournament"
-              class="form-field__input"
-              [value]="importerTournamentId()"
-              (change)="importerTournamentId.set($any($event.target).value)">
-              <option value="">{{ 'registrations.importer.tournamentPlaceholder' | t }}</option>
-              @for (t of tournamentFilterOptions(); track t.value) {
-                <option [value]="t.value">{{ t.labelKey }}</option>
+          <app-file-importer
+            keyPrefix="registrations.importer"
+            icon="cloud_upload"
+            disabledHintKey="registrations.importer.selectTournamentFirst"
+            [file]="importerFile()"
+            [processing]="importerProcessing()"
+            [disabled]="!importerTournamentId()"
+            (templateRequested)="downloadRegistrationTemplate()"
+            (fileChange)="onImporterFileChange($event)"
+            (processRequested)="processImporterFile()">
+            <!-- The template and the import belong to one tournament: pick it first -->
+            <div class="admin-registrations__importer-tournament" fileImporterPrerequisite>
+              <zh-select
+                data-field="importer-tournament"
+                [label]="'registrations.importer.selectTournament' | t"
+                [placeholder]="'registrations.importer.tournamentPlaceholder' | t"
+                [required]="true"
+                [options]="tournamentOptions()"
+                [formControl]="importerTournamentControl" />
+              @if (importerTournamentId()) {
+                <span class="admin-registrations__importer-tournament-badge">
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                  {{ 'registrations.importer.tournamentSelected' | t }}
+                </span>
               }
-            </select>
-            @if (importerTournamentId()) {
-              <span class="admin-registrations__importer-tournament-badge">
-                <mat-icon>check</mat-icon>
-                {{ 'registrations.importer.tournamentSelected' | t }}
-              </span>
-            }
-          </div>
-
-          <!-- Pasos -->
-          <div class="admin-registrations__importer-steps">
-
-            <!-- Paso 1: Descargar plantilla -->
-            <div class="admin-registrations__importer-step">
-              <span class="admin-registrations__importer-step-number">1</span>
-              <div class="admin-registrations__importer-step-body">
-                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step1' | t }}</span>
-                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step1Desc' | t }}</p>
-                <button
-                  class="btn btn--secondary btn--sm"
-                  [disabled]="!importerTournamentId()"
-                  (click)="downloadRegistrationTemplate()">
-                  <mat-icon>download</mat-icon>
-                  {{ 'registrations.importer.downloadBtn' | t }}
-                </button>
-                @if (!importerTournamentId()) {
-                  <span class="admin-registrations__importer-step-warn">{{ 'registrations.importer.selectTournamentFirst' | t }}</span>
-                }
-              </div>
             </div>
-
-            <!-- Paso 2: Completar datos -->
-            <div class="admin-registrations__importer-step">
-              <span class="admin-registrations__importer-step-number">2</span>
-              <div class="admin-registrations__importer-step-body">
-                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step2' | t }}</span>
-                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step2Desc' | t }}</p>
-              </div>
-            </div>
-
-            <!-- Paso 3: Subir archivo -->
-            <div class="admin-registrations__importer-step">
-              <span class="admin-registrations__importer-step-number">3</span>
-              <div class="admin-registrations__importer-step-body">
-                <span class="admin-registrations__importer-step-title">{{ 'registrations.importer.step3' | t }}</span>
-                <p class="admin-registrations__importer-step-desc">{{ 'registrations.importer.step3Desc' | t }}</p>
-                <input
-                  #regFileInput
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  class="admin-registrations__file-input"
-                  [disabled]="!importerTournamentId()"
-                  (change)="onImporterFileSelected($event)" />
-                <div class="admin-registrations__importer-step-actions">
-                  <button
-                    class="btn btn--primary btn--sm"
-                    [disabled]="!importerTournamentId()"
-                    (click)="triggerFileInput(regFileInput)">
-                    <mat-icon>attach_file</mat-icon>
-                    {{ 'registrations.importer.selectFile' | t }}
-                  </button>
-
-                  @if (importerFileName()) {
-                    <span class="admin-registrations__importer-file-chip">
-                      <mat-icon>description</mat-icon>
-                      {{ importerFileName() }}
-                    </span>
-                  }
-
-                  <app-async-button
-                    variant="secondary"
-                    [disabled]="!importerFile() || !importerTournamentId()"
-                    [loading]="importerProcessing()"
-                    (clicked)="processImporterFile()">
-                    {{ 'registrations.importer.processFile' | t }}
-                  </app-async-button>
-                </div>
-              </div>
-            </div>
-          </div>
+          </app-file-importer>
 
           <!-- Preview tabla -->
           @if (importerPreview().length > 0) {
@@ -358,9 +285,9 @@
                 <p class="admin-registrations__importer-error">{{ importerError() | t }}</p>
               }
               <div class="admin-registrations__importer-actions">
-                <button class="btn btn--secondary" (click)="resetImporter()">
+                <app-async-button variant="secondary" (clicked)="resetImporter()">
                   {{ 'common.cancel' | t }}
-                </button>
+                </app-async-button>
                 <app-async-button
                   variant="primary"
                   [loading]="importerImporting()"
