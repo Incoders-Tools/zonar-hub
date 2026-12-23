@@ -34,26 +34,4 @@
     font-weight: 500;
     margin-bottom: var(--zh-space-md);
   }
-
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-    margin-top: var(--zh-space-lg);
-  }
-
-  &__cancel {
-    padding: 0 var(--zh-space-lg);
-    min-height: 44px;
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-elevated);
-    color: var(--zh-text-primary);
-    font-weight: 600;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--zh-surface-muted);
-    }
-  }
 }

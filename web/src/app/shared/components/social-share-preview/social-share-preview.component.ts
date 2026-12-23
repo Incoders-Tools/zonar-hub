@@ -2,6 +2,7 @@ import { Component, input, output, signal, inject, computed, effect, OnInit, OnD
 import { DOCUMENT } from '@angular/common';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { AsyncButtonComponent } from '../async-button/async-button.component';
+import { ZhFormActionsComponent } from '../zh-form-actions/zh-form-actions.component';
 import { ContentService } from '../../../core/services/content.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -50,7 +51,7 @@ export const BRAND_BACKGROUND_ID = 'zonar-hub';
 @Component({
   selector: 'app-social-share-preview',
   standalone: true,
-  imports: [TranslatePipe, AsyncButtonComponent],
+  imports: [TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent],
   templateUrl: './social-share-preview.component.html',
   styleUrl: './social-share-preview.component.scss'
 })

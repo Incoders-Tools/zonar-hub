@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { PhoneInputComponent } from '../../../../shared/components/phone-input/phone-input.component';
+import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
@@ -15,7 +17,7 @@ type ProfileTab = 'info' | 'preferences';
 @Component({
   selector: 'app-player-profile-page',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, PhoneInputComponent],
+  imports: [FormsModule, TranslatePipe, PhoneInputComponent, AsyncButtonComponent, ZhFormActionsComponent],
   template: `
     <div class="player-profile">
       <h1>{{ 'player.profile' | t }}</h1>
@@ -57,7 +59,9 @@ type ProfileTab = 'info' | 'preferences';
               <app-phone-input [ngModel]="phone()" (ngModelChange)="phone.set($event)" name="phone"></app-phone-input>
             </div>
 
-            <button class="btn btn--primary" (click)="save()">{{ 'common.save' | t }}</button>
+            <zh-form-actions>
+              <app-async-button data-action="save" (clicked)="save()">{{ 'common.save' | t }}</app-async-button>
+            </zh-form-actions>
           </div>
         }
       }
@@ -113,9 +117,11 @@ type ProfileTab = 'info' | 'preferences';
             </div>
           </div>
 
-          <button class="btn btn--ghost" (click)="resetPreferences()">
-            {{ 'preferences.resetToDefaults' | t }}
-          </button>
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="reset-preferences" (clicked)="resetPreferences()">
+              {{ 'preferences.resetToDefaults' | t }}
+            </app-async-button>
+          </zh-form-actions>
         </div>
       }
     </div>
@@ -218,20 +224,6 @@ type ProfileTab = 'info' | 'preferences';
       color: var(--zh-on-primary);
     }
     .pref-option--active:hover { opacity: 0.9; color: var(--zh-on-primary); }
-
-    .btn {
-      padding: var(--zh-space-sm) var(--zh-space-lg);
-      border: none; border-radius: var(--zh-radius-md);
-      font-weight: 600; cursor: pointer;
-    }
-    .btn--primary { background: var(--zh-primary); color: var(--zh-on-primary); }
-    .btn--primary:hover { background: var(--zh-primary-hover); }
-    .btn--ghost {
-      background: transparent;
-      border: 1px solid var(--zh-border-default);
-      color: var(--zh-text-secondary);
-    }
-    .btn--ghost:hover { border-color: var(--zh-primary); color: var(--zh-primary); }
   `]
 })
 export class PlayerProfilePageComponent {

@@ -76,15 +76,6 @@
     letter-spacing: 0.5px;
     padding: 0 var(--zh-space-xs);
   }
-
-  &__button-group {
-    display: flex;
-    gap: var(--zh-space-md);
-
-    .btn {
-      flex: 1;
-    }
-  }
 }
 
 .field {

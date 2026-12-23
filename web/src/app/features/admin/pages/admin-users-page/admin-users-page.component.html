@@ -214,17 +214,17 @@
           </app-collapsible-section>
 
           <!-- Actions -->
-          <div class="form-actions">
-            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="closeFormPanel()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               [disabled]="form.invalid || !hasValidPermissionSelection()"
               [loading]="facade.saving()"
               (clicked)="onFormSave()">
               {{ (isEditing ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     </div>

@@ -208,35 +208,6 @@
   font-size: var(--zh-font-size-xs);
 }
 
-.form-actions {
-  margin-top: var(--zh-space-md);
-  padding-top: var(--zh-space-md);
-  border-top: 1px solid var(--zh-border-subtle);
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--zh-space-sm);
-
-  .btn-cancel {
-    min-height: 44px;
-    padding: 0 var(--zh-space-lg);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-elevated);
-    color: var(--zh-text-primary);
-    font-weight: 600;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: var(--zh-surface-muted);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-  }
-}
-
 @media (max-width: 768px) {
   .email-templates-page {
     padding: var(--zh-space-md);
@@ -244,14 +215,5 @@
 
   .form-grid {
     grid-template-columns: 1fr;
-  }
-
-  .form-actions {
-    justify-content: stretch;
-    flex-direction: column;
-
-    .btn-cancel {
-      width: 100%;
-    }
   }
 }

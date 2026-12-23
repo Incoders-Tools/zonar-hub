@@ -135,17 +135,17 @@
           }
 
           <!-- Actions -->
-          <div class="form-actions">
-            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="closeFormPanel()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               [loading]="facade.saving()"
               [disabled]="form.invalid || (isEditing && !form.dirty)"
               (clicked)="onFormSave()">
               {{ (isEditing ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     </div>

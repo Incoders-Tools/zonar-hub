@@ -63,12 +63,11 @@
           </div>
         </form>
       </app-form-shell>
-      <div class="onboarding__actions">
-        <span></span>
+      <zh-form-actions>
         <app-async-button [disabled]="!canProceed()" (clicked)="nextStep()">
           {{ 'common.next' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
     </div>
   }
 
@@ -153,12 +152,12 @@
           </div>
         </div>
       </app-form-shell>
-      <div class="onboarding__actions">
-        <button class="onboarding__back" type="button" (click)="prevStep()">{{ 'common.back' | t }}</button>
+      <zh-form-actions>
+        <app-async-button actionsStart variant="outline" data-action="back" (clicked)="prevStep()">{{ 'common.back' | t }}</app-async-button>
         <app-async-button [disabled]="!canProceed()" (clicked)="nextStep()">
           {{ 'common.next' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
     </div>
   }
 
@@ -228,12 +227,12 @@
           }
         </form>
       </app-form-shell>
-      <div class="onboarding__actions">
-        <button class="onboarding__back" type="button" (click)="prevStep()">{{ 'common.back' | t }}</button>
+      <zh-form-actions>
+        <app-async-button actionsStart variant="outline" data-action="back" (clicked)="prevStep()">{{ 'common.back' | t }}</app-async-button>
         <app-async-button [disabled]="!canProceed()" (clicked)="nextStep()">
           {{ 'common.next' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
     </div>
   }
 
@@ -258,12 +257,12 @@
           }
         </div>
       </app-form-shell>
-      <div class="onboarding__actions">
-        <button class="onboarding__back" type="button" (click)="prevStep()">{{ 'common.back' | t }}</button>
+      <zh-form-actions>
+        <app-async-button actionsStart variant="outline" data-action="back" (clicked)="prevStep()">{{ 'common.back' | t }}</app-async-button>
         <app-async-button [disabled]="!canProceed()" (clicked)="nextStep()">
           {{ 'common.next' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
     </div>
   }
 
@@ -308,21 +307,19 @@
           }
         </form>
       </app-form-shell>
-      <div class="onboarding__actions">
-        <button class="onboarding__back" type="button" (click)="prevStep()">{{ 'common.back' | t }}</button>
-        <div class="onboarding__actions-right">
-          <button class="onboarding__skip-step" type="button" (click)="finishWithoutTournament()">
-            {{ 'onboarding.tournament.skip' | t }}
-          </button>
-          <app-async-button
-            variant="primary"
-            [disabled]="!canProceed()"
-            [loading]="saving()"
-            (clicked)="finishSetup()">
-            {{ 'onboarding.finish' | t }}
-          </app-async-button>
-        </div>
-      </div>
+      <zh-form-actions>
+        <app-async-button actionsStart variant="outline" data-action="back" (clicked)="prevStep()">{{ 'common.back' | t }}</app-async-button>
+        <app-async-button variant="outline" data-action="skip" (clicked)="finishWithoutTournament()">
+          {{ 'onboarding.tournament.skip' | t }}
+        </app-async-button>
+        <app-async-button
+          variant="primary"
+          [disabled]="!canProceed()"
+          [loading]="saving()"
+          (clicked)="finishSetup()">
+          {{ 'onboarding.finish' | t }}
+        </app-async-button>
+      </zh-form-actions>
     </div>
   }
 </div>

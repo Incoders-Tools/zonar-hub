@@ -249,7 +249,7 @@ describe('ComplexesFormPanelComponent', () => {
     expect(facade.saveComplexWithCourts).toHaveBeenCalledTimes(1);
     const root = fixture.nativeElement as HTMLElement;
     expect((root.querySelector('[formControlName="name"]') as HTMLInputElement).matches(':disabled')).toBeTrue();
-    expect((root.querySelector('.btn-cancel') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('[data-action="cancel"] button') as HTMLButtonElement).disabled).toBeTrue();
     expect((root.querySelector('app-active-toggle input') as HTMLInputElement).disabled).toBeTrue();
     component.onActiveToggled(false);
     expect(component.form.get('isActive')?.value).toBeTrue();
@@ -262,7 +262,7 @@ describe('ComplexesFormPanelComponent', () => {
     expect(component.form.valid).toBeTrue();
     expect(component.form.get('key')?.disabled).toBeTrue();
     expect((root.querySelector('[formControlName="name"]') as HTMLInputElement).disabled).toBeFalse();
-    expect((root.querySelector('.btn-cancel') as HTMLButtonElement).disabled).toBeFalse();
+    expect((root.querySelector('[data-action="cancel"] button') as HTMLButtonElement).disabled).toBeFalse();
   });
 
   it('preserves drafts and reports failure when aggregate save fails', async () => {

@@ -22,13 +22,9 @@
     gap: var(--zh-space-md);
   }
 
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-    margin-top: var(--zh-space-xl);
-    padding-top: var(--zh-space-md);
-    border-top: 1px solid var(--zh-border-subtle);
+  // Holds a top-level `<zh-form-actions formActions>`, which owns the layout and divider; collapses when unused.
+  &__actions:empty {
+    display: none;
   }
 }
 
@@ -36,15 +32,5 @@
   .form-shell {
     padding: var(--zh-space-md);
     border-radius: var(--zh-radius-lg);
-
-    &__actions {
-      flex-direction: column;
-      margin-top: var(--zh-space-md);
-
-      button,
-      zh-async-button {
-        width: 100%;
-      }
-    }
   }
 }

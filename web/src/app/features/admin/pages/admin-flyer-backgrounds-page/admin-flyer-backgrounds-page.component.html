@@ -74,17 +74,17 @@
               </app-active-toggle>
             </div>
           </div>
-          <div formActions class="form-actions">
-            <button type="button" (click)="cancelForm()" class="btn-cancel">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="cancelForm()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               [loading]="saving()"
               [disabled]="!formValid()"
               (clicked)="save()">
               {{ (editing() ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </app-form-shell>
     </div>

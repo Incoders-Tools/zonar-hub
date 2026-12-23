@@ -205,23 +205,14 @@
         </div>
       }
 
-      <div class="auth-form__button-group">
-        <button
-          type="button"
-          class="btn btn--secondary"
-          (click)="backToForm()"
-          [disabled]="submitting()">
+      <zh-form-actions>
+        <app-async-button variant="outline" data-action="back" [disabled]="submitting()" (clicked)="backToForm()">
           {{ 'common.back' | t }}
-        </button>
-        <button
-          type="button"
-          class="btn btn--primary"
-          [disabled]="!canCreateAccount()"
-          (click)="onSubmit()">
-          @if (submitting()) { <span class="spinner"></span> }
+        </app-async-button>
+        <app-async-button data-action="create-account" [disabled]="!canCreateAccount()" [loading]="submitting()" (clicked)="onSubmit()">
           {{ 'auth.registerAction' | t }}
-        </button>
-      </div>
+        </app-async-button>
+      </zh-form-actions>
     </div>
   }
 

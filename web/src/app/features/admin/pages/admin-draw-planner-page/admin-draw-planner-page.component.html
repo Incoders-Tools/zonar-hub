@@ -275,7 +275,7 @@
         </section>
 
         <!-- Saving the draft is the primary (green) action; previews are secondary (S8) -->
-        <div formActions class="draw-admin__form-actions">
+        <zh-form-actions formActions>
           <app-async-button data-action="preview" variant="secondary" [loading]="busyAction() === 'preview'" [disabled]="!canSubmit()" (clicked)="preview()">
             {{ 'adminDraw.actions.preview' | t }}
           </app-async-button>
@@ -288,7 +288,7 @@
           <app-async-button data-action="save" [loading]="busyAction() === 'save'" [disabled]="!canSubmit()" (clicked)="save()">
             {{ 'adminDraw.actions.save' | t }}
           </app-async-button>
-        </div>
+        </zh-form-actions>
       </app-form-shell>
 
       <!-- Business help for the form actions -->

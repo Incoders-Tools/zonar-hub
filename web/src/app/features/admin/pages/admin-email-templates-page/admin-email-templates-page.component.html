@@ -130,10 +130,10 @@
             </div>
           </div>
 
-          <div class="form-actions">
-            <button type="button" class="btn-cancel" (click)="closeFormPanel()" [disabled]="facade.saving()">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" [disabled]="facade.saving()" (clicked)="closeFormPanel()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               variant="primary"
               [loading]="facade.saving()"
@@ -141,7 +141,7 @@
               (clicked)="onSave()">
               {{ (editingTemplate() ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     </div>

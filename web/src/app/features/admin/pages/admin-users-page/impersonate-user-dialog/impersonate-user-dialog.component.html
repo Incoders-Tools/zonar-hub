@@ -34,7 +34,7 @@
         }
       </span>
 
-      <div class="impersonate-dialog__actions">
+      <zh-form-actions>
         <app-async-button variant="outline" [disabled]="loading()" (clicked)="onCancel()" data-testid="impersonate-cancel">
           {{ 'common.cancel' | t }}
         </app-async-button>
@@ -46,7 +46,7 @@
           data-testid="impersonate-confirm">
           {{ 'admin.impersonation.confirmCta' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
     </form>
   </div>
 </div>

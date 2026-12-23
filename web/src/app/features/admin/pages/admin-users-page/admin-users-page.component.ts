@@ -11,6 +11,7 @@ import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { PhoneInputComponent } from '../../../../shared/components/phone-input/phone-input.component';
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
@@ -92,6 +93,7 @@ function countMeaningfulCharacters(term: string): number {
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     HelpButtonComponent,
     PhoneInputComponent,
     ActiveToggleComponent,

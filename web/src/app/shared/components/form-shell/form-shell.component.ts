@@ -16,9 +16,7 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       <div class="form-shell__content">
         <ng-content></ng-content>
       </div>
-      <div class="form-shell__actions">
-        <ng-content select="[formActions]"></ng-content>
-      </div>
+      <div class="form-shell__actions"><ng-content select="[formActions]"></ng-content></div>
     </div>
   `,
   styleUrl: './form-shell.component.scss'

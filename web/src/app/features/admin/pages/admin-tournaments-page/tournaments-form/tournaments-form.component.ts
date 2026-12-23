@@ -7,6 +7,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { Tournament, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
@@ -33,6 +34,7 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     CollapsibleSectionComponent,
     ChildCollectionGridComponent,
     ActiveToggleComponent,

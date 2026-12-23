@@ -11,6 +11,7 @@ import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
@@ -45,6 +46,7 @@ interface TournamentRuleRow extends Record<string, unknown> {
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     HelpButtonComponent,
     ActiveToggleComponent

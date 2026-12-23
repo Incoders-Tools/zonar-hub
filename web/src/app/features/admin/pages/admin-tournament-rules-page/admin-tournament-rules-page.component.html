@@ -123,7 +123,7 @@
             </div>
 
             <!-- Form Actions -->
-            <div formActions class="tournament-rules-page__form-actions">
+            <zh-form-actions>
               <app-async-button variant="outline" (clicked)="onCancel()" data-testid="tournament-rules-cancel">
                 {{ 'common.cancel' | t }}
               </app-async-button>
@@ -132,10 +132,10 @@
                 [loading]="facade.saving()"
                 [disabled]="form.invalid"
                 (clicked)="onSave()"
-                class="tournament-rules-page__btn-save">
+                data-action="save">
                 {{ (isEditing ? 'common.update' : 'common.create') | t }}
               </app-async-button>
-            </div>
+            </zh-form-actions>
           </form>
 
         </app-form-shell>

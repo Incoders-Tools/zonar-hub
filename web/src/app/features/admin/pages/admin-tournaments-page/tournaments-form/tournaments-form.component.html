@@ -386,19 +386,19 @@
     }
 
     <!-- Form Actions -->
-    <div formActions class="tournaments-form__actions">
-      <button type="button" (click)="onCancel()" class="tournaments-form__btn-cancel">
+    <zh-form-actions>
+      <app-async-button variant="outline" data-action="cancel" (clicked)="onCancel()">
         {{ 'common.cancel' | t }}
-      </button>
+      </app-async-button>
       <app-async-button
         type="submit"
         [loading]="saving()"
         [disabled]="form.invalid"
         (clicked)="onSave()"
-        class="tournaments-form__btn-save">
+        data-action="save">
         {{ (isEditing ? 'common.update' : 'common.create') | t }}
       </app-async-button>
-    </div>
+    </zh-form-actions>
   </form>
 
 </app-form-shell>

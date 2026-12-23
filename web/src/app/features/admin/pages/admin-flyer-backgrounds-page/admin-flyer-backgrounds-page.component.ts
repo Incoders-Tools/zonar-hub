@@ -4,6 +4,7 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
@@ -45,6 +46,7 @@ interface FlyerFilters {
     MatIcon,
     TranslatePipe,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     ConfirmDialogComponent,
     ZhCollectionViewComponent,

@@ -2,6 +2,13 @@
   display: block;
 }
 
+// Inside the shared action bar the buttons stack full width on mobile (zh-form-actions).
+@media (max-width: 599px) {
+  :host-context(.zh-form-actions) .async-btn {
+    width: 100%;
+  }
+}
+
 .async-btn {
   display: inline-flex;
   align-items: center;
@@ -9,22 +16,20 @@
   gap: var(--zh-space-sm);
   min-height: 44px;
   padding: 0 var(--zh-space-lg);
-  border: none;
+  // Every variant reserves the same 1px border so all buttons share one size.
+  border: 1px solid transparent;
   border-radius: var(--zh-radius-md);
+  font-family: inherit;
   font-weight: 600;
   font-size: var(--zh-font-size-md);
+  line-height: 1.25;
   cursor: pointer;
-  transition: background var(--zh-transition-fast), opacity var(--zh-transition-fast);
+  transition: background var(--zh-transition-fast), color var(--zh-transition-fast), border-color var(--zh-transition-fast);
   position: relative;
 
   &:focus-visible {
     outline: 2px solid var(--zh-border-focus);
     outline-offset: 2px;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
 
   &--primary {
@@ -48,7 +53,7 @@
   // Low-emphasis action (cancel, back): light background with a subtle border, as the ABM form cancel buttons.
   &--outline {
     background: transparent;
-    border: 1px solid var(--zh-border-subtle);
+    border-color: var(--zh-border-subtle);
     color: var(--zh-text-secondary);
 
     &:hover:not(:disabled) {
@@ -65,6 +70,23 @@
       background: var(--zh-danger);
       opacity: 0.9;
     }
+  }
+
+  // One disabled look for every variant: muted surface, muted text and a visible border; never a faded variant color.
+  // Loading is blocked too but keeps its variant color, with the spinner as the only signal.
+  &:disabled:not(.async-btn--loading) {
+    background: var(--zh-surface-muted);
+    border-color: var(--zh-border-subtle);
+    color: var(--zh-text-muted);
+    cursor: not-allowed;
+  }
+
+  &--outline:disabled:not(.async-btn--loading) {
+    background: transparent;
+  }
+
+  &--loading {
+    cursor: progress;
   }
 
   &--block {

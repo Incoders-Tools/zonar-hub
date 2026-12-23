@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { PhoneInputComponent } from '../../../../shared/components/phone-input/phone-input.component';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -21,6 +22,7 @@ type ProfileTab = 'info' | 'config';
     ReactiveFormsModule,
     TranslatePipe,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     PhoneInputComponent
   ],

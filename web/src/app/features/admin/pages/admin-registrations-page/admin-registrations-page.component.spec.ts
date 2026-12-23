@@ -242,13 +242,13 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Ana Gil', 'registrations.action.reject');
     expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
-    (element.querySelector('.confirm-dialog__cancel') as HTMLButtonElement).click();
+    (element.querySelector('.confirm-dialog__cancel button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(element.querySelector('app-confirm-dialog')).toBeNull();
     expect(repo.transition).not.toHaveBeenCalled();
 
     await clickAction('Ana Gil', 'registrations.action.reject');
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-1', 'reject', 2);
     expect(element.querySelector('app-confirm-dialog')).toBeNull();
@@ -259,7 +259,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Dani Sosa', 'registrations.action.cancel');
     expect(repo.transition).not.toHaveBeenCalled();
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-3', 'cancel', 2);
   });
@@ -272,7 +272,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Caro Ruiz', 'registrations.action.markRefunded');
     expect(repo.setPayment).toHaveBeenCalledTimes(1);
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.setPayment).toHaveBeenCalledWith('t-1', 'r-2', 'refunded', 2);
   });

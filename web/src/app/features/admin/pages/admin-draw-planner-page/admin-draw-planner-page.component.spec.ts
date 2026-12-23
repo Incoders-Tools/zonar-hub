@@ -253,12 +253,12 @@ describe('AdminDrawPlannerPageComponent', () => {
 
     await click('delete');
     expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
-    (element.querySelector('.confirm-dialog__cancel') as HTMLButtonElement).click();
+    (element.querySelector('.confirm-dialog__cancel button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(drawRepo.delete).not.toHaveBeenCalled();
 
     await click('delete');
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
 
     expect(drawRepo.delete).toHaveBeenCalledOnceWith('t-1');
@@ -332,7 +332,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       await render();
 
       await click('delete');
-      (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+      (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
       await settle(fixture);
 
       expect(element.querySelector('app-confirm-dialog')).toBeNull();
@@ -674,7 +674,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
       expect(component.participants.length).toBe(3);
 
-      (element.querySelector('app-confirm-dialog .confirm-dialog__cancel') as HTMLButtonElement).click();
+      (element.querySelector('app-confirm-dialog .confirm-dialog__cancel button') as HTMLButtonElement).click();
       await settle(fixture);
       expect(element.querySelector('app-confirm-dialog')).toBeNull();
       expect(component.participants.length).toBe(3);
@@ -688,7 +688,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       fillPairs([['Eva', 'Flor'], ['Gala', 'Hebe'], ['Iris', 'Juana']]);
 
       await click('import-confirmed');
-      (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+      (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
       await settle(fixture);
 
       expect(element.querySelector('app-confirm-dialog')).toBeNull();
@@ -853,7 +853,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       selectMatch('KO-R1-M3');
       (element.querySelector('[data-action="clear-result"] button') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (element.querySelector('app-match-result-dialog app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+      (element.querySelector('app-match-result-dialog app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
       await settle(fixture);
 
       expect(drawRepo.saveMatchResult).toHaveBeenCalledOnceWith('t-1', 'KO-R1-M3', {
@@ -873,7 +873,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       const options = Array.from(element.querySelectorAll('#match-result-court-choice option')).map(option => option.textContent?.trim());
       expect(options).toEqual(['Sin cancha asignada', 'Central', 'Lateral', 'Otra cancha']);
 
-      (element.querySelector('[data-action="cancel-result"]') as HTMLButtonElement).click();
+      (element.querySelector('[data-action="cancel-result"] button') as HTMLButtonElement).click();
       await settle(fixture);
       matchCard('KO-R1-M2')!.click();
       await settle(fixture);

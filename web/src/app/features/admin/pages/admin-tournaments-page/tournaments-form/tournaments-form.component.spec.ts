@@ -86,7 +86,7 @@ describe('TournamentsFormComponent public visibility', () => {
   }
 
   async function submit(): Promise<void> {
-    host().querySelector<HTMLButtonElement>('.tournaments-form__btn-save button')!.click();
+    host().querySelector<HTMLButtonElement>('[data-action="save"] button')!.click();
     await fixture.whenStable();
   }
 

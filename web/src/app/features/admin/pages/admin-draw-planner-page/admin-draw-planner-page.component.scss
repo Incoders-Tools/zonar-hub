@@ -364,12 +364,6 @@
     color: var(--zh-text-muted);
   }
 
-  &__form-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--zh-space-sm);
-  }
-
   // Public link of the published draw (S8)
   &__public-link {
     display: flex;
@@ -496,7 +490,6 @@
       padding: var(--zh-space-md);
     }
 
-    &__form-actions,
     &__state-actions {
       flex-direction: column;
       align-items: stretch;

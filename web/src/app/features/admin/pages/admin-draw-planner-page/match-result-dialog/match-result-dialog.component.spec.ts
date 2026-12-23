@@ -339,14 +339,14 @@ describe('MatchResultDialogComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
 
-    element.querySelector<HTMLButtonElement>('app-confirm-dialog .confirm-dialog__cancel')!.click();
+    element.querySelector<HTMLButtonElement>('app-confirm-dialog .confirm-dialog__cancel button')!.click();
     fixture.detectChanges();
     expect(element.querySelector('app-confirm-dialog')).toBeNull();
     expect(cleared).toEqual([]);
 
     element.querySelector<HTMLButtonElement>('[data-action="clear-result"] button')!.click();
     fixture.detectChanges();
-    element.querySelector<HTMLButtonElement>('app-confirm-dialog app-async-button button')!.click();
+    element.querySelector<HTMLButtonElement>('app-confirm-dialog .confirm-dialog__confirm button')!.click();
     fixture.detectChanges();
     expect(cleared).toEqual([{
       status: 'scheduled', sets: [], winnerSide: null, courtName: 'Central',
@@ -377,7 +377,7 @@ describe('MatchResultDialogComponent', () => {
 
   it('emits cancelled from the cancel button and the Escape key', () => {
     render(buildEightPairKnockoutDraw(), 'KO-R1-M1');
-    element.querySelector<HTMLButtonElement>('[data-action="cancel-result"]')!.click();
+    element.querySelector<HTMLButtonElement>('[data-action="cancel-result"] button')!.click();
     element.querySelector('.match-result__panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(cancelled).toBe(2);
   });

@@ -6,6 +6,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { DataTableComponent, DataTableColumn } from '../../../../../shared/components/data-table/data-table.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { ConfirmDialogComponent } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Court } from '../../../../../core/models';
 import { Sport } from '../../../../../core/models';
@@ -37,6 +38,7 @@ interface CourtRow extends Record<string, unknown> {
     TranslatePipe,
     DataTableComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     ConfirmDialogComponent,
     ActiveToggleComponent,
     ZhSelectComponent,
