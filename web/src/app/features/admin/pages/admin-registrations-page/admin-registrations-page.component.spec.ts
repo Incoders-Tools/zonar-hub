@@ -16,6 +16,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { Tournament, TournamentRegistrationList } from '../../../../core/models';
 import { buildCapacity, buildRegistration } from '../../../../core/models/tournament-registration.testing';
+import { By } from '@angular/platform-browser';
+import { ChatbotBubbleComponent } from '../../../../shared/components/chatbot-bubble/chatbot-bubble.component';
 
 const tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: 'c-4',
@@ -303,6 +305,43 @@ describe('AdminRegistrationsPageComponent', () => {
     expect(component.tournamentControl.value).toBe('');
     expect(element.querySelector('[data-state="no-tournament"]')).not.toBeNull();
     expect(component.facade.registrations()).toEqual([]);
+  });
+
+  describe('assistant tab (S12)', () => {
+    async function openAssistant(): Promise<ChatbotBubbleComponent> {
+      component.setTab('agent');
+      fixture.detectChanges();
+      component.openEmbeddedChat();
+      await settle(fixture);
+      return fixture.debugElement.query(By.directive(ChatbotBubbleComponent)).componentInstance;
+    }
+
+    it('offers the tournaments of the active organization and "Otro" in the assistant greeting', async () => {
+      await openAssistant();
+
+      const chips = Array.from(element.querySelectorAll('.chatbot__quick-reply')).map(chip => chip.textContent?.trim());
+      expect(chips).toEqual(['Copa Verano', 'Otro']);
+    });
+
+    it('selects the tournament chosen in the assistant in the page', async () => {
+      const chatbot = await openAssistant();
+
+      chatbot.tournamentSelected.emit('t-1');
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('t-1');
+      expect(repo.list).toHaveBeenCalled();
+      expect(repo.list.calls.mostRecent().args[0]).toBe('t-1');
+    });
+
+    it('ignores a tournament outside the active organization', async () => {
+      const chatbot = await openAssistant();
+
+      chatbot.tournamentSelected.emit('t-9');
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('');
+    });
   });
 
   describe('importer tab', () => {

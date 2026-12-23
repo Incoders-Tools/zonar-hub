@@ -9,6 +9,7 @@ import { ApiTournamentAdminRepository } from '../../../../core/repositories/api/
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TournamentService } from '../../../../core/services/tournament.service';
+import { TournamentDisplayNamesService, TournamentNameLookups } from '../../../../core/services/tournament-display-names.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { DrawParticipant, Tournament, TournamentDraw, TournamentDrawRequest } from '../../../../core/models';
 import {
@@ -63,6 +64,7 @@ describe('AdminDrawPlannerPageComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let params: BehaviorSubject<ParamMap>;
   let tournamentService: { tournaments: ReturnType<typeof signal<Tournament[]>>; loading: ReturnType<typeof signal<boolean>>; loadTournaments: jasmine.Spy };
+  let lookups: TournamentNameLookups;
 
   beforeEach(async () => {
     drawRepo = jasmine.createSpyObj<ApiTournamentDrawRepository>('ApiTournamentDrawRepository',
@@ -78,6 +80,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       loading: signal(false),
       loadTournaments: jasmine.createSpy('loadTournaments').and.resolveTo()
     };
+    lookups = {};
 
     await TestBed.configureTestingModule({
       imports: [AdminDrawPlannerPageComponent, NoopAnimationsModule],
@@ -88,6 +91,7 @@ describe('AdminDrawPlannerPageComponent', () => {
         { provide: ApiRegistrationRepository, useValue: registrationRepo },
         { provide: ApiTournamentAdminRepository, useValue: { getById: jasmine.createSpy('getById').and.resolveTo(tournament) } },
         { provide: TournamentService, useValue: tournamentService },
+        { provide: TournamentDisplayNamesService, useValue: { loadLookups: () => Promise.resolve(lookups) } },
         { provide: NotificationService, useValue: notifications }
       ]
     }).compileComponents();
@@ -360,6 +364,121 @@ describe('AdminDrawPlannerPageComponent', () => {
     await render();
 
     expect(component.form.controls.participationFormat.value).toBe('individual');
+  });
+
+  it('resolves the modality of a tournament read with ids only before picking the participation format', async () => {
+    const tournamentRepo = TestBed.inject(ApiTournamentAdminRepository) as unknown as { getById: jasmine.Spy };
+    tournamentRepo.getById.and.resolveTo({ ...tournament, modalityKey: undefined, modalityId: 'mod-single' });
+    lookups = { modalities: [{ id: 'mod-single', key: 'single', nameEs: 'Singles' }] };
+    await render();
+
+    expect(component.form.controls.participationFormat.value).toBe('individual');
+  });
+
+  describe('action emphasis (S8)', () => {
+    function variantOf(name: string): string {
+      const button = action(name);
+      if (!button) throw new Error(`${name} action not rendered`);
+      return button.classList.contains('async-btn--primary') ? 'primary'
+        : button.classList.contains('async-btn--secondary') ? 'secondary' : 'other';
+    }
+
+    it('makes "Replace participants" the primary paste action and the others secondary', async () => {
+      await render();
+
+      expect(variantOf('paste-replace')).toBe('primary');
+      expect(variantOf('paste-check')).toBe('secondary');
+      expect(variantOf('paste-append')).toBe('secondary');
+      expect(text('[data-action="paste-replace"]')).toBe('Reemplazar participantes');
+    });
+
+    it('makes "Save draft" the primary action and the preview and regenerate secondary', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+
+      expect(variantOf('save')).toBe('primary');
+      expect(variantOf('preview')).toBe('secondary');
+      expect(variantOf('regenerate')).toBe('secondary');
+    });
+  });
+
+  describe('public link of the published draw (S8)', () => {
+    const publicTournament = { ...tournament, isPublic: true, publicSlug: 'copa-verano' } as Tournament;
+
+    function useTournament(value: Tournament): void {
+      const tournamentRepo = TestBed.inject(ApiTournamentAdminRepository) as unknown as { getById: jasmine.Spy };
+      tournamentRepo.getById.and.resolveTo(value);
+    }
+
+    function linkUrl(): string | null {
+      return element.querySelector('[data-state="public-link"] [data-field="public-draw-url"]')?.getAttribute('href') ?? null;
+    }
+
+    it('shows the public draw link right after publishing, with open and copy actions', async () => {
+      useTournament(publicTournament);
+      drawRepo.get.and.resolveTo(draftDraw());
+      drawRepo.publish.and.resolveTo(publishedDraw());
+      await render();
+      expect(element.querySelector('[data-state="public-link"]')).toBeNull();
+
+      await click('publish');
+
+      const expected = `${window.location.origin}/tournaments/copa-verano/draw`;
+      expect(linkUrl()).toBe(expected);
+      const open = element.querySelector<HTMLAnchorElement>('[data-action="open-public-draw"]');
+      expect(open?.getAttribute('href')).toBe(expected);
+      expect(open?.target).toBe('_blank');
+      expect(open?.rel).toContain('noopener');
+      expect(action('copy-public-draw')).not.toBeNull();
+      expect(action('unpublish')?.disabled).toBeFalse();
+    });
+
+    it('copies the public draw link', async () => {
+      useTournament(publicTournament);
+      drawRepo.get.and.resolveTo(publishedDraw());
+      const writeText = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+      await render();
+
+      await click('copy-public-draw');
+
+      expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano/draw`);
+      expect(notifications.success).toHaveBeenCalledWith('admin.tournaments.share.copySuccess');
+    });
+
+    it('keeps the link while the draw is published and removes it after unpublishing', async () => {
+      useTournament(publicTournament);
+      drawRepo.get.and.resolveTo(publishedDraw());
+      drawRepo.unpublish.and.resolveTo(draftDraw());
+      await render();
+      expect(linkUrl()).not.toBeNull();
+      expect(element.querySelector('[data-hint="public-link-edit"]')).not.toBeNull();
+
+      await click('unpublish');
+
+      expect(element.querySelector('[data-state="public-link"]')).toBeNull();
+      expect(action('publish')).not.toBeNull();
+    });
+
+    it('explains that a published draw of a private tournament is not public yet and how to fix it', async () => {
+      useTournament({ ...tournament, isPublic: false, publicSlug: 'copa-verano' } as Tournament);
+      drawRepo.get.and.resolveTo(publishedDraw());
+      await render();
+
+      expect(element.querySelector('[data-state="public-link"]')).toBeNull();
+      // The text starts after the lock icon ligature.
+      expect(text('[data-state="public-link-private"]'))
+        .toContain('La grilla está publicada, pero la página del torneo es privada: nadie más puede verla. Para compartirla, editá el torneo en Torneos y activá "Mostrar públicamente".');
+      expect(action('unpublish')?.disabled).toBeFalse();
+    });
+
+    it('shows no link while the draw is a draft', async () => {
+      useTournament(publicTournament);
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+
+      expect(element.querySelector('[data-state="public-link"]')).toBeNull();
+      expect(element.querySelector('[data-state="public-link-private"]')).toBeNull();
+    });
   });
 
   it('checks a pasted list and replaces the participants', async () => {

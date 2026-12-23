@@ -43,19 +43,17 @@
 
       <!-- Complexes Multi-Select -->
       <div class="tournaments-form__field tournaments-form__field--full">
-        <label class="tournaments-form__label">
+        <span class="tournaments-form__label" id="tournament-complexes-label">
           {{ 'admin.tournaments.form.complexId' | t }} *
-        </label>
-        <div class="tournaments-form__complex-grid">
-          @for (complex of complexOptions(); track complex.value) {
-            <button type="button"
-              class="tournaments-form__complex-option"
-              [class.tournaments-form__complex-option--active]="isComplexSelected(complex.value)"
-              (click)="toggleComplex(complex.value)">
-              {{ complex.label }}
-            </button>
-          }
-        </div>
+        </span>
+        <zh-option-cards
+          class="tournaments-form__complex-grid"
+          ariaLabelledby="tournament-complexes-label"
+          [options]="complexOptions()"
+          [value]="selectedComplexIds()"
+          [invalid]="isFieldInvalid('complexId')"
+          (selectionChange)="onComplexesChange($event)">
+        </zh-option-cards>
         @if (isFieldInvalid('complexId')) {
           <span class="tournaments-form__error">{{ ('admin.tournaments.error.complexRequired' | t) }}</span>
         }

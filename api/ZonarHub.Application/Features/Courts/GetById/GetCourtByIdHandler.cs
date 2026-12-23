@@ -2,16 +2,25 @@ using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.Courts.GetAll;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Courts;
+using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Users;
 using MediatR;
 
 namespace ZonarHub.Application.Features.Courts.GetById;
 
-internal sealed class GetCourtByIdHandler : IRequestHandler<GetCourtByIdQuery, Result<CourtDto>>
+public sealed class GetCourtByIdHandler : IRequestHandler<GetCourtByIdQuery, Result<CourtDto>>
 {
+    private readonly CourtOrganizationAccess _access;
     private readonly ICourtRepository _courts;
 
-    public GetCourtByIdHandler(ICourtRepository courts)
+    public GetCourtByIdHandler(
+        ICurrentUser currentUser,
+        IUserRepository users,
+        IOrganizationRepository organizations,
+        ICourtRepository courts,
+        IComplexRepository complexes)
     {
+        _access = new CourtOrganizationAccess(currentUser, users, organizations, complexes);
         _courts = courts;
     }
 
@@ -21,6 +30,11 @@ internal sealed class GetCourtByIdHandler : IRequestHandler<GetCourtByIdQuery, R
         if (court is null)
         {
             return Result.Failure<CourtDto>(CourtErrors.NotFound);
+        }
+
+        if (await _access.CheckComplexAsync(court.ComplexId, CourtErrors.NotFound, cancellationToken) is { } denied)
+        {
+            return Result.Failure<CourtDto>(denied);
         }
 
         var dto = new CourtDto(

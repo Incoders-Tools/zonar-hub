@@ -45,6 +45,18 @@
     }
   }
 
+  // Low-emphasis action (cancel, back): light background with a subtle border, as the ABM form cancel buttons.
+  &--outline {
+    background: transparent;
+    border: 1px solid var(--zh-border-subtle);
+    color: var(--zh-text-secondary);
+
+    &:hover:not(:disabled) {
+      background: var(--zh-surface-muted);
+      color: var(--zh-text-primary);
+    }
+  }
+
   &--danger {
     background: var(--zh-danger);
     color: var(--zh-on-danger);

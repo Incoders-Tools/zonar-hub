@@ -70,24 +70,18 @@
           </div>
         </div>
 
-        <!-- Dedicated toggles -->
-        <div class="form-field form-field--inline">
-          <label class="form-field__toggle">
-            <input type="checkbox" formControlName="dedicatedServer" />
-            <span class="form-field__toggle-text">{{ 'admin.plans.field.dedicatedServer' | t }}</span>
-          </label>
-        </div>
-        <div class="form-field form-field--inline">
-          <label class="form-field__toggle">
-            <input type="checkbox" formControlName="dedicatedDatabase" />
-            <span class="form-field__toggle-text">{{ 'admin.plans.field.dedicatedDatabase' | t }}</span>
-          </label>
-        </div>
-        <div class="form-field form-field--inline">
-          <label class="form-field__toggle">
-            <input type="checkbox" formControlName="dedicatedAI" />
-            <span class="form-field__toggle-text">{{ 'admin.plans.field.dedicatedAI' | t }}</span>
-          </label>
+        <!-- Dedicated resources -->
+        <div class="form-field">
+          <span class="form-field__label" id="plan-dedicated-label">{{ 'admin.plans.column.dedicated' | t }}</span>
+          <zh-option-cards
+            class="form-field__dedicated"
+            variant="subtle"
+            ariaLabelledby="plan-dedicated-label"
+            [columns]="3"
+            [options]="dedicatedOptions()"
+            [value]="dedicatedFlags()"
+            (selectionChange)="onDedicatedChange($event)">
+          </zh-option-cards>
         </div>
 
         <!-- Active -->

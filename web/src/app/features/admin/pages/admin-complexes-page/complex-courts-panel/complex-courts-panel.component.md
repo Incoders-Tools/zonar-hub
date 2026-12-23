@@ -18,7 +18,7 @@
 | `loading` | `boolean` | No | Estado de carga de canchas. Default `false`. |
 | `saving` | `boolean` | No | Estado de guardado/eliminación de cancha. Default `false`. |
 | `activeCourtId` | `string \| null` | No | Id de la cancha cuya disponibilidad está abierta. |
-| `sports` | `Sport[]` | No | Deportes disponibles para asignar por checkboxes. |
+| `sports` | `Sport[]` | No | Deportes disponibles para asignar como chips (`zh-option-cards`). |
 
 ### Outputs
 
@@ -53,8 +53,10 @@
 
 - Header con título y botón de nueva cancha cuando el form no está abierto.
 - Form inline animado con campos: nombre, superficie, deportes, indoor y activo.
-- Superficies fijas: `synthetic`, `cement`, `grass`, `clay`.
-- Deportes se muestran como checkboxes generados desde `sports()`; el texto visible usa `sport.name` directamente.
+- Superficie con `zh-select` (`surfaceOptions`): `synthetic`, `cement`, `grass`, `clay`; una superficie guardada que el form no ofrece (texto libre o `indoor` heredado) se agrega como opción para que editar la cancha nunca muestre otra.
+- Deportes con `zh-option-cards` variante `chip`, multiple, enlazado a `sportIds` (icono y `sport.name` de cada deporte); el valor guarda el orden de selección.
+- "Cancha techada" con `zh-switch` enlazado a `isIndoor`.
+- `mutationsBlocked` deshabilita el form completo (`courtForm.disable()`, también al abrirlo), no con bindings `[disabled]`, para que los controles CVA y el nombre queden bloqueados sin el aviso de Reactive Forms.
 - Tabla `app-data-table` con columnas nombre, superficie, indoor y estado. En `draftMode` muestra editar/eliminar; en `availabilityOnly` solo disponibilidad. Los cambios de borrador se guardan únicamente con el complejo mediante la operación agregada atómica.
 - Confirm dialog para eliminación individual.
 
@@ -75,7 +77,7 @@
 
 - Botón de cierre del form tiene `aria-label` traducido con `common.close`.
 - Los inputs nativos tienen labels visibles.
-- Checkboxes de deportes usan labels envolventes.
+- Deportes: grupo con `aria-labelledby` al label visible; checkboxes nativos con Space/Enter. Techada: `role="switch"`. Superficie: label `for` del `zh-select`.
 - Falta feedback de error textual bajo el campo `name`: solo aplica clase `.error` cuando está touched/invalid.
 - La tabla y acciones delegan semántica a `DataTableComponent`.
 
@@ -88,7 +90,7 @@
 ## Theming considerations
 
 - SCSS usa tokens `--zh-*` para fondo, borde, texto, spacing, radius, danger/primary y transiciones.
-- Usa inputs/selects nativos estilados localmente, no componentes Material para todos los controles.
+- El nombre usa un input nativo estilado localmente; superficie, deportes y techada usan los componentes compartidos `zh-select`, `zh-option-cards` y `zh-switch`.
 - No se observaron colores hardcodeados significativos; los estados dependen de tokens semánticos.
 
 ## Testing notes
@@ -100,9 +102,10 @@
 - abrir/cerrar form;
 - emisión de `courtDeleted`;
 - emisión de `availabilityRequested`;
-- modo `availabilityOnly`: solo acciones de disponibilidad y rechazo de mutaciones de canchas.
+- modo `availabilityOnly`: solo acciones de disponibilidad y rechazo de mutaciones de canchas;
+- chips de deportes con iconos, valores guardados al editar (deportes, superficie, techada), envío de deportes en orden de selección, superficie y techada, superficie guardada fuera de la lista y bloqueo de controles con `mutationsBlocked`.
 
-No cubre: validación/envío completo de create/update, selección de deportes, estado deshabilitado en edición sin cambios, confirmación desde interacción real, loading/empty renderizados, fila activa.
+No cubre: estado deshabilitado en edición sin cambios, confirmación desde interacción real, loading/empty renderizados, fila activa.
 
 ## Admin CRUD compliance
 

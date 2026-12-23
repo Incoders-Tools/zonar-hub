@@ -1,0 +1,276 @@
+@use '../../../../styles/mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.zh-option-cards {
+  --zh-option-cards-min: 200px;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--zh-option-cards-min)), 1fr));
+  gap: var(--zh-space-sm);
+
+  &--columns {
+    grid-template-columns: repeat(var(--zh-option-cards-columns), minmax(0, 1fr));
+
+    @include mixins.mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &--chip {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+.zh-option-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--zh-space-sm);
+  min-width: 0;
+  padding: var(--zh-space-sm) var(--zh-space-md);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-radius-md);
+  background: var(--zh-surface-elevated);
+  color: var(--zh-text-primary);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--zh-transition-fast),
+    background-color var(--zh-transition-fast),
+    box-shadow var(--zh-transition-fast);
+
+  &:hover:not(.zh-option-card--disabled) {
+    border-color: var(--zh-border-strong);
+    background: var(--zh-surface-hover);
+  }
+
+  &:has(.zh-option-card__input:focus-visible) {
+    @include mixins.focus-ring;
+  }
+
+  &--selected {
+    border-color: var(--zh-primary);
+    background: var(--zh-surface-selected);
+
+    &:hover:not(.zh-option-card--disabled) {
+      border-color: var(--zh-primary-hover);
+      background: var(--zh-surface-selected);
+    }
+  }
+
+  &--disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  &__input {
+    @include mixins.visually-hidden;
+  }
+
+  &__media {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--zh-text-secondary);
+
+    &--initials {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--zh-radius-full);
+      background: var(--zh-surface-muted);
+      color: var(--zh-text-secondary);
+      font-size: var(--zh-font-size-sm);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+  }
+
+  &__material-icon {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+    min-width: 0;
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-xs);
+  }
+
+  &__label {
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &__description {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--zh-space-sm);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 700;
+    line-height: 1.6;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  // Checkbox square (multiple) or radio dot (single) for the subtle and chip variants.
+  &__control {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--zh-border-strong);
+    border-radius: var(--zh-radius-sm);
+    background: var(--zh-surface-elevated);
+    transition: background-color var(--zh-transition-fast), border-color var(--zh-transition-fast);
+  }
+
+  &__control-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    color: var(--zh-on-primary);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity var(--zh-transition-fast), transform var(--zh-transition-fast);
+  }
+
+  &--selected &__control {
+    border-color: var(--zh-primary);
+    background: var(--zh-primary);
+  }
+
+  &--selected &__control-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  // Round check badge in the top-right corner for the card variant.
+  &__check {
+    position: absolute;
+    top: var(--zh-space-sm);
+    right: var(--zh-space-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity var(--zh-transition-fast), transform var(--zh-transition-fast);
+  }
+
+  &__check-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+
+  &--selected &__check {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.zh-option-cards--card .zh-option-card {
+  align-items: flex-start;
+  padding: var(--zh-space-md);
+  padding-inline-end: calc(var(--zh-space-md) + 20px);
+  border-radius: var(--zh-radius-lg);
+
+  .zh-option-card__media:not(.zh-option-card__media--initials) {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-muted);
+  }
+
+  .zh-option-card__body {
+    align-self: center;
+  }
+}
+
+.zh-option-cards--card .zh-option-card--selected {
+  box-shadow: var(--zh-elevation-sm);
+
+  .zh-option-card__media {
+    background: var(--zh-primary-soft);
+    color: var(--zh-primary);
+  }
+}
+
+.zh-option-cards--subtle .zh-option-card {
+  align-items: flex-start;
+
+  .zh-option-card__control {
+    margin-top: 1px;
+  }
+}
+
+.zh-option-cards[role='radiogroup'] .zh-option-card__control {
+  border-radius: var(--zh-radius-full);
+
+  .zh-option-card__control-icon {
+    width: 8px;
+    height: 8px;
+    font-size: 8px;
+  }
+}
+
+.zh-option-cards--chip .zh-option-card {
+  flex: 0 0 auto;
+  gap: var(--zh-space-xs);
+  padding: var(--zh-space-xs) var(--zh-space-md) var(--zh-space-xs) var(--zh-space-sm);
+  border-radius: var(--zh-radius-full);
+
+  .zh-option-card__control {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.zh-option-cards--invalid .zh-option-card:not(.zh-option-card--selected) {
+  border-color: var(--zh-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zh-option-card,
+  .zh-option-card__control,
+  .zh-option-card__control-icon,
+  .zh-option-card__check {
+    transition: none;
+  }
+}

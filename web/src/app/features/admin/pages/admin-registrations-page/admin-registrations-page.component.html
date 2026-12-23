@@ -387,6 +387,8 @@
             <app-chatbot-bubble
               [mode]="chatbotMode()"
               [context]="'registrations'"
+              [tournaments]="tournaments()"
+              (tournamentSelected)="onAssistantTournamentSelected($event)"
               (modeChanged)="onChatbotModeChanged($event)">
             </app-chatbot-bubble>
           </div>

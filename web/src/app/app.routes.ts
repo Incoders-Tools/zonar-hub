@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard, adminGuard, adminOrUserGuard, toolGuard, playerGuard, guestGuard, systemAdminGuard } from './core/auth/auth.guards';
 import { complexesPendingSaveGuard } from './features/admin/pages/admin-complexes-page/complexes-pending-save.guard';
+import { onboardingGuard } from './features/admin/pages/admin-onboarding-page/onboarding.guard';
 import { PUBLIC_TOURNAMENTS_ROUTE } from './core/services/public-tournament-link.service';
 
 export const routes: Routes = [
@@ -114,7 +115,8 @@ export const routes: Routes = [
       },
       {
         path: 'onboarding',
-        loadComponent: () => import('./features/admin/pages/admin-onboarding-page/admin-onboarding-page.component').then(m => m.AdminOnboardingPageComponent)
+        loadComponent: () => import('./features/admin/pages/admin-onboarding-page/admin-onboarding-page.component').then(m => m.AdminOnboardingPageComponent),
+        canActivate: [onboardingGuard]
       },
       {
         path: 'tournaments',

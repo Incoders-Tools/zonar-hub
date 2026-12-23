@@ -6,6 +6,7 @@ using ZonarHub.Domain.Sports;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Domain.Users;
 using ZonarHub.Infrastructure.Persistence.InMemory;
+using ZonarHub.Tests.Application.AdminUsers;
 using ZonarHub.Tests.Common;
 
 namespace ZonarHub.Tests.Application.AdminDashboard;
@@ -15,6 +16,7 @@ internal sealed class AdminDashboardSummaryTestHarness
     public AdminDashboardSummaryTestHarness(DateTime nowUtc)
     {
         Clock = new TestClock(nowUtc);
+        CurrentUser = new TestCurrentUser();
 
         var organizationStore = new InMemoryOrganizationStore();
         var complexStore = new InMemoryComplexStore();
@@ -36,6 +38,7 @@ internal sealed class AdminDashboardSummaryTestHarness
         OrganizationSports = new InMemoryOrganizationSportRepository(organizationSportStore);
 
         Summary = new GetAdminDashboardSummaryHandler(
+            CurrentUser,
             Organizations,
             Complexes,
             Courts,
@@ -47,6 +50,7 @@ internal sealed class AdminDashboardSummaryTestHarness
     }
 
     public TestClock Clock { get; }
+    public TestCurrentUser CurrentUser { get; }
 
     public InMemoryOrganizationRepository Organizations { get; }
     public InMemoryComplexRepository Complexes { get; }
@@ -195,6 +199,30 @@ internal sealed class AdminDashboardSummaryTestHarness
         }
 
         await Users.AddAsync(registered.Value, CancellationToken.None);
+        return registered.Value;
+    }
+
+    /// <summary>Seeds an active caller outside every organization's user counts and signs it in.</summary>
+    public async Task<User> AuthenticateAsync(UserRole role, Guid? tenantId)
+    {
+        var registered = User.Register(
+            UserId.New(),
+            $"caller-{Guid.NewGuid():N}@zonarhub.dev",
+            fullName: "Caller",
+            phone: null,
+            birthDate: null,
+            passwordHash: "seed-hash",
+            role,
+            tenantId,
+            Clock.UtcNow);
+
+        if (registered.IsFailure)
+        {
+            throw new InvalidOperationException(registered.Error.Code);
+        }
+
+        await Users.AddAsync(registered.Value, CancellationToken.None);
+        CurrentUser.Authenticate(registered.Value.Id.Value, registered.Value.Email);
         return registered.Value;
     }
 

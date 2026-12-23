@@ -80,6 +80,7 @@ class ActiveOrganizationServiceStub {
 
 class OnboardingStateServiceStub {
   readonly progress = signal<OnboardingProgress | null>(null);
+  readonly isExempt = signal(false);
 }
 
 describe('AdminDashboardPageComponent', () => {
@@ -310,6 +311,59 @@ describe('AdminDashboardPageComponent', () => {
 
     expect(query('.setup-banner')).toBeNull();
     expect(query('[data-testid="dashboard-summary-error"]')).not.toBeNull();
+  });
+
+  describe('for a real system administrator', () => {
+    const pendingWizard: OnboardingProgress = {
+      userId: 'user-1',
+      wizardCompleted: false,
+      wizardStep: 0,
+      tourCompleted: false,
+      tourStep: 0,
+      createdTournament: false,
+      organizationCreated: false
+    };
+
+    beforeEach(() => {
+      onboarding.isExempt.set(true);
+    });
+
+    it('hides the setup prompt and checklist while the wizard is pending and setup is incomplete', () => {
+      onboarding.progress.set(pendingWizard);
+      dashboard.summaryState.set(zeroSummary);
+      fixture.detectChanges();
+
+      expect(query('.setup-banner')).toBeNull();
+      expect(query('.setup-checklist')).toBeNull();
+      expect(statValues()).toEqual(['0', '0', '0', '0', '0', '0']);
+      expect(query('a.quick-action')).not.toBeNull();
+    });
+
+    it('hides the create-organization step when there is no active organization', () => {
+      dashboard.summaryState.set(null);
+      dashboard.summaryOrganizationIdState.set(null);
+      activeOrg.activeOrganizationId.set(null);
+      fixture.detectChanges();
+
+      expect(query('.setup-checklist')).toBeNull();
+    });
+  });
+
+  it('keeps the setup prompt and checklist for an organization administrator', () => {
+    onboarding.progress.set({
+      userId: 'user-1',
+      wizardCompleted: false,
+      wizardStep: 0,
+      tourCompleted: false,
+      tourStep: 0,
+      createdTournament: false,
+      organizationCreated: false
+    });
+    dashboard.summaryState.set(zeroSummary);
+    fixture.detectChanges();
+
+    expect(query('.setup-banner')).not.toBeNull();
+    expect(query('.setup-checklist')).not.toBeNull();
   });
 
   it('shows plan usage only once the summary is loaded', () => {

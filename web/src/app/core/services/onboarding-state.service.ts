@@ -22,13 +22,18 @@ export class OnboardingStateService {
   private readonly _progress = signal<OnboardingProgress | null>(this.loadFromStorage());
 
   readonly progress = this._progress.asReadonly();
+  /**
+   * A real system administrator never gets the initial setup (wizard, tour, setup checklist), also while
+   * impersonating another user: the check reads the human who signed in, not the effective user.
+   */
+  readonly isExempt = computed(() => this.auth.realUser()?.role === 'system_admin');
   readonly needsWizard = computed(() => {
     const p = this._progress();
-    return p !== null && !p.wizardCompleted;
+    return !this.isExempt() && p !== null && !p.wizardCompleted;
   });
   readonly needsTour = computed(() => {
     const p = this._progress();
-    return p !== null && p.wizardCompleted && !p.tourCompleted;
+    return !this.isExempt() && p !== null && p.wizardCompleted && !p.tourCompleted;
   });
   readonly wizardStep = computed(() => this._progress()?.wizardStep ?? 0);
   readonly tourStep = computed(() => this._progress()?.tourStep ?? 0);

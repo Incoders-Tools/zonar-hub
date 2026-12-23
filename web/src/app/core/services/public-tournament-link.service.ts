@@ -10,6 +10,11 @@ export function publicTournamentPath(slug: string): string {
   return `/${PUBLIC_TOURNAMENTS_ROUTE}/${encodeURIComponent(slug)}`;
 }
 
+/** App-relative path of a public tournament's draw page (`tournaments/:slug/draw`). */
+export function publicTournamentDrawPath(slug: string): string {
+  return `${publicTournamentPath(slug)}/draw`;
+}
+
 /**
  * Builds and copies the share link of a public tournament. The slug comes from the API
  * (`publicSlug`) and never changes, so the link stays valid when visibility is toggled.
@@ -23,10 +28,24 @@ export class PublicTournamentLinkService {
     return `${this.document.location.origin}${publicTournamentPath(slug)}`;
   }
 
+  /** Share link of the tournament's published draw. */
+  drawShareUrl(slug: string): string {
+    return `${this.document.location.origin}${publicTournamentDrawPath(slug)}`;
+  }
+
   /** Copies the share link and reports the outcome through the shared toast. */
-  async copyShareUrl(slug: string): Promise<boolean> {
+  copyShareUrl(slug: string): Promise<boolean> {
+    return this.copy(this.shareUrl(slug));
+  }
+
+  /** Copies the draw share link and reports the outcome through the shared toast. */
+  copyDrawShareUrl(slug: string): Promise<boolean> {
+    return this.copy(this.drawShareUrl(slug));
+  }
+
+  private async copy(url: string): Promise<boolean> {
     try {
-      await navigator.clipboard.writeText(this.shareUrl(slug));
+      await navigator.clipboard.writeText(url);
       this.notification.success('admin.tournaments.share.copySuccess');
       return true;
     } catch {

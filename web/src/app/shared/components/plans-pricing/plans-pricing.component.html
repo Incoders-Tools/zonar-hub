@@ -63,26 +63,28 @@
       </ul>
 
       @if (mode() === 'public') {
-        <a class="btn pricing-card__cta"
-           [class.btn--primary]="card.highlighted"
-           [class.btn--outline]="!card.highlighted"
+        <!-- Navigation, not an async action: a link styled as the shared button variants -->
+        <a class="pricing-card__cta pricing-card__cta-link"
+           [class.pricing-card__cta-link--primary]="card.highlighted"
+           [class.pricing-card__cta-link--outline]="!card.highlighted"
            [routerLink]="ctaLink(card)"
            [queryParams]="card.ctaContact ? null : { plan: card.key }">
           {{ ctaLabelKey(card) | t }}
         </a>
       } @else {
-        <button type="button"
-                class="btn pricing-card__cta"
-                [class.btn--primary]="card.highlighted || !isCurrent(card)"
-                [class.btn--outline]="isCurrent(card)"
-                [disabled]="isCurrent(card) || readOnly()"
-                (click)="$event.stopPropagation(); selectPlan(card.key)">
+        <app-async-button
+          class="pricing-card__cta"
+          [variant]="ctaVariant(card)"
+          [block]="true"
+          [disabled]="isCurrent(card) || readOnly()"
+          (click)="$event.stopPropagation()"
+          (clicked)="selectPlan(card.key)">
           @if (isCurrent(card)) {
             {{ 'plans.cta.current' | t }}
           } @else {
             {{ ctaLabelKey(card) | t }}
           }
-        </button>
+        </app-async-button>
       }
     </div>
   }

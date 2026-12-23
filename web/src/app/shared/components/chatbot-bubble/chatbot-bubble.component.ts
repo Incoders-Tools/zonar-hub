@@ -8,14 +8,53 @@ interface ChatbotFaq {
   answerKey: string;
 }
 
+/** Option offered under an assistant message; choosing it sends its label as the user's message (S12). */
+export interface ChatQuickReply {
+  id: string;
+  label: string;
+  kind: 'tournament' | 'otherTournament';
+  /** Tournament id of a `tournament` option. */
+  value?: string;
+}
+
 interface ChatMessage {
   role: 'user' | 'bot';
   text: string;
   timestamp: Date;
+  quickReplies?: ChatQuickReply[];
+}
+
+/** Tournament the assistant can offer and match by name. */
+export interface ChatbotTournamentOption {
+  id: string;
+  name: string;
+  startDate?: string;
+  createdAt?: string;
 }
 
 export type ChatbotMode = 'floating' | 'embedded';
 export type ChatbotContext = 'general' | 'registrations' | 'players' | 'tournaments';
+
+/** Tournaments offered as quick replies: the most recent by start date, then by creation. */
+export const RECENT_TOURNAMENTS_LIMIT = 3;
+
+export function recentTournaments(
+  tournaments: readonly ChatbotTournamentOption[],
+  limit = RECENT_TOURNAMENTS_LIMIT
+): ChatbotTournamentOption[] {
+  return [...tournaments]
+    .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '') || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .slice(0, limit);
+}
+
+/** Case and accent insensitive form used to match a typed tournament name. */
+function normalizeName(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function interpolate(template: string, params: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? params[name] : match));
+}
 
 @Component({
   selector: 'app-chatbot-bubble',
@@ -27,7 +66,11 @@ export type ChatbotContext = 'general' | 'registrations' | 'players' | 'tourname
 export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
   @Input() mode: ChatbotMode = 'floating';
   @Input() context: ChatbotContext = 'general';
+  /** Tournaments of the active organization; the registrations context offers the most recent ones. */
+  @Input() tournaments: ChatbotTournamentOption[] = [];
   @Output() modeChanged = new EventEmitter<ChatbotMode>();
+  /** Id of the tournament chosen in the conversation, so the host page can select it too. */
+  @Output() tournamentSelected = new EventEmitter<string>();
 
   readonly isOpen = signal(false);
   readonly selectedFaq = signal<number | null>(null);
@@ -35,6 +78,10 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
   readonly messages = signal<ChatMessage[]>([]);
   readonly userInput = signal('');
   readonly isTyping = signal(false);
+  /** Tournament the conversation works with. */
+  readonly selectedTournamentId = signal<string | null>(null);
+  /** After "Other", the next typed message is the tournament name. */
+  readonly awaitingTournamentName = signal(false);
 
   private readonly chatBody = viewChild<ElementRef>('chatBodyRef');
   private readonly i18nService = inject(I18nService);
@@ -57,6 +104,25 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
       default:
         return this.i18nService.translate('chatbot.chat.greeting');
     }
+  }
+
+  /** The registrations greeting asks for the tournament, so it offers the most recent ones and "Other". */
+  private greetingMessage(timestamp = new Date()): ChatMessage {
+    const quickReplies = this.context === 'registrations' ? this.tournamentQuickReplies(recentTournaments(this.tournaments)) : [];
+    return {
+      role: 'bot',
+      text: this.getGreetingForContext(),
+      timestamp,
+      ...(quickReplies.length ? { quickReplies } : {})
+    };
+  }
+
+  private tournamentQuickReplies(options: readonly ChatbotTournamentOption[]): ChatQuickReply[] {
+    if (options.length === 0) return [];
+    return [
+      ...options.map(t => ({ id: `tournament:${t.id}`, label: t.name, kind: 'tournament' as const, value: t.id })),
+      { id: 'tournament:other', label: this.i18nService.translate('chatbot.registrations.otherTournament'), kind: 'otherTournament' }
+    ];
   }
 
   readonly faqs: ChatbotFaq[] = [
@@ -114,6 +180,10 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     if (changes['mode']) {
       this.ensureEmbeddedOpenState();
     }
+    // Tournaments that load after the greeting still reach its options while the user has not answered yet.
+    if (changes['tournaments'] && this.messages().length === 1 && this.messages()[0].role === 'bot') {
+      this.messages.set([this.greetingMessage(this.messages()[0].timestamp)]);
+    }
   }
 
   ngOnDestroy(): void {
@@ -126,11 +196,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     this.chatMode.set(true);
 
     if (this.messages().length === 0) {
-      this.messages.set([{
-        role: 'bot',
-        text: this.getGreetingForContext(),
-        timestamp: new Date()
-      }]);
+      this.messages.set([this.greetingMessage()]);
     }
 
     if (message) {
@@ -163,11 +229,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
   openChat(): void {
     this.chatMode.set(true);
     if (this.messages().length === 0) {
-      this.messages.set([{
-        role: 'bot',
-        text: this.getGreetingForContext(),
-        timestamp: new Date()
-      }]);
+      this.messages.set([this.greetingMessage()]);
     }
   }
 
@@ -189,16 +251,70 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
 
     this.isTyping.set(true);
 
+    const awaitingName = this.awaitingTournamentName();
     setTimeout(() => {
-      const reply = this.generateReply(text);
+      const reply = awaitingName ? this.matchTournament(text) : { text: this.generateReply(text) };
       this.messages.update(msgs => [...msgs, {
         role: 'bot',
-        text: reply,
-        timestamp: new Date()
+        timestamp: new Date(),
+        ...reply
       }]);
       this.isTyping.set(false);
       this.scrollToBottom();
     }, 800 + Math.random() * 700);
+  }
+
+  /** Sends the option as the user's message; a tournament is selected, "Other" asks for its name. */
+  selectQuickReply(reply: ChatQuickReply): void {
+    if (this.isTyping()) return;
+
+    this.messages.update(msgs => [...msgs, { role: 'user', text: reply.label, timestamp: new Date() }]);
+    this.scrollToBottom();
+    this.isTyping.set(true);
+
+    setTimeout(() => {
+      const answer = reply.kind === 'tournament' && reply.value
+        ? this.selectTournament(reply.value)
+        : this.askTournamentName();
+      this.messages.update(msgs => [...msgs, { role: 'bot', timestamp: new Date(), ...answer }]);
+      this.isTyping.set(false);
+      this.scrollToBottom();
+    }, 800 + Math.random() * 700);
+  }
+
+  private askTournamentName(): Pick<ChatMessage, 'text' | 'quickReplies'> {
+    this.awaitingTournamentName.set(true);
+    return { text: this.i18nService.translate('chatbot.registrations.askTournamentName') };
+  }
+
+  private selectTournament(tournamentId: string): Pick<ChatMessage, 'text' | 'quickReplies'> {
+    const tournament = this.tournaments.find(t => t.id === tournamentId);
+    this.awaitingTournamentName.set(false);
+    this.selectedTournamentId.set(tournamentId);
+    this.tournamentSelected.emit(tournamentId);
+    return {
+      text: interpolate(this.i18nService.translate('chatbot.registrations.tournamentSelected'), { name: tournament?.name ?? '' })
+    };
+  }
+
+  /** One match is selected, several are offered (most recent first), none keeps asking with the recent ones. */
+  private matchTournament(query: string): Pick<ChatMessage, 'text' | 'quickReplies'> {
+    const wanted = normalizeName(query);
+    const exact = this.tournaments.filter(t => normalizeName(t.name) === wanted);
+    const matches = exact.length ? exact : this.tournaments.filter(t => normalizeName(t.name).includes(wanted));
+
+    if (matches.length === 1) return this.selectTournament(matches[0].id);
+    if (matches.length > 1) {
+      return {
+        text: interpolate(this.i18nService.translate('chatbot.registrations.tournamentAmbiguous'), { query }),
+        quickReplies: this.tournamentQuickReplies(recentTournaments(matches))
+      };
+    }
+    const quickReplies = this.tournamentQuickReplies(recentTournaments(this.tournaments));
+    return {
+      text: interpolate(this.i18nService.translate('chatbot.registrations.tournamentNotFound'), { query }),
+      ...(quickReplies.length ? { quickReplies } : {})
+    };
   }
 
   onKeyDown(event: KeyboardEvent): void {
@@ -257,11 +373,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     this.chatMode.set(true);
 
     if (this.messages().length === 0) {
-      this.messages.set([{
-        role: 'bot',
-        text: this.getGreetingForContext(),
-        timestamp: new Date()
-      }]);
+      this.messages.set([this.greetingMessage()]);
     }
   }
 }

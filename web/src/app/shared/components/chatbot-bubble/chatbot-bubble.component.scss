@@ -247,6 +247,44 @@
   }
 }
 
+// Quick replies under the latest assistant message (S12)
+.chatbot__quick-replies {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zh-space-xs);
+  max-width: 85%;
+  animation: chatbot-msg-in 0.2s ease;
+}
+
+.chatbot__quick-reply {
+  min-height: 32px;
+  padding: var(--zh-space-xxs) var(--zh-space-md);
+  border: 1px solid var(--zh-primary);
+  border-radius: var(--zh-radius-full);
+  background: var(--zh-surface-elevated);
+  color: var(--zh-primary);
+  font-size: var(--zh-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--zh-transition-fast), color var(--zh-transition-fast);
+
+  &:hover {
+    background: var(--zh-primary-soft);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--zh-border-focus);
+    outline-offset: 2px;
+  }
+
+  &--other {
+    border-style: dashed;
+    color: var(--zh-text-secondary);
+    border-color: var(--zh-border-default);
+  }
+}
+
 @keyframes chatbot-msg-in {
   from {
     opacity: 0;

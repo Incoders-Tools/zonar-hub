@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { AdminTournamentRulesPageComponent } from './admin-tournament-rules-page.component';
 import { TournamentRulesFacadeService } from './tournament-rules-facade.service';
@@ -99,5 +100,51 @@ describe('AdminTournamentRulesPageComponent', () => {
     expect(saved.nameEs).toBe('Pro set a 9 juegos');
     expect(saved.nameEn).toBe('Pro set to 9');
     expect(saved.namePt).toBe('Pro set até 9');
+  });
+});
+
+/** S2: the form cancel action is the shared outline button, as in the other ABMs. */
+describe('AdminTournamentRulesPageComponent form actions', () => {
+  it('renders cancel as an outline async button that closes the form', async () => {
+    const facade = jasmine.createSpyObj<TournamentRulesFacadeService>(
+      'TournamentRulesFacadeService',
+      ['load', 'saveRule', 'checkNameExists', 'getNextSortOrder', 'applyFilters', 'clearFilters', 'applySortOption', 'deleteRule', 'bulkDelete']);
+    Object.defineProperties(facade, {
+      entities: { value: signal([proSet]) },
+      filteredRules: { value: signal([proSet]) },
+      loading: { value: signal(false) },
+      saving: { value: signal(false) },
+      deleting: { value: signal(false) },
+      error: { value: signal<string | null>(null) }
+    });
+    facade.load.and.resolveTo();
+    facade.getNextSortOrder.and.returnValue(3);
+
+    await TestBed.configureTestingModule({
+      imports: [AdminTournamentRulesPageComponent],
+      providers: [provideNoopAnimations(), provideEagerTranslations(), { provide: AuthService, useValue: { isSystemAdmin: signal(false) } }]
+    })
+      .overrideComponent(AdminTournamentRulesPageComponent, {
+        set: { providers: [{ provide: TournamentRulesFacadeService, useValue: facade }] }
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(AdminTournamentRulesPageComponent);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    page.openEdit(page.tableData()[0]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const cancel = host.querySelector('[data-testid="tournament-rules-cancel"] button') as HTMLButtonElement;
+    expect(cancel).not.toBeNull();
+    expect(cancel.getAttribute('type')).toBe('button');
+    expect(cancel.classList).toContain('async-btn--outline');
+    expect(host.querySelector('.tournament-rules-page__btn-cancel')).toBeNull();
+
+    cancel.click();
+    fixture.detectChanges();
+
+    expect(page.showFormPanel()).toBeFalse();
   });
 });

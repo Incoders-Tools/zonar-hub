@@ -6,7 +6,7 @@ using ZonarHub.Domain.Users;
 namespace ZonarHub.Application.Features.AdminTournaments;
 
 /// <summary>
-/// The single tenant rule shared by every admin tournament use case.
+/// The single tenant rule shared by every admin tournament use case, and by complexes, courts and the dashboard.
 /// </summary>
 internal sealed class TournamentOrganizationAccess
 {
@@ -49,5 +49,19 @@ internal sealed class TournamentOrganizationAccess
 
         return AdminUserAuthorization.IsSystemAdmin(caller) ||
             (caller.TenantId is { } callerTenantId && organization.TenantId == callerTenantId);
+    }
+
+    /// <summary>
+    /// Fails closed: true only for an authenticated, existing system administrator, for reads that span organizations.
+    /// </summary>
+    public async Task<bool> IsSystemAdminAsync(CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsAuthenticated || _currentUser.UserId is null)
+        {
+            return false;
+        }
+
+        var caller = await _users.GetByIdAsync(new UserId(_currentUser.UserId.Value), cancellationToken);
+        return caller is not null && AdminUserAuthorization.IsSystemAdmin(caller);
     }
 }

@@ -7,6 +7,7 @@ import { FormShellComponent } from '../../../../../shared/components/form-shell/
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
+import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
 import { FormatDatePipe } from '../../../../../shared/pipes/format-date.pipe';
 import { RegistrationStrategyService } from '../../../../../core/services/registration-strategy.service';
 import { EligibilityValidationService, TournamentEligibilityRules } from '../../../../../core/services/eligibility-validation.service';
@@ -15,6 +16,7 @@ import { ApiTournamentAdminRepository } from '../../../../../core/repositories/a
 import { ApiCategoryRepository } from '../../../../../core/repositories/api/api-category.repository';
 import { ApiGenderRepository } from '../../../../../core/repositories/api/api-gender.repository';
 import { RegistrationFacadeService } from '../registration-facade.service';
+import { tournamentComplexIds } from '../../../../../core/services/tournament-display-names.service';
 import {
   RegistrationCapacity,
   TournamentRegistration,
@@ -47,6 +49,7 @@ const NOTES_MAX_LENGTH = 2000;
     AsyncButtonComponent,
     CollapsibleSectionComponent,
     ParticipantSearchComponent,
+    ZhSwitchComponent,
     FormatDatePipe
   ],
   templateUrl: './registration-form-panel.component.html',
@@ -104,6 +107,11 @@ export class RegistrationFormPanelComponent implements OnInit {
   });
 
   readonly capacityFull = computed(() => isRegistrationCapacityFull(this.capacity()));
+
+  /** "Complexes" when the tournament is held in several of them (`complexName` then lists them all). */
+  readonly tournamentComplexLabelKey = computed(() => tournamentComplexIds(this.tournament()).length > 1
+    ? 'registrations.form.tournamentComplexes'
+    : 'registrations.form.tournamentComplex');
 
   /**
    * Translation key for the "max participants" line on the tournament detail card: single sports show

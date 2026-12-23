@@ -2,17 +2,26 @@ using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Complexes;
+using ZonarHub.Application.Features.AdminTournaments;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Users;
 
 namespace ZonarHub.Application.Features.Complexes.Create;
 
 public sealed class CreateComplexHandler : IRequestHandler<CreateComplexCommand, Result<ComplexResponse>>
 {
+    private readonly TournamentOrganizationAccess _access;
     private readonly IComplexRepository _complexes;
     private readonly IUnitOfWork _unitOfWork;
 
-    public CreateComplexHandler(IComplexRepository complexes, IUnitOfWork unitOfWork)
+    public CreateComplexHandler(
+        ICurrentUser currentUser,
+        IUserRepository users,
+        IOrganizationRepository organizations,
+        IComplexRepository complexes,
+        IUnitOfWork unitOfWork)
     {
+        _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _complexes = complexes;
         _unitOfWork = unitOfWork;
     }
@@ -21,6 +30,9 @@ public sealed class CreateComplexHandler : IRequestHandler<CreateComplexCommand,
         CreateComplexCommand request,
         CancellationToken cancellationToken)
     {
+        if (!await _access.CanAccessAsync(request.OrganizationId, cancellationToken))
+            return Result.Failure<ComplexResponse>(AdminTournamentErrors.Forbidden);
+
         var result = Complex.Create(
             ComplexId.New(),
             new OrganizationId(request.OrganizationId),

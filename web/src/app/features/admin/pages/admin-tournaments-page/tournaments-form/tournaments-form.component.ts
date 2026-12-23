@@ -18,6 +18,7 @@ import { dateRangeValidator } from '../../../../../shared/validators/date-range.
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { DateInputComponent } from '../../../../../shared/components/date-input/date-input.component';
 import { ZhSelectComponent } from '../../../../../shared/components/zh-select/zh-select.component';
+import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { PublicTournamentLinkService } from '../../../../../core/services/public-tournament-link.service';
 
 @Component({
@@ -35,7 +36,8 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
     ChildCollectionGridComponent,
     ActiveToggleComponent,
     DateInputComponent,
-    ZhSelectComponent
+    ZhSelectComponent,
+    ZhOptionCardsComponent
   ],
   templateUrl: './tournaments-form.component.html',
   styleUrl: './tournaments-form.component.scss'
@@ -77,8 +79,14 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
   );
 
   // Lookup options derived from facade
-  readonly complexOptions = computed(() =>
-    this.facade.complexes().map(c => ({ value: c.id, label: c.name }))
+  readonly complexOptions = computed<ZhOptionCard[]>(() =>
+    this.facade.complexes().map(c => ({
+      value: c.id,
+      label: c.name,
+      description: [c.address, c.cityName].filter(Boolean).join(' · ') || undefined,
+      icon: 'stadium',
+      iconSource: 'material' as const
+    }))
   );
   readonly sportOptions = computed(() =>
     this.facade.sports().filter(s => s.isActive).map(s => ({ value: s.id, label: s.name }))
@@ -118,15 +126,9 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
 
   readonly hasSelectedComplexes = computed(() => this.selectedComplexIds().length > 0);
 
-  isComplexSelected(complexId: string): boolean {
-    return this.selectedComplexIds().includes(complexId);
-  }
-
-  toggleComplex(complexId: string): void {
-    const current = this.selectedComplexIds();
-    const next = current.includes(complexId)
-      ? current.filter(id => id !== complexId)
-      : [...current, complexId];
+  /** The first selected complex is the tournament's primary complex. */
+  onComplexesChange(value: ZhOptionCardsValue): void {
+    const next = Array.isArray(value) ? value : [];
     this.selectedComplexIds.set(next);
     this.facade.loadCourtsForComplexes(next).then(() => {
       if (next.length > 0) {

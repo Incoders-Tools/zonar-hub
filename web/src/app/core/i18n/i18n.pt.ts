@@ -471,6 +471,10 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'registrations.form.tournamentComplex': 'Complexo',
   'registrations.form.tournamentDates': 'Datas',
   'registrations.form.tournamentCategory': 'Categoria',
+  'registrations.form.tournamentComplexes': 'Complexos',
+  'registrations.form.tournamentGender': 'Gênero',
+  'registrations.form.tournamentModality': 'Modalidade',
+  'registrations.form.notDefined': 'Não definido',
   'registrations.form.tournamentMaxPairs': 'Duplas máximas',
   'registrations.form.tournamentMaxPlayers': 'Jogadores máximos',
   'registrations.form.tournamentMaxTeams': 'Equipes máximas',
@@ -786,6 +790,9 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'O recurso de representação não está habilitado.',
   'admin.impersonation.errors.notSysadmin': 'Apenas administradores de sistema podem representar usuários.',
   'admin.impersonation.errors.sensitiveBlocked': 'Esta ação está bloqueada durante a representação.',
+  'admin.impersonation.reasonRequiredLabel': 'Motivo',
+  'admin.impersonation.reasonHint': 'O motivo fica registrado na auditoria da sessão.',
+  'admin.impersonation.errors.reasonTooLong': 'O motivo não pode exceder 500 caracteres.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Templates de Email',
@@ -1056,6 +1063,12 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   
   // Context-specific greetings
   'chatbot.registrations.greeting': 'Olá! Sou o assistente de inscrições. Posso ajudá-lo a carregar inscrições em qualquer formato: texto, JSON, Excel, CSV ou até mesmo a partir de uma imagem. Em qual torneio gostaria de registar participantes?',
+  'chatbot.quickReplies.label': 'Respostas sugeridas',
+  'chatbot.registrations.otherTournament': 'Outro',
+  'chatbot.registrations.askTournamentName': 'Digite o nome do torneio e eu o procuro.',
+  'chatbot.registrations.tournamentSelected': 'Perfeito, vamos trabalhar com "{name}". Cole ou digite os participantes que deseja inscrever.',
+  'chatbot.registrations.tournamentNotFound': 'Não encontrei um torneio com "{query}". Tente outra parte do nome ou escolha um da lista.',
+  'chatbot.registrations.tournamentAmbiguous': 'Encontrei vários torneios com "{query}". Qual é?',
   'chatbot.players.greeting': 'Olá! Sou o assistente de jogadores. Posso ajudá-lo a gerir jogadores, importar listas e consultar informação de jogadores. O que precisa fazer?',
   'chatbot.tournaments.greeting': 'Olá! Sou o assistente de torneios. Posso ajudá-lo com a criação, configuração e gestão de torneios. Como posso ajudar?',
   
@@ -1517,6 +1530,7 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'Novo usuário',
   'admin.users.action.bulkDelete': 'Excluir usuários',
   'admin.users.action.duplicate': 'Duplicar usuário',
+  'admin.users.action.impersonate': 'Entrar como',
   'admin.users.action.cannotDeleteSelf': 'Você não pode excluir a si mesmo',
   'admin.users.action.cannotDeleteSelfMessage': 'Você não pode excluir seu próprio usuário. Peça a outro administrador.',
   'admin.users.form.create': 'Criar usuário',
@@ -2767,6 +2781,11 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'adminDraw.hints.resultsDelete': 'Uma chave com resultados não pode ser excluída.',
   'adminDraw.hints.publicTournament': 'O torneio é público: ao publicar, a chave aparece na página pública dele.',
   'adminDraw.hints.privateTournament': 'O torneio é privado: a chave publicada não ficará visível publicamente até o torneio ser público.',
+  'adminDraw.publicLink.title': 'Link público da chave',
+  'adminDraw.publicLink.open': 'Abrir',
+  'adminDraw.publicLink.openLabel': 'Abrir a chave pública em uma nova aba',
+  'adminDraw.publicLink.editHint': 'Revise-a na página pública. Para corrigi-la, despublique-a, edite-a e publique-a novamente.',
+  'adminDraw.publicLink.private': 'A chave está publicada, mas a página do torneio é privada: ninguém mais pode vê-la. Para compartilhá-la, edite o torneio em Torneios e ative "Mostrar publicamente".',
   'adminDraw.state.title': 'Status da chave',
   'adminDraw.state.description.none': 'Este torneio ainda não tem uma chave salva.',
   'adminDraw.state.description.draft': 'Rascunho: só a equipe organizadora pode vê-la.',

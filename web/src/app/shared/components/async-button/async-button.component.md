@@ -9,7 +9,7 @@ Botón compartido para acciones asíncronas. Evita doble emisión mientras está
 | Input | Tipo | Default | Uso real |
 |---|---:|---:|---|
 | `type` | `'button' \| 'submit'` | `'button'` | Tipo nativo del `<button>`. |
-| `variant` | `'primary' \| 'secondary' \| 'danger'` | `'primary'` | Clase visual `async-btn--{variant}`. |
+| `variant` | `'primary' \| 'secondary' \| 'outline' \| 'danger'` | `'primary'` | Clase visual `async-btn--{variant}`. |
 | `disabled` | `boolean` | `false` | Deshabilita botón y bloquea emisión. |
 | `loading` | `boolean` | `false` | Deshabilita botón, muestra spinner y oculta visualmente el texto. |
 | `block` | `boolean` | `false` | Ocupa todo el ancho del contenedor (acciones de tarjetas, layouts mobile). |
@@ -36,7 +36,9 @@ define el consumidor, que es quien declara el `mat-icon`.
 - En loading renderiza spinner `<span role="status" aria-label="loading">` y aplica clase para ocultar texto.
 
 ## Estados y variantes
-- Variantes: `primary`, `secondary`, `danger`.
+- Variantes: `primary`, `secondary`, `outline`, `danger`.
+- `outline`: fondo claro (transparente), borde sutil (`--zh-border-subtle`) y texto secundario; es la variante de
+  cancelar y de las acciones de baja prioridad (mismo estilo que `.form-actions__cancel` de los ABM).
 - Disabled: por input `disabled` o por `loading`.
 - Loading: bloquea click y muestra spinner.
 - Success/error: no se modelan en el componente; el consumidor debe cambiar copy/estado externo.
@@ -56,8 +58,9 @@ define el consumidor, que es quien declara el `mat-icon`.
 - No añadir variantes locales fuera del primitivo.
 
 ## Testing
-- `async-button.component.spec.ts` cubre creación y emisión de `clicked` en estado habilitado.
-- Faltan pruebas de no emisión cuando `disabled` o `loading`, atributos disabled, spinner y variantes.
+- `async-button.component.spec.ts` cubre creación, emisión de `clicked`, no emisión con `disabled` o `loading`,
+  `block` y la clase de cada variante (incluida `outline`).
+- Falta probar el spinner.
 
 ## Guía de reutilización
 - Usar para submits y acciones primarias/secundarias que disparan procesos asíncronos.

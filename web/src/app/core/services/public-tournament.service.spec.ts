@@ -5,6 +5,7 @@ import { ApiPublicTournamentRepository } from '../repositories/api/api-public-to
 import { ApiTournamentAdminRepository } from '../repositories/api/api-tournament-admin.repository';
 import { PublicTournamentService } from './public-tournament.service';
 import { TournamentService } from './tournament.service';
+import { TournamentDisplayNamesService } from './tournament-display-names.service';
 
 describe('PublicTournamentService', () => {
   let repository: jasmine.SpyObj<ApiPublicTournamentRepository>;
@@ -84,7 +85,8 @@ describe('TournamentService (backoffice) keeps reading the admin repository', ()
     TestBed.configureTestingModule({
       providers: [
         { provide: ApiTournamentAdminRepository, useValue: admin },
-        { provide: ApiPublicTournamentRepository, useValue: publicRepository }
+        { provide: ApiPublicTournamentRepository, useValue: publicRepository },
+        { provide: TournamentDisplayNamesService, useValue: { loadLookups: () => Promise.resolve({}) } }
       ]
     });
 

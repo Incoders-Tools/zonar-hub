@@ -25,7 +25,8 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 
 ## Dependencies
 
-- `DrawPlannerService` (provided by the page): tournament + stored draw + unsaved preview state; calls `ApiTournamentDrawRepository` (D5 endpoints), `ApiTournamentAdminRepository.getById` and `ApiRegistrationRepository.getDrawParticipants` (confirmed registrations).
+- `DrawPlannerService` (provided by the page): tournament + stored draw + unsaved preview state; calls `ApiTournamentDrawRepository` (D5 endpoints), `ApiTournamentAdminRepository.getById` and `ApiRegistrationRepository.getDrawParticipants` (confirmed registrations). The tournament gets its catalog names and modality key from `TournamentDisplayNamesService` (the API returns ids only), so the default participation format follows the real modality.
+- `PublicTournamentLinkService`: `drawShareUrl` / `copyDrawShareUrl` build and copy the public draw link (`/tournaments/:slug/draw`).
 - `draw-participant-entries.ts` (pure): paste parser, participant validation, draw participants to entries (`drawEntriesFromParticipants`, used for a loaded draw and the import), request mapping, seed validation.
 - `match-result-rules.ts` (pure): result availability (bye / pending participants), lock rule and score rules used by result entry.
 - `MatchResultDialogComponent` (`./match-result-dialog/`): the result dialog.
@@ -61,6 +62,8 @@ One participant per line; empty lines are ignored.
 
 "Check list" shows the parsed entries or the issues by line ("Line 3: …"); "Replace participants" / "Add to the list" stay disabled until the list is valid. The syntax is also in the page help.
 
+Emphasis (S8): "Replace participants" is the primary `app-async-button` of the paste box; "Check list" and "Add to the list" are `secondary`.
+
 ## Import confirmed registrations
 
 `GET /api/admin/tournaments/{tournamentId}/registrations/draw-participants` returns the confirmed registrations in creation order as `DrawParticipant` (D5): `id` = registration id, `members` in slot order, `displayName` joined with " / ", `separationKey` = club, `seedRank` empty.
@@ -84,6 +87,15 @@ One participant per line; empty lines are ignored.
 | Import confirmed registrations | no results, no running import | Reads the confirmed registrations; replaces the list (confirm dialog when it has rows). |
 
 Every action uses `app-async-button` (loading + duplicate-click guard). API failures show the translated key from `drawErrorKey` as an error toast.
+
+Emphasis (S8): "Save draft" is the primary (green in the default theme) action of the form; "Preview" and "Regenerate with another seed" are `secondary`.
+
+## Public link of the published draw (S8)
+
+- While the draw is `published` and the tournament is public with a `publicSlug`, the state section shows the public draw link (`data-state="public-link"`): the URL, "Open" (a link styled as the primary button, new tab, `rel="noopener noreferrer"`) and "Copy link" (`PublicTournamentLinkService.copyDrawShareUrl`, shared copy toasts). It appears right after a successful publish and on every later load while the draw stays published; "Unpublish" stays available and the hint `public-link-edit` explains to unpublish, edit and publish again.
+- Published draw of a private tournament: `data-state="public-link-private"` explains that nobody else can see it and how to make the tournament public (Tournaments → "Show publicly").
+- Public tournament without a slug yet (`data-state="public-link-pending"`): the link is generated when the tournament is saved as public.
+- Draft or no draw: no link.
 
 Concurrent modification (D12): when save draft, publish, unpublish, delete or a result save (or clear) answers `draws.errors.concurrent_modification` (409, someone else changed the draw), the page shows it as a warning toast ("Someone else changed this draw; it was reloaded"), closes the result dialog and the delete confirmation, and reloads the tournament and its draw (the form follows the stored draw).
 
@@ -114,7 +126,7 @@ Inline hints (`data-hint`): result entry (or save first on a preview), results l
 
 ## i18n notes
 
-Keys under `adminDraw.*` (page, including `adminDraw.import.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
+Keys under `adminDraw.*` (page, including `adminDraw.import.*`, `adminDraw.publicLink.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
 
 ## Theming notes
 

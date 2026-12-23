@@ -29,7 +29,7 @@ describe('OrganizationFormPanelComponent', () => {
   });
 
   function sportOptions(): HTMLElement[] {
-    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.organization-form-panel__sport-option'));
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.organization-form-panel__sport-grid .zh-option-card'));
   }
 
   it('lists every active catalog sport as a selectable option', () => {
@@ -53,13 +53,28 @@ describe('OrganizationFormPanelComponent', () => {
     expect(futbol.querySelector('img')).toBeNull();
   });
 
-  it('marks a sport option as active when the operator selects it', () => {
-    const [padel] = sportOptions();
+  it('renders the sports as selectable cards with a checkbox each', () => {
+    const inputs = sportOptions().map(option => option.querySelector('input') as HTMLInputElement);
 
-    padel.click();
+    expect(inputs.map(input => input.type)).toEqual(['checkbox', 'checkbox']);
+    expect(inputs.every(input => !input.checked)).toBe(true);
+  });
+
+  it('marks a sport option as selected and enables submit once the operator selects it', () => {
+    const [padel] = sportOptions();
+    expect(fixture.componentInstance.hasSportSelection()).toBe(false);
+
+    (padel.querySelector('input') as HTMLInputElement).click();
     fixture.detectChanges();
 
-    expect(padel.classList).toContain('organization-form-panel__sport-option--active');
+    expect(padel.classList).toContain('zh-option-card--selected');
+    expect(fixture.componentInstance.selectedSportIdList()).toEqual(['sp1']);
+    expect(fixture.componentInstance.hasSportSelection()).toBe(true);
+
+    (padel.querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(padel.classList).not.toContain('zh-option-card--selected');
+    expect(fixture.componentInstance.hasSportSelection()).toBe(false);
   });
 });
 

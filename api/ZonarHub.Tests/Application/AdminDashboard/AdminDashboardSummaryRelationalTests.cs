@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminDashboard.GetSummary;
+using ZonarHub.Tests.Application.AdminUsers;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Tenancy;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.VenueAndTournament;
@@ -21,6 +23,7 @@ public sealed class AdminDashboardSummaryRelationalTests(PostgreSqlFixture fixtu
         var organization = TenancyData.OrganizationRow(tenant.Id);
         var complexA = VenueData.Complex(organization.Id, "A");
         var complexB = VenueData.Complex(organization.Id, "B");
+        var admin = TenancyData.UserRow("admin@dashboard.test", role: "admin", roleId: "role002", tenantId: tenant.Id, organizationId: organization.Id);
         await host.InsertAsync(tenant, organization);
         await host.InsertAsync(
             complexA,
@@ -29,11 +32,14 @@ public sealed class AdminDashboardSummaryRelationalTests(PostgreSqlFixture fixtu
             VenueData.Court(complexA.Id, "A2"),
             VenueData.Court(complexB.Id, "B1"),
             TestRows.Tournament(organization.Id, []),
-            TenancyData.UserRow("admin@dashboard.test", role: "admin", roleId: "role002", tenantId: tenant.Id, organizationId: organization.Id),
+            admin,
             TenancyData.UserRow("player@dashboard.test", role: "player", roleId: "role006", tenantId: tenant.Id, organizationId: organization.Id));
 
         using var scope = host.NewScope();
-        var handler = ActivatorUtilities.CreateInstance<GetAdminDashboardSummaryHandler>(scope.Get<IServiceProvider>());
+        var currentUser = new TestCurrentUser();
+        currentUser.Authenticate(admin.Id, admin.Email);
+        var handler = ActivatorUtilities.CreateInstance<GetAdminDashboardSummaryHandler>(
+            scope.Get<IServiceProvider>(), (ICurrentUser)currentUser);
 
         var result = await handler.Handle(new GetAdminDashboardSummaryQuery(organization.Id), CancellationToken.None);
 

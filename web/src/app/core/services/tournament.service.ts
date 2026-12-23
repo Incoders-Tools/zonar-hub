@@ -1,10 +1,14 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Tournament } from '../models';
 import { ApiTournamentAdminRepository } from '../repositories/api/api-tournament-admin.repository';
+import { TournamentDisplayNamesService, TournamentNameLookups, withTournamentDisplayNames } from './tournament-display-names.service';
 
 @Injectable({ providedIn: 'root' })
 export class TournamentService {
   private readonly repository = inject(ApiTournamentAdminRepository);
+  private readonly displayNames = inject(TournamentDisplayNamesService);
+  /** Catalogs of the last load, reused to name the tournaments saved afterwards. */
+  private lookups: TournamentNameLookups = {};
   private readonly tournamentsState = signal<Tournament[]>([]);
   private readonly loadingState = signal(false);
   private readonly errorState = signal<string | null>(null);
@@ -38,8 +42,10 @@ export class TournamentService {
     this.loadingState.set(true);
     this.errorState.set(null);
     try {
-      const data = await this.repository.getAll();
-      this.tournamentsState.set(data);
+      // The API returns ids only: every consumer gets the complex, category, gender and modality names (S13).
+      const [data, lookups] = await Promise.all([this.repository.getAll(), this.displayNames.loadLookups()]);
+      this.lookups = lookups;
+      this.tournamentsState.set(data.map(tournament => withTournamentDisplayNames(tournament, lookups)));
     } catch {
       this.errorState.set('state.error');
       this.tournamentsState.set([]);
@@ -61,11 +67,12 @@ export class TournamentService {
   async saveTournament(tournament: Partial<Tournament>): Promise<Tournament> {
     const existing = this.tournamentsState().find(t => t.id === tournament.id);
     if (existing) {
-      const updated = await this.repository.update(existing.id, tournament);
+      const updated = withTournamentDisplayNames(await this.repository.update(existing.id, tournament), this.lookups);
       this.tournamentsState.update(items => items.map(t => t.id === updated.id ? updated : t));
       return updated;
     }
-    const created = await this.repository.create(tournament as Omit<Tournament, 'id' | 'createdAt'>);
+    const created = withTournamentDisplayNames(
+      await this.repository.create(tournament as Omit<Tournament, 'id' | 'createdAt'>), this.lookups);
     this.tournamentsState.update(items => [...items, created]);
     return created;
   }

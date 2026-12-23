@@ -1,8 +1,9 @@
 using MediatR;
+using ZonarHub.Domain.Common;
 
 namespace ZonarHub.Application.Features.Courts.GetAll;
 
-public sealed record GetAllCourtsQuery() : IRequest<IReadOnlyList<CourtDto>>;
+public sealed record GetAllCourtsQuery() : IRequest<Result<IReadOnlyList<CourtDto>>>;
 
 public sealed record CourtDto(
     Guid Id,

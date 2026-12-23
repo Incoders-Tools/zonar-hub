@@ -41,6 +41,8 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 Why here and not on the profiles page: a tournament has at most one profile and the profile overrides the gender, category and modality chosen in this same form, so the operator decides both together; the profiles page would need a tournament picker per profile and would hide the override from the tournament screen.
 
 ## Validation and disabled submit
+Complexes are picked with `zh-option-cards` (`card` variant, multiple, `stadium` icon, address and city as description). The first selected complex is the primary one (`complexId`); the selector turns invalid after a submit without complexes.
+
 Submit is disabled while the form is invalid (required name, sport, modality, dates, gender; date ranges; `maxPairs ≥ 2`; key pattern). On submit the form also requires at least one complex and checks key/name uniqueness.
 
 ## States
