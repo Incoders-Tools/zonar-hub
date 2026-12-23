@@ -17,6 +17,7 @@ import {
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { Role, isSystemRole } from '../../../../../core/models';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -29,6 +30,7 @@ import { ActiveToggleComponent } from '../../../../../shared/components/active-t
     ReactiveFormsModule,
     TranslatePipe,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     ActiveToggleComponent
   ],

@@ -5,6 +5,7 @@ import { merge } from 'rxjs';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
 import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
@@ -47,6 +48,7 @@ const NOTES_MAX_LENGTH = 2000;
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     CollapsibleSectionComponent,
     ParticipantSearchComponent,
     ZhSwitchComponent,

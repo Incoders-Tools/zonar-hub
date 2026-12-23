@@ -24,7 +24,7 @@ describe('PlanFormPanelComponent dedicated resources', () => {
   const host = () => fixture.nativeElement as HTMLElement;
   const flagCards = () => Array.from(host().querySelectorAll<HTMLElement>('.form-field__dedicated .zh-option-card'));
   const flagInputs = () => flagCards().map(card => card.querySelector('input') as HTMLInputElement);
-  const submitButton = () => host().querySelector<HTMLButtonElement>('app-async-button button')!;
+  const submitButton = () => host().querySelector<HTMLButtonElement>('app-async-button button[type="submit"]')!;
 
   function toggle(index: number): void {
     flagInputs()[index].click();

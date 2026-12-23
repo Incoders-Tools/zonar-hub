@@ -67,21 +67,58 @@
             } @else {
               <pre>{{ row | json }}</pre>
             }
-            @let cardActions = actionsForRow(row);
-            @if (cardActions.length > 0) {
+            @let groups = cardActionGroups(row);
+            @if (groups.inline.length + groups.overflow.length + groups.danger.length > 0) {
               <div class="zh-collection-view__card-actions">
-                @for (action of cardActions; track action.action) {
+                @for (action of groups.inline; track action.action) {
                   <button
                     type="button"
                     class="zh-collection-view__card-action"
                     [class.zh-collection-view__card-action--primary]="action.variant === 'primary'"
-                    [class.zh-collection-view__card-action--danger]="action.variant === 'danger'"
                     [class.zh-collection-view__card-action--warn]="action.variant === 'warn'"
                     [attr.aria-label]="action.labelKey | t"
+                    [matTooltip]="action.labelKey | t"
                     (click)="onCardAction(action.action, row)">
-                    <mat-icon>{{ action.icon }}</mat-icon>
+                    <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
                     <span class="zh-collection-view__card-action-label">{{ action.labelKey | t }}</span>
                   </button>
+                }
+                @if (groups.overflow.length > 0) {
+                  <button
+                    type="button"
+                    class="zh-collection-view__card-more"
+                    [matMenuTriggerFor]="cardMenu"
+                    [attr.aria-label]="'common.moreActions' | t"
+                    [matTooltip]="'common.moreActions' | t">
+                    <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                  </button>
+                  <mat-menu #cardMenu="matMenu" xPosition="before">
+                    @for (action of groups.overflow; track action.action) {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        class="zh-collection-view__card-menu-item"
+                        [class.zh-collection-view__card-menu-item--warn]="action.variant === 'warn'"
+                        (click)="onCardAction(action.action, row)">
+                        <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+                        <span>{{ action.labelKey | t }}</span>
+                      </button>
+                    }
+                  </mat-menu>
+                }
+                @if (groups.danger.length > 0) {
+                  <span class="zh-collection-view__card-danger">
+                    @for (action of groups.danger; track action.action) {
+                      <button
+                        type="button"
+                        class="zh-collection-view__card-action zh-collection-view__card-action--danger"
+                        [attr.aria-label]="action.labelKey | t"
+                        [matTooltip]="action.labelKey | t"
+                        (click)="onCardAction(action.action, row)">
+                        <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+                      </button>
+                    }
+                  </span>
                 }
               </div>
             }

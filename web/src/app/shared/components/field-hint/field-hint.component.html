@@ -1,0 +1,17 @@
+@if (text()) {
+  <p class="field-hint" [class.field-hint--expanded]="expanded()">
+    <span class="field-hint__text" #textRef [id]="textId">{{ text() }}</span>
+    @if (collapsible()) {
+      <button
+        type="button"
+        class="field-hint__toggle"
+        [attr.aria-expanded]="expanded()"
+        [attr.aria-controls]="textId"
+        [attr.aria-label]="toggleLabel()"
+        [title]="toggleLabel()"
+        (click)="toggle()">
+        <mat-icon aria-hidden="true">info</mat-icon>
+      </button>
+    }
+  </p>
+}

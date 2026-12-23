@@ -5,9 +5,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ZhSelectComponent, ZhSelectOption } from '../../../../shared/components/zh-select/zh-select.component';
+import { ZhSwitchComponent } from '../../../../shared/components/zh-switch/zh-switch.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { ProgressBarComponent } from '../../../../shared/components/progress-bar/progress-bar.component';
@@ -51,6 +53,17 @@ import {
 
 /** D12: another user changed the draw since it was read; the page reloads it. */
 const CONCURRENT_MODIFICATION_KEY = 'draws.errors.concurrent_modification';
+
+/** Session memory of the collapsed participants section (S6). */
+const PARTICIPANTS_EXPANDED_KEY = 'zh.adminDraw.participantsExpanded';
+
+function readParticipantsExpanded(): boolean {
+  try {
+    return sessionStorage.getItem(PARTICIPANTS_EXPANDED_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 function errorKeyOf(error: unknown): string {
   return error instanceof Error ? error.message : 'common.unexpectedError';
@@ -119,9 +132,11 @@ function participationFormatFor(tournament: Tournament | null): DrawParticipatio
     MatIcon,
     TranslatePipe,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     ConfirmDialogComponent,
     HelpButtonComponent,
     ZhSelectComponent,
+    ZhSwitchComponent,
     FormShellComponent,
     ChildCollectionGridComponent,
     ProgressBarComponent,
@@ -184,6 +199,8 @@ export class AdminDrawPlannerPageComponent {
   readonly resultSaving = signal(false);
   /** Translation key of the last result save failure, shown inside the dialog. */
   readonly resultErrorKey = signal<string | null>(null);
+  /** The participants section can be collapsed; the choice is kept for the browser session (S6). */
+  readonly participantsExpanded = signal(readParticipantsExpanded());
   private progressTimer: ReturnType<typeof setInterval> | null = null;
 
   /** Raw form value as a signal, so the computed state below follows every edit. */
@@ -218,11 +235,16 @@ export class AdminDrawPlannerPageComponent {
   /**
    * Public link of the published draw (S8): shown as soon as it is published and while it stays published, so the
    * admin can review it and unpublish it to edit. Null for a draft or a private tournament (it is not public yet).
+   * It is the tournament's public URL, the same link as the tournament form (round 3 L2); "Open" lands on its
+   * Cuadros tab.
    */
-  readonly publicDrawUrl = computed(() => {
+  readonly publicDrawLink = computed(() => {
     const tournament = this.planner.tournament();
     if (this.drawStatus() !== 'published' || !tournament?.isPublic || !tournament.publicSlug) return null;
-    return this.publicLinks.drawShareUrl(tournament.publicSlug);
+    return {
+      url: this.publicLinks.shareUrl(tournament.publicSlug),
+      openUrl: this.publicLinks.tabUrl(tournament.publicSlug, 'bracket')
+    };
   });
   /** Published draw of a tournament whose page is not public: explain why nobody else sees it and how to fix it. */
   readonly publishedButPrivate = computed(() =>
@@ -365,6 +387,15 @@ export class AdminDrawPlannerPageComponent {
     this.participants.updateValueAndValidity();
   }
 
+  toggleParticipants(): void {
+    this.setParticipantsExpanded(!this.participantsExpanded());
+  }
+
+  /** A row was added (S7): the grid focuses its first field (Jugador 1); the section must be open to show it. */
+  onParticipantAdded(): void {
+    this.setParticipantsExpanded(true);
+  }
+
   checkPaste(): void {
     this.pasteResult.set(parseDrawParticipantPaste(this.pasteControl.value, this.participationFormat()));
   }
@@ -465,7 +496,7 @@ export class AdminDrawPlannerPageComponent {
 
   copyPublicDrawLink(): void {
     const slug = this.planner.tournament()?.publicSlug;
-    if (slug) void this.publicLinks.copyDrawShareUrl(slug);
+    if (slug) void this.publicLinks.copyShareUrl(slug);
   }
 
   requestDelete(): void {
@@ -545,6 +576,15 @@ export class AdminDrawPlannerPageComponent {
   isFieldInvalid(name: 'seed' | 'legs' | 'groupCount' | 'groupSize' | 'qualifiersPerGroup'): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  private setParticipantsExpanded(expanded: boolean): void {
+    this.participantsExpanded.set(expanded);
+    try {
+      sessionStorage.setItem(PARTICIPANTS_EXPANDED_KEY, String(expanded));
+    } catch {
+      // Storage unavailable (privacy mode): the state lasts for this page only.
+    }
   }
 
   private applyImport(entries: DrawParticipantEntry[]): void {

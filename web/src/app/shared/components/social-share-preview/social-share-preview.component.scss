@@ -211,31 +211,9 @@
     color: var(--zh-text-muted);
   }
 
+  // Insets the shared action bar (zh-form-actions) from the dialog edges.
   &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-    padding: var(--zh-space-md) var(--zh-space-lg);
-    border-top: 1px solid var(--zh-border-subtle);
-  }
-
-  &__btn {
-    padding: var(--zh-space-sm) var(--zh-space-lg);
-    border-radius: var(--zh-radius-md);
-    font-size: var(--zh-font-size-sm);
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--zh-transition-fast);
-
-    &--secondary {
-      background: transparent;
-      border: 1px solid var(--zh-border-subtle);
-      color: var(--zh-text-secondary);
-
-      &:hover {
-        background: var(--zh-surface-muted);
-      }
-    }
+    padding: 0 var(--zh-space-lg) var(--zh-space-md);
   }
 }
 
@@ -266,9 +244,5 @@
     max-height: 100%;
     height: 100%;
     border-radius: 0;
-
-    &__actions {
-      flex-direction: column-reverse;
-    }
   }
 }

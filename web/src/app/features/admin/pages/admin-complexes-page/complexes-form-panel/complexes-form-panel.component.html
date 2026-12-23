@@ -184,19 +184,18 @@
       (editorOpen)="courtEditorOpen.set($event)" />
 
     <!-- Form Actions -->
-    <div formActions class="form-actions">
-      <button type="button" (click)="onCancel()" [disabled]="savePending() || saving()" class="btn-cancel">
+    <zh-form-actions>
+      <app-async-button variant="outline" data-action="cancel" [disabled]="savePending() || saving()" (clicked)="onCancel()">
         {{ 'common.cancel' | t }}
-      </button>
+      </app-async-button>
       <app-async-button
         type="submit"
         [loading]="saving()"
         [disabled]="form.invalid || saving() || savePending() || courtsLoading() || courtsLoadFailed() || courtEditorOpen() || (isEditing && !form.dirty && !courtsChanged())"
-        (clicked)="onSave()"
-        class="btn-save">
+        (clicked)="onSave()">
         {{ (isEditing ? 'common.update' : 'common.create') | t }}
       </app-async-button>
-    </div>
+    </zh-form-actions>
   </form>
 
 </app-form-shell>

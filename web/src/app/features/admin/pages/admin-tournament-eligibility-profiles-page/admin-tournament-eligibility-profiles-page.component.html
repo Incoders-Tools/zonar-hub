@@ -82,22 +82,13 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-            @if (row.description) {
-              <p class="zh-list-card__subtitle">{{ row.description }}</p>
-            }
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'admin.tournament-eligibility-profiles.column.slots' | t }}:</strong> {{ row.slotCount }}</span>
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [description]="row.description"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
+        <zh-list-card-fact icon="rule" [label]="'admin.tournament-eligibility-profiles.column.slots' | t">{{ row.slotCount }}</zh-list-card-fact>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

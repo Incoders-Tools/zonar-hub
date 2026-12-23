@@ -15,7 +15,7 @@ Shell visual compartido para formularios. Centraliza título, descripción, áre
 | Slot | Uso |
 |---|---|
 | default `ng-content` | Campos, secciones y helper content del formulario. |
-| `[formActions]` | Acciones primarias/secundarias del formulario. |
+| `[formActions]` | Barra de acciones hija directa del shell: `<zh-form-actions formActions>`. Si no se proyecta nada, el contenedor `.form-shell__actions` se oculta. Dentro de un `<form>` proyectado, `zh-form-actions` va al final del form sin `formActions` (el selector solo toma hijos directos del shell). |
 
 ### Outputs / two-way
 No expone outputs ni modelos two-way.
@@ -50,13 +50,14 @@ No expone outputs ni modelos two-way.
 - No debe introducir colores hardcodeados en consumidores; extender con tokens semánticos.
 
 ## Testing
-- `form-shell.component.spec.ts` solo cubre creación.
-- Faltan pruebas de render de título/descripción, proyección de contenido y slot `[formActions]`.
+- `form-shell.component.spec.ts` cubre creación, el slot de acciones oculto cuando está vacío y la proyección de un
+  `zh-form-actions formActions` en ese slot.
+- Faltan pruebas de render de título/descripción.
 
 ## Guía de reutilización
 - Usar como envoltorio estándar de formularios CRUD/admin.
 - No usar como sustituto de `ReactiveFormsModule`; es solo shell visual.
-- Combinar con validadores compartidos y `app-async-button` para acciones primarias.
+- Combinar con validadores compartidos, `zh-form-actions` y `app-async-button` (cancelar `outline`, primaria por defecto).
 
 ## Compliance gaps
 - Falta archivo externo `.component.html`; el componente usa template inline, lo que incumple la regla de completitud para primitivos no triviales.

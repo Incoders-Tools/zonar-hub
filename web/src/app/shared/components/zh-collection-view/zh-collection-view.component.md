@@ -24,6 +24,7 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 | `serverSide` | `boolean` | `false` | Opt-in de paginación server controlada. `items` es la página actual y se renderiza tal cual en tabla y cards (sin segundo slice). También fuerza modo inicial `table` si no hay preferencia guardada. |
 | `page` | `number` | `1` | Página actual (1-based) en modo `serverSide`; se pasa a data-table y al pager de cards. |
 | `totalCount` | `number \| null` | `null` | Total de items en todas las páginas en modo `serverSide`; si es `null` usa `items.length`. |
+| `cardInlineActions` | `number` | `2` | Cantidad de acciones no destructivas que cada card muestra como botón con ícono y texto; el resto va al menú "más acciones". |
 
 ### Outputs
 | Output | Payload | Cuándo emite |
@@ -37,13 +38,13 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 ### Content projection
 | Template | Uso |
 |---|---|
-| `#cardTpl` | Template opcional para cards. Contexto: `{ $implicit: row, row }`. Si falta, renderiza `<pre>{{ row | json }}</pre>`. |
+| `#cardTpl` | Template opcional para cards. Contexto: `{ $implicit: row, row }`. Debe contener un `<zh-list-card>` (ver `../zh-list-card/zh-list-card.component.md`). Si falta, renderiza `<pre>{{ row | json }}</pre>`. |
 
 ## Dependencias
 | Tipo | Dependencia |
 |---|---|
 | Angular | `CommonModule`, `NgTemplateOutlet`, `ContentChild`, `TemplateRef`, `signal`, `computed`, `effect` |
-| Material | `MatIcon` |
+| Material | `MatIcon`, `MatMenuModule` (menú "más acciones"), `MatTooltip` |
 | Pipes | `TranslatePipe`, `JsonPipe` vía `CommonModule` |
 | Componentes hijos | `DataTableComponent`, `DataTablePaginatorComponent` (`../data-table-paginator/`), `LoadingStateComponent`, `EmptyStateComponent`, `ErrorStateComponent` |
 | Browser API | `localStorage` con try/catch |
@@ -53,6 +54,8 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 - Modo inicial: valor guardado en `localStorage`; si no existe, `table` cuando `paginated` es true, `cards` cuando no lo es.
 - Modo tabla delega render, selección, sort, paginación y estados a `app-data-table`.
 - Modo cards gestiona sus propios estados y renderiza cards con template proyectado o JSON fallback.
+- Grilla de cards: `repeat(auto-fill, minmax(min(100%, 18rem), 1fr))`; cada card es el marco común (superficie `--zh-surface-card`, borde, `--zh-radius-md`, `--zh-elevation-sm`, hover/focus-within con `--zh-elevation-md`, sin desplazamiento con `prefers-reduced-motion`) y un *container* para las container queries.
+- Barra de acciones de la card, siempre en una sola línea: las primeras `cardInlineActions` acciones no destructivas como botones compactos ícono + texto; las demás en un menú `⋯` (`mat-menu`, mismo orden); las acciones `danger` al final, solo ícono, separadas por un divisor. En cards de menos de 15rem se ocultan los textos y quedan los íconos con `aria-label` y tooltip.
 - Paginación cliente (`paginated` sin `serverSide`): sin cambios; solo la tabla pagina y las cards muestran todos los `items` sin pager.
 - Paginación server (`serverSide`): en tabla el pager lo renderiza `app-data-table` (el collection-view no agrega otro, así no hay botones duplicados); en cards el collection-view renderiza el mismo `app-data-table-paginator` debajo de la grilla. Con total 0 se muestra empty state sin pager; con items vacíos y total > 0 (página fuera de rango) se mantiene el pager (rango `0–0`, Siguiente deshabilitado, Anterior emite la última página válida) en tabla y cards.
 
@@ -68,23 +71,27 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 
 ## Accesibilidad
 - Toggle de vista usa `role="group"`, `aria-label`, botones con `aria-pressed` y `aria-label` traducidos.
-- Botones de acciones en cards tienen `aria-label` traducido.
+- Botones de acciones en cards tienen `aria-label` traducido y tooltip; el ícono es `aria-hidden`.
+- El botón `⋯` tiene `aria-label` `common.moreActions`, `aria-haspopup="menu"` y `aria-expanded`; el menú se navega con flechas y se cierra con Escape devolviendo el foco al botón.
+- Foco visible (`:focus-visible`) en todos los botones de la card.
 - No anuncia persistencia de preferencia ni cambio de modo con live region.
 - El pager compartido es un `<nav>` con `aria-label` traducido (`admin.pagination.label`), botones con texto visible y deshabilitados en los límites, e indicador `x / y` con prefijo oculto traducido (`admin.pagination.page`) en `aria-live="polite"`.
 
 ## i18n
-- Usa keys `common.viewMode`, `common.viewTable`, `common.viewCards`, acciones y `emptyMessageKey`.
+- Usa keys `common.viewMode`, `common.viewTable`, `common.viewCards`, `common.moreActions`, acciones y `emptyMessageKey`.
 - El pager de cards reutiliza las keys `admin.pagination.*` (`showing`, `of`, `prev`, `next`, `label`, `page`) en es/en/pt.
 - Fallback `<pre>{{ row | json }}</pre>` no es contenido de producto traducible; debe evitarse en pantallas finales mediante `#cardTpl`.
 - No se observaron textos visibles hardcodeados salvo nombres de iconos Material.
 
 ## Theming
 - Usa tokens `--zh-*` para layout, superficies, textos, bordes, radios, elevación y estados.
-- Hardcoded fallback observado en SCSS: `#fff`, `#c19a00`, `#d32f2f` y tamaños fijos en algunos iconos; están detrás de fallback de variables pero conviene reemplazarlos por tokens completos.
+- Las acciones de card usan solo tokens (`--zh-primary`, `--zh-status-warning-*`, `--zh-danger`, `--zh-danger-soft`, `--zh-surface-hover`, `--zh-border-focus`); el toggle de vista conserva un fallback `#fff`.
 
 ## Testing
 - `zh-collection-view.component.spec.ts` cubre creación, delegación de `rowActionsFilter` a data-table y acciones en modo cards: sin filtro, filtradas por fila, fila sin acciones y emisión de `rowAction`.
 - Paginación: cards cliente sin pager (default sin cambios); en `serverSide` con 25 items y `pageSize` 20, un único pager en tabla, 25 cards + pager en cards, `pageChange` al avanzar, página controlada reflejada y total 0 sin pager.
+- Layout de acciones: botones con texto, menú `⋯` (orden, `aria-haspopup`, emisión desde un ítem), acción destructiva aparte y después del menú, sin menú cuando todo entra, `cardInlineActions`, card con solo acción destructiva.
+- `zh-collection-view.testing.ts` exporta `cardActionIcons(card, fixture)`: íconos de todas las acciones de una card en orden de pantalla (abre y cierra el menú). Usarlo en los specs de páginas en lugar de leer solo los botones visibles.
 - Pendiente: modo inicial, persistencia localStorage y estados loading/error/empty en cards.
 
 ## Guía de reutilización
@@ -95,4 +102,4 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 ## Compliance gaps
 - Cobertura de spec parcial (ver Testing).
 - El fallback JSON no es apropiado para UI final de producto.
-- Algunos fallbacks de color hardcodeados permanecen en SCSS.
+- El toggle de vista conserva un fallback de color hardcodeado (`#fff`).

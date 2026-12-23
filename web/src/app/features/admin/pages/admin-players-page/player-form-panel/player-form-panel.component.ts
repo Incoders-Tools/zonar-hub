@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { PhoneInputComponent } from '../../../../../shared/components/phone-input/phone-input.component';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
@@ -27,6 +28,7 @@ const EMAIL_MAX = 200;
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     CollapsibleSectionComponent,
     PhoneInputComponent,
     ActiveToggleComponent,

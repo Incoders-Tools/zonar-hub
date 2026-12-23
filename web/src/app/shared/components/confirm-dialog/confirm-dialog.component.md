@@ -46,7 +46,8 @@ Diálogo/overlay compartido para confirmaciones, especialmente acciones destruct
 ## Accesibilidad
 - Usa `role="dialog"` y `aria-label` traducido desde el título.
 - Falta `aria-modal="true"`, gestión de foco, cierre con Escape y focus trap.
-- Botón cancelar es nativo; confirmar usa `AsyncButtonComponent`.
+- Las acciones van en `zh-form-actions`: cancelar es `app-async-button` `outline` (`.confirm-dialog__cancel`) y
+  confirmar es `app-async-button` con `confirmVariant` (`.confirm-dialog__confirm`); ambas clases son hooks de test.
 
 ## i18n
 - Todas las copias visibles pasan por `TranslatePipe` vía keys.
@@ -57,7 +58,8 @@ Diálogo/overlay compartido para confirmaciones, especialmente acciones destruct
 - No usar estilos ad-hoc de confirmación en features; extender este primitivo si falta una variante.
 
 ## Testing
-- `confirm-dialog.component.spec.ts` cubre creación y emisión de cancelación por método `onCancel()`.
+- `confirm-dialog.component.spec.ts` cubre creación, el orden cancelar (outline) → confirmar (danger) en la barra
+  compartida y la emisión/bloqueo de cancelación por botón, overlay y `onCancel()`.
 - Faltan pruebas de render de keys, advertencia opcional, confirmación, loading, click overlay vs click interno y accesibilidad básica.
 
 ## Guía de reutilización

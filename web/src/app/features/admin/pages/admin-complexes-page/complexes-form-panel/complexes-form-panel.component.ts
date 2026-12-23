@@ -7,6 +7,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ImageUploadComponent } from '../../../../../shared/components/image-upload/image-upload.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -29,6 +30,7 @@ import { ActiveOrganizationService } from '../../../../../core/services/active-o
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     CollapsibleSectionComponent,
     ActiveToggleComponent,
     ImageUploadComponent,

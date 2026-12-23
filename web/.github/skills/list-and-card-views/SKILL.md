@@ -1,6 +1,6 @@
 ---
 name: list-and-card-views
-description: Mandatory pattern for any admin or operator list. Every listing must use the shared `zh-collection-view` component with a table + cards toggle, the shared `.zh-list-card` styles, and the default-mode rule (paginated → table, otherwise → cards).
+description: Mandatory pattern for any admin or operator list. Every listing must use the shared `zh-collection-view` component with a table + cards toggle, the shared `<zh-list-card>` component, and the default-mode rule (paginated → table, otherwise → cards).
 ---
 
 # List and Card Views Skill
@@ -74,35 +74,33 @@ This rule is enforced inside `ZhCollectionViewComponent` — do not re-implement
 
 ---
 
-## 4. Shared card markup
+## 4. Shared card component
 
-Cards MUST use the shared classes defined in `src/styles.scss` (block prefix `.zh-list-card`):
+Cards MUST use the shared `<zh-list-card>` component (`src/app/shared/components/zh-list-card/`) inside the
+`#cardTpl` of `<zh-collection-view>`. The collection view supplies the card frame and the row actions (inline
+buttons, overflow menu, separated destructive action); `<zh-list-card>` supplies the header and the facts.
 
 ```html
-<div class="zh-list-card">
-  <div class="zh-list-card__header">
-    <div class="zh-list-card__title">
-      <span class="zh-list-card__eyebrow">…optional, e.g. type / sku</span>
-      <h3 class="zh-list-card__name">{{ row.name }}</h3>
-      <p class="zh-list-card__subtitle">…optional, e.g. address</p>
-    </div>
-    <span class="zh-list-card__status zh-list-card__status--{{ variant }}">
-      {{ row.statusLabel | t }}
-    </span>
-  </div>
-
-  <div class="zh-list-card__meta">
-    <span><strong>{{ 'common.label' | t }}:</strong> {{ row.value }}</span>
-    <!-- more meta lines as needed -->
-  </div>
-
-  <p class="zh-list-card__description">…optional</p>
-</div>
+<zh-collection-view viewKey="admin-tournaments" [items]="rows()" [rowActions]="rowActions" (rowAction)="onRowActionClicked($event)">
+  <ng-template #cardTpl let-row>
+    <zh-list-card
+      [title]="row.name"
+      [eyebrow]="row.tournamentTypeName"
+      [status]="row.statusLabel | t"
+      [statusVariant]="row.statusVariant">
+      <zh-list-card-fact icon="location_on" [label]="'admin.tournaments.column.complex' | t" wide>{{ row.complexName }}</zh-list-card-fact>
+      <zh-list-card-fact icon="event" [label]="'admin.tournaments.column.startDate' | t">{{ row.startDate | formatDate }}</zh-list-card-fact>
+    </zh-list-card>
+  </ng-template>
+</zh-collection-view>
 ```
 
-Status pill variants available: `--active`, `--inactive`, `--success`, `--info`, `--warning`, `--danger`, `--neutral`. Map them from your row's `statusVariant` field.
+Import both components with `imports: [...ZH_LIST_CARD]`. Show dates with `| formatDate`, never ISO strings. Inputs,
+slots (`[zhListCardAside]`, `[zhListCardEyebrow]`, `[zhListCardMedia]`) and status variants are documented in
+`zh-list-card.component.md`.
 
-Do NOT introduce a feature-local `.foo-card` selector when the shared classes apply. If a page legitimately needs extra slots, extend `.zh-list-card` with BEM modifiers in that page's SCSS — never reinvent header/title/status/meta.
+Do NOT write card markup with page-local selectors or the removed `.zh-list-card__*` classes. If a page needs
+something the component lacks, extend the component.
 
 ---
 
@@ -176,7 +174,7 @@ Skip (this skill does NOT apply):
 
 If a page renders a list and does NOT use `<zh-collection-view>` with `cardTpl`, it is not complete.
 
-If a card uses bespoke selectors instead of `.zh-list-card`, it is not consistent.
+If a card does not use `<zh-list-card>`, it is not consistent.
 
 If both modes are not feature-equivalent (same actions, same permissions, same filters), it is not consistent.
 

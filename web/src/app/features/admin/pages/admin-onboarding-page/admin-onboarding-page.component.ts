@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { StepperComponent, StepperStep } from '../../../../shared/components/stepper/stepper.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { DateInputComponent } from '../../../../shared/components/date-input/date-input.component';
 import { SportIconComponent } from '../../../../shared/components/sport-icon/sport-icon.component';
@@ -55,6 +56,7 @@ interface OrgTypeOption {
     TranslatePipe,
     StepperComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     DateInputComponent,
     DateInputComponent,

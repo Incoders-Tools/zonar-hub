@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractContro
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { EntityKeyService } from '../../../../../shared/services/entity-key.service';
 import { CategoryFacadeService } from '../category-facade.service';
 import { Category } from '../../../../../core/models';
@@ -19,7 +20,7 @@ function categoryNameValidator(control: AbstractControl): ValidationErrors | nul
 @Component({
   selector: 'app-category-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ActiveToggleComponent, CollapsibleSectionComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ZhFormActionsComponent, ActiveToggleComponent, CollapsibleSectionComponent],
   templateUrl: './category-form-panel.component.html',
   styleUrl: './category-form-panel.component.scss'
 })

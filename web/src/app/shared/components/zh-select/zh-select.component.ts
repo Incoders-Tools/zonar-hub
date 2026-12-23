@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/forms';
+import { FieldHintComponent } from '../field-hint/field-hint.component';
 
 export interface ZhSelectOption {
   value: string;
@@ -27,7 +28,7 @@ export interface ZhSelectOption {
 @Component({
   selector: 'zh-select',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, FieldHintComponent],
   templateUrl: './zh-select.component.html',
   styleUrl: './zh-select.component.scss',
   providers: [

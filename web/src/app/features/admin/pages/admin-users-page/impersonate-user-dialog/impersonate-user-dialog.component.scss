@@ -72,12 +72,4 @@
     font-size: var(--zh-font-size-xs);
     color: var(--zh-status-error);
   }
-
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-    margin-top: var(--zh-space-md);
-  }
 }

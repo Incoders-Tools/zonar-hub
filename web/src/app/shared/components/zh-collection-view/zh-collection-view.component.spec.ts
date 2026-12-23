@@ -5,6 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from './zh-collection-view.component';
 import { DataTableComponent } from '../data-table/data-table.component';
 import { DataTableColumn } from '../data-table/data-table.component';
+import { cardActionIcons } from './zh-collection-view.testing';
 
 interface TestRow extends Record<string, unknown> {
   id: string;
@@ -27,6 +28,7 @@ interface TestRow extends Record<string, unknown> {
       [page]="page"
       [totalCount]="totalCount"
       [selectable]="selectable"
+      [cardInlineActions]="cardInlineActions"
       (selectionChanged)="selections.push($event)"
       (pageChange)="pageChanges.push($event)"
       (rowAction)="emitted.push($event)">
@@ -48,12 +50,16 @@ class TestHostComponent {
   pageChanges: number[] = [];
   selectable = false;
   selections: TestRow[][] = [];
+  cardInlineActions = 2;
 }
 
 const STORAGE_KEY = 'zh.collection-view.mode.test-key';
 
 const EDIT: ZhCollectionRowAction = { icon: 'edit', labelKey: 'common.edit', action: 'edit' };
 const DELETE: ZhCollectionRowAction = { icon: 'delete', labelKey: 'common.delete', action: 'delete', variant: 'danger' };
+const VIEW: ZhCollectionRowAction = { icon: 'visibility', labelKey: 'common.view', action: 'view' };
+const SHARE: ZhCollectionRowAction = { icon: 'share', labelKey: 'common.details', action: 'share' };
+const LINK: ZhCollectionRowAction = { icon: 'link', labelKey: 'common.actions', action: 'link', variant: 'warn' };
 
 describe('ZhCollectionViewComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
@@ -157,6 +163,99 @@ describe('ZhCollectionViewComponent', () => {
       card.query(By.css('.zh-collection-view__card-action')).nativeElement.click();
 
       expect(host.emitted).toEqual([{ action: 'delete', row: host.items[1] }]);
+    });
+  });
+
+  describe('card action layout', () => {
+    function firstCard(): HTMLElement {
+      return fixture.nativeElement.querySelector('.zh-collection-view__card') as HTMLElement;
+    }
+
+    function labelledIcons(): string[] {
+      return Array.from(firstCard().querySelectorAll('.zh-collection-view__card-actions > .zh-collection-view__card-action mat-icon'))
+        .map(icon => icon.textContent?.trim() ?? '');
+    }
+
+    function moreButton(): HTMLButtonElement | null {
+      return firstCard().querySelector<HTMLButtonElement>('.zh-collection-view__card-more');
+    }
+
+    beforeEach(() => {
+      host.rowActions = [EDIT, VIEW, SHARE, DELETE, LINK];
+      fixture.detectChanges();
+      showCards();
+    });
+
+    it('shows the first two non-destructive actions as labelled buttons', () => {
+      expect(labelledIcons()).toEqual(['edit', 'visibility']);
+      const labels = Array.from(firstCard().querySelectorAll('.zh-collection-view__card-actions > .zh-collection-view__card-action .zh-collection-view__card-action-label'))
+        .map(label => label.textContent?.trim());
+      expect(labels.length).toBe(2);
+      expect(labels.every(label => !!label)).toBeTrue();
+    });
+
+    it('moves the remaining non-destructive actions into an accessible more menu, keeping their order', () => {
+      const more = moreButton()!;
+      expect(more).not.toBeNull();
+      expect(more.getAttribute('aria-label')).toBeTruthy();
+      expect(more.getAttribute('aria-haspopup')).toBe('menu');
+      expect(cardActionIcons(firstCard(), fixture)).toEqual(['edit', 'visibility', 'share', 'link', 'delete']);
+    });
+
+    it('keeps destructive actions apart, icon-only, with an accessible name, after the more menu', () => {
+      const danger = firstCard().querySelector('.zh-collection-view__card-danger')!;
+      const buttons = Array.from(danger.querySelectorAll<HTMLButtonElement>('button'));
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].classList).toContain('zh-collection-view__card-action--danger');
+      expect(buttons[0].getAttribute('aria-label')).toBeTruthy();
+      expect(buttons[0].querySelector('.zh-collection-view__card-action-label')).toBeNull();
+      expect(moreButton()!.compareDocumentPosition(danger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('emits rowAction from a more-menu item and from the destructive button', () => {
+      moreButton()!.click();
+      fixture.detectChanges();
+      const panel = document.getElementById(moreButton()!.getAttribute('aria-controls')!)!;
+      const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('.zh-collection-view__card-menu-item'));
+      expect(items[1].classList).toContain('zh-collection-view__card-menu-item--warn');
+      items[0].click();
+      fixture.detectChanges();
+
+      (firstCard().querySelector('.zh-collection-view__card-danger button') as HTMLButtonElement).click();
+
+      expect(host.emitted).toEqual([
+        { action: 'share', row: host.items[0] },
+        { action: 'delete', row: host.items[0] }
+      ]);
+    });
+
+    it('omits the more menu when every non-destructive action fits inline', () => {
+      host.rowActions = [EDIT, VIEW, DELETE];
+      fixture.detectChanges();
+
+      expect(labelledIcons()).toEqual(['edit', 'visibility']);
+      expect(moreButton()).toBeNull();
+    });
+
+    it('honours cardInlineActions', () => {
+      host.cardInlineActions = 1;
+      fixture.detectChanges();
+      expect(labelledIcons()).toEqual(['edit']);
+      expect(cardActionIcons(firstCard(), fixture)).toEqual(['edit', 'visibility', 'share', 'link', 'delete']);
+
+      host.cardInlineActions = 0;
+      fixture.detectChanges();
+      expect(labelledIcons()).toEqual([]);
+      expect(moreButton()).not.toBeNull();
+    });
+
+    it('renders only the destructive group when a row has nothing else', () => {
+      host.rowActions = [DELETE];
+      fixture.detectChanges();
+
+      expect(labelledIcons()).toEqual([]);
+      expect(moreButton()).toBeNull();
+      expect(firstCard().querySelectorAll('.zh-collection-view__card-danger button').length).toBe(1);
     });
   });
 

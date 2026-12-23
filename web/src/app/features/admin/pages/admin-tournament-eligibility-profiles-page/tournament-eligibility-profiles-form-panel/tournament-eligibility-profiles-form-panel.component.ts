@@ -3,6 +3,7 @@ import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { Category, Gender, TournamentEligibilityProfile, TournamentEligibilitySlot } from '../../../../../core/models';
@@ -39,6 +40,7 @@ const slotsValidator: ValidatorFn = (array: AbstractControl): ValidationErrors |
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     ActiveToggleComponent,
     ChildCollectionGridComponent
   ],

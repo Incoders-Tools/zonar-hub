@@ -214,34 +214,7 @@
     font-size: var(--zh-font-size-sm);
   }
 
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-  }
-
   &__clear {
     margin-right: auto;
-  }
-
-  &__cancel {
-    min-height: 44px;
-    padding: 0 var(--zh-space-lg);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-elevated);
-    color: var(--zh-text-primary);
-    font-weight: 600;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: var(--zh-surface-muted);
-    }
-
-    &:disabled {
-      cursor: not-allowed;
-      opacity: 0.6;
-    }
   }
 }

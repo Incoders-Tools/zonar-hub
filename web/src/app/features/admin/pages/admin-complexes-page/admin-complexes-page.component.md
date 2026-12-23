@@ -36,7 +36,7 @@ Componente standalone sin `@Input()` ni `@Output()` públicos: se consume por ro
 - Panel inline de alta/edición con `app-complexes-form-panel`; se cierra al guardar o cancelar.
 - `app-filter-panel` colapsable con filtros por nombre y estado activo/inactivo.
 - Vista principal en `zh-collection-view` con `viewKey="admin-complexes"`, selección, reordenamiento, acciones por fila, loading, empty y error.
-- Card template custom para vista de tarjetas usando clases compartidas `.zh-list-card`.
+- Card template de la vista de tarjetas con el componente compartido `<zh-list-card>` (título, ubicación como subtítulo, estado y facts de canchas, clave y orden).
 - Panel de canchas debajo de la colección cuando se invoca la acción `courts`.
 - Si la lectura de canchas falla, la sección de canchas reemplaza `app-complex-courts-panel` por una alerta compacta `.complexes-page__courts-alert` (`role="alert"`, key propia de la página `admin.complexes.courts.listLoadError`; no reutiliza `admin.complexes.courts.loadError`, cuyo texto "reintente antes de guardar" es exclusivo del formulario editable) con un `app-async-button` secundario `type="button"` (`common.retry`) que invoca `retryCourts()`. Así un fallo nunca se muestra como "sin canchas".
 - Grilla de disponibilidad debajo del panel de canchas cuando se selecciona una cancha.
@@ -77,7 +77,7 @@ Componente standalone sin `@Input()` ni `@Output()` públicos: se consume por ro
 ## Theming considerations
 
 - SCSS usa tokens semánticos `--zh-*` para superficie, texto, borde, espaciado, radios y transiciones.
-- Se reutilizan clases compartidas `.zh-list-card` para cards.
+- Se reutiliza el componente compartido `<zh-list-card>` / `<zh-list-card-fact>` para cards.
 - No se observaron colores hardcodeados relevantes en el template; revisar SCSS si se cambia animación/estado visual.
 - La alerta de canchas usa `--zh-danger`, `--zh-danger-soft`, `--zh-space-*`, `--zh-radius-sm` y `--zh-font-size-sm`, igual que la alerta de carga de canchas del formulario.
 

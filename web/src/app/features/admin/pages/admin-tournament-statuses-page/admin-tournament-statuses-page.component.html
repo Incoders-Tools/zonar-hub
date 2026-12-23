@@ -135,17 +135,17 @@
           }
 
           <!-- Actions -->
-          <div class="form-actions">
-            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="closeFormPanel()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               [loading]="facade.saving()"
               [disabled]="form.invalid || (isEditing && !form.dirty)"
               (clicked)="onFormSave()">
               {{ (isEditing ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     </div>
@@ -176,27 +176,18 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-            @if (row.description) {
-              <p class="zh-list-card__subtitle">{{ row.description }}</p>
-            }
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
+      <zh-list-card
+        [title]="row.name"
+        [description]="row.description"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
         @if (isSystemAdmin()) {
-          <div class="zh-list-card__meta">
-            <span><strong>{{ 'admin.tournament-statuses.column.key' | t }}:</strong> {{ row.key }}</span>
-            @if (row.sortOrder !== null) {
-              <span><strong>{{ 'admin.tournament-statuses.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-            }
-          </div>
+          <zh-list-card-fact icon="key" [label]="'admin.tournament-statuses.column.key' | t">{{ row.key }}</zh-list-card-fact>
+          @if (row.sortOrder !== null) {
+            <zh-list-card-fact icon="swap_vert" [label]="'admin.tournament-statuses.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+          }
         }
-      </div>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

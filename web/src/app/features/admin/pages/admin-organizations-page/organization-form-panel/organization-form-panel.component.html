@@ -140,10 +140,10 @@
         </div>
 
         <!-- Actions -->
-        <div class="form-field form-field--actions">
-          <button class="btn btn--outline" type="button" (click)="onCancel()">
+        <zh-form-actions>
+          <app-async-button variant="outline" data-action="cancel" (clicked)="onCancel()">
             {{ 'common.cancel' | t }}
-          </button>
+          </app-async-button>
           <app-async-button
             variant="primary"
             [disabled]="!canSubmit()"
@@ -151,6 +151,6 @@
             type="submit">
             {{ (isEditing() ? 'common.update' : 'common.create') | t }}
           </app-async-button>
-        </div>
+        </zh-form-actions>
       </form>
     </app-form-shell>

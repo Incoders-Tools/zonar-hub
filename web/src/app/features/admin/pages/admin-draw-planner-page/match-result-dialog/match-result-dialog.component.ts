@@ -4,6 +4,7 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { ConfirmDialogComponent } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { ZhSelectComponent, ZhSelectOption } from '../../../../../shared/components/zh-select/zh-select.component';
@@ -57,7 +58,7 @@ let nextId = 0;
 @Component({
   selector: 'app-match-result-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatIcon, TranslatePipe, AsyncButtonComponent, ConfirmDialogComponent, FormShellComponent, ZhSelectComponent],
+  imports: [ReactiveFormsModule, MatIcon, TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent, ConfirmDialogComponent, FormShellComponent, ZhSelectComponent],
   templateUrl: './match-result-dialog.component.html',
   styleUrl: './match-result-dialog.component.scss'
 })

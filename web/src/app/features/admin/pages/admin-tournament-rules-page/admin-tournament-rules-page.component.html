@@ -123,7 +123,7 @@
             </div>
 
             <!-- Form Actions -->
-            <div formActions class="tournament-rules-page__form-actions">
+            <zh-form-actions>
               <app-async-button variant="outline" (clicked)="onCancel()" data-testid="tournament-rules-cancel">
                 {{ 'common.cancel' | t }}
               </app-async-button>
@@ -132,10 +132,10 @@
                 [loading]="facade.saving()"
                 [disabled]="form.invalid"
                 (clicked)="onSave()"
-                class="tournament-rules-page__btn-save">
+                data-action="save">
                 {{ (isEditing ? 'common.update' : 'common.create') | t }}
               </app-async-button>
-            </div>
+            </zh-form-actions>
           </form>
 
         </app-form-shell>
@@ -168,23 +168,13 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="rule-card">
-        <div class="rule-card__header">
-          <h3 class="rule-card__name">{{ row.name }}</h3>
-          <span class="rule-card__status"
-            [class.rule-card__status--active]="row.isActive"
-            [class.rule-card__status--inactive]="!row.isActive">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        @if (row.description) {
-          <p class="rule-card__description">{{ row.description }}</p>
-        }
-        <div class="rule-card__meta">
-          <span class="rule-card__meta-label">{{ 'admin.tournament-rules.column.sortOrder' | t }}:</span>
-          <span class="rule-card__meta-value">{{ row.sortOrder }}</span>
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [description]="row.description"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.isActive ? 'active' : 'inactive'">
+        <zh-list-card-fact icon="swap_vert" [label]="'admin.tournament-rules.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

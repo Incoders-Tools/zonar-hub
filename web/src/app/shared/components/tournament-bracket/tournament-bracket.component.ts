@@ -31,8 +31,17 @@ export interface KnockoutColumn {
   fed: boolean;
 }
 
+/** One button of the round selector (S4): every round of the phase, the visible ones marked current. */
+export interface KnockoutRoundTab {
+  round: DrawRoundView;
+  index: number;
+  current: boolean;
+}
+
 export interface KnockoutPage {
   columns: KnockoutColumn[];
+  /** Round selector buttons; empty when every round fits, so there is nothing to select. */
+  roundTabs: KnockoutRoundTab[];
   columnCount: number;
   canPrevious: boolean;
   canNext: boolean;
@@ -71,7 +80,8 @@ export class TournamentBracketComponent {
   readonly selectedMatch = signal<DrawMatchView | null>(null);
   readonly announcement = signal('');
 
-  private readonly pageByPhase = signal<Record<string, number>>({});
+  /** Index of the first visible round per knockout phase. */
+  private readonly startByPhase = signal<Record<string, number>>({});
   private returnFocusTo: HTMLElement | null = null;
 
   private readonly isWide = toSignal(this.breakpoints.observe(WIDE_QUERY).pipe(map(state => state.matches)), { initialValue: false });
@@ -106,6 +116,14 @@ export class TournamentBracketComponent {
 
   next(phase: DrawKnockoutPhaseView): void {
     this.movePage(phase, 1);
+  }
+
+  /** Round selector (S4): shows the round, as the first visible column when the rounds after it fill the page. */
+  selectRound(phase: DrawKnockoutPhaseView, index: number): void {
+    const size = this.visibleColumns();
+    const start = this.startIndex(phase);
+    if (index >= start && index < start + size) return;
+    this.setStart(phase, Math.min(index, Math.max(0, phase.rounds.length - size)));
   }
 
   onViewportKeydown(event: Event, phase: DrawKnockoutPhaseView, step: -1 | 1): void {
@@ -146,23 +164,28 @@ export class TournamentBracketComponent {
     if ((step < 0 && !current.canPrevious) || (step > 0 && !current.canNext)) {
       return false;
     }
-    const pageIndex = this.pageIndex(phase) + step;
-    this.pageByPhase.update(pages => ({ ...pages, [phase.id]: pageIndex }));
-    const labels = this.page(phase).columns.map(column => column.round.spokenLabel ?? column.round.label).join(', ');
-    this.announcement.set(this.i18n.translate('bracket.paging.status').replace('{rounds}', labels));
+    this.setStart(phase, Math.max(0, this.startIndex(phase) + step * this.visibleColumns()));
     return true;
   }
 
-  private pageIndex(phase: DrawKnockoutPhaseView): number {
-    const pageCount = Math.max(1, Math.ceil(phase.rounds.length / this.visibleColumns()));
-    return Math.min(Math.max(this.pageByPhase()[phase.id] ?? 0, 0), pageCount - 1);
+  private setStart(phase: DrawKnockoutPhaseView, start: number): void {
+    this.startByPhase.update(starts => ({ ...starts, [phase.id]: start }));
+    const labels = this.page(phase).columns.map(column => column.round.spokenLabel ?? column.round.label).join(', ');
+    this.announcement.set(this.i18n.translate('bracket.paging.status').replace('{rounds}', labels));
+  }
+
+  private startIndex(phase: DrawKnockoutPhaseView): number {
+    return Math.min(Math.max(this.startByPhase()[phase.id] ?? 0, 0), Math.max(0, phase.rounds.length - 1));
   }
 
   private buildPage(phase: DrawKnockoutPhaseView): KnockoutPage {
     const size = this.visibleColumns();
-    const start = this.pageIndex(phase) * size;
+    const start = this.startIndex(phase);
     const visible = phase.rounds.slice(start, start + size);
     const lastIndex = phase.rounds.length - 1;
+    const roundTabs = phase.rounds.length > size
+      ? phase.rounds.map((round, index) => ({ round, index, current: index >= start && index < start + size }))
+      : [];
 
     const columns = visible.map((round, offset) => ({
       round,
@@ -175,6 +198,7 @@ export class TournamentBracketComponent {
     const finalColumn = start + visible.length - 1 === lastIndex && visible.length > 0 ? columns[columns.length - 1].gridColumn : null;
     return {
       columns,
+      roundTabs,
       columnCount: size,
       canPrevious: start > 0,
       canNext: start + size <= lastIndex,

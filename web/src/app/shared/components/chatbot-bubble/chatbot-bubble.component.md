@@ -37,9 +37,24 @@ local keyword mock (`generateReply`); no AI service is called yet.
   greeting, and the user has not answered yet, the greeting gets its options.
 - Other contexts (`players`, `tournaments`, `general`) keep the greeting without options and the keyword replies.
 
+## Stored conversation (S2)
+
+- Each conversation is kept in `localStorage` per signed-in user and context through `ChatHistoryService`
+  (`core/services/chat-history.service.ts`), key `zh.chatbot.v1.<userId>.<context>`. Leaving the screen and coming back
+  restores the messages, the quick replies of the latest assistant message, the chosen tournament
+  (`selectedTournamentId`) and a pending "type the tournament name" question. Restoring does not emit
+  `tournamentSelected` again.
+- Only the latest `CHAT_HISTORY_LIMIT` (50) messages are stored, and only the chat text, timestamps and quick replies.
+- Nothing is stored without a session or while impersonating (`realUser().id !== currentUser().id`); if the identity
+  or the context changes while the component lives, it starts a new conversation instead of carrying the old one.
+- The header button "New conversation" (`chatbot.chat.newConversation`, `data-action="new-conversation"`, disabled
+  while the assistant is typing) forgets the stored conversation and starts again from the greeting.
+- `AuthService.logout()` removes every stored conversation (`clearAllChatHistory`, every `zh.chatbot.*` key).
+- Malformed or older-version entries read as no conversation; bump `CHAT_HISTORY_VERSION` when the shape changes.
+
 ## Dependencies
 
-`I18nService`, `TranslatePipe`, `FormsModule`. Listens to the window events `zh-open-chatbot` (open with an optional
+`I18nService`, `AuthService` (real and effective user), `ChatHistoryService`, `TranslatePipe`, `FormsModule`. Listens to the window events `zh-open-chatbot` (open with an optional
 pre-filled message).
 
 ## Accessibility notes
@@ -65,4 +80,5 @@ the bubble. New option kinds extend `ChatQuickReply.kind` and `selectQuickReply`
 
 `chatbot-bubble.component.spec.ts`: recent-tournament order, greeting options and their group label, late tournaments,
 choosing a tournament, "Other" then typed name (accent insensitive), several matches, no match, players context
-unchanged, no tournaments.
+unchanged, no tournaments; stored conversation: restore with quick replies and pending question, per context, per
+user, nothing stored anonymously or while impersonating, 50-message cap, "New conversation", malformed entry.

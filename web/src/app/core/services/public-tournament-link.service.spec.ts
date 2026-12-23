@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from './notification.service';
-import { PublicTournamentLinkService, publicTournamentDrawPath, publicTournamentPath } from './public-tournament-link.service';
+import { PublicTournamentLinkService, publicTournamentPath, publicTournamentTabPath } from './public-tournament-link.service';
 
 describe('PublicTournamentLinkService', () => {
   let service: PublicTournamentLinkService;
@@ -33,19 +33,9 @@ describe('PublicTournamentLinkService', () => {
     expect(notification.error).not.toHaveBeenCalled();
   });
 
-  it('builds the draw route path and share URL from the slug', () => {
-    expect(publicTournamentDrawPath('copa-verano-a1b2c3')).toBe('/tournaments/copa-verano-a1b2c3/draw');
-    expect(service.drawShareUrl('copa-verano-a1b2c3')).toBe(`${window.location.origin}/tournaments/copa-verano-a1b2c3/draw`);
-  });
-
-  it('copies the draw share URL to the clipboard and confirms success', async () => {
-    const writeText = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
-
-    const copied = await service.copyDrawShareUrl('copa-verano-a1b2c3');
-
-    expect(copied).toBeTrue();
-    expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano-a1b2c3/draw`);
-    expect(notification.success).toHaveBeenCalledOnceWith('admin.tournaments.share.copySuccess');
+  it('builds the tournament page path opened on a tab, so the published draw opens on its Cuadros tab', () => {
+    expect(publicTournamentTabPath('copa-verano-a1b2c3', 'bracket')).toBe('/tournaments/copa-verano-a1b2c3?tab=bracket');
+    expect(service.tabUrl('copa-verano-a1b2c3', 'bracket')).toBe(`${window.location.origin}/tournaments/copa-verano-a1b2c3?tab=bracket`);
   });
 
   it('reports an error when the clipboard rejects the write', async () => {

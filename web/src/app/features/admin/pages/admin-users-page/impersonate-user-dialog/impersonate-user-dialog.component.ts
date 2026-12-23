@@ -3,6 +3,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 
 export const IMPERSONATION_REASON_MAX_LENGTH = 500;
@@ -14,7 +15,7 @@ export const IMPERSONATION_REASON_MAX_LENGTH = 500;
 @Component({
   selector: 'app-impersonate-user-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent],
   templateUrl: './impersonate-user-dialog.component.html',
   styleUrl: './impersonate-user-dialog.component.scss'
 })

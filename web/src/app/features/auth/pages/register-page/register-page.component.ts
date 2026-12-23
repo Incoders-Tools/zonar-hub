@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { PhoneInputComponent } from '../../../../shared/components/phone-input/phone-input.component';
 import { OtpInputComponent } from '../../../../shared/components/otp-input/otp-input.component';
+import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { OnboardingStateService } from '../../../../core/services/onboarding-state.service';
@@ -28,7 +30,7 @@ type RegisterStep = 'form' | 'verify';
 @Component({
   selector: 'app-register-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, PhoneInputComponent, OtpInputComponent, TermsDialogComponent, NormalizeNameDirective, NormalizeLowercaseDirective],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, PhoneInputComponent, OtpInputComponent, AsyncButtonComponent, ZhFormActionsComponent, TermsDialogComponent, NormalizeNameDirective, NormalizeLowercaseDirective],
   templateUrl: './register-page.component.html',
   styleUrl: './register-page.component.scss'
 })

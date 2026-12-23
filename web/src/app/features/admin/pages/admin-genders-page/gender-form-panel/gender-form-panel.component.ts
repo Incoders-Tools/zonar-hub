@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { EntityKeyService } from '../../../../../shared/services/entity-key.service';
 import { GenderFacadeService } from '../gender-facade.service';
 import { Gender } from '../../../../../core/models';
@@ -13,7 +14,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 @Component({
   selector: 'app-gender-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ActiveToggleComponent, CollapsibleSectionComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ZhFormActionsComponent, ActiveToggleComponent, CollapsibleSectionComponent],
   templateUrl: './gender-form-panel.component.html',
   styleUrl: './gender-form-panel.component.scss'
 })

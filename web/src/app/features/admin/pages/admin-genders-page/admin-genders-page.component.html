@@ -76,24 +76,18 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <app-active-toggle
-            [value]="row.isActive"
-            mode="toggle"
-            (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
-          </app-active-toggle>
-        </div>
+      <zh-list-card [title]="row.name">
+        <app-active-toggle
+          zhListCardAside
+          [value]="row.isActive"
+          mode="toggle"
+          (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
+        </app-active-toggle>
         @if (isSystemAdmin()) {
-          <div class="zh-list-card__meta">
-            <span><strong>{{ 'genders.column.key' | t }}:</strong> {{ row.key }}</span>
-            <span><strong>{{ 'genders.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-          </div>
+          <zh-list-card-fact icon="key" [label]="'genders.column.key' | t">{{ row.key }}</zh-list-card-fact>
+          <zh-list-card-fact icon="swap_vert" [label]="'genders.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
         }
-      </div>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

@@ -9,7 +9,8 @@ import { Component, input, output } from '@angular/core';
     <button
       [type]="type()"
       [disabled]="disabled() || loading()"
-      [class]="'async-btn async-btn--' + variant() + (block() ? ' async-btn--block' : '')"
+      [class]="'async-btn async-btn--' + variant() + (block() ? ' async-btn--block' : '') + (loading() ? ' async-btn--loading' : '')"
+      [attr.aria-busy]="loading() ? 'true' : null"
       (click)="handleClick()">
       @if (loading()) {
         <span class="async-btn__spinner" role="status" aria-label="loading"></span>

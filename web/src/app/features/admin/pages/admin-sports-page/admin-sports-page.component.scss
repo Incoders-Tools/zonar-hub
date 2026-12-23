@@ -3,6 +3,12 @@
   max-width: 1200px;
   margin: 0 auto;
 
+  &__card-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+  }
+
   &__header {
     margin-bottom: var(--zh-space-lg);
   }

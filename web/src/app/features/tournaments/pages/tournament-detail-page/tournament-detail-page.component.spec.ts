@@ -20,6 +20,7 @@ describe('TournamentDetailPageComponent', () => {
   let element: HTMLElement;
   let http: HttpTestingController;
   let paramMap$: BehaviorSubject<ParamMap>;
+  let queryParamMap$: BehaviorSubject<ParamMap>;
   let visibility: DocumentVisibilityState;
 
   const slug = 'open-norte-abc123';
@@ -82,6 +83,7 @@ describe('TournamentDetailPageComponent', () => {
     visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
     paramMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({ slug }));
+    queryParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [TournamentDetailPageComponent],
       providers: [
@@ -89,7 +91,10 @@ describe('TournamentDetailPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: paramMap$.value }, paramMap: paramMap$ } }
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: paramMap$.value }, paramMap: paramMap$, queryParamMap: queryParamMap$ }
+        }
       ]
     }).compileComponents();
     TestBed.inject(I18nService).setLocale('es');
@@ -244,6 +249,35 @@ describe('TournamentDetailPageComponent', () => {
       expect(element.querySelector('.tournament-detail__coming-soon')).toBeNull();
       expect(element.querySelector('app-tournament-bracket')).not.toBeNull();
       expect(text('app-tournament-bracket')).toContain('GÓMEZ');
+
+      fixture.destroy();
+    }));
+
+    it('opens on the tab named by the tab query parameter, so shared links land on Cuadros (S5)', fakeAsync(() => {
+      queryParamMap$.next(convertToParamMap({ tab: 'results' }));
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+
+      const tabs = element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab');
+      expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelectorAll<HTMLButtonElement>('.draw-view__mode-btn')[1].getAttribute('aria-pressed')).toBe('true');
+
+      queryParamMap$.next(convertToParamMap({ tab: 'bracket' }));
+      fixture.detectChanges();
+      expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+
+      fixture.destroy();
+    }));
+
+    it('ignores an unknown tab query parameter and keeps the Cuadros tab', fakeAsync(() => {
+      queryParamMap$.next(convertToParamMap({ tab: 'standings' }));
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+
+      expect(element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab')[0].getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelector('app-tournament-bracket')).not.toBeNull();
 
       fixture.destroy();
     }));

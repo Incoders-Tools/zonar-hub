@@ -80,17 +80,17 @@
           </div>
         </div>
 
-        <div class="courts-panel__form-actions">
-          <button type="button" class="courts-panel__btn-cancel" (click)="closeForm()">
+        <zh-form-actions>
+          <app-async-button variant="outline" data-action="cancel" (clicked)="closeForm()">
             {{ 'common.cancel' | t }}
-          </button>
+          </app-async-button>
           <app-async-button
             [loading]="saving()"
             [disabled]="loading() || mutationsBlocked() || courtForm.invalid || (!!editingCourt() && !courtForm.dirty)"
             (clicked)="saveCourt()">
             {{ (editingCourt() ? 'common.update' : 'common.create') | t }}
           </app-async-button>
-        </div>
+        </zh-form-actions>
       </div>
     </div>
   }

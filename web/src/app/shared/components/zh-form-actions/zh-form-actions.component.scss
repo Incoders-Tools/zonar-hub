@@ -1,0 +1,39 @@
+// The one action bar of the app (S11): cancel first and the primary action last, right-aligned, separated from the
+// form by a divider; `[actionsStart]` content (back, destructive) leads on the left. Stacks full width on mobile.
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zh-space-sm);
+  margin-top: var(--zh-space-lg);
+  padding-top: var(--zh-space-md);
+  border-top: 1px solid var(--zh-border-subtle);
+  // Spans the whole row when the form lays its fields out on a grid.
+  grid-column: 1 / -1;
+}
+
+.zh-form-actions__start,
+.zh-form-actions__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zh-space-sm);
+}
+
+.zh-form-actions__start:empty {
+  display: none;
+}
+
+.zh-form-actions__end {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+@media (max-width: 599px) {
+  :host,
+  .zh-form-actions__start,
+  .zh-form-actions__end {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

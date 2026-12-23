@@ -38,26 +38,17 @@
       (rowAction)="onRowActionClicked($event)"
       (retried)="facade.load()">
       <ng-template #cardTpl let-row>
-        <div class="zh-list-card">
-          <div class="zh-list-card__header">
-            <div class="zh-list-card__title">
-              @if (row.priceLabel) {
-                <span class="zh-list-card__eyebrow">{{ row.priceLabel }}</span>
-              }
-              <h3 class="zh-list-card__name">{{ row.name }}</h3>
-            </div>
-            <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-              {{ row.statusLabel | t }}
-            </span>
-          </div>
-          <div class="zh-list-card__meta">
-            <span><strong>{{ 'admin.plans.column.key' | t }}:</strong> {{ row.key }}</span>
-            <span><strong>{{ 'admin.plans.column.maxTournaments' | t }}:</strong> {{ row.maxTournaments }}</span>
-            @if (row.dedicatedLabel) {
-              <span><strong>{{ 'admin.plans.column.dedicated' | t }}:</strong> {{ row.dedicatedLabel | t }}</span>
-            }
-          </div>
-        </div>
+        <zh-list-card
+          [title]="row.name"
+          [eyebrow]="row.priceLabel"
+          [status]="row.statusLabel | t"
+          [statusVariant]="row.statusVariant">
+          <zh-list-card-fact icon="key" [label]="'admin.plans.column.key' | t">{{ row.key }}</zh-list-card-fact>
+          <zh-list-card-fact icon="emoji_events" [label]="'admin.plans.column.maxTournaments' | t">{{ row.maxTournaments }}</zh-list-card-fact>
+          @if (row.dedicatedLabel) {
+            <zh-list-card-fact icon="dns" [label]="'admin.plans.column.dedicated' | t">{{ row.dedicatedLabel | t }}</zh-list-card-fact>
+          }
+        </zh-list-card>
       </ng-template>
     </zh-collection-view>
   } @else {
