@@ -125,11 +125,12 @@
       </textarea>
     </div>
 
-    <label class="registration-form__choice">
-      <input type="checkbox" formControlName="publicNameConsent" />
-      {{ 'registrations.form.publicNameConsent' | t }}
-    </label>
-    <span class="registration-form__hint">{{ 'registrations.form.publicNameConsentHint' | t }}</span>
+    <zh-switch
+      inputId="registration-public-name-consent"
+      formControlName="publicNameConsent"
+      [label]="'registrations.form.publicNameConsent' | t"
+      [hint]="'registrations.form.publicNameConsentHint' | t">
+    </zh-switch>
 
     <!-- Form actions -->
     <div formActions class="registration-form__actions">

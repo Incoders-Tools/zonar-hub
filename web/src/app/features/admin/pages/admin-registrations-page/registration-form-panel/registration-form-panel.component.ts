@@ -7,6 +7,7 @@ import { FormShellComponent } from '../../../../../shared/components/form-shell/
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
+import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
 import { FormatDatePipe } from '../../../../../shared/pipes/format-date.pipe';
 import { RegistrationStrategyService } from '../../../../../core/services/registration-strategy.service';
 import { EligibilityValidationService, TournamentEligibilityRules } from '../../../../../core/services/eligibility-validation.service';
@@ -47,6 +48,7 @@ const NOTES_MAX_LENGTH = 2000;
     AsyncButtonComponent,
     CollapsibleSectionComponent,
     ParticipantSearchComponent,
+    ZhSwitchComponent,
     FormatDatePipe
   ],
   templateUrl: './registration-form-panel.component.html',

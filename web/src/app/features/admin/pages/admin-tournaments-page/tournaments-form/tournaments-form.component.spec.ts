@@ -246,4 +246,55 @@ describe('TournamentsFormComponent public visibility', () => {
       expect(facade.saveTournament.calls.mostRecent().args[1]).toBeUndefined();
     });
   });
+
+  describe('complex selector (S7)', () => {
+    const complexCards = () => Array.from(host().querySelectorAll<HTMLElement>('.tournaments-form__complex-grid .zh-option-card'));
+    const withTwoComplexes = (stub: ReturnType<typeof createFacadeStub>) => stub.complexes.set([
+      { id: 'c-1', name: 'Arena' },
+      { id: 'c-2', name: 'Norte', address: 'Av. 9 de Julio 100', cityName: 'Rosario' } as { id: string; name: string }
+    ]);
+
+    it('renders the complexes as selectable cards with their address', async () => {
+      await render(null, withTwoComplexes);
+
+      const [arena, norte] = complexCards();
+      expect(arena.querySelector('input')?.type).toBe('checkbox');
+      expect(arena.querySelector('.zh-option-card__description')).toBeNull();
+      expect(norte.querySelector('.zh-option-card__description')?.textContent?.trim()).toBe('Av. 9 de Julio 100 · Rosario');
+      expect(host().querySelector('.tournaments-form__complex-grid .zh-option-cards')?.getAttribute('aria-labelledby'))
+        .toBe('tournament-complexes-label');
+    });
+
+    it('restores the stored complexes as selected when editing', async () => {
+      await render({ ...baseTournament, complexIds: ['c-2', 'c-1'] }, withTwoComplexes);
+
+      expect(complexCards().map(card => card.classList.contains('zh-option-card--selected'))).toEqual([true, true]);
+      expect(fixture.componentInstance.selectedComplexIds()).toEqual(['c-2', 'c-1']);
+    });
+
+    it('loads the courts of the selected complexes in selection order and keeps the first as primary', async () => {
+      await render({ ...baseTournament, complexId: '', complexIds: [] }, withTwoComplexes);
+      facade.loadCourtsForComplexes.calls.reset();
+
+      complexCards()[1].querySelector('input')!.click();
+      complexCards()[0].querySelector('input')!.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.selectedComplexIds()).toEqual(['c-2', 'c-1']);
+      expect(facade.loadCourtsForComplexes.calls.mostRecent().args[0]).toEqual(['c-2', 'c-1']);
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ complexId: 'c-2', complexIds: ['c-2', 'c-1'] }));
+    });
+
+    it('marks the selector invalid when saving without a complex', async () => {
+      await render({ ...baseTournament, complexId: '', complexIds: [] });
+
+      await submit();
+      fixture.detectChanges();
+
+      expect(host().querySelector('.tournaments-form__complex-grid .zh-option-cards')?.getAttribute('aria-invalid')).toBe('true');
+      expect(host().querySelector('.tournaments-form__error')).toBeTruthy();
+      expect(facade.saveTournament).not.toHaveBeenCalled();
+    });
+  });
 });

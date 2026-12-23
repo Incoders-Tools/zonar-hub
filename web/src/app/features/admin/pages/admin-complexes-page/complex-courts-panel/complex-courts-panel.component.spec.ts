@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ComplexCourtsPanelComponent } from './complex-courts-panel.component';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Court } from '../../../../../core/models';
+import { Court, Sport } from '../../../../../core/models';
 
 describe('ComplexCourtsPanelComponent', () => {
   let component: ComplexCourtsPanelComponent;
@@ -112,5 +112,113 @@ describe('ComplexCourtsPanelComponent', () => {
     spyOn(component.availabilityRequested, 'emit');
     component.onRowAction({ action: 'availability', row: { id: 'ct1', name: 'Cancha 1', surfaceType: 'sintético', surfaceTypeLabel: 'admin.complexes.courts.surfaceType.synthetic', isIndoor: false, isActive: true, indoorLabel: '', statusLabel: '', statusVariant: 'active' } });
     expect(component.availabilityRequested.emit).toHaveBeenCalledWith('ct1');
+  });
+});
+
+describe('ComplexCourtsPanelComponent court form controls', () => {
+  let component: ComplexCourtsPanelComponent;
+  let fixture: ComponentFixture<ComplexCourtsPanelComponent>;
+
+  const sports: Sport[] = [
+    { id: 'sp1', name: 'Pádel', key: 'padel', icon: 'padel', iconSource: 'svg', modalityIds: [], sortOrder: 1, isActive: true, createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+    { id: 'sp2', name: 'Tenis', key: 'tenis', icon: '🎾', iconSource: 'unicode', modalityIds: [], sortOrder: 2, isActive: true, createdAt: '2024-01-01', updatedAt: '2024-01-01' }
+  ];
+  const court: Court = { id: 'ct1', complexId: 'cx1', name: 'Cancha 1', sportIds: ['sp2'], surfaceType: 'cement', isIndoor: true, isActive: true };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ComplexCourtsPanelComponent, NoopAnimationsModule]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ComplexCourtsPanelComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('complexId', 'cx1');
+    fixture.componentRef.setInput('courts', [court]);
+    fixture.componentRef.setInput('sports', sports);
+    fixture.detectChanges();
+  });
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function sportInputs(): HTMLInputElement[] {
+    return Array.from(host().querySelectorAll<HTMLInputElement>('zh-option-cards .zh-option-card__input'));
+  }
+
+  function openEdit(): void {
+    component.openEdit(component.tableData[0]);
+    fixture.detectChanges();
+  }
+
+  it('offers the sports as selectable chips with their icons', () => {
+    component.openCreate();
+    fixture.detectChanges();
+
+    const group = host().querySelector('zh-option-cards .zh-option-cards') as HTMLElement;
+    expect(group.classList).toContain('zh-option-cards--chip');
+    expect(group.getAttribute('aria-labelledby')).toBe('court-sports-label');
+    expect(sportInputs().map(input => input.type)).toEqual(['checkbox', 'checkbox']);
+    expect(group.querySelector('img.sport-icon--svg')?.getAttribute('src')).toBe('uploads/sports-icons/padel.svg');
+    expect(group.textContent).toContain('Tenis');
+  });
+
+  it('shows the stored sports, surface and roof of the edited court', () => {
+    openEdit();
+
+    expect(sportInputs().map(input => input.checked)).toEqual([false, true]);
+    expect((host().querySelector('#court-surface-type') as HTMLSelectElement).value).toBe('cement');
+    expect((host().querySelector('#court-is-indoor') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('emits the selected sports in selection order, the surface and the roof flag', () => {
+    const saved = spyOn(component.courtSaved, 'emit');
+    component.openCreate();
+    fixture.detectChanges();
+    component.courtForm.get('name')!.setValue('Central');
+
+    sportInputs()[1].click();
+    sportInputs()[0].click();
+    const surface = host().querySelector('#court-surface-type') as HTMLSelectElement;
+    surface.value = 'clay';
+    surface.dispatchEvent(new Event('change'));
+    (host().querySelector('#court-is-indoor') as HTMLInputElement).click();
+    fixture.detectChanges();
+    component.saveCourt();
+
+    expect(saved).toHaveBeenCalledWith(jasmine.objectContaining({
+      complexId: 'cx1',
+      name: 'Central',
+      sportIds: ['sp2', 'sp1'],
+      surfaceType: 'clay',
+      isIndoor: true,
+      isActive: true
+    }));
+  });
+
+  it('keeps a stored surface the form does not offer selected instead of showing another one', () => {
+    fixture.componentRef.setInput('courts', [{ ...court, surfaceType: 'hard' }]);
+    fixture.detectChanges();
+    openEdit();
+
+    const surface = host().querySelector('#court-surface-type') as HTMLSelectElement;
+    expect(surface.value).toBe('hard');
+    expect(Array.from(surface.options).map(option => option.value)).toEqual(['synthetic', 'cement', 'grass', 'clay', 'hard']);
+  });
+
+  it('disables the sports, the surface and the roof switch while mutations are blocked', () => {
+    openEdit();
+    fixture.componentRef.setInput('mutationsBlocked', true);
+    fixture.detectChanges();
+
+    expect(sportInputs().every(input => input.disabled)).toBe(true);
+    expect((host().querySelector('#court-surface-type') as HTMLSelectElement).disabled).toBe(true);
+    expect((host().querySelector('#court-is-indoor') as HTMLInputElement).disabled).toBe(true);
+    expect((host().querySelector('#court-name') as HTMLInputElement).disabled).toBe(true);
+
+    fixture.componentRef.setInput('mutationsBlocked', false);
+    fixture.detectChanges();
+    expect(sportInputs().every(input => !input.disabled)).toBe(true);
+    expect((host().querySelector('#court-is-indoor') as HTMLInputElement).disabled).toBe(false);
   });
 });

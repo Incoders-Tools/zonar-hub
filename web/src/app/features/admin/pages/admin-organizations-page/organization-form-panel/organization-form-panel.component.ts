@@ -5,7 +5,7 @@ import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
-import { SportIconComponent } from '../../../../../shared/components/sport-icon/sport-icon.component';
+import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { Organization, OrganizationType, Sport } from '../../../../../core/models';
 import {
   contactEmailValidator,
@@ -61,7 +61,7 @@ export interface OrganizationFormSubmitData {
 @Component({
   selector: 'app-organization-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent, SportIconComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
   templateUrl: './organization-form-panel.component.html',
   styleUrl: './organization-form-panel.component.scss'
 })
@@ -78,6 +78,10 @@ export class OrganizationFormPanelComponent implements OnInit, OnDestroy {
   form!: FormGroup;
   readonly availableSports = signal<Sport[]>([]);
   readonly selectedSportIds = signal<Set<string>>(new Set());
+  readonly selectedSportIdList = computed(() => [...this.selectedSportIds()]);
+  readonly sportOptions = computed<ZhOptionCard[]>(() =>
+    this.availableSports().map(sport => ({ value: sport.id, label: sport.name, icon: sport.icon, iconSource: sport.iconSource }))
+  );
   readonly isEditing = computed(() => this.organization() !== null);
   readonly titleKey = computed(() => this.isEditing() ? 'admin.organizations.form.edit' : 'admin.organizations.form.create');
 
@@ -193,20 +197,9 @@ export class OrganizationFormPanelComponent implements OnInit, OnDestroy {
     this.cancelled.emit();
   }
 
-  toggleSport(sportId: string): void {
-    const current = new Set(this.selectedSportIds());
-    if (current.has(sportId)) {
-      current.delete(sportId);
-    } else {
-      current.add(sportId);
-    }
-
-    this.selectedSportIds.set(current);
+  onSportsChange(value: ZhOptionCardsValue): void {
+    this.selectedSportIds.set(new Set(Array.isArray(value) ? value : []));
     this.sportsDirty.set(true);
-  }
-
-  isSportSelected(sportId: string): boolean {
-    return this.selectedSportIds().has(sportId);
   }
 
   private async loadSports(): Promise<void> {

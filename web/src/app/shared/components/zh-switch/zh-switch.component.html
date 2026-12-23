@@ -1,0 +1,31 @@
+<label
+  class="zh-switch"
+  [class.zh-switch--on]="checked()"
+  [class.zh-switch--disabled]="isDisabled()"
+  [attr.for]="id()">
+  <input
+    class="zh-switch__input"
+    type="checkbox"
+    role="switch"
+    [id]="id()"
+    [checked]="checked()"
+    [disabled]="isDisabled()"
+    [attr.aria-checked]="checked() ? 'true' : 'false'"
+    [attr.aria-describedby]="hint() ? id() + '-hint' : null"
+    (change)="handleChange($event)"
+    (keydown.enter)="handleEnter($event)"
+    (blur)="handleBlur()" />
+  <span class="zh-switch__track" aria-hidden="true">
+    <span class="zh-switch__thumb"></span>
+  </span>
+  @if (label() || hint()) {
+    <span class="zh-switch__text">
+      @if (label()) {
+        <span class="zh-switch__label">{{ label() }}</span>
+      }
+      @if (hint()) {
+        <span class="zh-switch__hint" [id]="id() + '-hint'">{{ hint() }}</span>
+      }
+    </span>
+  }
+</label>

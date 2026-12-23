@@ -1,4 +1,4 @@
-import { Component, input, output, signal, inject } from '@angular/core';
+import { Component, computed, effect, input, output, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { trigger, transition, style, animate } from '@angular/animations';
@@ -10,6 +10,10 @@ import { ConfirmDialogComponent } from '../../../../../shared/components/confirm
 import { Court } from '../../../../../core/models';
 import { Sport } from '../../../../../core/models';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
+import { ZhSelectComponent, ZhSelectOption } from '../../../../../shared/components/zh-select/zh-select.component';
+import { ZhOptionCard, ZhOptionCardsComponent } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
+import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
+import { I18nService } from '../../../../../core/i18n/i18n.service';
 
 interface CourtRow extends Record<string, unknown> {
   id: string;
@@ -34,7 +38,10 @@ interface CourtRow extends Record<string, unknown> {
     DataTableComponent,
     AsyncButtonComponent,
     ConfirmDialogComponent,
-    ActiveToggleComponent
+    ActiveToggleComponent,
+    ZhSelectComponent,
+    ZhOptionCardsComponent,
+    ZhSwitchComponent
   ],
   templateUrl: './complex-courts-panel.component.html',
   styleUrl: './complex-courts-panel.component.scss',
@@ -53,6 +60,7 @@ interface CourtRow extends Record<string, unknown> {
 })
 export class ComplexCourtsPanelComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(I18nService);
 
   readonly complexId = input<string>('');
   readonly draftMode = input(false);
@@ -96,6 +104,27 @@ export class ComplexCourtsPanelComponent {
     return this.availabilityOnly() ? this.availabilityRowActions : this.draftMode() ? this.draftRowActions : this.courtRowActions;
   }
   readonly surfaceTypes = ['synthetic', 'cement', 'grass', 'clay'];
+
+  readonly sportOptions = computed<ZhOptionCard[]>(() =>
+    this.sports().map(sport => ({ value: sport.id, label: sport.name, icon: sport.icon, iconSource: sport.iconSource }))
+  );
+
+  /** A stored surface the form does not offer stays selectable, so editing a court never shows another surface. */
+  readonly surfaceOptions = computed<ZhSelectOption[]>(() => {
+    const stored = this.editingCourt()?.surfaceType?.trim();
+    const values = stored && !this.surfaceTypes.includes(stored) ? [...this.surfaceTypes, stored] : this.surfaceTypes;
+    return values.map(value => ({ value, label: this.i18n.translate(this.surfaceTypeLabel(value)) }));
+  });
+
+  constructor() {
+    // Reactive form controls take their disabled state from the form, not from a `disabled` binding.
+    effect(() => {
+      const blocked = this.mutationsBlocked();
+      if (!this.courtForm) return;
+      if (blocked) this.courtForm.disable({ emitEvent: false });
+      else this.courtForm.enable({ emitEvent: false });
+    });
+  }
 
   get tableData(): CourtRow[] {
     return this.courts().map(ct => ({
@@ -163,19 +192,7 @@ export class ComplexCourtsPanelComponent {
       isIndoor: [court?.isIndoor ?? false],
       isActive: [court?.isActive ?? true]
     });
-  }
-
-  toggleSport(sportId: string): void {
-    const current: string[] = this.courtForm.get('sportIds')?.value || [];
-    const updated = current.includes(sportId)
-      ? current.filter(id => id !== sportId)
-      : [...current, sportId];
-    this.courtForm.get('sportIds')?.setValue(updated);
-  }
-
-  isSportSelected(sportId: string): boolean {
-    const current: string[] = this.courtForm.get('sportIds')?.value || [];
-    return current.includes(sportId);
+    if (this.mutationsBlocked()) this.courtForm.disable({ emitEvent: false });
   }
 
   saveCourt(): void {

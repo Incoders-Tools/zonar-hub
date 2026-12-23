@@ -227,6 +227,30 @@ describe('RegistrationFormPanelComponent', () => {
     expect(saved).toHaveBeenCalledTimes(1);
   });
 
+  it('renders the public-name consent as a switch with its hint, off by default', async () => {
+    await render();
+
+    const consent = element.querySelector('#registration-public-name-consent') as HTMLInputElement;
+    expect(consent.getAttribute('role')).toBe('switch');
+    expect(consent.checked).toBeFalse();
+    const hint = element.querySelector(`#${consent.getAttribute('aria-describedby')}`) as HTMLElement;
+    expect(hint.textContent?.trim()).toBe(i18n.translate('registrations.form.publicNameConsentHint'));
+    expect(element.querySelector('zh-switch')?.textContent).toContain(i18n.translate('registrations.form.publicNameConsent'));
+  });
+
+  it('sends the public-name consent once the operator turns the switch on', async () => {
+    await render();
+    await pick(1, ana);
+    await pick(2, bea);
+
+    (element.querySelector('#registration-public-name-consent') as HTMLInputElement).click();
+    await settle(fixture);
+    saveButton().click();
+    await settle(fixture);
+
+    expect(facade.create).toHaveBeenCalledOnceWith(jasmine.objectContaining({ publicNameConsent: true }));
+  });
+
   it('stays open when the API refuses the registration', async () => {
     facade.create.and.resolveTo(false);
     await render();

@@ -1,0 +1,69 @@
+<div
+  class="zh-option-cards"
+  [class.zh-option-cards--card]="variant() === 'card'"
+  [class.zh-option-cards--subtle]="variant() === 'subtle'"
+  [class.zh-option-cards--chip]="variant() === 'chip'"
+  [class.zh-option-cards--columns]="gridColumns() !== null"
+  [class.zh-option-cards--invalid]="invalid()"
+  [class.zh-option-cards--disabled]="isDisabled()"
+  [style.--zh-option-cards-columns]="gridColumns()"
+  [attr.role]="isSingle() ? 'radiogroup' : 'group'"
+  [attr.aria-label]="ariaLabel() || null"
+  [attr.aria-labelledby]="ariaLabelledby() || null"
+  [attr.aria-invalid]="invalid() ? 'true' : null"
+  [attr.aria-disabled]="isDisabled() ? 'true' : null">
+  @for (option of options(); track option.value; let index = $index) {
+    <label
+      class="zh-option-card"
+      [class.zh-option-card--selected]="isSelected(option.value)"
+      [class.zh-option-card--disabled]="isOptionDisabled(option)"
+      [attr.data-value]="option.value">
+      <input
+        class="zh-option-card__input"
+        [type]="isSingle() ? 'radio' : 'checkbox'"
+        [name]="groupName"
+        [value]="option.value"
+        [checked]="isSelected(option.value)"
+        [disabled]="isOptionDisabled(option)"
+        [attr.aria-describedby]="option.description && variant() !== 'chip' ? groupName + '-desc-' + index : null"
+        (change)="handleChange(option, $event)"
+        (keydown.enter)="handleEnter(option, $event)" />
+
+      @if (variant() !== 'card') {
+        <span class="zh-option-card__control" aria-hidden="true">
+          <mat-icon class="zh-option-card__control-icon">{{ isSingle() ? 'circle' : 'check' }}</mat-icon>
+        </span>
+      }
+
+      @if (option.icon) {
+        <span class="zh-option-card__media" aria-hidden="true">
+          @if (option.iconSource === 'material') {
+            <mat-icon class="zh-option-card__material-icon">{{ option.icon }}</mat-icon>
+          } @else {
+            <app-sport-icon [icon]="option.icon" [source]="option.iconSource === 'svg' ? 'svg' : 'unicode'" [size]="variant() === 'chip' ? 18 : 22" />
+          }
+        </span>
+      } @else if (option.initials && variant() !== 'chip') {
+        <span class="zh-option-card__media zh-option-card__media--initials" aria-hidden="true">{{ option.initials }}</span>
+      }
+
+      <span class="zh-option-card__body">
+        <span class="zh-option-card__title">
+          <span class="zh-option-card__label">{{ option.label }}</span>
+          @if (option.badge) {
+            <span class="zh-option-card__badge">{{ option.badge }}</span>
+          }
+        </span>
+        @if (option.description && variant() !== 'chip') {
+          <span class="zh-option-card__description" [id]="groupName + '-desc-' + index">{{ option.description }}</span>
+        }
+      </span>
+
+      @if (variant() === 'card') {
+        <span class="zh-option-card__check" aria-hidden="true">
+          <mat-icon class="zh-option-card__check-icon">check</mat-icon>
+        </span>
+      }
+    </label>
+  }
+</div>

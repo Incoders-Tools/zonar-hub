@@ -45,7 +45,7 @@ tournament input
 | `status` | `pending` (default) or `confirmed`; `confirmed` with a full tournament shows `registrations.capacity.fullExplanation` and keeps save disabled. |
 | `contactEmail` | Optional, `Validators.email`. |
 | `notes` | Optional, at most 2000 characters. |
-| `publicNameConsent` | Shows the pair's names on the public confirmed list (D4). |
+| `publicNameConsent` | Shows the pair's names on the public confirmed list (D4); a `zh-switch` with its hint, off by default. |
 
 Save (`app-async-button`) needs: valid fields, every required slot filled, no slot outside the rules, every player eligible, a free place for `confirmed`, the rules loaded and no running save. While disabled, `registrations.form.saveDisabledHint` explains why.
 

@@ -66,18 +66,13 @@
           @if (availableSports().length === 0) {
             <span class="form-field__hint">{{ 'admin.organizations.emptySports' | t }}</span>
           } @else {
-            <div class="organization-form-panel__sport-grid" role="group" [attr.aria-label]="'admin.organizations.field.sports' | t">
-              @for (sport of availableSports(); track sport.id) {
-                <button
-                  type="button"
-                  class="organization-form-panel__sport-option"
-                  [class.organization-form-panel__sport-option--active]="isSportSelected(sport.id)"
-                  (click)="toggleSport(sport.id)">
-                  <app-sport-icon [icon]="sport.icon" [source]="sport.iconSource" [size]="18"></app-sport-icon>
-                  <span class="organization-form-panel__sport-label">{{ sport.name }}</span>
-                </button>
-              }
-            </div>
+            <zh-option-cards
+              class="organization-form-panel__sport-grid"
+              [ariaLabel]="'admin.organizations.field.sports' | t"
+              [options]="sportOptions()"
+              [value]="selectedSportIdList()"
+              (selectionChange)="onSportsChange($event)">
+            </zh-option-cards>
           }
         </div>
 
