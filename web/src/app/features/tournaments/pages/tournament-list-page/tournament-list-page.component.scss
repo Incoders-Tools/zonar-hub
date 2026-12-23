@@ -1,22 +1,61 @@
+@use '../../../../../styles/mixins';
+
 .tournament-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-xl);
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--zh-space-xl) var(--zh-space-md);
+  padding: var(--zh-space-md) var(--zh-space-sm) var(--zh-space-2xl);
+
+  @include mixins.desktop {
+    padding: var(--zh-space-lg) var(--zh-space-md) var(--zh-space-3xl);
+  }
 
   &__header {
-    margin-bottom: var(--zh-space-xl);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--zh-radius-xl);
+    color: var(--zh-public-hero-ink);
+    box-shadow: var(--zh-elevation-hero);
+  }
+
+  &__intro {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-2xl) var(--zh-space-lg);
+
+    @include mixins.desktop {
+      padding: var(--zh-space-3xl) var(--zh-space-2xl);
+    }
 
     h1 {
-      font-size: var(--zh-font-size-2xl);
+      margin: 0;
+      font-size: clamp(2.5rem, 1.5rem + 5vw, 5rem);
       font-weight: 800;
-      color: var(--zh-text-primary);
-      margin: 0 0 var(--zh-space-xs);
+      letter-spacing: -0.04em;
+      line-height: 1;
     }
 
     p {
-      color: var(--zh-text-secondary);
+      max-inline-size: 52ch;
       margin: 0;
+      color: var(--zh-public-hero-ink-soft);
+      font-size: var(--zh-font-size-lg);
+      line-height: 1.5;
     }
+  }
+
+  &__empty {
+    display: block;
+    padding: var(--zh-space-xl) var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-xl);
+    background: radial-gradient(60% 80% at 50% 0%, var(--zh-primary-soft), transparent 70%), var(--zh-surface-card);
   }
 
   &__grid {

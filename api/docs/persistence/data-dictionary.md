@@ -39,11 +39,11 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `complexes` | Tenant | API | no | |
 | `courts` | Tenant | API | no | |
 | `court_sports` | Tenant | API | no | |
-| `tournaments` | Tenant | API | no | `selected_court_ids` is a JSON array stored as text. |
+| `tournaments` | Tenant | API | no | `selected_court_ids` is a JSON array stored as text. `registrations_closed` (false by default) and `registrations_closed_at_utc` (null while open) are the organizer's manual close, written only by the close and reopen endpoints. |
 | `players` | Tenant | API | no | `email` is stored lowercase. |
 | `tournament_eligibility_profiles` | Tenant | API | no | `name_normalized` (lowercase name) is unique per organization. |
 | `tournament_eligibility_profile_slots` | Tenant | API | no | |
-| `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. |
+| `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. `seed_rank` (null when unseeded) is set only on confirmed registrations and cleared by the API when one leaves the confirmed status. |
 | `tournament_registration_participants` | Tenant | API | no | `active_tournament_id` is the tournament while the registration is active, otherwise null. |
 | `tournament_draws` | Tenant | API | no | `options`, `request` and `structure` are JSON stored as text; `revision` is a concurrency token. |
 | `tournament_draw_match_results` | Tenant | API | no | `sets` is JSON stored as text. |

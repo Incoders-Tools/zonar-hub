@@ -13,6 +13,16 @@ export function publicTournamentPath(slug: string): string {
   return `/${PUBLIC_TOURNAMENTS_ROUTE}/${encodeURIComponent(slug)}`;
 }
 
+/** App-relative path of the public registration form of a tournament (`tournaments/:slug/register`). */
+export function publicRegistrationPath(slug: string): string {
+  return `${publicTournamentPath(slug)}/register`;
+}
+
+/** App-relative path of the public confirmed pairs of a tournament (`tournaments/:slug/confirmed-pairs`). */
+export function publicConfirmedPairsPath(slug: string): string {
+  return `${publicTournamentPath(slug)}/confirmed-pairs`;
+}
+
 /** App-relative path of a public tournament detail page opened on one of its tabs. */
 export function publicTournamentTabPath(slug: string, tab: string): string {
   return `${publicTournamentPath(slug)}?${PUBLIC_TOURNAMENT_TAB_PARAM}=${encodeURIComponent(tab)}`;
@@ -36,10 +46,24 @@ export class PublicTournamentLinkService {
     return `${this.document.location.origin}${publicTournamentTabPath(slug, tab)}`;
   }
 
+  /** Absolute link of the public registration form: players open it to sign up themselves (S1). */
+  registrationUrl(slug: string): string {
+    return `${this.document.location.origin}${publicRegistrationPath(slug)}`;
+  }
+
   /** Copies the share link and reports the outcome through the shared toast. */
-  async copyShareUrl(slug: string): Promise<boolean> {
+  copyShareUrl(slug: string): Promise<boolean> {
+    return this.copy(this.shareUrl(slug));
+  }
+
+  /** Copies the public registration link and reports the outcome through the shared toast. */
+  copyRegistrationUrl(slug: string): Promise<boolean> {
+    return this.copy(this.registrationUrl(slug));
+  }
+
+  private async copy(url: string): Promise<boolean> {
     try {
-      await navigator.clipboard.writeText(this.shareUrl(slug));
+      await navigator.clipboard.writeText(url);
       this.notification.success('admin.tournaments.share.copySuccess');
       return true;
     } catch {

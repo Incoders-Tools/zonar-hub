@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ZonarHub.ApiService.Endpoints.Admin.Circuit.Players;
+using ZonarHub.ApiService.Endpoints.Common;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Application.Features.TournamentRegistrations;
 using ZonarHub.Domain.Registrations;
@@ -9,7 +10,8 @@ using ZonarHub.Domain.Registrations;
 namespace ZonarHub.ApiService.Endpoints.Admin.Circuit.Tournaments;
 
 /// <summary>
-/// Admin registrations of a tournament (S4, D2, D3, D5). Every endpoint applies the tournament tenant rule first:
+/// Admin registrations of a tournament (S4, D2, D3, D5), their manual close and their seed ranks (S1 of
+/// <c>public-registrations.md</c>). Every endpoint applies the tournament tenant rule first:
 /// unknown tournaments return 404 (<c>tournaments.not_found</c>), tournaments outside the caller's tenant 403
 /// (<c>tournaments.forbidden</c>).
 /// </summary>
@@ -72,10 +74,36 @@ public static class AdminTournamentRegistrationsEndpointsExtensions
         group.MapGet("/draw-participants", DrawParticipantsAsync)
             .WithName("ListAdminTournamentRegistrationDrawParticipants")
             .WithSummary("Confirmed registrations as draw participants")
-            .WithDescription("Returns [{ id, displayName, members, seedRank, separationKey }] in creation order, ready for the draw request participants: id is the registration id, members the player names in slot order, displayName the members joined with \" / \", seedRank null, separationKey the club all members share, else the first member's club.")
+            .WithDescription("Returns [{ id, displayName, members, seedRank, separationKey }] in creation order, ready for the draw request participants: id is the registration id, members the player names in slot order, displayName the members joined with \" / \", seedRank the registration's seed rank (null when unseeded), separationKey the club all members share, else the first member's club.")
             .Produces<IReadOnlyList<DrawParticipantBody>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/close", CloseAsync)
+            .WithName("CloseAdminTournamentRegistrations")
+            .WithSummary("Close the tournament's registrations")
+            .WithDescription("204. While closed, the public registration form reports state closed and refuses codes and submissions with 409 public_registrations.closed, whatever the registration dates; the tournament reads registrationsClosed true and registrationsClosedAtUtc the close time. Idempotent: closing a closed tournament keeps the first close time.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/reopen", ReopenAsync)
+            .WithName("ReopenAdminTournamentRegistrations")
+            .WithSummary("Reopen the tournament's registrations")
+            .WithDescription("204. Clears the manual close (registrationsClosed false, registrationsClosedAtUtc null), so the public form follows the registration dates again. Idempotent.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/seeds", SetSeedsAsync)
+            .WithName("SetAdminTournamentRegistrationSeeds")
+            .WithSummary("Set the seed ranks of confirmed registrations")
+            .WithDescription("Body { seeds: [{ registrationId, seedRank }] }; 204. seedRank 1 is the top seed and must be at most the number of confirmed registrations; null clears the seed. Registrations not listed keep their seed, and the resulting ranks must stay unique. Every registration whose seed changes moves to its next revision. A registration that stops being confirmed loses its seed. 400 registrations.not_found_in_tournament (not a registration of this tournament), registrations.seed_not_confirmed, registrations.seed_out_of_range, registrations.seed_duplicate (a rank taken by another registration, or a registration listed twice); nothing is written on an error. 409 registrations.concurrent_modification when a registration changed while the seeds were written.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return app;
     }
@@ -166,6 +194,27 @@ public static class AdminTournamentRegistrationsEndpointsExtensions
     internal static async Task<IResult> DrawParticipantsAsync(Guid tournamentId, ISender sender, CancellationToken cancellationToken) =>
         AdminPlayersEndpointsExtensions.Map(
             await sender.Send(new ListRegistrationDrawParticipantsQuery(tournamentId), cancellationToken), list => TypedResults.Ok(list));
+
+    internal static Task<IResult> CloseAsync(Guid tournamentId, ISender sender, CancellationToken cancellationToken) =>
+        SetClosedAsync(tournamentId, true, sender, cancellationToken);
+
+    internal static Task<IResult> ReopenAsync(Guid tournamentId, ISender sender, CancellationToken cancellationToken) =>
+        SetClosedAsync(tournamentId, false, sender, cancellationToken);
+
+    internal static async Task<IResult> SetSeedsAsync(
+        Guid tournamentId,
+        [FromBody] RegistrationSeedsBody body,
+        ISender sender,
+        CancellationToken cancellationToken) =>
+        NoContent(await sender.Send(new SetTournamentRegistrationSeedsCommand(tournamentId, body.Seeds), cancellationToken));
+
+    private static async Task<IResult> SetClosedAsync(Guid tournamentId, bool closed, ISender sender, CancellationToken cancellationToken) =>
+        NoContent(await sender.Send(new SetTournamentRegistrationsClosedCommand(tournamentId, closed), cancellationToken));
+
+    private static IResult NoContent(ZonarHub.Domain.Common.Result result) =>
+        AdminTournamentsEndpointsExtensions.IsForbidden(result.Error)
+            ? AdminTournamentsEndpointsExtensions.Forbidden(result.Error)
+            : result.Match(() => TypedResults.NoContent());
 
     private static async Task<IResult> TransitionAsync(
         Guid tournamentId,

@@ -63,8 +63,9 @@ internal sealed class TournamentAdminRepository(
     }
 
     /// <summary>
-    /// Overwrites every column of the tournament with this id. When no tournament has the id nothing is written and
-    /// the given values are returned.
+    /// Overwrites every column of the tournament with this id except the registration closing, which only
+    /// <see cref="SetRegistrationsClosedAsync"/> writes (an edit read before a close must not reopen it). When no
+    /// tournament has the id nothing is written and the given values are returned.
     /// </summary>
     public async Task<TournamentAdminDto> UpdateAsync(
         TournamentAdminDto tournament,
@@ -123,6 +124,20 @@ internal sealed class TournamentAdminRepository(
         return await ReadBackAsync(row, cancellationToken);
     }
 
+    /// <summary>One conditional update: a tournament already in the requested state is not matched, so it keeps its close time.</summary>
+    public Task SetRegistrationsClosedAsync(Guid id, bool closed, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        DateTime? closedAtUtc = closed ? nowUtc : null;
+        return context.Tournaments
+            .Where(t => t.Id == id && t.RegistrationsClosed != closed)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(t => t.RegistrationsClosed, closed)
+                    .SetProperty(t => t.RegistrationsClosedAtUtc, closedAtUtc)
+                    .SetProperty(t => t.UpdatedAtUtc, nowUtc),
+                cancellationToken);
+    }
+
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.Tournaments.Where(t => t.Id == id).ExecuteDeleteAsync(cancellationToken);
 
@@ -170,7 +185,9 @@ internal sealed class TournamentAdminRepository(
         row.CreatedAtUtc,
         row.UpdatedAtUtc,
         row.IsPublic,
-        row.PublicSlug);
+        row.PublicSlug,
+        row.RegistrationsClosed,
+        row.RegistrationsClosedAtUtc);
 
     private static TournamentRow ToRow(TournamentAdminDto dto) => new()
     {
@@ -206,5 +223,7 @@ internal sealed class TournamentAdminRepository(
         UpdatedAtUtc = dto.UpdatedAtUtc,
         IsPublic = dto.IsPublic,
         PublicSlug = dto.PublicSlug,
+        RegistrationsClosed = dto.RegistrationsClosed,
+        RegistrationsClosedAtUtc = dto.RegistrationsClosedAtUtc,
     };
 }

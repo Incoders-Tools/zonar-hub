@@ -167,6 +167,9 @@ internal sealed class RecordingTournamentAdminRepository(DateTime nowUtc) : ITou
 
     public List<Guid> DeletedIds { get; } = [];
 
+    /// <summary>Every accepted close (<c>close:{id}</c>) or reopen (<c>reopen:{id}</c>) that changed the stored state.</summary>
+    public List<string> RegistrationClosings { get; } = [];
+
     /// <summary>Number of upcoming saves that fail as if the public slug hit the unique index.</summary>
     public int PublicSlugConflictsToThrow { get; set; }
 
@@ -220,6 +223,23 @@ internal sealed class RecordingTournamentAdminRepository(DateTime nowUtc) : ITou
         _rows.RemoveAll(row => row.Id == tournament.Id);
         _rows.Add(tournament);
         return Task.FromResult(tournament);
+    }
+
+    public Task SetRegistrationsClosedAsync(Guid id, bool closed, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        var index = _rows.FindIndex(row => row.Id == id);
+        if (index >= 0 && _rows[index].RegistrationsClosed != closed)
+        {
+            RegistrationClosings.Add($"{(closed ? "close" : "reopen")}:{id}");
+            _rows[index] = _rows[index] with
+            {
+                RegistrationsClosed = closed,
+                RegistrationsClosedAtUtc = closed ? nowUtc : null,
+                UpdatedAtUtc = nowUtc,
+            };
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)

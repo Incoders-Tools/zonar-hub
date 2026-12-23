@@ -77,6 +77,7 @@ public sealed class GetPublicRegistrationInfoHandler
     {
         RegistrationWindowState.NotStarted => "notStarted",
         RegistrationWindowState.Ended => "ended",
+        RegistrationWindowState.Closed => "closed",
         _ => "open",
     };
 }

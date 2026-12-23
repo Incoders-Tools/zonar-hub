@@ -62,6 +62,8 @@ internal sealed class RegistrationsTestHarness
         Transition = new TransitionTournamentRegistrationHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         Payment = new SetTournamentRegistrationPaymentHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         DrawParticipants = new ListRegistrationDrawParticipantsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
+        SetClosed = new SetTournamentRegistrationsClosedHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, u.Clock);
+        SetSeeds = new SetTournamentRegistrationSeedsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         Sender = new HandlerSender(this);
     }
 
@@ -89,6 +91,8 @@ internal sealed class RegistrationsTestHarness
     public TransitionTournamentRegistrationHandler Transition { get; }
     public SetTournamentRegistrationPaymentHandler Payment { get; }
     public ListRegistrationDrawParticipantsHandler DrawParticipants { get; }
+    public SetTournamentRegistrationsClosedHandler SetClosed { get; }
+    public SetTournamentRegistrationSeedsHandler SetSeeds { get; }
     public ISender Sender { get; }
 
     /// <summary>An organization of the caller's own tenant (admin caller).</summary>
@@ -163,6 +167,14 @@ internal sealed class RegistrationsTestHarness
         return Registrations.Seed(tournament, status, members);
     }
 
+    /// <summary>A registration of two new players at <paramref name="status"/> with <paramref name="seedRank"/> (seeded, not a request write).</summary>
+    public TournamentRegistrationDetails SeedRegistration(TournamentAdminDto tournament, RegistrationStatus status, int? seedRank) =>
+        Registrations.Seed(
+            tournament,
+            status,
+            [SeedPlayer(tournament.OrganizationId, "Ana", $"Gil {Guid.NewGuid():N}"), SeedPlayer(tournament.OrganizationId, "Bea", $"Paz {Guid.NewGuid():N}")],
+            seedRank);
+
     private static GenderDto Gender(Guid id, string key) => new(id, key, key, true, 1, Now, Now);
 
     private static CategoryDto Category(Guid id, int level) => new(id, $"{level}ª", $"{level}ª", $"c{level}", level, true, level, Now, Now);
@@ -193,6 +205,8 @@ internal sealed class RegistrationsTestHarness
                 TransitionTournamentRegistrationCommand command => await h.Transition.Handle(command, cancellationToken),
                 SetTournamentRegistrationPaymentCommand command => await h.Payment.Handle(command, cancellationToken),
                 ListRegistrationDrawParticipantsQuery query => await h.DrawParticipants.Handle(query, cancellationToken),
+                SetTournamentRegistrationsClosedCommand command => await h.SetClosed.Handle(command, cancellationToken),
+                SetTournamentRegistrationSeedsCommand command => await h.SetSeeds.Handle(command, cancellationToken),
                 _ => throw new NotSupportedException(request.GetType().Name),
             };
             return (TResponse)result;
@@ -425,12 +439,12 @@ internal sealed class InMemoryTournamentRegistrationRepository(
 
     public TournamentRegistration? Find(Guid id) => _rows.SingleOrDefault(r => r.Id.Value == id);
 
-    public TournamentRegistrationDetails Seed(TournamentAdminDto tournament, RegistrationStatus status, IReadOnlyList<Player> members)
+    public TournamentRegistrationDetails Seed(TournamentAdminDto tournament, RegistrationStatus status, IReadOnlyList<Player> members, int? seedRank = null)
     {
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), new TournamentId(tournament.Id), new OrganizationId(tournament.OrganizationId),
             status, RegistrationSource.Admin, RegistrationPaymentStatus.NotRequired, null, null, false,
-            members.Select((p, i) => new RegistrationParticipant(i + 1, p.Id)).ToList(), 0, nowUtc.AddMinutes(_rows.Count), nowUtc);
+            members.Select((p, i) => new RegistrationParticipant(i + 1, p.Id)).ToList(), 0, nowUtc.AddMinutes(_rows.Count), nowUtc, seedRank);
         _rows.Add(registration);
         return Details(registration);
     }
@@ -495,7 +509,7 @@ internal sealed class InMemoryTournamentRegistrationRepository(
             Reject(write, check.Error);
 
         Writes.Add(write);
-        return Details(Replace(stored, status, stored.PaymentStatus));
+        return Details(Replace(stored, status, stored.PaymentStatus, status == RegistrationStatus.Confirmed ? stored.SeedRank : null));
     }
 
     public Task<TournamentRegistrationDetails> SetPaymentStatusAsync(TournamentRegistrationVersion expected, RegistrationPaymentStatus paymentStatus, CancellationToken cancellationToken = default)
@@ -504,6 +518,24 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var stored = Expect(write, expected);
         Writes.Add(write);
         return Task.FromResult(Details(Replace(stored, stored.Status, paymentStatus)));
+    }
+
+    public Task SetSeedRanksAsync(Guid tournamentId, IReadOnlyCollection<RegistrationSeed> seeds, CancellationToken cancellationToken = default)
+    {
+        RunConcurrentWrite();
+        var rows = _rows.Where(r => r.TournamentId.Value == tournamentId).ToList();
+        var changes = RegistrationSeeding.Apply(rows.Select(r => new RegistrationSeedState(r.Id, r.Status, r.SeedRank)).ToList(), seeds);
+        if (changes.IsFailure)
+            Reject("seeds", changes.Error);
+
+        foreach (var (id, rank) in changes.Value)
+        {
+            var stored = rows.Single(r => r.Id == id);
+            Replace(stored, stored.Status, stored.PaymentStatus, rank);
+        }
+
+        Writes.Add("seeds");
+        return Task.CompletedTask;
     }
 
     public Task<int> CountAsync(Guid tournamentId, IReadOnlyCollection<RegistrationStatus> statuses, CancellationToken cancellationToken = default) =>
@@ -536,11 +568,14 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         throw new PersistenceConflictException(error);
     }
 
-    private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment)
+    private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment) =>
+        Replace(r, status, payment, r.SeedRank);
+
+    private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment, int? seedRank)
     {
         var updated = TournamentRegistration.Reconstitute(
             r.Id, r.TournamentId, r.OrganizationId, status, r.Source, payment, r.ContactEmail, r.Notes, r.PublicNameConsent,
-            r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc);
+            r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc, seedRank);
         _rows[_rows.IndexOf(r)] = updated;
         return updated;
     }

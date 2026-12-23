@@ -3,7 +3,7 @@ import {
   ManualPaymentStatus,
   RegistrationCapacity,
   RegistrationPaymentStatus,
-  RegistrationToken,
+  RegistrationSeedAssignment,
   RegistrationTransition,
   TournamentRegistration,
   TournamentRegistrationCreate,
@@ -13,7 +13,6 @@ import {
   isRegistrationCapacityFull
 } from '../../../../core/models';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
-import { RegistrationService } from '../../../../core/services/registration.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 
@@ -26,6 +25,22 @@ export interface RegistrationFilters {
   paymentStatus?: RegistrationPaymentStatus;
 }
 
+/** Status segments of the list (S1): one status each, rejected and cancelled together, or every registration. */
+export type RegistrationStatusGroup = 'pending' | 'confirmed' | 'waitlisted' | 'closed' | 'all';
+
+export const REGISTRATION_STATUS_GROUPS: RegistrationStatusGroup[] = ['pending', 'confirmed', 'waitlisted', 'closed', 'all'];
+
+const GROUP_STATUSES: Record<Exclude<RegistrationStatusGroup, 'all'>, TournamentRegistrationStatus[]> = {
+  pending: ['pending'],
+  confirmed: ['confirmed'],
+  waitlisted: ['waitlisted'],
+  closed: ['rejected', 'cancelled']
+};
+
+function inGroup(status: TournamentRegistrationStatus, group: RegistrationStatusGroup): boolean {
+  return group === 'all' || GROUP_STATUSES[group].includes(status);
+}
+
 /** D2: another user changed the registration since it was read; the list is read again. */
 const CONCURRENT_MODIFICATION_KEY = 'registrations.errors.concurrent_modification';
 
@@ -36,12 +51,12 @@ const CONCURRENT_MODIFICATION_KEY = 'registrations.errors.concurrent_modificatio
  * (409 `concurrent_modification`) reloads the list with a translated warning, any other refusal reloads it too, so
  * the screen always shows the stored state.
  *
- * Registration tokens are still the in-memory mock of `RegistrationService` (tokens tab).
+ * S1: the list is read whole and split client side into status segments with their counts; the facade also closes and
+ * reopens public sign-ups and saves the seed ranks of the confirmed registrations.
  */
 @Injectable()
 export class RegistrationFacadeService {
   private readonly repo = inject(ApiRegistrationRepository);
-  private readonly service = inject(RegistrationService);
   private readonly notification = inject(NotificationService);
   private readonly i18n = inject(I18nService);
 
@@ -55,7 +70,12 @@ export class RegistrationFacadeService {
   /** Registration whose status or payment change is running. */
   private readonly busyIdState = signal<string | null>(null);
   private readonly filtersState = signal<RegistrationFilters>({});
-  private readonly tokenFilterStatus = signal<string | undefined>(undefined);
+  private readonly statusGroupState = signal<RegistrationStatusGroup>('all');
+  private readonly seedsSavingState = signal(false);
+  /** Translation key of the last refused seeds save. */
+  private readonly seedsErrorState = signal<string | null>(null);
+  /** Close or reopen of public sign-ups is running. */
+  private readonly windowBusyState = signal(false);
 
   readonly tournamentId = this.tournamentIdState.asReadonly();
   readonly registrations = this.registrationsState.asReadonly();
@@ -65,26 +85,36 @@ export class RegistrationFacadeService {
   readonly saving = this.savingState.asReadonly();
   readonly busyId = this.busyIdState.asReadonly();
   readonly filters = this.filtersState.asReadonly();
+  readonly statusGroup = this.statusGroupState.asReadonly();
+  readonly seedsSaving = this.seedsSavingState.asReadonly();
+  readonly seedsError = this.seedsErrorState.asReadonly();
+  readonly windowBusy = this.windowBusyState.asReadonly();
 
   /** Confirmed registrations already reach `maxPairs`: confirm is refused until a place frees. */
   readonly capacityFull = computed(() => isRegistrationCapacityFull(this.capacityState()));
 
   readonly filteredRegistrations = computed(() => {
     const { search, paymentStatus } = this.filtersState();
+    const group = this.statusGroupState();
     const term = search?.trim().toLocaleLowerCase();
     return this.registrationsState().filter(r =>
-      (!paymentStatus || r.paymentStatus === paymentStatus)
+      inGroup(r.status, group)
+      && (!paymentStatus || r.paymentStatus === paymentStatus)
       && (!term || r.participants.some(p => p.displayName.toLocaleLowerCase().includes(term))));
   });
 
-  readonly filteredTokens = computed(() => {
-    const tournamentId = this.tournamentIdState();
-    const tokenStatus = this.tokenFilterStatus();
-    return this.service.tokens().filter(t =>
-      (!tournamentId || t.tournamentId === tournamentId)
-      && (tokenStatus !== 'active' || t.isActive)
-      && (tokenStatus !== 'inactive' || !t.isActive));
+  /** Registrations of each status segment, over the loaded list. */
+  readonly statusCounts = computed<Record<RegistrationStatusGroup, number>>(() => {
+    const registrations = this.registrationsState();
+    const count = (group: RegistrationStatusGroup) => registrations.filter(r => inGroup(r.status, group)).length;
+    return {
+      pending: count('pending'), confirmed: count('confirmed'), waitlisted: count('waitlisted'),
+      closed: count('closed'), all: registrations.length
+    };
   });
+
+  /** Confirmed registrations, the only ones that take a seed and reach the draw. */
+  readonly confirmedRegistrations = computed(() => this.registrationsState().filter(r => r.status === 'confirmed'));
 
   // Monotonic id of the latest load; older responses are ignored when superseded
   private loadRequestId = 0;
@@ -130,6 +160,10 @@ export class RegistrationFacadeService {
 
   clearFilters(): Promise<void> {
     return this.applyFilters({});
+  }
+
+  selectStatusGroup(group: RegistrationStatusGroup): void {
+    this.statusGroupState.set(group);
   }
 
   /** True when D2 allows the change for the registration's status and, for confirm, a place is free. */
@@ -199,44 +233,57 @@ export class RegistrationFacadeService {
     return changed;
   }
 
-  // ---- Registration tokens (in-memory mock) ----
-
-  applyTokenFilters(status?: string): void {
-    this.tokenFilterStatus.set(status);
-  }
-
-  clearTokenFilters(): void {
-    this.tokenFilterStatus.set(undefined);
-  }
-
-  async generateToken(tournamentId: string): Promise<RegistrationToken | null> {
+  /**
+   * Seed ranks of the confirmed registrations (null clears). A refusal keeps its translation key in `seedsError` for the
+   * seeds panel; a success reloads the list so every row shows the stored seed.
+   */
+  async saveSeeds(seeds: RegistrationSeedAssignment[]): Promise<boolean> {
+    const tournamentId = this.tournamentIdState();
+    if (!tournamentId || this.seedsSavingState()) return false;
+    this.seedsSavingState.set(true);
+    this.seedsErrorState.set(null);
     try {
-      const token = await this.service.generateToken(tournamentId);
-      this.notification.success(this.i18n.translate('toast.saveSuccess'));
-      return token;
-    } catch {
-      this.notification.error(this.i18n.translate('toast.error'));
-      return null;
-    }
-  }
-
-  async deactivateToken(id: string): Promise<boolean> {
-    try {
-      await this.service.deactivateToken(id);
-      this.notification.success(this.i18n.translate('toast.saveSuccess'));
-      return true;
-    } catch {
-      this.notification.error(this.i18n.translate('toast.error'));
+      await this.repo.saveSeeds(tournamentId, seeds);
+      this.notification.success(this.i18n.translate('registrations.seeds.feedback.saved'));
+    } catch (error) {
+      const key = errorKey(error);
+      this.seedsErrorState.set(key);
+      this.notification.error(this.i18n.translate(key));
       return false;
+    } finally {
+      this.seedsSavingState.set(false);
     }
+    await this.load();
+    return true;
   }
 
-  async copyTokenToClipboard(code: string): Promise<void> {
+  clearSeedsError(): void {
+    this.seedsErrorState.set(null);
+  }
+
+  /** Closes public sign-ups by hand; the page reads the tournament again to show the new state. */
+  closeRegistrations(): Promise<boolean> {
+    return this.changeWindow('registrations.window.feedback.closed', (tournamentId) => this.repo.close(tournamentId));
+  }
+
+  /** Reopens public sign-ups: the date window decides again. */
+  reopenRegistrations(): Promise<boolean> {
+    return this.changeWindow('registrations.window.feedback.reopened', (tournamentId) => this.repo.reopen(tournamentId));
+  }
+
+  private async changeWindow(successKey: string, write: (tournamentId: string) => Promise<void>): Promise<boolean> {
+    const tournamentId = this.tournamentIdState();
+    if (!tournamentId || this.windowBusyState()) return false;
+    this.windowBusyState.set(true);
     try {
-      await navigator.clipboard.writeText(code);
-      this.notification.success(this.i18n.translate('registrations.tokens.copied'));
-    } catch {
-      this.notification.error(this.i18n.translate('toast.error'));
+      await write(tournamentId);
+      this.notification.success(this.i18n.translate(successKey));
+      return true;
+    } catch (error) {
+      this.notification.error(this.i18n.translate(errorKey(error)));
+      return false;
+    } finally {
+      this.windowBusyState.set(false);
     }
   }
 }

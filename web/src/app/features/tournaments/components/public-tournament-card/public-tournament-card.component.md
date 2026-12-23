@@ -21,18 +21,18 @@ None. Navigation uses router links built with `publicTournamentPath(slug)`.
 ## Dependencies
 
 - `SportIconComponent` (`<app-sport-icon>` with the API `icon` / `iconSource`)
-- `StatusBadgeComponent` (status name and variant from `publicTournamentStatusVariant`)
+- `PublicStatusChipComponent` (translated status signal) and `PublicCourtBackdropComponent` (media without image)
 - `PublicOrganizationCardComponent` (compact variant)
 - `FormatDatePipe`, `TranslatePipe`, `MatIcon`, `RouterLink`
-- `localizedPublicName` for multilingual names (status, modality)
+- `localizedPublicName` for multilingual modality names
 
 ## Content and states
 
 | Element | Rule |
 | --- | --- |
-| Image | `imageUrl`, else `coverImageUrl`; hidden when neither exists |
+| Media | `imageUrl`, else `coverImageUrl`; without either, the floodlit court backdrop. The status and the sport sit on it (round 4 S3) |
 | Sport icon | Hidden when `sport` is null |
-| Status | Name for the active locale (falls back to es, en, pt, then the key); hidden when `status` is null |
+| Status | `app-public-status-chip`: catalog name of the active locale, else the translated status label, never the raw key; hidden when `status` is null |
 | Dates | Start date, plus end date when it differs |
 | Complex | Name and address; hidden when `complex` is null |
 | Tags | Category name, gender name, modality name for the active locale, skipping nulls |
@@ -49,11 +49,11 @@ The organization block sits outside the tournament link, so its links are separa
 
 ## i18n considerations
 
-Keys: `publicTournaments.card.viewDetails`, `tournaments.dates`, `tournaments.complex`. Catalog names come from the API.
+Keys: `publicTournaments.card.viewDetails`, `tournaments.dates`, `tournaments.complex`, `publicTournaments.status.*` (through the chip). Catalog names come from the API.
 
 ## Theming considerations
 
-Only `--zh-*` tokens and the shared SCSS mixins (`card`, `focus-ring`, `visually-hidden`).
+Only `--zh-*` tokens and the shared SCSS mixins (`card`, `focus-ring`, `visually-hidden`). The media area is always dark (`--zh-public-hero-base`), so the status signal and the sport read in white in every theme. The hover lift is disabled with `prefers-reduced-motion: reduce`.
 
 ## Reuse guidance
 

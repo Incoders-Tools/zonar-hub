@@ -119,6 +119,28 @@
   --zh-draw-match-loss: #dc2626;
   --zh-draw-bracket-line: #cbd5e1;
 
+  // ---- Public showcase (public tournament pages) ----
+  // The hero is a floodlit court: always dark, derived from the theme hero gradient so every theme keeps its hue.
+  // Text on it is white; the soft ink stays above 4.5:1 on the darkened base of the three themes.
+  --zh-public-hero-base: color-mix(in srgb, var(--zh-hero-gradient-start) 78%, #000000);
+  --zh-public-hero-glow: var(--zh-hero-gradient-end);
+  --zh-public-hero-ink: #ffffff;
+  --zh-public-hero-ink-soft: rgba(255, 255, 255, 0.84);
+  --zh-public-court-line: rgba(255, 255, 255, 0.18);
+  --zh-public-glass: rgba(255, 255, 255, 0.07);
+  --zh-public-glass-strong: rgba(0, 0, 0, 0.32);
+  --zh-public-glass-border: rgba(255, 255, 255, 0.16);
+  // Padel ball optic yellow: the registration call to action and the live signal.
+  --zh-public-ball: #d9f35b;
+  --zh-public-ball-hover: #e6f88a;
+  --zh-public-ball-ink: #10240f;
+  --zh-public-signal-open: var(--zh-public-ball);
+  --zh-public-signal-live: #fbbf24;
+  --zh-public-signal-upcoming: #7dd3fc;
+  --zh-public-signal-ended: rgba(255, 255, 255, 0.6);
+  --zh-public-signal-cancelled: #fca5a5;
+  --zh-public-warning-ink: #fde68a;
+
   // ---- Elevation ----
   --zh-elevation-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
   --zh-elevation-md: 0 4px 12px rgba(15, 23, 42, 0.08);

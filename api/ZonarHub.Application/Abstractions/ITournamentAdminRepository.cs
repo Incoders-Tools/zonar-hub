@@ -17,8 +17,19 @@ public interface ITournamentAdminRepository
     /// <exception cref="TournamentPublicSlugConflictException">The public slug is already used by another tournament.</exception>
     Task<TournamentAdminDto> AddAsync(TournamentAdminDto tournament, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Overwrites the tournament's columns except the registration closing (<see cref="TournamentAdminDto.RegistrationsClosed"/>
+    /// and <see cref="TournamentAdminDto.RegistrationsClosedAtUtc"/>), which only <see cref="SetRegistrationsClosedAsync"/> writes.
+    /// </summary>
     /// <exception cref="TournamentPublicSlugConflictException">The public slug is already used by another tournament.</exception>
     Task<TournamentAdminDto> UpdateAsync(TournamentAdminDto tournament, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Closes (<paramref name="closed"/> true, at <paramref name="nowUtc"/>) or reopens the tournament's registrations and
+    /// touches its update time. A tournament already in that state is left as it is, so a repeated close keeps the first
+    /// close time. An unknown id writes nothing.
+    /// </summary>
+    Task SetRegistrationsClosedAsync(Guid id, bool closed, DateTime nowUtc, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
@@ -55,7 +66,9 @@ public sealed record TournamentAdminDto(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     bool IsPublic = false,
-    string? PublicSlug = null);
+    string? PublicSlug = null,
+    bool RegistrationsClosed = false,
+    DateTime? RegistrationsClosedAtUtc = null);
 
 /// <summary>
 /// Raised by <see cref="ITournamentAdminRepository"/> when a save hits the unique public slug index, so the

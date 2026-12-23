@@ -30,7 +30,7 @@ public class AdminTournamentRegistrationsEndpointTests
 {
     public static TheoryData<string> Operations => new()
     {
-        "list", "get", "create", "confirm", "reject", "waitlist", "cancel", "payment", "drawParticipants",
+        "list", "get", "create", "confirm", "reject", "waitlist", "cancel", "payment", "drawParticipants", "close", "reopen", "seeds",
     };
 
     [Theory]
@@ -526,6 +526,8 @@ public class AdminTournamentRegistrationsEndpointTests
                 $"POST {Profiles}/",
                 $"POST {Players}/",
                 $"POST {Registrations}/",
+                $"POST {Registrations}/close",
+                $"POST {Registrations}/reopen",
                 $"POST {Registrations}/{{registrationId:guid}}/cancel",
                 $"POST {Registrations}/{{registrationId:guid}}/confirm",
                 $"POST {Registrations}/{{registrationId:guid}}/reject",
@@ -533,6 +535,7 @@ public class AdminTournamentRegistrationsEndpointTests
                 $"PUT {Profiles}/{{id:guid}}",
                 $"PUT {Players}/{{id:guid}}",
                 $"PUT {TournamentProfile}/",
+                $"PUT {Registrations}/seeds",
                 $"PUT {Registrations}/{{registrationId:guid}}/payment",
             ],
             endpoints
@@ -577,8 +580,19 @@ public class AdminTournamentRegistrationsEndpointTests
             "waitlist" => Endpoints.WaitlistAsync(tournamentId, id, body, h.Sender, CancellationToken.None),
             "cancel" => Endpoints.CancelAsync(tournamentId, id, body, h.Sender, CancellationToken.None),
             "payment" => Endpoints.SetPaymentAsync(tournamentId, id, new RegistrationPaymentBody("paid", revision), h.Sender, CancellationToken.None),
+            "close" => Endpoints.CloseAsync(tournamentId, h.Sender, CancellationToken.None),
+            "reopen" => CloseThenReopenAsync(h, registration, tournamentId),
+            "seeds" => Endpoints.SetSeedsAsync(tournamentId, new RegistrationSeedsBody([new(id, 1)]), h.Sender, CancellationToken.None),
             _ => Endpoints.DrawParticipantsAsync(tournamentId, h.Sender, CancellationToken.None),
         };
+    }
+
+    /// <summary>Reopens a tournament whose registrations are closed in the store (so a refused reopen would show).</summary>
+    private static async Task<IResult> CloseThenReopenAsync(RegistrationsTestHarness h, TournamentRegistrationDetails registration, Guid tournamentId)
+    {
+        await h.Tournaments.Tournaments.SetRegistrationsClosedAsync(registration.Registration.TournamentId.Value, true, Now);
+        h.Tournaments.Tournaments.RegistrationClosings.Clear();
+        return await Endpoints.ReopenAsync(tournamentId, h.Sender, CancellationToken.None);
     }
 
     private static TournamentRegistrationResponse Created(IResult result) =>
@@ -589,10 +603,13 @@ public class AdminTournamentRegistrationsEndpointTests
 
     private static void AssertNothingWritten(RegistrationsTestHarness h, TournamentRegistrationDetails registration)
     {
+        Assert.Empty(h.Tournaments.Tournaments.RegistrationClosings);
         Assert.Empty(h.Registrations.Writes);
         Assert.Empty(h.Registrations.RejectedWrites);
         var stored = h.Registrations.Find(registration.Registration.Id.Value)!;
-        Assert.Equal((registration.Registration.Status, registration.Registration.Revision), (stored.Status, stored.Revision));
+        Assert.Equal(
+            (registration.Registration.Status, registration.Registration.Revision, registration.Registration.SeedRank),
+            (stored.Status, stored.Revision, stored.SeedRank));
     }
 
     /// <summary>Compares the members by value (records compare lists by reference).</summary>

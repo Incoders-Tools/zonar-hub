@@ -2172,6 +2172,10 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<int?>("SeedRank")
+                        .HasColumnType("integer")
+                        .HasColumnName("seed_rank");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2304,6 +2308,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.Property<DateOnly?>("RegistrationStartDate")
                         .HasColumnType("date")
                         .HasColumnName("registration_start_date");
+
+                    b.Property<bool>("RegistrationsClosed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("registrations_closed");
+
+                    b.Property<DateTime?>("RegistrationsClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrations_closed_at_utc");
 
                     b.Property<Guid?>("RuleSetId")
                         .HasColumnType("uuid")

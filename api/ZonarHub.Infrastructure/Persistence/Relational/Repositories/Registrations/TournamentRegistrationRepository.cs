@@ -12,7 +12,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrati
 /// <summary>
 /// EF Core store of tournament registrations and their participants: the former SQL functions
 /// <c>create_tournament_registration</c>, <c>transition_tournament_registration</c> and
-/// <c>set_tournament_registration_payment_status</c> as C# inside one transaction each. Every write re-applies the D2
+/// <c>set_tournament_registration_payment_status</c> as C# inside one transaction each, plus the seed ranks
+/// (<see cref="RegistrationSeeding"/>). Every write re-applies the D2
 /// rules (<see cref="RegistrationRules"/>) against the current counts, checks the expected revision and bumps it, keeps
 /// <c>is_active</c> and the participants' <c>active_tournament_id</c> in step with the status, and returns the registration
 /// with its participants and player summaries. A refusal throws <see cref="PersistenceConflictException"/> with the same
@@ -176,6 +177,8 @@ internal sealed class TournamentRegistrationRepository(
 
             row.Status = status.ToWireName();
             row.IsActive = isActive;
+            if (status != RegistrationStatus.Confirmed)
+                row.SeedRank = null;
             Touch(row);
             await context.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
@@ -201,6 +204,36 @@ internal sealed class TournamentRegistrationRepository(
         }, cancellationToken);
 
         return await DocumentAsync(expected.RegistrationId.Value, cancellationToken);
+    }
+
+    public async Task SetSeedRanksAsync(
+        Guid tournamentId,
+        IReadOnlyCollection<RegistrationSeed> seeds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seeds);
+
+        // Serializable like the transitions: a status change committed meanwhile aborts one of the two writes, and the
+        // retry applies the seed rules to the winner's rows.
+        await WriteAsync(IsolationLevel.Serializable, async () =>
+        {
+            var rows = await context.TournamentRegistrations.Where(r => r.TournamentId == tournamentId).ToListAsync(cancellationToken);
+            var changes = RegistrationSeeding.Apply(
+                rows.Select(r => new RegistrationSeedState(
+                    new TournamentRegistrationId(r.Id), Parse<RegistrationStatus>(r.Status, "status", RegistrationWireNames.TryParse), r.SeedRank))
+                    .ToList(),
+                seeds);
+            if (changes.IsFailure)
+                throw new PersistenceConflictException(changes.Error);
+
+            foreach (var row in rows.Where(r => changes.Value.ContainsKey(new TournamentRegistrationId(r.Id))))
+            {
+                row.SeedRank = changes.Value[new TournamentRegistrationId(row.Id)];
+                Touch(row);
+            }
+
+            await context.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task<int> CountAsync(
@@ -333,7 +366,8 @@ internal sealed class TournamentRegistrationRepository(
             participants.Select(p => new RegistrationParticipant(p.SlotNumber, p.PlayerId)).ToList(),
             row.Revision,
             Utc(row.CreatedAtUtc),
-            Utc(row.UpdatedAtUtc)),
+            Utc(row.UpdatedAtUtc),
+            row.SeedRank),
         participants);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);

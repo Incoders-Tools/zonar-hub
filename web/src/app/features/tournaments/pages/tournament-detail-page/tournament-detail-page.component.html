@@ -16,128 +16,155 @@
     }
     @case ('loaded') {
       @let t = tournament()!;
-      <a [routerLink]="listPath" class="tournament-detail__back">
-        <mat-icon aria-hidden="true">arrow_back</mat-icon>
-        {{ 'tournaments.backToList' | t }}
-      </a>
-
-      @if (heroImage(); as image) {
-        <img class="tournament-detail__hero" [src]="image" alt="" />
-      }
-
-      <header class="tournament-detail__header">
-        <div class="tournament-detail__title-row">
-          @if (t.sport; as sport) {
-            <app-sport-icon [icon]="sport.icon" [source]="sport.iconSource" [alt]="sport.name" [size]="40"></app-sport-icon>
-          }
-          <h1>{{ t.name }}</h1>
-        </div>
-        @if (statusName(); as status) {
-          <app-status-badge class="tournament-detail__status" [status]="statusVariant()" [label]="status"></app-status-badge>
+      <!-- Hero (round 4 S3): floodlit court, title, status signal, facts strip and the registration panel -->
+      <header class="tournament-hero">
+        <app-public-court-backdrop />
+        @if (heroImage(); as image) {
+          <img class="tournament-detail__hero" [src]="image" alt="" />
         }
+
+        <div class="tournament-hero__inner">
+          <a [routerLink]="listPath" class="tournament-detail__back">
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            {{ 'tournaments.backToList' | t }}
+          </a>
+
+          <div class="tournament-hero__grid">
+            <div class="tournament-hero__main">
+              <div class="tournament-hero__signals">
+                @if (t.sport; as sport) {
+                  <span class="tournament-hero__sport">
+                    <app-sport-icon [icon]="sport.icon" [source]="sport.iconSource" [alt]="sport.name" [size]="28"></app-sport-icon>
+                  </span>
+                }
+                @if (t.status; as status) {
+                  <app-public-status-chip class="tournament-detail__status" [status]="status" />
+                }
+              </div>
+
+              <h1 class="tournament-hero__title">{{ t.name }}</h1>
+
+              <h2 class="tournament-detail__sr-only">{{ 'publicTournaments.detail.factsLabel' | t }}</h2>
+              <dl class="tournament-detail__info">
+                <div class="tournament-detail__info-item">
+                  <dt><mat-icon aria-hidden="true">event</mat-icon>{{ 'tournaments.dates' | t }}</dt>
+                  <dd>{{ t.startDate | formatDate }}@if (t.endDate && t.endDate !== t.startDate) { — {{ t.endDate | formatDate }}}</dd>
+                </div>
+                @if (t.registrationStartDate || t.registrationEndDate) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">edit_calendar</mat-icon>{{ 'tournaments.registrationWindow' | t }}</dt>
+                    <dd>{{ t.registrationStartDate | formatDate }} — {{ t.registrationEndDate | formatDate }}</dd>
+                  </div>
+                }
+                @if (t.complex; as complex) {
+                  <div class="tournament-detail__info-item tournament-detail__info-item--wide">
+                    <dt><mat-icon aria-hidden="true">location_on</mat-icon>{{ 'tournaments.complex' | t }}</dt>
+                    <dd>
+                      {{ complex.name }}
+                      @if (complex.address) {
+                        <span class="tournament-detail__muted">{{ complex.address }}</span>
+                      }
+                    </dd>
+                  </div>
+                }
+                @if (t.category; as category) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">workspace_premium</mat-icon>{{ 'tournaments.category' | t }}</dt>
+                    <dd>{{ category.name }}</dd>
+                  </div>
+                }
+                @if (t.gender; as gender) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">wc</mat-icon>{{ 'tournaments.gender' | t }}</dt>
+                    <dd>{{ gender.name }}</dd>
+                  </div>
+                }
+                @if (modalityName(); as modality) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">group</mat-icon>{{ 'publicTournaments.field.modality' | t }}</dt>
+                    <dd>{{ modality }}</dd>
+                  </div>
+                }
+                @if (t.maxPairs != null) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">grid_view</mat-icon>{{ 'tournaments.maxPairs' | t }}</dt>
+                    <dd>{{ t.maxPairs }}</dd>
+                  </div>
+                }
+                @if (t.registrationFeePerPair != null) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ 'publicTournaments.field.registrationFee' | t }}</dt>
+                    <dd>{{ t.registrationFeePerPair | number: '1.0-2' }}</dd>
+                  </div>
+                }
+                @if (t.prizeMoney != null) {
+                  <div class="tournament-detail__info-item">
+                    <dt><mat-icon aria-hidden="true">emoji_events</mat-icon>{{ 'publicTournaments.field.prizeMoney' | t }}</dt>
+                    <dd>{{ t.prizeMoney | number: '1.0-2' }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+
+            @if (registration(); as info) {
+              <section class="tournament-detail__registration"
+                       [class.tournament-detail__registration--open]="info.isOpen"
+                       aria-labelledby="tournament-registration-title">
+                <h2 id="tournament-registration-title">{{ 'publicTournaments.registration.title' | t }}</h2>
+                @if (registrationCountdownText(); as countdown) {
+                  <p class="tournament-detail__countdown">
+                    <mat-icon aria-hidden="true">timer</mat-icon>
+                    <span>{{ countdown }}</span>
+                  </p>
+                }
+                @if (info.isOpen) {
+                  @if (info.capacity.waitlistOnly) {
+                    <p class="tournament-detail__registration-hint tournament-detail__registration-hint--warning">{{ 'registration.public.waitlistOnly' | t }}</p>
+                  } @else if (placesLeftText(); as placesLeft) {
+                    <p class="tournament-detail__registration-hint">{{ placesLeft }}</p>
+                  }
+                  <a class="tournament-detail__register" [routerLink]="registerPath()">
+                    <mat-icon aria-hidden="true">how_to_reg</mat-icon>
+                    {{ 'publicTournaments.registration.cta' | t }}
+                  </a>
+                } @else {
+                  <p class="tournament-detail__registration-hint" role="status">{{ registrationClosedKey() | t }}</p>
+                }
+                <a class="tournament-detail__confirmed" [routerLink]="confirmedPairsPath()">
+                  <mat-icon aria-hidden="true">groups</mat-icon>
+                  {{ 'confirmedPairs.title' | t }}
+                </a>
+              </section>
+            }
+          </div>
+        </div>
       </header>
 
-      <div class="tournament-detail__layout">
-        <div class="tournament-detail__main">
-          <dl class="tournament-detail__info">
-            <div class="tournament-detail__info-item">
-              <dt>{{ 'tournaments.dates' | t }}</dt>
-              <dd>{{ t.startDate | formatDate }}@if (t.endDate && t.endDate !== t.startDate) { — {{ t.endDate | formatDate }}}</dd>
-            </div>
-            @if (t.registrationStartDate || t.registrationEndDate) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'tournaments.registrationWindow' | t }}</dt>
-                <dd>{{ t.registrationStartDate | formatDate }} — {{ t.registrationEndDate | formatDate }}</dd>
-              </div>
-            }
-            @if (t.complex; as complex) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'tournaments.complex' | t }}</dt>
-                <dd>
-                  {{ complex.name }}
-                  @if (complex.address) {
-                    <span class="tournament-detail__muted">{{ complex.address }}</span>
-                  }
-                </dd>
-              </div>
-            }
-            @if (t.category; as category) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'tournaments.category' | t }}</dt>
-                <dd>{{ category.name }}</dd>
-              </div>
-            }
-            @if (t.gender; as gender) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'tournaments.gender' | t }}</dt>
-                <dd>{{ gender.name }}</dd>
-              </div>
-            }
-            @if (modalityName(); as modality) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'publicTournaments.field.modality' | t }}</dt>
-                <dd>{{ modality }}</dd>
-              </div>
-            }
-            @if (t.maxPairs != null) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'tournaments.maxPairs' | t }}</dt>
-                <dd>{{ t.maxPairs }}</dd>
-              </div>
-            }
-            @if (t.registrationFeePerPair != null) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'publicTournaments.field.registrationFee' | t }}</dt>
-                <dd>{{ t.registrationFeePerPair | number: '1.0-2' }}</dd>
-              </div>
-            }
-            @if (t.prizeMoney != null) {
-              <div class="tournament-detail__info-item">
-                <dt>{{ 'publicTournaments.field.prizeMoney' | t }}</dt>
-                <dd>{{ t.prizeMoney | number: '1.0-2' }}</dd>
-              </div>
-            }
-          </dl>
-
-          @if (registration(); as info) {
-            <section class="tournament-detail__registration" aria-labelledby="tournament-registration-title">
-              <h2 id="tournament-registration-title">{{ 'publicTournaments.registration.title' | t }}</h2>
-              @if (info.isOpen) {
-                @if (info.capacity.waitlistOnly) {
-                  <p class="tournament-detail__registration-hint tournament-detail__registration-hint--warning">{{ 'registration.public.waitlistOnly' | t }}</p>
-                } @else if (placesLeftText(); as placesLeft) {
-                  <p class="tournament-detail__registration-hint">{{ placesLeft }}</p>
-                }
-                <a class="tournament-detail__register" [routerLink]="registerPath()">
-                  <mat-icon aria-hidden="true">how_to_reg</mat-icon>
-                  {{ 'publicTournaments.registration.cta' | t }}
-                </a>
-              } @else {
-                <p class="tournament-detail__registration-hint" role="status">{{ registrationClosedKey() | t }}</p>
+      @if (t.description || t.rules || t.organization) {
+        <div class="tournament-detail__about">
+          @if (t.description || t.rules) {
+            <div class="tournament-detail__texts">
+              @if (t.description) {
+                <section class="tournament-detail__text tournament-detail__description">
+                  <h2>{{ 'publicTournaments.field.description' | t }}</h2>
+                  <p>{{ t.description }}</p>
+                </section>
               }
-            </section>
+              @if (t.rules) {
+                <section class="tournament-detail__text">
+                  <h2>{{ 'tournaments.rules' | t }}</h2>
+                  <p>{{ t.rules }}</p>
+                </section>
+              }
+            </div>
           }
-
-          @if (t.description) {
-            <section class="tournament-detail__text tournament-detail__description">
-              <h2>{{ 'publicTournaments.field.description' | t }}</h2>
-              <p>{{ t.description }}</p>
-            </section>
-          }
-          @if (t.rules) {
-            <section class="tournament-detail__text">
-              <h2>{{ 'tournaments.rules' | t }}</h2>
-              <p>{{ t.rules }}</p>
-            </section>
+          @if (t.organization; as organization) {
+            <aside class="tournament-detail__aside">
+              <app-public-organization-card [organization]="organization"></app-public-organization-card>
+            </aside>
           }
         </div>
-
-        @if (t.organization; as organization) {
-          <aside class="tournament-detail__aside">
-            <app-public-organization-card [organization]="organization"></app-public-organization-card>
-          </aside>
-        }
-      </div>
+      }
 
       <nav class="tournament-tabs" role="tablist" [attr.aria-label]="'publicTournaments.detail.tabsLabel' | t">
         @for (tab of tabs; track tab.id) {
@@ -170,7 +197,9 @@
 
       <ng-template #comingSoon>
         <div class="tournament-detail__coming-soon" role="status">
-          <mat-icon class="tournament-detail__coming-soon-icon" aria-hidden="true">{{ activeTabDefinition().icon }}</mat-icon>
+          <span class="tournament-detail__coming-soon-mark" aria-hidden="true">
+            <mat-icon class="tournament-detail__coming-soon-icon">{{ activeTabDefinition().icon }}</mat-icon>
+          </span>
           <h2>{{ 'publicTournaments.comingSoon.title' | t }}</h2>
           <p>{{ activeTabDefinition().comingSoonKey | t }}</p>
         </div>

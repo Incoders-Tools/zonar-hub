@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { map } from 'rxjs';
@@ -17,11 +17,15 @@ import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundView, buildDrawView } fr
 const WIDE_QUERY = '(min-width: 960px)';
 const WIDE_COLUMNS = 3;
 const NARROW_COLUMNS = 1;
+/** Hidden rounds offered on each side of the header bar: every one on wide screens, the nearest one on narrow ones. */
+const NARROW_JUMPS_PER_SIDE = 1;
 
 export type DrawViewMode = 'bracket' | 'list';
 
 export interface KnockoutColumn {
   round: DrawRoundView;
+  /** Index of the round in the phase. */
+  index: number;
   /** CSS grid column of the bracket viewport (column 1 holds the previous arrow). */
   gridColumn: number;
   headingId: string;
@@ -31,17 +35,20 @@ export interface KnockoutColumn {
   fed: boolean;
 }
 
-/** One button of the round selector (S4): every round of the phase, the visible ones marked current. */
-export interface KnockoutRoundTab {
+/** A hidden round reachable from the header bar (S2): a compact button beside the visible round labels. */
+export interface KnockoutRoundJump {
   round: DrawRoundView;
   index: number;
-  current: boolean;
 }
 
 export interface KnockoutPage {
   columns: KnockoutColumn[];
-  /** Round selector buttons; empty when every round fits, so there is nothing to select. */
-  roundTabs: KnockoutRoundTab[];
+  /** More rounds than columns: the round labels of the header bar are buttons that select a round. */
+  selectable: boolean;
+  /** Hidden rounds before the first visible one, shown at the start of the bar (nearest last). */
+  before: KnockoutRoundJump[];
+  /** Hidden rounds after the last visible one, shown at the end of the bar (nearest first). */
+  after: KnockoutRoundJump[];
   columnCount: number;
   canPrevious: boolean;
   canNext: boolean;
@@ -66,6 +73,7 @@ export class TournamentBracketComponent {
   private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly injector = inject(Injector);
 
   readonly draw = input<TournamentDraw | null>(null);
   /** Admin mode: activating a match emits `matchSelected` instead of opening the detail panel. */
@@ -118,12 +126,23 @@ export class TournamentBracketComponent {
     this.movePage(phase, 1);
   }
 
-  /** Round selector (S4): shows the round, as the first visible column when the rounds after it fill the page. */
+  /**
+   * Header bar selector (S2): shows the round, as the first visible column when the rounds after it fill the page; a
+   * visible round keeps the view. The focus moves to the label of the selected round, since its jump button is gone.
+   */
   selectRound(phase: DrawKnockoutPhaseView, index: number): void {
     const size = this.visibleColumns();
     const start = this.startIndex(phase);
     if (index >= start && index < start + size) return;
     this.setStart(phase, Math.min(index, Math.max(0, phase.rounds.length - size)));
+    const headingId = `${this.idPrefix}-${phase.rounds[index].key}`;
+    afterNextRender(() => {
+      this.host.nativeElement.ownerDocument.getElementById(headingId)?.querySelector<HTMLElement>('button')?.focus();
+    }, { injector: this.injector });
+  }
+
+  jumpLabel(round: DrawRoundView): string {
+    return this.i18n.translate('bracket.rounds.show').replace('{round}', round.spokenLabel ?? round.label);
   }
 
   onViewportKeydown(event: Event, phase: DrawKnockoutPhaseView, step: -1 | 1): void {
@@ -183,12 +202,14 @@ export class TournamentBracketComponent {
     const start = this.startIndex(phase);
     const visible = phase.rounds.slice(start, start + size);
     const lastIndex = phase.rounds.length - 1;
-    const roundTabs = phase.rounds.length > size
-      ? phase.rounds.map((round, index) => ({ round, index, current: index >= start && index < start + size }))
-      : [];
+    const jumps = this.isWide() ? phase.rounds.length : NARROW_JUMPS_PER_SIDE;
+    const toJump = (round: DrawRoundView, index: number): KnockoutRoundJump => ({ round, index });
+    const before = phase.rounds.map(toJump).slice(Math.max(0, start - jumps), start);
+    const after = phase.rounds.map(toJump).slice(start + visible.length, start + visible.length + jumps);
 
     const columns = visible.map((round, offset) => ({
       round,
+      index: start + offset,
       gridColumn: offset + 2,
       headingId: `${this.idPrefix}-${round.key}`,
       feeds: offset < visible.length - 1,
@@ -198,7 +219,9 @@ export class TournamentBracketComponent {
     const finalColumn = start + visible.length - 1 === lastIndex && visible.length > 0 ? columns[columns.length - 1].gridColumn : null;
     return {
       columns,
-      roundTabs,
+      selectable: phase.rounds.length > size,
+      before,
+      after,
       columnCount: size,
       canPrevious: start > 0,
       canNext: start + size <= lastIndex,

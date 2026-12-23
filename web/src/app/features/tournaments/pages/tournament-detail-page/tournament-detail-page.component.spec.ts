@@ -130,6 +130,35 @@ describe('TournamentDetailPageComponent', () => {
       expect(text('.tournament-detail__description')).toContain('Torneo abierto de la zona norte');
     });
 
+    it('translates a status the catalog sends without names instead of showing its raw key (round 4 S3)', async () => {
+      http.expectOne(detailUrl).flush(buildPublicTournament({ status: { key: 'upcoming', nameEs: null, nameEn: null, namePt: null } }));
+      await settle();
+      http.expectOne(drawUrl).flush(...notFound('public_draws.not_found'));
+
+      expect(text('.tournament-detail__status')).toBe('Próximo');
+      expect(element.querySelector('.tournament-detail__status')?.getAttribute('data-status')).toBe('upcoming');
+
+      TestBed.inject(I18nService).setLocale('en');
+      fixture.detectChanges();
+      expect(text('.tournament-detail__status')).toBe('Upcoming');
+    });
+
+    it('shows the hero with the court backdrop, the facts strip with labelled facts and no status when there is none', async () => {
+      http.expectOne(detailUrl).flush(buildPublicTournament({ status: null }));
+      await settle();
+      http.expectOne(drawUrl).flush(...notFound('public_draws.not_found'));
+
+      expect(element.querySelector('.tournament-hero app-public-court-backdrop')?.getAttribute('aria-hidden')).toBe('true');
+      expect(element.querySelector('.tournament-detail__status')).toBeNull();
+      expect(text('.tournament-detail__sr-only')).toBe('Datos del torneo');
+      // The text after the decorative icon of each term.
+      const terms = Array.from(element.querySelectorAll('.tournament-detail__info dt')).map(term => term.lastChild?.textContent?.trim());
+      expect(terms).toEqual(['Fechas', 'Ventana de inscripción', 'Complejo', 'Categoría', 'Género', 'Modalidad', 'Máx. parejas',
+        'Inscripción por pareja', 'Premios']);
+      expect(Array.from(element.querySelectorAll('.tournament-detail__info dt mat-icon')).every(icon => icon.getAttribute('aria-hidden') === 'true'))
+        .toBeTrue();
+    });
+
     it('shows the full organization block with its description and links', async () => {
       http.expectOne(detailUrl).flush(buildPublicTournament());
       await settle();
@@ -191,10 +220,20 @@ describe('TournamentDetailPageComponent', () => {
     };
     const withInfo = (info: PublicRegistrationInfo) => loadWith(request => request.flush(info));
 
+    /** `yyyy-MM-dd` of today (UTC) plus some days, as the registration window dates. */
+    const inDays = (days: number) => {
+      const date = new Date();
+      date.setUTCDate(date.getUTCDate() + days);
+      return date.toISOString().slice(0, 10);
+    };
+    const countdown = () => text('.tournament-detail__countdown span');
+    const confirmedLink = () => element.querySelector<HTMLAnchorElement>('a.tournament-detail__confirmed');
+
     it('links to the wizard by slug with the places left when registration is open', async () => {
       await withInfo(buildPublicRegistrationInfo());
 
       expect(cta()?.getAttribute('href')).toBe('/tournaments/open-norte-abc123/register');
+      expect(element.querySelector('.tournament-detail__registration')?.classList).toContain('tournament-detail__registration--open');
       expect(text('.tournament-detail__registration')).toContain(
         ES_TRANSLATIONS['registration.public.placesLeft'].replace('{count}', '3'));
     });
@@ -220,10 +259,68 @@ describe('TournamentDetailPageComponent', () => {
       expect(text('.tournament-detail__registration')).toContain(ES_TRANSLATIONS['registration.public.closed.ended']);
     });
 
+    it('says the organizer closed registration when it was closed by hand', async () => {
+      await withInfo(buildPublicRegistrationInfo({ state: 'closed', isOpen: false }));
+
+      expect(cta()).toBeNull();
+      expect(text('.tournament-detail__registration')).toContain(ES_TRANSLATIONS['registration.public.closed.manual']);
+    });
+
+    it('counts down the days until the open window closes (round 4 S3)', async () => {
+      await withInfo(buildPublicRegistrationInfo({ closesOn: inDays(5) }));
+      expect(countdown()).toBe('Cierra en 5 días');
+      expect(cta()).not.toBeNull();
+
+      TestBed.inject(I18nService).setLocale('en');
+      fixture.detectChanges();
+      expect(countdown()).toBe('Closes in 5 days');
+    });
+
+    it('says when the open window closes today or tomorrow', async () => {
+      await withInfo(buildPublicRegistrationInfo({ closesOn: inDays(0) }));
+      expect(countdown()).toBe('Cierra hoy');
+
+      component.registration.set(buildPublicRegistrationInfo({ closesOn: inDays(1) }));
+      fixture.detectChanges();
+      expect(countdown()).toBe('Cierra mañana');
+    });
+
+    it('counts down the days until a window that has not started opens, without the register link', async () => {
+      await withInfo(buildPublicRegistrationInfo({ state: 'notStarted', isOpen: false, opensOn: inDays(3) }));
+      expect(countdown()).toBe('Abre en 3 días');
+      expect(cta()).toBeNull();
+
+      component.registration.set(buildPublicRegistrationInfo({ state: 'notStarted', isOpen: false, opensOn: inDays(1) }));
+      fixture.detectChanges();
+      expect(countdown()).toBe('Abre mañana');
+    });
+
+    it('shows no countdown once the window ended or without a closing date', async () => {
+      await withInfo(buildPublicRegistrationInfo({ state: 'ended', isOpen: false, closesOn: inDays(-2) }));
+      expect(element.querySelector('.tournament-detail__countdown')).toBeNull();
+      expect(element.querySelector('.tournament-detail__registration')?.classList).not.toContain('tournament-detail__registration--open');
+
+      component.registration.set(buildPublicRegistrationInfo({ closesOn: null }));
+      fixture.detectChanges();
+      expect(element.querySelector('.tournament-detail__countdown')).toBeNull();
+      expect(cta()).not.toBeNull();
+    });
+
+    it('links to the confirmed pairs of the tournament whether the window is open or closed', async () => {
+      await withInfo(buildPublicRegistrationInfo());
+      expect(confirmedLink()?.getAttribute('href')).toBe('/tournaments/open-norte-abc123/confirmed-pairs');
+      expect(confirmedLink()?.textContent?.trim()).toContain('Parejas confirmadas');
+
+      component.registration.set(buildPublicRegistrationInfo({ state: 'ended', isOpen: false }));
+      fixture.detectChanges();
+      expect(confirmedLink()?.getAttribute('href')).toBe('/tournaments/open-norte-abc123/confirmed-pairs');
+    });
+
     it('hides the registration block when the registration info cannot be read', async () => {
       await loadWith(request => request.flush(null, { status: 500, statusText: 'Server Error' }));
 
       expect(element.querySelector('.tournament-detail__registration')).toBeNull();
+      expect(confirmedLink()).toBeNull();
       expect(text('h1')).toBe('Open Norte');
     });
   });

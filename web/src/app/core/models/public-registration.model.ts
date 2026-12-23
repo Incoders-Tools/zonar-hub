@@ -7,7 +7,14 @@ import { RegistrationPaymentStatus } from './tournament-registration.model';
  */
 
 /** Registration window (D2): both days included, today in UTC; a missing date does not restrict its side. */
-export type PublicRegistrationWindowState = 'open' | 'notStarted' | 'ended';
+export type PublicRegistrationWindowState = 'open' | 'notStarted' | 'ended' | 'closed';
+
+/** Message key that explains why a public registration window is not open (`closed` = the organizer closed it). */
+export function publicRegistrationClosedKey(state: PublicRegistrationWindowState): string {
+  if (state === 'notStarted') return 'registration.public.closed.notStarted';
+  if (state === 'closed') return 'registration.public.closed.manual';
+  return 'registration.public.closed.ended';
+}
 
 /** Rules of one participant slot (D3); ids are of the anonymous catalogs, null means no rule. */
 export interface PublicRegistrationSlot {

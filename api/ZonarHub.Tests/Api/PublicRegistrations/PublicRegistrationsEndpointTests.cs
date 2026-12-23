@@ -96,6 +96,37 @@ public class PublicRegistrationsEndpointTests
     }
 
     [Fact]
+    public async Task Info_ClosedByTheOrganizerInsideTheWindow_IsClosed_AndReopenRestoresTheDates()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var tournament = await h.TournamentAsync();
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, true, Now);
+
+        var closed = Assert.IsType<Ok<PublicRegistrationInfoResponse>>(
+            await Endpoints.GetInfoAsync(Slug, new DefaultHttpContext(), h.Sender, CancellationToken.None)).Value!;
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, false, Now);
+        var reopened = Assert.IsType<Ok<PublicRegistrationInfoResponse>>(
+            await Endpoints.GetInfoAsync(Slug, new DefaultHttpContext(), h.Sender, CancellationToken.None)).Value!;
+
+        Assert.Equal(("closed", false, Opens, Closes), (closed.State, closed.IsOpen, closed.OpensOn, closed.ClosesOn));
+        Assert.Equal(("open", true), (reopened.State, reopened.IsOpen));
+    }
+
+    [Fact]
+    public async Task Info_ReopenedAfterTheEndDate_FollowsTheDatesAgain()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var tournament = await h.TournamentAsync(closes: new DateOnly(2026, 11, 10));
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, true, Now);
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, false, Now);
+
+        var info = Assert.IsType<Ok<PublicRegistrationInfoResponse>>(
+            await Endpoints.GetInfoAsync(Slug, new DefaultHttpContext(), h.Sender, CancellationToken.None)).Value!;
+
+        Assert.Equal(("ended", false), (info.State, info.IsOpen));
+    }
+
+    [Fact]
     public async Task Info_PlacesTakenByConfirmedAndPending_IsWaitlistOnlyWithoutLimitOrFeeOtherwise()
     {
         var h = new PublicRegistrationsTestHarness();
@@ -182,6 +213,20 @@ public class PublicRegistrationsEndpointTests
     {
         var h = new PublicRegistrationsTestHarness();
         await h.TournamentAsync(closes: new DateOnly(2026, 11, 10));
+
+        var result = await Endpoints.SendCodeAsync(Slug, new PublicRegistrationCodeBody(Contact), h.Sender, CancellationToken.None);
+
+        AssertProblem(result, StatusCodes.Status409Conflict, "public_registrations.closed");
+        Assert.Empty(h.Email.Sent);
+        Assert.Empty(h.Cache.Entries);
+    }
+
+    [Fact]
+    public async Task SendCode_ClosedByTheOrganizer_IsConflictWithoutSending()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var tournament = await h.TournamentAsync();
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, true, Now);
 
         var result = await Endpoints.SendCodeAsync(Slug, new PublicRegistrationCodeBody(Contact), h.Sender, CancellationToken.None);
 
@@ -384,6 +429,23 @@ public class PublicRegistrationsEndpointTests
 
         AssertProblem(await SubmitAsync(h, code), StatusCodes.Status409Conflict, "public_registrations.closed");
         Assert.Equal(before, h.StoreSnapshot());
+    }
+
+    [Fact]
+    public async Task Submit_ClosedByTheOrganizer_IsConflictWithoutWriting_AndAfterReopenTheCodeStillRegisters()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var tournament = await h.TournamentAsync();
+        var code = await h.CodeAsync();
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, true, Now);
+        var before = h.StoreSnapshot();
+
+        AssertProblem(await SubmitAsync(h, code), StatusCodes.Status409Conflict, "public_registrations.closed");
+        Assert.Equal(before, h.StoreSnapshot());
+
+        await h.R.Tournaments.Tournaments.SetRegistrationsClosedAsync(tournament.Id, false, Now);
+        var submitted = Assert.IsType<Created<PublicRegistrationSubmittedResponse>>(await SubmitAsync(h, code)).Value!;
+        Assert.Equal("pending", submitted.Status);
     }
 
     [Fact]

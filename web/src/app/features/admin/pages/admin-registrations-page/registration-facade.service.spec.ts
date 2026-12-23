@@ -20,7 +20,7 @@ describe('RegistrationFacadeService', () => {
 
   beforeEach(() => {
     repo = jasmine.createSpyObj<ApiRegistrationRepository>('ApiRegistrationRepository',
-      ['list', 'getById', 'create', 'transition', 'setPayment', 'getDrawParticipants']);
+      ['list', 'getById', 'create', 'transition', 'setPayment', 'getDrawParticipants', 'close', 'reopen', 'saveSeeds']);
     repo.list.and.resolveTo({ items: [pending, waitlisted], capacity: openCapacity });
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'warning', 'info']);
     TestBed.configureTestingModule({
@@ -145,6 +145,88 @@ describe('RegistrationFacadeService', () => {
     expect(await facade.create({ participants: [], status: 'pending', publicNameConsent: false })).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('t:registrations.errors.player_already_registered');
     expect(repo.list).toHaveBeenCalledTimes(1);
+  });
+
+  describe('status segments (S1)', () => {
+    const confirmed = buildRegistration({ id: 'r-3', status: 'confirmed' });
+    const rejected = buildRegistration({ id: 'r-4', status: 'rejected' });
+    const cancelled = buildRegistration({ id: 'r-5', status: 'cancelled' });
+
+    beforeEach(async () => {
+      repo.list.and.resolveTo({ items: [pending, waitlisted, confirmed, rejected, cancelled], capacity: openCapacity });
+      await facade.selectTournament('t-1');
+    });
+
+    it('counts every segment over the loaded list, rejected and cancelled together', () => {
+      expect(facade.statusCounts()).toEqual({ pending: 1, confirmed: 1, waitlisted: 1, closed: 2, all: 5 });
+    });
+
+    it('shows every registration by default and only the segment once one is chosen, without reading again', () => {
+      expect(facade.statusGroup()).toBe('all');
+      expect(facade.filteredRegistrations().length).toBe(5);
+
+      facade.selectStatusGroup('closed');
+      expect(facade.filteredRegistrations().map(r => r.id)).toEqual(['r-4', 'r-5']);
+      facade.selectStatusGroup('pending');
+      expect(facade.filteredRegistrations().map(r => r.id)).toEqual(['r-1']);
+      expect(repo.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists the confirmed registrations for the seeds', () => {
+      expect(facade.confirmedRegistrations().map(r => r.id)).toEqual(['r-3']);
+    });
+  });
+
+  describe('seeds (S1)', () => {
+    const seeds = [{ registrationId: 'r-3', seedRank: 1 }, { registrationId: 'r-6', seedRank: null }];
+
+    it('saves the seeds of the selected tournament, confirms and reloads', async () => {
+      await facade.selectTournament('t-1');
+      repo.saveSeeds.and.resolveTo();
+
+      expect(await facade.saveSeeds(seeds)).toBeTrue();
+      expect(repo.saveSeeds).toHaveBeenCalledOnceWith('t-1', seeds);
+      expect(notifications.success).toHaveBeenCalledWith('t:registrations.seeds.feedback.saved');
+      expect(facade.seedsError()).toBeNull();
+      expect(facade.seedsSaving()).toBeFalse();
+      expect(repo.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the translated refusal for the panel and does not reload', async () => {
+      await facade.selectTournament('t-1');
+      repo.saveSeeds.and.rejectWith(new Error('registrations.errors.duplicate_seed_rank'));
+
+      expect(await facade.saveSeeds(seeds)).toBeFalse();
+      expect(facade.seedsError()).toBe('registrations.errors.duplicate_seed_rank');
+      expect(notifications.error).toHaveBeenCalledWith('t:registrations.errors.duplicate_seed_rank');
+      expect(repo.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves nothing without a tournament', async () => {
+      expect(await facade.saveSeeds(seeds)).toBeFalse();
+      expect(repo.saveSeeds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('close and reopen (S1)', () => {
+    it('closes the selected tournament registrations and confirms', async () => {
+      await facade.selectTournament('t-1');
+      repo.close.and.resolveTo();
+
+      expect(await facade.closeRegistrations()).toBeTrue();
+      expect(repo.close).toHaveBeenCalledOnceWith('t-1');
+      expect(notifications.success).toHaveBeenCalledWith('t:registrations.window.feedback.closed');
+      expect(facade.windowBusy()).toBeFalse();
+    });
+
+    it('reopens them and reports a refusal with its key', async () => {
+      await facade.selectTournament('t-1');
+      repo.reopen.and.rejectWith(new Error('tournaments.errors.forbidden'));
+
+      expect(await facade.reopenRegistrations()).toBeFalse();
+      expect(repo.reopen).toHaveBeenCalledOnceWith('t-1');
+      expect(notifications.error).toHaveBeenCalledWith('t:tournaments.errors.forbidden');
+    });
   });
 
   it('clears the list when the tournament selection is cleared', async () => {

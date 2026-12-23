@@ -5,12 +5,15 @@ import { LoadingStateComponent } from '../../../../shared/components/loading-sta
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
 import { PublicTournamentCardComponent } from '../../components/public-tournament-card/public-tournament-card.component';
+import { PublicCourtBackdropComponent } from '../../components/public-court-backdrop/public-court-backdrop.component';
 
 /** Public `/tournaments` showcase: every tournament an organization made public, read anonymously. */
 @Component({
   selector: 'app-tournament-list-page',
   standalone: true,
-  imports: [TranslatePipe, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent, PublicTournamentCardComponent],
+  imports: [
+    TranslatePipe, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent, PublicTournamentCardComponent, PublicCourtBackdropComponent
+  ],
   templateUrl: './tournament-list-page.component.html',
   styleUrl: './tournament-list-page.component.scss'
 })

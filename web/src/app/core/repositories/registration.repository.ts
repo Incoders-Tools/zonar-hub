@@ -1,6 +1,7 @@
 import { DrawParticipant } from '../models/tournament-draw.model';
 import {
   ManualPaymentStatus,
+  RegistrationSeedAssignment,
   RegistrationTransition,
   TournamentRegistration,
   TournamentRegistrationCreate,
@@ -30,6 +31,12 @@ export interface RegistrationRepository {
     paymentStatus: ManualPaymentStatus,
     revision?: number
   ): Promise<TournamentRegistration>;
-  /** Confirmed registrations as draw participants (D5): id = registration id, members in slot order. */
+  /** Confirmed registrations as draw participants (D5): id = registration id, members in slot order, with seeds. */
   getDrawParticipants(tournamentId: string): Promise<DrawParticipant[]>;
+  /** Closes public sign-ups by hand whatever the dates say (idempotent). */
+  close(tournamentId: string): Promise<void>;
+  /** Reopens them: the date window decides again (idempotent). */
+  reopen(tournamentId: string): Promise<void>;
+  /** Seed ranks of confirmed registrations; null clears, registrations not listed keep theirs. */
+  saveSeeds(tournamentId: string, seeds: RegistrationSeedAssignment[]): Promise<void>;
 }
