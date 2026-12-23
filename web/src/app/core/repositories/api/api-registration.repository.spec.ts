@@ -245,7 +245,7 @@ describe('ApiRegistrationRepository', () => {
       await expectAsync(result).toBeResolved();
     });
 
-    for (const code of ['invalid_seed_rank', 'duplicate_seed_rank', 'seed_out_of_range', 'seed_not_confirmed']) {
+    for (const code of ['seed_duplicate', 'seed_out_of_range', 'seed_not_confirmed', 'not_found_in_tournament']) {
       it(`rejects a 400 ${code} with its translation key`, async () => {
         const result = repository.saveSeeds('t-1', [{ registrationId: 'r-1', seedRank: 9 }]);
         const { body, ...options } = problem(400, `registrations.${code}`);

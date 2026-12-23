@@ -42,8 +42,8 @@ const REGISTRATION_ERROR_CODES = new Set([
   'registrations.concurrent_modification', 'registrations.invalid_contact_email', 'registrations.contact_email_required',
   'registrations.notes_too_long',
   // Seeds (`PUT .../registrations/seeds`)
-  'registrations.invalid_seed_rank', 'registrations.duplicate_seed_rank', 'registrations.seed_out_of_range',
-  'registrations.seed_not_confirmed'
+  'registrations.seed_duplicate', 'registrations.seed_out_of_range', 'registrations.seed_not_confirmed',
+  'registrations.not_found_in_tournament'
 ]);
 
 /** Any other seeds refusal the API may name: one generic, translated explanation instead of the generic error. */

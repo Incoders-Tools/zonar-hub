@@ -8,7 +8,8 @@ import {
   PublicRegistrationResult,
   PublicRegistrationSlot,
   PublicTournament,
-  SportParticipantConfig
+  SportParticipantConfig,
+  publicRegistrationClosedKey
 } from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import { EligibilityValidationService } from '../../../../core/services/eligibility-validation.service';
@@ -124,7 +125,7 @@ export class WizardFacadeService {
       if (!tournament || !info) {
         this.state.set('notFound');
       } else if (!info.isOpen) {
-        this.closedMessageKey.set(info.state === 'notStarted' ? 'registration.public.closed.notStarted' : 'registration.public.closed.ended');
+        this.closedMessageKey.set(publicRegistrationClosedKey(info.state));
         this.state.set('closed');
       } else {
         this.state.set('ready');

@@ -6,7 +6,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { PublicRegistrationInfo, PublicTournament, localizedPublicName } from '../../../../core/models';
+import { PublicRegistrationInfo, PublicTournament, localizedPublicName, publicRegistrationClosedKey } from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import {
   PUBLIC_TOURNAMENTS_ROUTE,
@@ -100,7 +100,7 @@ export class TournamentDetailPageComponent implements OnInit {
     return placesLeft == null ? null : this.i18n.translate('registration.public.placesLeft').replace('{count}', String(placesLeft));
   });
   readonly registrationClosedKey = computed(() =>
-    this.registration()?.state === 'notStarted' ? 'registration.public.closed.notStarted' : 'registration.public.closed.ended');
+    publicRegistrationClosedKey(this.registration()?.state ?? 'ended'));
   readonly confirmedPairsPath = computed(() => {
     const tournament = this.tournament();
     return tournament ? `${publicTournamentPath(tournament.slug)}/confirmed-pairs` : null;

@@ -259,6 +259,13 @@ describe('TournamentDetailPageComponent', () => {
       expect(text('.tournament-detail__registration')).toContain(ES_TRANSLATIONS['registration.public.closed.ended']);
     });
 
+    it('says the organizer closed registration when it was closed by hand', async () => {
+      await withInfo(buildPublicRegistrationInfo({ state: 'closed', isOpen: false }));
+
+      expect(cta()).toBeNull();
+      expect(text('.tournament-detail__registration')).toContain(ES_TRANSLATIONS['registration.public.closed.manual']);
+    });
+
     it('counts down the days until the open window closes (round 4 S3)', async () => {
       await withInfo(buildPublicRegistrationInfo({ closesOn: inDays(5) }));
       expect(countdown()).toBe('Cierra en 5 días');
