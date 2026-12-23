@@ -13,6 +13,13 @@ import {
  */
 
 export const DRAW_MIN_PARTICIPANTS = 2;
+
+/**
+ * Query parameter of the draw page (`/admin/tournaments/:id/draw?import=confirmed`) that imports the confirmed
+ * registrations, with their seeds, as soon as the tournament is loaded (registrations "Generar cuadro", S1).
+ */
+export const DRAW_IMPORT_QUERY_PARAM = 'import';
+export const DRAW_IMPORT_CONFIRMED = 'confirmed';
 export const DRAW_MAX_PARTICIPANTS = 256;
 const MAX_UNSIGNED_64 = 18446744073709551615n;
 

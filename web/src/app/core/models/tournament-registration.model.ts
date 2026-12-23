@@ -4,6 +4,8 @@
  * Enum values are the API camelCase spelling. The legacy `Registration` model stays only for the player registrations list.
  */
 
+import { Tournament } from './tournament.model';
+
 export type TournamentRegistrationStatus = 'pending' | 'confirmed' | 'rejected' | 'waitlisted' | 'cancelled';
 export type TournamentRegistrationSource = 'public' | 'admin';
 export type RegistrationPaymentStatus = 'notRequired' | 'pending' | 'paid' | 'refunded' | 'failed';
@@ -37,8 +39,68 @@ export interface TournamentRegistration {
   participants: TournamentRegistrationParticipant[];
   /** Sent back with status and payment changes so a stale change fails with 409 `concurrent_modification`. */
   revision: number;
+  /**
+   * Seed rank chosen by the organizer (1 = first seed); only confirmed registrations keep one, and the draw import
+   * (`draw-participants`) carries it. Null without a seed.
+   */
+  seedRank: number | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One line of `PUT .../registrations/seeds`: a confirmed registration and its rank, null to clear it. */
+export interface RegistrationSeedAssignment {
+  registrationId: string;
+  seedRank: number | null;
+}
+
+/** Why a seed rank cannot be saved: not a positive integer, above the confirmed count, or used twice. */
+export type RegistrationSeedIssue = 'invalid' | 'outOfRange' | 'duplicate';
+
+/**
+ * Client mirror of the seeds rules of the API: ranks are positive integers, unique, and at most the number of confirmed
+ * registrations; null clears. Returns the issue of every assignment that breaks a rule, by registration id; every
+ * assignment that shares a rank is marked.
+ */
+export function registrationSeedIssues(
+  seeds: RegistrationSeedAssignment[],
+  confirmedCount: number
+): Record<string, RegistrationSeedIssue> {
+  const issues: Record<string, RegistrationSeedIssue> = {};
+  const byRank = new Map<number, string[]>();
+  for (const { registrationId, seedRank } of seeds) {
+    if (seedRank == null) continue;
+    if (!Number.isInteger(seedRank) || seedRank < 1) {
+      issues[registrationId] = 'invalid';
+    } else if (seedRank > confirmedCount) {
+      issues[registrationId] = 'outOfRange';
+    } else {
+      byRank.set(seedRank, [...(byRank.get(seedRank) ?? []), registrationId]);
+    }
+  }
+  for (const ids of byRank.values()) {
+    if (ids.length > 1) ids.forEach(id => (issues[id] = 'duplicate'));
+  }
+  return issues;
+}
+
+/**
+ * Where public sign-ups stand for the organizer: closed by hand (`registrationsClosed`), or the date window of the API
+ * (both days included; a missing date does not restrict its side).
+ */
+export type RegistrationWindowStatus = 'open' | 'notStarted' | 'ended' | 'closed';
+
+/** `today` is the UTC calendar day `YYYY-MM-DD`, the day the API compares the window with. */
+export function registrationWindowStatus(
+  tournament: Pick<Tournament, 'registrationStartDate' | 'registrationEndDate' | 'registrationsClosed'>,
+  today: string
+): RegistrationWindowStatus {
+  if (tournament.registrationsClosed) return 'closed';
+  const opensOn = tournament.registrationStartDate?.slice(0, 10);
+  const closesOn = tournament.registrationEndDate?.slice(0, 10);
+  if (opensOn && opensOn > today) return 'notStarted';
+  if (closesOn && closesOn < today) return 'ended';
+  return 'open';
 }
 
 /** Places of the tournament, counted over every registration even when the list is filtered. */

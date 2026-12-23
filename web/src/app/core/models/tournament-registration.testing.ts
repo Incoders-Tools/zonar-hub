@@ -10,7 +10,7 @@ export function buildRegistration(overrides: Partial<TournamentRegistration> = {
       { slotNumber: 1, playerId: 'p-1', firstName: 'Ana', lastName: 'Gil', displayName: 'Ana Gil', club: 'Norte' },
       { slotNumber: 2, playerId: 'p-2', firstName: 'Bea', lastName: 'Paz', displayName: 'Bea Paz', club: null }
     ],
-    revision: 2, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T10:00:00Z',
+    revision: 2, seedRank: null, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T10:00:00Z',
     ...overrides
   };
 }

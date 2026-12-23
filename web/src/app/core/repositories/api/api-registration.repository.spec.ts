@@ -57,8 +57,19 @@ describe('ApiRegistrationRepository', () => {
           { slotNumber: 1, playerId: 'p-1', firstName: 'Ana', lastName: 'Gil', displayName: 'Ana Gil', club: 'Norte' },
           { slotNumber: 2, playerId: 'p-2', firstName: 'Bea', lastName: 'Paz', displayName: 'Bea Paz', club: null }
         ],
-        revision: 3, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
+        revision: 3, seedRank: null, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
       });
+    });
+
+    it('maps the seed rank of a confirmed registration (S1)', async () => {
+      const result = repository.list('t-1');
+      http.expectOne(r => r.url === baseUrl).flush({
+        items: [{ ...registrationDto, status: 'confirmed', seedRank: 2 }, { ...registrationDto, id: 'r-2', seedRank: null }],
+        capacity: capacityDto
+      });
+
+      const list = await result;
+      expect(list.items.map(item => item.seedRank)).toEqual([2, null]);
     });
 
     it('sends the status filter as the status query', async () => {
@@ -189,6 +200,65 @@ describe('ApiRegistrationRepository', () => {
         { id: 'r-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: null, separationKey: 'Norte' },
         { id: 'r-2', displayName: 'Caro Ruiz / Dani Sosa', members: ['Caro Ruiz', 'Dani Sosa'], seedRank: null, separationKey: null }
       ]);
+    });
+
+    it('carries the seed rank of each participant (S1)', async () => {
+      const result = repository.getDrawParticipants('t-1');
+      http.expectOne(`${baseUrl}/draw-participants`).flush([
+        { id: 'r-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: 1, separationKey: null }
+      ]);
+      expect((await result)[0].seedRank).toBe(1);
+    });
+  });
+
+  describe('close and reopen (S1)', () => {
+    for (const action of ['close', 'reopen'] as const) {
+      it(`posts ${action} and resolves on 204`, async () => {
+        const result = repository[action]('t-1');
+        const request = http.expectOne(`${baseUrl}/${action}`);
+        expect(request.request.method).toBe('POST');
+        request.flush(null, { status: 204, statusText: 'No Content' });
+        await expectAsync(result).toBeResolved();
+      });
+    }
+
+    it('rejects with the translated tenant refusal', async () => {
+      const result = repository.close('t-1');
+      const { body, ...options } = problem(403, 'tournaments.forbidden');
+      http.expectOne(`${baseUrl}/close`).flush(body, options);
+      await expectAsync(result).toBeRejectedWithError('tournaments.errors.forbidden');
+    });
+  });
+
+  describe('saveSeeds (S1)', () => {
+    it('puts every seed, null to clear, and resolves on 204', async () => {
+      const result = repository.saveSeeds('t-1', [
+        { registrationId: 'r-1', seedRank: 1 },
+        { registrationId: 'r-2', seedRank: null }
+      ]);
+      const request = http.expectOne(`${baseUrl}/seeds`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({
+        seeds: [{ registrationId: 'r-1', seedRank: 1 }, { registrationId: 'r-2', seedRank: null }]
+      });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await expectAsync(result).toBeResolved();
+    });
+
+    for (const code of ['invalid_seed_rank', 'duplicate_seed_rank', 'seed_out_of_range', 'seed_not_confirmed']) {
+      it(`rejects a 400 ${code} with its translation key`, async () => {
+        const result = repository.saveSeeds('t-1', [{ registrationId: 'r-1', seedRank: 9 }]);
+        const { body, ...options } = problem(400, `registrations.${code}`);
+        http.expectOne(`${baseUrl}/seeds`).flush(body, options);
+        await expectAsync(result).toBeRejectedWithError(`registrations.errors.${code}`);
+      });
+    }
+
+    it('explains any other seeds refusal with the generic seeds key', async () => {
+      const result = repository.saveSeeds('t-1', [{ registrationId: 'r-1', seedRank: 1 }]);
+      const { body, ...options } = problem(400, 'registrations.seeds_rejected');
+      http.expectOne(`${baseUrl}/seeds`).flush(body, options);
+      await expectAsync(result).toBeRejectedWithError('registrations.errors.invalid_seeds');
     });
   });
 

@@ -63,6 +63,7 @@ describe('AdminDrawPlannerPageComponent', () => {
   let registrationRepo: jasmine.SpyObj<ApiRegistrationRepository>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let params: BehaviorSubject<ParamMap>;
+  let routeSnapshot: { queryParamMap: ParamMap };
   let tournamentService: { tournaments: ReturnType<typeof signal<Tournament[]>>; loading: ReturnType<typeof signal<boolean>>; loadTournaments: jasmine.Spy };
   let lookups: TournamentNameLookups;
 
@@ -75,6 +76,7 @@ describe('AdminDrawPlannerPageComponent', () => {
     registrationRepo.getDrawParticipants.and.resolveTo([]);
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'warning', 'info']);
     params = new BehaviorSubject(convertToParamMap({ tournamentId: 't-1' }));
+    routeSnapshot = { queryParamMap: convertToParamMap({}) };
     tournamentService = {
       tournaments: signal<Tournament[]>([tournament, { ...tournament, id: 't-2', name: 'Copa Invierno' }]),
       loading: signal(false),
@@ -86,7 +88,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       imports: [AdminDrawPlannerPageComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: params.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: params.asObservable(), snapshot: routeSnapshot } },
         { provide: ApiTournamentDrawRepository, useValue: drawRepo },
         { provide: ApiRegistrationRepository, useValue: registrationRepo },
         { provide: ApiTournamentAdminRepository, useValue: { getById: jasmine.createSpy('getById').and.resolveTo(tournament) } },
@@ -742,6 +744,65 @@ describe('AdminDrawPlannerPageComponent', () => {
       expect(action('import-confirmed')?.disabled).toBeTrue();
       component.importConfirmed();
       await settle(fixture);
+      expect(registrationRepo.getDrawParticipants).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('import from registrations (S1)', () => {
+    const seeded: DrawParticipant[] = [
+      { id: 'r-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: 2, separationKey: 'Norte' },
+      { id: 'r-2', displayName: 'Caro Ruiz / Dani Sosa', members: ['Caro Ruiz', 'Dani Sosa'], seedRank: 1, separationKey: null },
+      { id: 'r-3', displayName: 'Eva Luna / Flor Gil', members: ['Eva Luna', 'Flor Gil'], seedRank: null, separationKey: null }
+    ];
+
+    function openedFromRegistrations(): jasmine.Spy {
+      routeSnapshot.queryParamMap = convertToParamMap({ import: 'confirmed' });
+      return spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    }
+
+    it('imports the confirmed registrations with their seeds when opened with ?import=confirmed', async () => {
+      const navigate = openedFromRegistrations();
+      registrationRepo.getDrawParticipants.and.resolveTo(seeded);
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+
+      expect(registrationRepo.getDrawParticipants).toHaveBeenCalledOnceWith('t-1');
+      expect(component.participants.getRawValue().map(row => [row.member1, row.seedRank])).toEqual([
+        ['Ana Gil', 2], ['Caro Ruiz', 1], ['Eva Luna', null]
+      ]);
+      expect(navigate).toHaveBeenCalledOnceWith(['/admin/tournaments', 't-1', 'draw'], { replaceUrl: true });
+
+      await click('preview');
+      expect(lastRequest(drawRepo.preview).participants.map(p => [p.id, p.seedRank])).toEqual([
+        ['r-1', 2], ['r-2', 1], ['r-3', null]
+      ]);
+    });
+
+    it('asks before replacing the rows of a stored draft', async () => {
+      openedFromRegistrations();
+      registrationRepo.getDrawParticipants.and.resolveTo(seeded);
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+
+      expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
+      (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(component.participants.getRawValue().map(row => row.seedRank)).toEqual([2, 1, null]);
+    });
+
+    it('warns and imports nothing when the draw already has results', async () => {
+      openedFromRegistrations();
+      drawRepo.get.and.resolveTo(draftWithResults());
+      await render();
+
+      expect(registrationRepo.getDrawParticipants).not.toHaveBeenCalled();
+      expect(notifications.warning).toHaveBeenCalledWith(
+        TestBed.inject(I18nService).translate('adminDraw.import.lockedByResults'));
+    });
+
+    it('imports nothing without the parameter', async () => {
+      await render();
+
       expect(registrationRepo.getDrawParticipants).not.toHaveBeenCalled();
     });
   });
