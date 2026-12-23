@@ -70,4 +70,10 @@ public sealed class TournamentRow
     public string? PublicSlug { get; set; }
 
     public Guid? EligibilityProfileId { get; set; }
+
+    /// <summary>True while the organizer keeps the registrations closed, whatever the registration dates.</summary>
+    public bool RegistrationsClosed { get; set; }
+
+    /// <summary>When the registrations were closed; null while they are not.</summary>
+    public DateTime? RegistrationsClosedAtUtc { get; set; }
 }

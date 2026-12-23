@@ -1,5 +1,11 @@
 namespace ZonarHub.Application.Features.AdminTournaments;
 
+/// <summary>An admin tournament. Timestamps are UTC.</summary>
+/// <param name="RegistrationsClosed">
+/// True while the organizer keeps the registrations closed (<c>POST …/registrations/close</c>), whatever the registration
+/// dates; read-only here, changed by the close and reopen endpoints.
+/// </param>
+/// <param name="RegistrationsClosedAtUtc">When the registrations were closed; null while they are not.</param>
 public sealed record TournamentResponse(
     Guid Id,
     Guid OrganizationId,
@@ -32,6 +38,8 @@ public sealed record TournamentResponse(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     bool IsPublic,
-    string? PublicSlug);
+    string? PublicSlug,
+    bool RegistrationsClosed,
+    DateTime? RegistrationsClosedAtUtc);
 
 public sealed record TournamentListResponse(IReadOnlyList<TournamentResponse> Items);

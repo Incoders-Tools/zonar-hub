@@ -256,6 +256,56 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
         Assert.Null(await Repository(verify).GetByIdAsync(saved.Id));
     }
 
+    [Fact]
+    public async Task SetRegistrationsClosed_ClosesAtTheTime_ARepeatKeepsTheFirstTime_AndReopenClears()
+    {
+        var (connection, organizationId) = await OrganizationAsync();
+        await using var context = VenueData.Context(connection);
+        var repository = Repository(context);
+        var stored = await repository.AddAsync(Dto(organizationId));
+        var closedAt = VenueData.Now.AddHours(1);
+
+        await repository.SetRegistrationsClosedAsync(stored.Id, true, closedAt);
+        await repository.SetRegistrationsClosedAsync(stored.Id, true, closedAt.AddHours(1));
+        var closed = await repository.GetByIdAsync(stored.Id);
+        await repository.SetRegistrationsClosedAsync(stored.Id, false, closedAt.AddHours(2));
+        await repository.SetRegistrationsClosedAsync(stored.Id, false, closedAt.AddHours(3));
+        var reopened = await repository.GetByIdAsync(stored.Id);
+
+        Assert.Equal((false, (DateTime?)null), (stored.RegistrationsClosed, stored.RegistrationsClosedAtUtc));
+        Assert.Equal(stored with { RegistrationsClosed = true, RegistrationsClosedAtUtc = closedAt, UpdatedAtUtc = closedAt, SelectedCourtIds = closed!.SelectedCourtIds }, closed);
+        Assert.Equal(DateTimeKind.Utc, closed.RegistrationsClosedAtUtc!.Value.Kind);
+        Assert.Equal((false, (DateTime?)null, closedAt.AddHours(2)), (reopened!.RegistrationsClosed, reopened.RegistrationsClosedAtUtc, reopened.UpdatedAtUtc));
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task SetRegistrationsClosed_UnknownTournament_WritesNothing()
+    {
+        var (connection, _) = await OrganizationAsync();
+        await using var context = VenueData.Context(connection);
+        var id = Guid.NewGuid();
+
+        await Repository(context).SetRegistrationsClosedAsync(id, true, VenueData.Now);
+
+        Assert.Null(await Repository(context).GetByIdAsync(id));
+    }
+
+    [Fact]
+    public async Task Update_KeepsTheStoredRegistrationClosing_WhateverTheGivenValues()
+    {
+        var (connection, organizationId) = await OrganizationAsync();
+        await using var context = VenueData.Context(connection);
+        var repository = Repository(context);
+        var stored = await repository.AddAsync(Dto(organizationId));
+        await repository.SetRegistrationsClosedAsync(stored.Id, true, VenueData.Now);
+
+        // A tournament edit read before the close must not reopen it.
+        var saved = await repository.UpdateAsync(stored with { Name = "Renamed", RegistrationsClosed = false, RegistrationsClosedAtUtc = null });
+
+        Assert.Equal(("Renamed", true, (DateTime?)VenueData.Now), (saved.Name, saved.RegistrationsClosed, saved.RegistrationsClosedAtUtc));
+    }
+
     private static TournamentAdminRepository Repository(ZonarHubDbContext context) => new(context, VenueData.Classifier);
 
     private async Task<(string Connection, Guid OrganizationId)> OrganizationAsync()

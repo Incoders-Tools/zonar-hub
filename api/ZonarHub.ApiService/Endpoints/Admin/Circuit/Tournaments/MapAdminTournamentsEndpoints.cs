@@ -49,7 +49,7 @@ public static class AdminTournamentsEndpointsExtensions
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateAdminTournament")
             .WithSummary("Update a tournament")
-            .WithDescription("The tournament keeps its organization. Unknown ids return 404; a tournament of an organization outside the caller's tenant returns 403 before validation. The first save with isPublic true generates the read-only publicSlug; it is never regenerated, so turning isPublic off and on again keeps the same share link.")
+            .WithDescription("The tournament keeps its organization. Unknown ids return 404; a tournament of an organization outside the caller's tenant returns 403 before validation. The first save with isPublic true generates the read-only publicSlug; it is never regenerated, so turning isPublic off and on again keeps the same share link. registrationsClosed and registrationsClosedAtUtc are read-only here: an update keeps them, and only POST /api/admin/tournaments/{id}/registrations/close and /reopen change them.")
             .Produces<TournamentResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)

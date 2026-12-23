@@ -106,7 +106,7 @@ public sealed class RowRoundTripTests(PostgreSqlFixture fixture)
             Description = "Description", Rules = "Rules", ImageUrl = "image.png", CoverImageUrl = "cover.png",
             RegistrationFeePerPair = 1500.50m, PrizeMoney = 99999.99m, PointsToAward = 100, SumValue = 12.25m,
             Observations = "Notes", SelectedCourtIds = [court.Id], IsPublic = true, PublicSlug = "open-2027",
-            EligibilityProfileId = profile.Id,
+            EligibilityProfileId = profile.Id, RegistrationsClosed = true, RegistrationsClosedAtUtc = Updated,
         };
         var player = new PlayerRow
         {
@@ -118,7 +118,7 @@ public sealed class RowRoundTripTests(PostgreSqlFixture fixture)
         {
             Id = Guid.NewGuid(), TournamentId = tournament.Id, OrganizationId = organization.Id, Status = "confirmed",
             Source = "admin", PaymentStatus = "paid", ContactEmail = "ada@example.test", Notes = "Notes",
-            PublicNameConsent = true, IsActive = true, Revision = 3, CreatedAtUtc = Created, UpdatedAtUtc = Updated,
+            PublicNameConsent = true, SeedRank = 2, IsActive = true, Revision = 3, CreatedAtUtc = Created, UpdatedAtUtc = Updated,
         };
         var draw = new TournamentDrawRow
         {

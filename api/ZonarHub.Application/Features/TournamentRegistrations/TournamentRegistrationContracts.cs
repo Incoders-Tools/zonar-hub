@@ -29,11 +29,20 @@ public sealed record RegistrationRevisionBody(int? Revision = null);
 /// <param name="Revision">As in <see cref="RegistrationRevisionBody"/>.</param>
 public sealed record RegistrationPaymentBody(string? PaymentStatus, int? Revision = null);
 
+/// <summary>Body of <c>PUT …/registrations/seeds</c>.</summary>
+/// <param name="Seeds">The registrations whose seed changes; those not listed keep theirs.</param>
+public sealed record RegistrationSeedsBody(IReadOnlyList<RegistrationSeedBody>? Seeds);
+
+/// <summary>The seed rank of one confirmed registration of the tournament.</summary>
+/// <param name="SeedRank">1 is the top seed, at most the number of confirmed registrations; null clears the seed.</param>
+public sealed record RegistrationSeedBody(Guid RegistrationId, int? SeedRank);
+
 /// <summary>A registration with its participants in slot order. Enum values are camelCase; timestamps are UTC.</summary>
 /// <param name="Status"><c>pending</c>, <c>confirmed</c>, <c>rejected</c>, <c>waitlisted</c> or <c>cancelled</c>.</param>
 /// <param name="Source"><c>public</c> or <c>admin</c>.</param>
 /// <param name="PaymentStatus"><c>notRequired</c>, <c>pending</c>, <c>paid</c>, <c>refunded</c> or <c>failed</c>.</param>
 /// <param name="Revision">Current revision; send it back to make a status or payment change fail when stale.</param>
+/// <param name="SeedRank">Seed rank for the draw (1 is the top seed); null when unseeded. Only confirmed registrations have one.</param>
 public sealed record TournamentRegistrationResponse(
     Guid Id,
     Guid TournamentId,
@@ -46,7 +55,8 @@ public sealed record TournamentRegistrationResponse(
     IReadOnlyList<RegistrationParticipantResponse> Participants,
     int Revision,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    int? SeedRank);
 
 /// <summary>A participant of a registration.</summary>
 /// <param name="DisplayName">First and last name separated by a space.</param>
@@ -143,12 +153,13 @@ internal static class TournamentRegistrationMapper
                 .ToList(),
             r.Revision,
             r.CreatedAtUtc,
-            r.UpdatedAtUtc);
+            r.UpdatedAtUtc,
+            r.SeedRank);
     }
 
     /// <summary>
     /// D5: <c>id</c> = registration id, <c>members</c> in slot order, <c>displayName</c> = members joined with " / ",
-    /// <c>seedRank</c> empty, <c>separationKey</c> = the club all members share, else the first member's club. Both cases
+    /// <c>seedRank</c> = the registration's seed rank (null when unseeded), <c>separationKey</c> = the club all members share, else the first member's club. Both cases
     /// are the first member's club (null when that member has none).
     /// </summary>
     public static DrawParticipantBody ToDrawParticipant(TournamentRegistrationDetails details)
@@ -159,7 +170,7 @@ internal static class TournamentRegistrationMapper
             details.Registration.Id.Value.ToString(),
             string.Join(MemberSeparator, names),
             names,
-            null,
+            details.Registration.SeedRank,
             members.FirstOrDefault()?.Club);
     }
 }

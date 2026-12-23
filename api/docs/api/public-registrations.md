@@ -36,7 +36,8 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 }
 ```
 
-- **Window (D2).** `state` is `open`, `notStarted` or `ended`. The window runs from `registrationStartDate` to `registrationEndDate`, both days included, with today taken in UTC. A missing date does not restrict its side.
+- **Window (D2).** `state` is `open`, `notStarted`, `ended` or `closed`. The window runs from `registrationStartDate` to `registrationEndDate`, both days included, with today taken in UTC. A missing date does not restrict its side.
+- **Manual close.** While the organizer keeps the registrations closed (`POST /api/admin/tournaments/{id}/registrations/close`, see [admin-registrations.md](admin-registrations.md#manual-close)), `state` is `closed` and `isOpen` is false, whatever the dates. Reopening restores the date window.
 - **Capacity.** `placesLeft` counts confirmed and pending registrations. `waitlistOnly` is true when a new registration would be waitlisted. Both `maxPairs` and `placesLeft` are null when the tournament has no limit.
 - **Slots (D3).** The slots come from the tournament's active eligibility profile. Without a profile, or when it is inactive (L8), they come from the modality with the tournament's gender and category. `genderId` and `categoryId` are ids of the anonymous catalogs `/api/catalog/genders` and `/api/catalog/categories`. Null means no rule, and the `mixed` gender admits any player. A referenced profile that is not the organization's returns `404 eligibility_profiles.not_found`.
 - `200` responses send `Cache-Control: public, max-age=15`.
@@ -49,7 +50,7 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 - Only a salted SHA-256 hash is cached, under `public-registration-code:{tournamentId}:{email}`.
 - A code registers at most once: submissions for the same address and tournament run one at a time, so a double-clicked or retried submit gets `400 public_registrations.invalid_code` once the first one has used the code. Codes and this lock live in the API process, so they are not shared across replicas.
 - A new code replaces the previous one. A new request for the same address and tournament within 60 seconds returns `429 public_registrations.code_cooldown` and sends nothing.
-- `400 registrations.contact_email_required` or `registrations.invalid_contact_email`. `409 public_registrations.closed` outside the window.
+- `400 registrations.contact_email_required` or `registrations.invalid_contact_email`. `409 public_registrations.closed` outside the window or while the organizer keeps the registrations closed.
 - The email uses the template `public_registrations.verification_code` (variables `code`, `expires_minutes`, `tournament_name`). Without a stored template it falls back to a built-in Spanish message.
 - The `public-registration-code` policy allows `Security:PublicRegistrationCodePermitLimit` requests (default 10) per caller every `Security:WindowSeconds` (default 60). Beyond that the response is `429` without a body.
 
@@ -76,7 +77,7 @@ It returns `201` with `{ "reference": "…", "status": "pending", "payment": { "
 - **Payment.** `payment.status` is `pending` with the fee as `amount` when the fee is positive, else `notRequired` with a null `amount`. Online payment fields will be added to `payment` without changing these.
 - **Reference.** The registration's id, to quote to the organizer.
 - **Order of checks.** Nothing is written on an error, and the code stays usable:
-  1. `409 public_registrations.closed` outside the window. `404 eligibility_profiles.not_found` when the referenced profile is not the organization's.
+  1. `409 public_registrations.closed` outside the window or while the organizer keeps the registrations closed. `404 eligibility_profiles.not_found` when the referenced profile is not the organization's.
   2. Input: `400 registrations.contact_email_required`, `invalid_contact_email`, `participants_required`, `players.*` (names, email, lengths, `birth_date_in_future`, `unknown_gender`, `unknown_category`), and `registrations.duplicate_player` when an email or document repeats.
   3. `400 public_registrations.invalid_code`: missing, wrong, expired, already used, or the code of another address or tournament. Five wrong attempts remove the code.
   4. Typed slots: `400 registrations.invalid_slot` (unknown or repeated slot) and `required_slot_missing`.

@@ -24,7 +24,11 @@ internal sealed class PublicRegistrationScope(IPublicTournamentReadRepository sh
             : Result.Success(tournament);
     }
 
-    /// <summary>Where today (UTC) falls in the tournament's registration window (D2).</summary>
+    /// <summary>
+    /// Where today (UTC) falls in the tournament's registration window (D2); <see cref="RegistrationWindowState.Closed"/>
+    /// while the organizer keeps the registrations closed.
+    /// </summary>
     public static RegistrationWindowState WindowState(TournamentAdminDto tournament, DateTime nowUtc) =>
-        new RegistrationWindow(tournament.RegistrationStartDate, tournament.RegistrationEndDate).StateOn(DateOnly.FromDateTime(nowUtc));
+        new RegistrationWindow(tournament.RegistrationStartDate, tournament.RegistrationEndDate, tournament.RegistrationsClosed)
+            .StateOn(DateOnly.FromDateTime(nowUtc));
 }

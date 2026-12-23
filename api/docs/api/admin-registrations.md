@@ -2,7 +2,7 @@
 
 Backoffice side of the registrations feature (S3, S4; D2, D3, D5 of `zonar-hub/odd/tasks/registrations.md`).
 Code: `ZonarHub.ApiService/Endpoints/Admin/Circuit/{Players,EligibilityProfiles,Tournaments}/`, `ZonarHub.Application/Features/{Players,EligibilityProfiles,TournamentRegistrations}/`, `ZonarHub.Domain/Registrations/RegistrationEligibility.cs`.
-Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`.
+Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`.
 
 ## Access
 
@@ -58,13 +58,44 @@ Persistence and the SQL functions are those of migration `20261110100000_tournam
 | `POST …/registrations/{registrationId}/confirm` · `/reject` · `/waitlist` · `/cancel` | `200` registration at its next revision |
 | `PUT …/registrations/{registrationId}/payment` | `200` registration |
 | `GET …/registrations/draw-participants` | `200 [DrawParticipant]` |
+| `POST …/registrations/close` · `/reopen` | `204` (see [Manual close](#manual-close)) |
+| `PUT …/registrations/seeds` | `204` (see [Seeds](#seeds)) |
 
 - Enum values are camelCase. `status` is one of `pending`, `confirmed`, `rejected`, `waitlisted`, `cancelled`. `source` is `public` or `admin`. `paymentStatus` is one of `notRequired`, `pending`, `paid`, `refunded`, `failed`.
 - `capacity` always counts every registration of the tournament, even when `status` filters the items.
 - **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization (`404 registrations.player_not_found`). The D3 check comes next. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
 - **Status changes (D2).** `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
 - **Payment (D5).** The body `{ paymentStatus, revision? }` accepts `paid` (from `pending` or `failed`) or `refunded` (from `paid`), in any registration status. Any other value is `400 registrations.invalid_payment_status`. Any other origin is `409 registrations.invalid_payment_transition`.
+- **Seed rank.** Every registration carries `seedRank`: its seed for the draw (1 is the top seed), or `null` when unseeded. Only confirmed registrations have one; a move out of `confirmed` (for example a cancellation) clears it, and a newly confirmed registration starts unseeded.
 - **Revisions.** Status and payment requests accept an optional `revision`. When it is no longer current, the request fails with `409 registrations.concurrent_modification` and writes nothing. A change committed by someone else between the read and the write fails the same way.
+
+### Manual close
+
+`POST …/registrations/close` closes the tournament's registrations, `POST …/registrations/reopen` reopens them. Both return `204` and are idempotent.
+
+- The tournament (`GET`/`PUT /api/admin/tournaments[/{id}]`, also the create and update responses) carries `registrationsClosed` (`false` by default) and `registrationsClosedAtUtc` (the close time, `null` while open). The create and update bodies do not accept them, and an update keeps them.
+- Closing a closed tournament keeps the first close time. Reopening clears both fields.
+- While closed, the public form reports `state: "closed"` and the public code and submit requests return `409 public_registrations.closed`, whatever the registration dates (see [public-registrations.md](public-registrations.md)). Reopening restores the date window: after the end date the form is still `ended`.
+- The backoffice keeps working on a closed tournament: registrations can still be created, confirmed and seeded.
+
+### Seeds
+
+`PUT …/registrations/seeds` with:
+
+```json
+{ "seeds": [ { "registrationId": "<guid>", "seedRank": 1 }, { "registrationId": "<guid>", "seedRank": null } ] }
+```
+
+returns `204`. `seedRank` 1 is the top seed; `null` clears the seed. Registrations not listed keep their seed, so swapping two seeds lists both. Every registration whose seed changes moves to its next revision; an empty or missing list, or ranks that are already stored, write nothing.
+
+The checks run per entry in order, then over the result. Each one returns `400` and writes nothing:
+
+1. `registrations.not_found_in_tournament`: the id is not a registration of this tournament.
+2. `registrations.seed_not_confirmed`: the registration is not `confirmed` (also when clearing).
+3. `registrations.seed_out_of_range`: the rank is below 1 or above the number of confirmed registrations.
+4. `registrations.seed_duplicate`: the registration is listed twice, or once applied two registrations would share a rank (an unlisted registration keeps its rank).
+
+The range is checked on the requested ranks only. The store applies the same rules again when it writes, so a status changed meanwhile returns the same errors; a write that loses a race with another writer is `409 registrations.concurrent_modification`.
 
 ### D3 eligibility
 
@@ -92,7 +123,9 @@ Missing player data (gender, category or birth date) fails any rule that needs i
 The draw participants are the confirmed registrations in creation order, in the shape of the draw request participants (`TournamentDrawRequestBody.participants`):
 
 ```json
-{ "id": "<registration id>", "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "seedRank": null, "separationKey": "Norte" }
+{ "id": "<registration id>", "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "seedRank": 1, "separationKey": "Norte" }
 ```
+
+`seedRank` is the registration's seed rank (see [Seeds](#seeds)), `null` when unseeded.
 
 `members` are the player names in slot order. `separationKey` is the club that all members share, otherwise the first member's club. Both cases resolve to the first member's club, which is `null` when that member has no club.
