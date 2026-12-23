@@ -786,6 +786,9 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'O recurso de representação não está habilitado.',
   'admin.impersonation.errors.notSysadmin': 'Apenas administradores de sistema podem representar usuários.',
   'admin.impersonation.errors.sensitiveBlocked': 'Esta ação está bloqueada durante a representação.',
+  'admin.impersonation.reasonRequiredLabel': 'Motivo',
+  'admin.impersonation.reasonHint': 'O motivo fica registrado na auditoria da sessão.',
+  'admin.impersonation.errors.reasonTooLong': 'O motivo não pode exceder 500 caracteres.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Templates de Email',
@@ -1517,6 +1520,7 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'Novo usuário',
   'admin.users.action.bulkDelete': 'Excluir usuários',
   'admin.users.action.duplicate': 'Duplicar usuário',
+  'admin.users.action.impersonate': 'Entrar como',
   'admin.users.action.cannotDeleteSelf': 'Você não pode excluir a si mesmo',
   'admin.users.action.cannotDeleteSelfMessage': 'Você não pode excluir seu próprio usuário. Peça a outro administrador.',
   'admin.users.form.create': 'Criar usuário',

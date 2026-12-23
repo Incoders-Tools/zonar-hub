@@ -246,6 +246,12 @@ export class AuthService {
   }
 
   logout(): void {
+    if (this.imp.active()) {
+      // Best effort: the stop request leaves now, while it still carries the impersonation token; the local
+      // session is cleared at once so the next sign-in in this tab never inherits the impersonated user.
+      void this.imp.stop();
+      this.imp.forceStop();
+    }
     this.sessionState.set(null);
     this.clearSessionStorage();
     this.clearTenantStorage();

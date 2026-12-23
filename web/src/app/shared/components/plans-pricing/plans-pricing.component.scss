@@ -194,12 +194,48 @@
 
   &__cta {
     width: 100%;
-    text-align: center;
     margin-top: auto;
+  }
 
-    &:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
+  // Public mode links mirror the shared app-async-button primary and outline variants.
+  &__cta-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 var(--zh-space-lg);
+    border: 1px solid transparent;
+    border-radius: var(--zh-radius-md);
+    font-weight: 600;
+    font-size: var(--zh-font-size-md);
+    text-align: center;
+    text-decoration: none;
+    transition: background var(--zh-transition-fast), color var(--zh-transition-fast);
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+
+    &--primary {
+      background: var(--zh-primary);
+      color: var(--zh-on-primary);
+
+      &:hover {
+        background: var(--zh-primary-hover);
+      }
+    }
+
+    &--outline {
+      background: transparent;
+      border-color: var(--zh-border-subtle);
+      color: var(--zh-text-secondary);
+
+      &:hover {
+        background: var(--zh-surface-muted);
+        color: var(--zh-text-primary);
+      }
     }
   }
 }

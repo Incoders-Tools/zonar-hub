@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, signal, OnInit, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { MatIcon } from '@angular/material/icon';
@@ -25,7 +26,9 @@ import { ApiAdminUserRepository } from '../../../../core/repositories/api/api-ad
 import { PermissionSourceUser } from '../../../../core/repositories/admin-user.repository';
 import { PermissionModule, UserOrganizationPermissionAssignment } from '../../../../core/models';
 import { DEFAULT_ROLE_PERMISSIONS, SYSTEM_ADMIN_ONLY_TOOLS } from '../../../../core/auth/permissions.model';
+import { ImpersonationService } from '../../../../core/impersonation/impersonation.service';
 import { UsersFacadeService, UsersFilters, UsersScope } from './users-facade.service';
+import { ImpersonateUserDialogComponent } from './impersonate-user-dialog/impersonate-user-dialog.component';
 
 interface UserRow extends Record<string, unknown> {
   id: string;
@@ -47,6 +50,27 @@ const PERMISSION_SOURCE_SEARCH_DEBOUNCE_MS = 300;
 /** Mirrors the repository/API normalization so short terms never trigger a request. */
 const PERMISSION_SOURCE_MIN_MEANINGFUL_CHARACTERS = 2;
 const PERMISSION_SOURCE_REMOVED_CHARACTERS = /[*%,()"\\]/g;
+
+/** Maps the impersonation API error codes (and plain HTTP fallbacks) to the translated message keys. */
+function impersonationErrorKey(error: unknown): string {
+  const code = error instanceof Error ? error.message : '';
+  switch (code) {
+    case 'impersonation.featureDisabled':
+    case 'common.notFound':
+      return 'admin.impersonation.errors.featureDisabled';
+    case 'impersonation.notSysadmin':
+    case 'common.forbidden':
+      return 'admin.impersonation.errors.notSysadmin';
+    case 'impersonation.targetInvalid':
+      return 'admin.impersonation.errors.targetInvalid';
+    case 'common.networkUnavailable':
+    case 'common.requestTimeout':
+    case 'common.unauthorized':
+      return code;
+    default:
+      return 'common.unexpectedError';
+  }
+}
 
 function countMeaningfulCharacters(term: string): number {
   return [...term.replace(PERMISSION_SOURCE_REMOVED_CHARACTERS, '')]
@@ -71,7 +95,8 @@ function countMeaningfulCharacters(term: string): number {
     ActiveToggleComponent,
     PermissionMatrixComponent,
     ChildCollectionGridComponent,
-    CollapsibleSectionComponent
+    CollapsibleSectionComponent,
+    ImpersonateUserDialogComponent
   ],
   providers: [UsersFacadeService],
   templateUrl: './admin-users-page.component.html',
@@ -98,6 +123,8 @@ export class AdminUsersPageComponent implements OnInit {
   private readonly adminUserRepository = inject(ApiAdminUserRepository);
   private readonly notifications = inject(NotificationService);
   private readonly i18n = inject(I18nService);
+  private readonly impersonation = inject(ImpersonationService);
+  private readonly router = inject(Router);
   readonly isSystemAdmin = this.auth.isSystemAdmin;
   readonly canManageOrganizationAssignments = this.auth.isAdmin;
 
@@ -283,6 +310,28 @@ export class AdminUsersPageComponent implements OnInit {
     { icon: 'delete', labelKey: 'common.delete', action: 'delete', variant: 'danger' as const }
   ];
 
+  private readonly impersonateAction = { icon: 'login', labelKey: 'admin.users.action.impersonate', action: 'impersonate', variant: 'default' as const };
+
+  /** Whether the API has the impersonation feature on; checked once for a real system admin. */
+  readonly impersonationAvailable = signal(false);
+  readonly impersonationTarget = signal<UserRow | null>(null);
+  readonly startingImpersonation = signal(false);
+
+  /**
+   * "Ingresar como" is for the human system admin (not the impersonated role), outside an active impersonation,
+   * and for active users that are not system admins themselves (the API rejects those targets too).
+   */
+  canImpersonate(row: UserRow): boolean {
+    const realUser = this.auth.realUser();
+    return realUser?.role === 'system_admin'
+      && this.impersonationAvailable()
+      && !this.impersonation.active()
+      && row.isActive
+      && row.role !== 'system_admin'
+      && row.roleId !== 'role001'
+      && row.id !== realUser.id;
+  }
+
   readonly userRowActionsFilter = (row: UserRow) => {
     // Non-sysadmin users cannot edit or delete sysadmin accounts
     if (!this.isSystemAdmin() && row.role === 'system_admin') {
@@ -293,11 +342,11 @@ export class AdminUsersPageComponent implements OnInit {
 
     // Prevent self-deletion: hide the delete action for the current user.
     // The handler also rejects delete attempts as a defense in depth.
-    if (currentUserId && row.id === currentUserId) {
-      return this.rowActions.filter(action => action.action !== 'delete');
-    }
+    const actions = currentUserId && row.id === currentUserId
+      ? this.rowActions.filter(action => action.action !== 'delete')
+      : this.rowActions;
 
-    return this.rowActions;
+    return this.canImpersonate(row) ? [...actions, this.impersonateAction] : actions;
   };
 
   readonly filterFields = computed<FilterField[]>(() => {
@@ -370,6 +419,54 @@ export class AdminUsersPageComponent implements OnInit {
   ngOnInit(): void {
     this.initializeForm();
     void this.loadPermissionCatalog();
+    void this.loadImpersonationAvailability();
+  }
+
+  private async loadImpersonationAvailability(): Promise<void> {
+    if (this.auth.realUser()?.role !== 'system_admin') return;
+    try {
+      const health = await this.impersonation.checkAvailability();
+      this.impersonationAvailable.set(health.enabled);
+    } catch {
+      // Unknown availability keeps the action hidden.
+      this.impersonationAvailable.set(false);
+    }
+  }
+
+  openImpersonation(row: UserRow): void {
+    if (!this.canImpersonate(row)) return;
+    this.impersonationTarget.set(row);
+  }
+
+  closeImpersonation(): void {
+    if (!this.startingImpersonation()) {
+      this.impersonationTarget.set(null);
+    }
+  }
+
+  async startImpersonation(reason: string): Promise<void> {
+    const target = this.impersonationTarget();
+    if (!target || this.startingImpersonation() || !reason.trim()) return;
+
+    this.startingImpersonation.set(true);
+    try {
+      await this.impersonation.start(target.id, reason.trim());
+    } catch (error) {
+      this.notifications.error(this.i18n.translate(impersonationErrorKey(error)));
+      return;
+    } finally {
+      this.startingImpersonation.set(false);
+    }
+
+    this.impersonationTarget.set(null);
+    this.notifications.success(this.i18n.translate('admin.impersonation.toastStarted'));
+    await this.router.navigateByUrl('/admin');
+  }
+
+  /** Role label for the confirmation: the role name may be a translation key or a plain name. */
+  impersonationRoleLabel(row: UserRow): string {
+    const role = row.roleName || row.role || '';
+    return role ? this.i18n.translate(role) : '';
   }
 
   private previousRoleId: string | null = null;
@@ -530,6 +627,8 @@ export class AdminUsersPageComponent implements OnInit {
       this.confirmDelete(event.row);
     } else if (event.action === 'duplicate') {
       this.openDuplicateForm(event.row);
+    } else if (event.action === 'impersonate') {
+      this.openImpersonation(event.row);
     }
   }
 

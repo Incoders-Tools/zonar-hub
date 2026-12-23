@@ -106,9 +106,12 @@ export class AdminDashboardPageComponent {
     void this.dashboardService.loadSummary(this.activeOrg.activeOrganizationId());
   }
 
+  /** The setup prompt and checklist are for organization administrators; a real system administrator never sees them. */
+  readonly showSetupGuidance = computed(() => !this.onboarding.isExempt());
+
   readonly showSetupPrompt = computed(() => {
     const progress = this.onboarding.progress();
-    return progress !== null && !progress.wizardCompleted;
+    return this.showSetupGuidance() && progress !== null && !progress.wizardCompleted;
   });
 
   readonly wizardInProgress = computed(() => {

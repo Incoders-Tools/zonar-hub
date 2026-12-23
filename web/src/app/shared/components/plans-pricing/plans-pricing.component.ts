@@ -1,6 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { AsyncButtonComponent } from '../async-button/async-button.component';
 
 export type PricingPlanKey = 'starter' | 'pro' | 'enterprise';
 export type BillingCycle = 'monthly' | 'annual';
@@ -92,7 +93,7 @@ const PLANS: PricingCard[] = [
 @Component({
   selector: 'app-plans-pricing',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, AsyncButtonComponent],
   templateUrl: './plans-pricing.component.html',
   styleUrl: './plans-pricing.component.scss'
 })
@@ -142,6 +143,11 @@ export class PlansPricingComponent {
 
   ctaLink(card: PricingCard): string {
     return card.ctaRoute;
+  }
+
+  /** The highlighted plan is the primary call to action; the other plans and the current one are outlined. */
+  ctaVariant(card: PricingCard): 'primary' | 'outline' {
+    return card.highlighted && !this.isCurrent(card) ? 'primary' : 'outline';
   }
 
   isCurrent(card: PricingCard): boolean {

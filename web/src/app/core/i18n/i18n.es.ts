@@ -797,6 +797,9 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'La funcionalidad de impersonación no está habilitada.',
   'admin.impersonation.errors.notSysadmin': 'Solo los administradores de sistema pueden impersonar.',
   'admin.impersonation.errors.sensitiveBlocked': 'Esta acción está bloqueada durante la impersonación.',
+  'admin.impersonation.reasonRequiredLabel': 'Motivo',
+  'admin.impersonation.reasonHint': 'El motivo queda registrado en la auditoría de la sesión.',
+  'admin.impersonation.errors.reasonTooLong': 'El motivo no puede superar los 500 caracteres.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Plantillas de Email',
@@ -1529,6 +1532,7 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'Nuevo usuario',
   'admin.users.action.bulkDelete': 'Eliminar usuarios',
   'admin.users.action.duplicate': 'Duplicar usuario',
+  'admin.users.action.impersonate': 'Ingresar como',
   'admin.users.action.cannotDeleteSelf': 'No podés eliminarte a vos mismo',
   'admin.users.action.cannotDeleteSelfMessage': 'No podés eliminar tu propio usuario. Pedile a otro administrador que lo haga.',
   'admin.users.form.create': 'Crear usuario',

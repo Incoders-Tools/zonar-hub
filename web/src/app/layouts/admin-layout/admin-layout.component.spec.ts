@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { AdminLayoutComponent } from './admin-layout.component';
@@ -13,6 +13,7 @@ import { SportContextService } from '../../core/services/sport-context.service';
 import { ImpersonationService } from '../../core/impersonation/impersonation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ApiPermissionRepository } from '../../core/repositories/api/api-permission.repository';
+import { ApiSystemSettingRepository } from '../../core/repositories/api/api-system-setting.repository';
 
 /**
  * The modalities catalog (S11) and the plans tool (S13) are for system administrators only: the sidebar and the
@@ -110,4 +111,72 @@ describe('AdminLayoutComponent navigation of system-admin-only tools', () => {
     expect(await guard('tournament-modalities')).toBeTrue();
     expect(await guard('plans')).toBeTrue();
   });
+});
+
+/** S1: the guided tour never starts for a real system administrator, also while impersonating; admins keep it. */
+describe('AdminLayoutComponent guided tour', () => {
+  function setUp(realRole: string, effectiveRole = realRole): AdminLayoutComponent {
+    // Change detection runs the tour effect; the tour opens 600 ms after it is pending.
+    localStorage.setItem('zh_onboarding_progress', JSON.stringify({
+      userId: 'user-1', wizardCompleted: true, wizardStep: 0, tourCompleted: false, tourStep: 0,
+      createdTournament: false, organizationCreated: false
+    }));
+    const settings = jasmine.createSpyObj<ApiSystemSettingRepository>('ApiSystemSettingRepository', ['getUserSetting', 'upsertUserSetting']);
+    settings.getUserSetting.and.resolveTo(null);
+
+    TestBed.configureTestingModule({
+      imports: [AdminLayoutComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            realUser: signal({ id: 'user-1', role: realRole }),
+            currentUser: signal({ id: 'user-1', role: effectiveRole, fullName: 'Ana Paz' }),
+            userRole: signal(effectiveRole),
+            isSystemAdmin: signal(effectiveRole === 'system_admin'),
+            logout: () => undefined
+          }
+        },
+        { provide: ApiSystemSettingRepository, useValue: settings },
+        { provide: PermissionService, useValue: { hasTool: () => true, ensureLoaded: () => Promise.resolve() } },
+        { provide: ActiveOrganizationService, useValue: { activeOrganizationId: signal(null) } },
+        { provide: SessionTimeoutService, useValue: jasmine.createSpyObj('SessionTimeoutService', ['startMonitoring', 'stopMonitoring']) },
+        { provide: UserPreferencesService, useValue: { effective: signal({ showChatbot: false }), applyEffectiveSettings: () => undefined } },
+        { provide: SportContextService, useValue: { hasTeamModality: signal(true) } },
+        { provide: ImpersonationService, useValue: {} },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) }
+      ]
+    }).overrideComponent(AdminLayoutComponent, { set: { template: '', imports: [] } });
+
+    const fixture = TestBed.createComponent(AdminLayoutComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  const tourShown = (layout: AdminLayoutComponent): boolean =>
+    (layout as unknown as { showTour: () => boolean }).showTour();
+
+  afterEach(() => localStorage.removeItem('zh_onboarding_progress'));
+
+  it('does not start the tour for a system administrator', fakeAsync(() => {
+    const layout = setUp('system_admin');
+    tick(1000);
+
+    expect(tourShown(layout)).toBeFalse();
+  }));
+
+  it('does not start the tour for a system administrator impersonating an organization admin', fakeAsync(() => {
+    const layout = setUp('system_admin', 'admin');
+    tick(1000);
+
+    expect(tourShown(layout)).toBeFalse();
+  }));
+
+  it('starts the pending tour for an organization administrator', fakeAsync(() => {
+    const layout = setUp('admin');
+    tick(1000);
+
+    expect(tourShown(layout)).toBeTrue();
+  }));
 });

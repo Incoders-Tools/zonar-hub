@@ -84,10 +84,12 @@ export class LoginPageComponent {
       this.attemptGuard.reset(email);
       this.notifications.success(this.i18n.translate('auth.loginSuccess'));
 
-      // Check onboarding state
-      const hasOnboardingProgress = await this.onboarding.loadExisting(session.user.id);
-      if (!hasOnboardingProgress) {
-        this.onboarding.initForUser(session.user.id);
+      // Check onboarding state; a system administrator never gets the initial setup.
+      if (session.user.role !== 'system_admin') {
+        const hasOnboardingProgress = await this.onboarding.loadExisting(session.user.id);
+        if (!hasOnboardingProgress) {
+          this.onboarding.initForUser(session.user.id);
+        }
       }
       const isAdminAreaUser = session.user.role === 'admin' || session.user.role === 'system_admin' || session.user.role === 'editor';
       if (isAdminAreaUser && this.onboarding.needsWizard()) {

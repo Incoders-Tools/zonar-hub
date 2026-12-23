@@ -786,6 +786,9 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'The impersonation feature is not enabled.',
   'admin.impersonation.errors.notSysadmin': 'Only system administrators can impersonate users.',
   'admin.impersonation.errors.sensitiveBlocked': 'This action is blocked during impersonation.',
+  'admin.impersonation.reasonRequiredLabel': 'Reason',
+  'admin.impersonation.reasonHint': 'The reason is recorded in the session audit log.',
+  'admin.impersonation.errors.reasonTooLong': 'The reason cannot exceed 500 characters.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Email Templates',
@@ -1517,6 +1520,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'New user',
   'admin.users.action.bulkDelete': 'Delete users',
   'admin.users.action.duplicate': 'Duplicate user',
+  'admin.users.action.impersonate': 'Sign in as',
   'admin.users.action.cannotDeleteSelf': 'You cannot delete yourself',
   'admin.users.action.cannotDeleteSelfMessage': 'You cannot delete your own user. Ask another administrator to do it.',
   'admin.users.form.create': 'Create user',
