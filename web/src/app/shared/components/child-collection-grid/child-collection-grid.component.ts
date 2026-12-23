@@ -1,4 +1,4 @@
-import { Component, input, output, signal, computed, effect } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, input, output, signal, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormArray, FormGroup } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -36,6 +36,9 @@ export interface ChildGridColumn {
   styleUrl: './child-collection-grid.component.scss'
 })
 export class ChildCollectionGridComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   // --- Column configuration ---
   readonly columns = input.required<ChildGridColumn[]>();
 
@@ -66,6 +69,8 @@ export class ChildCollectionGridComponent {
   readonly disabled = input(false);
   readonly loading = input(false);
   readonly maxRows = input<number | null>(null);
+  /** Edit mode: move the focus to the first field of a row added with the add button, to start typing at once. */
+  readonly focusAddedRow = input(false);
 
   // --- Outputs ---
   readonly rowAdded = output<void>();
@@ -148,6 +153,7 @@ export class ChildCollectionGridComponent {
     if (!fa || !factory || this.disabled()) return;
     fa.push(factory());
     this.rowAdded.emit();
+    if (this.focusAddedRow()) this.focusLastRow();
   }
 
   removeRow(index: number): void {
@@ -165,6 +171,14 @@ export class ChildCollectionGridComponent {
     fa.clear();
     controls.forEach(c => fa.push(c));
     this.rowReordered.emit({ previousIndex: event.previousIndex, currentIndex: event.currentIndex });
+  }
+
+  /** The added row is the last one; it is rendered on the next change detection. */
+  private focusLastRow(): void {
+    afterNextRender(() => {
+      const rows = this.host.nativeElement.querySelectorAll('.child-grid__row');
+      rows[rows.length - 1]?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+    }, { injector: this.injector });
   }
 
   getFormGroup(index: number): FormGroup {

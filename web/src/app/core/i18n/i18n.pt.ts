@@ -362,6 +362,7 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'bracket.paging.previous': 'Rodadas anteriores',
   'bracket.paging.next': 'Próximas rodadas',
   'bracket.paging.status': 'Mostrando: {rounds}',
+  'bracket.rounds.label': 'Rodadas da chave',
   'bracket.standings.caption': 'Classificação do {group}',
   'bracket.standings.title': 'Classificação',
   'bracket.standings.position': 'Posição',

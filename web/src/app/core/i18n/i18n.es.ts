@@ -367,6 +367,7 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'bracket.paging.previous': 'Rondas anteriores',
   'bracket.paging.next': 'Rondas siguientes',
   'bracket.paging.status': 'Mostrando: {rounds}',
+  'bracket.rounds.label': 'Rondas del cuadro',
   'bracket.standings.caption': 'Posiciones del {group}',
   'bracket.standings.title': 'Posiciones',
   'bracket.standings.position': 'Posición',

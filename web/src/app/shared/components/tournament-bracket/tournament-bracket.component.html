@@ -38,6 +38,24 @@
             @if (mode() === 'bracket') {
               @let koPage = page(phase);
               <div class="draw-ko">
+                @if (koPage.roundTabs.length > 0) {
+                  <!-- Round selector (S4): jump to any round; the arrows keep paging -->
+                  <nav class="draw-ko__rounds" [attr.aria-label]="'bracket.rounds.label' | t">
+                    <ul class="draw-ko__round-tabs">
+                      @for (tab of koPage.roundTabs; track tab.round.key) {
+                        <li>
+                          <button
+                            type="button"
+                            class="draw-ko__round-tab"
+                            [class.draw-ko__round-tab--current]="tab.current"
+                            [attr.aria-current]="tab.current ? 'true' : null"
+                            [attr.aria-label]="tab.round.spokenLabel"
+                            (click)="selectRound(phase, tab.index)">{{ tab.round.label }}</button>
+                        </li>
+                      }
+                    </ul>
+                  </nav>
+                }
                 <div
                   class="draw-ko__viewport"
                   tabindex="-1"

@@ -4,7 +4,7 @@
 
 The single, presentational view of a tournament draw (design decision D8 in `odd/tasks/tournament-draws.md`). It renders the D7 draw JSON (`TournamentDraw` in `core/models/tournament-draw.model.ts`):
 
-- **Knockout**: round columns under a header bar (`R64`, `R32`, `R16`, quarterfinals, semifinals, final) with previous / next paging, match cards, connector lines and the third-place match under the final column.
+- **Knockout**: round columns under a header bar (`R64`, `R32`, `R16`, quarterfinals, semifinals, final) with previous / next paging, a round selector to jump to any round, match cards, connector lines and the third-place match under the final column.
 - **Group stage**: one card per group with its standings table and its matches by matchday, followed by the knockout phase.
 - **Round robin**: standings table plus the matchday list (with the resting pair of each matchday).
 - **List / bracket toggle** for knockout phases (list = rounds stacked, best on small screens).
@@ -68,7 +68,8 @@ The component never calls HTTP. Parents load the draw through a service and shou
 | Partial | Unresolved slots show placeholders; matches without a result show no score or status chip; detail shows "To be confirmed" for court and schedule. |
 | In progress | Status chip "In progress" on the card; partial sets shown; no winner check. |
 | Decided | Winner row emphasised, check icon, status chip (Completed / Walkover / Retired). |
-| Bracket mode | Columns paged by the number of visible columns: 3 at ≥ 960px (`desktop` mixin breakpoint), 1 below. Arrows disable at the ends. |
+| Bracket mode | Columns paged by the number of visible columns: 3 at ≥ 960px (`desktop` mixin breakpoint), 1 below. Arrows move one page from the first visible round and disable at the ends. |
+| Round selector | Shown above the header bar only when the rounds do not fit (more rounds than visible columns). One button per round; the visible rounds are filled and `aria-current`. Activating a hidden round shows it as the first column, or with the last rounds when it is near the end (the page stays full); a visible round keeps the view. |
 | List mode | Rounds stacked as headed card grids; third place last. |
 | Interactive | Cards emit `matchSelected`; no detail panel. |
 
@@ -81,6 +82,7 @@ Loading and error states belong to the parent page (the component is purely pres
 - Match cards are `button`s when activatable, with an `aria-label` containing the round, match number, both pairs, status, score and winner, for example: "Quarterfinals, match 1: Gómez / Pérez versus Club Sur. Completed. Score 6-4, 6-3. Winner: Gómez / Pérez".
 - Status is always written (chip text, badge text, hidden "Winner" text), never conveyed by colour alone.
 - Paging: labelled previous / next buttons; ArrowLeft / ArrowRight on the bracket move a page and move focus to the bracket viewport; a polite live region announces the visible rounds.
+- Round selector: a `nav` labelled "Draw rounds" (`bracket.rounds.label`) with a list of native buttons (Tab / Enter / Space); visible rounds carry `aria-current="true"` besides the filled style; `R16`-style buttons are named by the spoken label. Selecting a round announces the visible rounds through the same live region and keeps the focus on the button.
 - The view-mode toggle is a `role="group"` with `aria-pressed` buttons and visible text.
 - The detail panel is `role="dialog"` with `aria-modal`, labelled by its title, traps focus, closes with Escape, the close button or the backdrop, and returns focus to the activating card.
 

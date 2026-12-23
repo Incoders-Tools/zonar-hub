@@ -362,6 +362,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'bracket.paging.previous': 'Previous rounds',
   'bracket.paging.next': 'Next rounds',
   'bracket.paging.status': 'Showing: {rounds}',
+  'bracket.rounds.label': 'Draw rounds',
   'bracket.standings.caption': '{group} standings',
   'bracket.standings.title': 'Standings',
   'bracket.standings.position': 'Position',

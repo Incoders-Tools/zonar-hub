@@ -402,6 +402,102 @@ describe('AdminDrawPlannerPageComponent', () => {
     });
   });
 
+  describe('participants section and draw options (round 3: S6, S7)', () => {
+    const STORAGE_KEY = 'zh.adminDraw.participantsExpanded';
+    const toggle = () => element.querySelector<HTMLButtonElement>('[data-action="toggle-participants"]')!;
+    const body = () => element.querySelector<HTMLElement>('#draw-admin-participants-body')!;
+    const switchInput = (name: string) =>
+      element.querySelector<HTMLInputElement>(`zh-switch[formcontrolname="${name}"] input[role="switch"]`);
+    const addButton = () => element.querySelector<HTMLButtonElement>('.draw-admin__participants .child-grid__btn-add');
+    const rowInputs = (index: number) =>
+      Array.from(element.querySelectorAll('.draw-admin__participants .child-grid__row')[index]?.querySelectorAll('input') ?? []);
+
+    beforeEach(() => sessionStorage.removeItem(STORAGE_KEY));
+    afterEach(() => sessionStorage.removeItem(STORAGE_KEY));
+
+    it('collapses and expands the participants behind a heading button with the count badge, keeping the count status', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+
+      expect(toggle().closest('h3')?.id).toBe('draw-admin-participants-title');
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(toggle().getAttribute('aria-controls')).toBe('draw-admin-participants-body');
+      expect(text('.draw-admin__participants .draw-admin__section-header .draw-admin__count')).toContain('4 participantes');
+      expect(body().hidden).toBeFalse();
+
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(body().hidden).toBeTrue();
+      expect(text('.draw-admin__count')).toContain('4');
+      expect(component.participants.length).toBe(4);
+
+      toggle().click();
+      fixture.detectChanges();
+      expect(body().hidden).toBeFalse();
+    });
+
+    it('remembers the collapsed state for the session', async () => {
+      await render();
+      toggle().click();
+      fixture.detectChanges();
+      expect(sessionStorage.getItem(STORAGE_KEY)).toBe('false');
+      fixture.destroy();
+
+      await render();
+
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(body().hidden).toBeTrue();
+    });
+
+    it('focuses Jugador 1 of the participant row just added', async () => {
+      await render();
+      fillPairs([['Ana', 'Bea']]);
+
+      addButton()!.click();
+      await settle(fixture);
+
+      expect(component.participants.length).toBe(2);
+      expect(document.activeElement).toBe(rowInputs(1)[0]);
+      expect(headers()[0]).toBe('Jugador 1');
+    });
+
+    it('expands the section when a participant row is added while it is collapsed', async () => {
+      await render();
+      toggle().click();
+      fixture.detectChanges();
+
+      component.onParticipantAdded();
+      await settle(fixture);
+
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(body().hidden).toBeFalse();
+    });
+
+    it('shows the third-place and super tie-break options as switches bound to the same form values', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+
+      expect(element.querySelector('.draw-admin__form input[type="checkbox"]:not([role="switch"])')).toBeNull();
+      const thirdPlace = switchInput('thirdPlaceMatch')!;
+      const superTiebreak = switchInput('thirdSetSuperTiebreak')!;
+      expect(thirdPlace.checked).toBeTrue();
+      expect(superTiebreak.checked).toBeTrue();
+      expect(text('zh-switch[formcontrolname="thirdPlaceMatch"] .zh-switch__label')).toBe('Jugar partido por el tercer puesto');
+      expect(text('zh-switch[formcontrolname="thirdSetSuperTiebreak"] .zh-switch__label')).toBe('Tercer set como super tie-break a 10');
+      expect(text('zh-switch[formcontrolname="thirdSetSuperTiebreak"] .zh-switch__hint'))
+        .toBe('Se aplica al cargar resultados: el tercer set se gana a 10 puntos con 2 de diferencia.');
+
+      thirdPlace.click();
+      superTiebreak.click();
+      fixture.detectChanges();
+
+      expect(component.form.controls.thirdPlaceMatch.value).toBeFalse();
+      expect(component.form.controls.thirdSetSuperTiebreak.value).toBeFalse();
+    });
+  });
+
   describe('public link of the published draw (S8)', () => {
     const publicTournament = { ...tournament, isPublic: true, publicSlug: 'copa-verano' } as Tournament;
 
@@ -414,7 +510,7 @@ describe('AdminDrawPlannerPageComponent', () => {
       return element.querySelector('[data-state="public-link"] [data-field="public-draw-url"]')?.getAttribute('href') ?? null;
     }
 
-    it('shows the public draw link right after publishing, with open and copy actions', async () => {
+    it('shows the tournament public URL right after publishing and opens it on the Cuadros tab (S5, L2)', async () => {
       useTournament(publicTournament);
       drawRepo.get.and.resolveTo(draftDraw());
       drawRepo.publish.and.resolveTo(publishedDraw());
@@ -423,17 +519,19 @@ describe('AdminDrawPlannerPageComponent', () => {
 
       await click('publish');
 
-      const expected = `${window.location.origin}/tournaments/copa-verano/draw`;
+      // Same link as the tournament form's "Enlace público".
+      const expected = `${window.location.origin}/tournaments/copa-verano`;
       expect(linkUrl()).toBe(expected);
+      expect(text('[data-state="public-link"] [data-field="public-draw-url"]')).toBe(expected);
       const open = element.querySelector<HTMLAnchorElement>('[data-action="open-public-draw"]');
-      expect(open?.getAttribute('href')).toBe(expected);
+      expect(open?.getAttribute('href')).toBe(`${expected}?tab=bracket`);
       expect(open?.target).toBe('_blank');
       expect(open?.rel).toContain('noopener');
       expect(action('copy-public-draw')).not.toBeNull();
       expect(action('unpublish')?.disabled).toBeFalse();
     });
 
-    it('copies the public draw link', async () => {
+    it('copies the tournament public URL', async () => {
       useTournament(publicTournament);
       drawRepo.get.and.resolveTo(publishedDraw());
       const writeText = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
@@ -441,7 +539,7 @@ describe('AdminDrawPlannerPageComponent', () => {
 
       await click('copy-public-draw');
 
-      expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano/draw`);
+      expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano`);
       expect(notifications.success).toHaveBeenCalledWith('admin.tournaments.share.copySuccess');
     });
 
