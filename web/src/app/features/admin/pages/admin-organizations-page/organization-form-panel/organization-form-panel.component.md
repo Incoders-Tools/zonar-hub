@@ -13,7 +13,7 @@ Create/edit form for an organization inside the organizations admin page: identi
 
 ## Dependencies
 - `ApiSportRepository` — catalog sports and the organization's enabled sports
-- Shared: `FormShellComponent`, `AsyncButtonComponent`, `ActiveToggleComponent` (active status and consent), `SportIconComponent`, `TranslatePipe`
+- Shared: `FormShellComponent`, `AsyncButtonComponent`, `ActiveToggleComponent` (active status and consent), `ZhOptionCardsComponent` (sports as `card` variant, multiple, bound with `[value]` + `selectionChange`), `TranslatePipe`
 - Shared validators: `httpUrlValidator`, `contactEmailValidator`, `whatsappPhoneValidator` (`shared/validators/contact.validators.ts`)
 
 ## Public profile section

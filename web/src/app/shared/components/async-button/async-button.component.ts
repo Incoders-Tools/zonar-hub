@@ -23,7 +23,8 @@ import { Component, input, output } from '@angular/core';
 })
 export class AsyncButtonComponent {
   readonly type = input<'button' | 'submit'>('button');
-  readonly variant = input<'primary' | 'secondary' | 'danger'>('primary');
+  /** `outline` is the light, subtly bordered style for cancel and other low-emphasis actions. */
+  readonly variant = input<'primary' | 'secondary' | 'outline' | 'danger'>('primary');
   readonly disabled = input(false);
   readonly loading = input(false);
   /** Stretches the button to the full width of its container (card actions, mobile layouts). */

@@ -48,6 +48,49 @@ describe('AuthService', () => {
   // Baseline (non-impersonation) — existing behaviour must be unchanged
   // ---------------------------------------------------------------------------
 
+  it('logout ends an active impersonation: asks the API to stop it and clears it locally at once', () => {
+    setup(true);
+
+    service.logout();
+
+    expect(impStub.stop).toHaveBeenCalledTimes(1);
+    expect(impStub.forceStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('logout without an impersonation does not call the impersonation API', () => {
+    setup(false);
+
+    service.logout();
+
+    expect(impStub.stop).not.toHaveBeenCalled();
+  });
+
+  it('logout leaves no impersonation session behind for the next sign-in in the tab', async () => {
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: '/api' }]
+    });
+    const imp = TestBed.inject(ImpersonationService);
+    const stop = jasmine.createSpy('stop').and.resolveTo(undefined);
+    imp.setRepository({
+      start: async () => ({
+        token: 'imp-token', tokenType: 'Bearer', expiresAt: new Date(Date.now() + 600000).toISOString(), sessionId: 's1',
+        target: { id: 'u7', fullName: 'Ana', email: 'a@x.com', role: 'admin', tenantId: 'org-1' }
+      }),
+      stop,
+      health: async () => ({ enabled: true })
+    } as never);
+    const auth = TestBed.inject(AuthService);
+    await imp.start('u7', 'Soporte');
+
+    auth.logout();
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(imp.active()).toBeFalse();
+    expect(sessionStorage.getItem('zh_impersonation_session')).toBeNull();
+  });
+
   it('should be created', () => {
     setup();
     expect(service).toBeTruthy();

@@ -19,6 +19,9 @@ import { ActiveOrganizationService } from '../../../../core/services/active-orga
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TRANSLATIONS } from '../../../../core/i18n/i18n.translations';
+import { ImpersonationService } from '../../../../core/impersonation/impersonation.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { Router } from '@angular/router';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -143,6 +146,7 @@ class AuthServiceStub {
   private readonly userState = signal<any | null>(null);
 
   readonly currentUser = computed(() => this.userState());
+  readonly realUser = computed(() => this.userState());
   readonly isSystemAdmin = computed(() => this.userState()?.role === 'system_admin');
   readonly isAdmin = computed(() => ['admin', 'system_admin'].includes(this.userState()?.role));
   readonly updateCurrentOrganizationAssignments = jasmine.createSpy('updateCurrentOrganizationAssignments');
@@ -150,6 +154,12 @@ class AuthServiceStub {
   setUser(user: any | null): void {
     this.userState.set(user);
   }
+}
+
+class ImpersonationServiceStub {
+  readonly active = signal(false);
+  readonly checkAvailability = jasmine.createSpy('checkAvailability').and.resolveTo({ enabled: false });
+  readonly start = jasmine.createSpy('start').and.resolveTo();
 }
 
 describe('AdminUsersPageComponent', () => {
@@ -171,7 +181,8 @@ describe('AdminUsersPageComponent', () => {
         { provide: ApiOrganizationRepository, useClass: ApiOrganizationRepositoryStub },
         { provide: ApiPermissionRepository, useClass: ApiPermissionRepositoryStub },
         { provide: ActiveOrganizationService, useClass: ActiveOrganizationServiceStub },
-        { provide: AuthService, useClass: AuthServiceStub }
+        { provide: AuthService, useClass: AuthServiceStub },
+        { provide: ImpersonationService, useClass: ImpersonationServiceStub }
       ]
     }).compileComponents();
 
@@ -1337,6 +1348,184 @@ describe('AdminUsersPageComponent', () => {
           expect(TRANSLATIONS[locale][key])
             .withContext(`${locale} is missing ${key}`)
             .toBeTruthy();
+        }
+      }
+    });
+  });
+
+
+  /** S6: a real system admin can "Ingresar como" an active organization user from the users list. */
+  describe('impersonation ("Ingresar como")', () => {
+    let impersonation: ImpersonationServiceStub;
+    let notifications: NotificationService;
+    let router: Router;
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const translate = (key: string): string => TestBed.inject(I18nService).translate(key);
+
+    const listed: AdminUser[] = [
+      { ...adminUser('user-1', 'Ana Paz'), role: 'admin', roleName: 'admin.users.role.admin', tenantNames: ['Padel Zonar Hub'] },
+      { ...adminUser('user-2', 'Inactive User'), role: 'admin', isActive: false },
+      { ...adminUser('user-3', 'Other Sysadmin'), role: 'system_admin', roleId: 'role001' },
+      { ...adminUser('sys-1', 'Me Myself'), role: 'system_admin', roleId: 'role001' }
+    ];
+
+    function arrange(role: string, availability: () => Promise<{ enabled: boolean }>, impersonating = false): void {
+      impersonation = TestBed.inject(ImpersonationService) as unknown as ImpersonationServiceStub;
+      notifications = TestBed.inject(NotificationService);
+      router = TestBed.inject(Router);
+      impersonation.checkAvailability.and.callFake(availability);
+      impersonation.active.set(impersonating);
+      auth.setUser({ ...adminUser('sys-1', 'Me Myself'), role });
+      adminUserRepository.getPage.and.callFake((query: AdminUserPageQuery) =>
+        Promise.resolve(usersPage(listed, query.page, listed.length)));
+    }
+
+    async function render(options: { role?: string; enabled?: boolean } = {}): Promise<void> {
+      arrange(options.role ?? 'system_admin', () => Promise.resolve({ enabled: options.enabled ?? true }));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
+    const actionsFor = (id: string): string[] =>
+      component.userRowActionsFilter(component.tableData().find(row => row.id === id)!).map(action => action.action);
+    const impersonateButtons = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('app-data-table .data-table__action-btn'))
+        .filter(button => button.getAttribute('aria-label') === translate('admin.users.action.impersonate'));
+
+    function openDialogFor(id: string): void {
+      component.onRowActionClicked({ action: 'impersonate', row: component.tableData().find(row => row.id === id)! });
+      fixture.detectChanges();
+    }
+
+    function typeReason(value: string): void {
+      const textarea = host().querySelector('app-impersonate-user-dialog textarea') as HTMLTextAreaElement;
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const confirm = () => host().querySelector('[data-testid="impersonate-confirm"] button') as HTMLButtonElement;
+
+    it('offers the action only for active users that are not system admins', async () => {
+      await render();
+
+      expect(impersonation.checkAvailability).toHaveBeenCalledTimes(1);
+      expect(actionsFor('user-1')).toEqual(['edit', 'duplicate', 'delete', 'impersonate']);
+      expect(actionsFor('user-2')).not.toContain('impersonate');
+      expect(actionsFor('user-3')).not.toContain('impersonate');
+      expect(actionsFor('sys-1')).not.toContain('impersonate');
+      expect(impersonateButtons().length).toBe(1);
+    });
+
+    it('hides the action from an organization admin and does not check availability', async () => {
+      await render({ role: 'admin' });
+
+      expect(impersonation.checkAvailability).not.toHaveBeenCalled();
+      expect(actionsFor('user-1')).toEqual(['edit', 'duplicate', 'delete']);
+      expect(impersonateButtons().length).toBe(0);
+    });
+
+    it('hides the action when the feature is off', async () => {
+      await render({ enabled: false });
+
+      expect(actionsFor('user-1')).not.toContain('impersonate');
+    });
+
+    it('hides the action while an impersonation session is already active', async () => {
+      await render();
+
+      impersonation.active.set(true);
+
+      expect(actionsFor('user-1')).not.toContain('impersonate');
+    });
+
+    it('hides the action when availability cannot be checked', async () => {
+      arrange('system_admin', () => Promise.reject(new Error('common.networkUnavailable')));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(actionsFor('user-1')).not.toContain('impersonate');
+    });
+
+    it('opens the confirmation from the row button with the user, role and organization', async () => {
+      await render();
+
+      impersonateButtons()[0].click();
+      fixture.detectChanges();
+
+      const message = host().querySelector('app-impersonate-user-dialog [data-testid="impersonate-message"]')?.textContent ?? '';
+      expect(message).toContain('Ana Paz');
+      expect(message).toContain(translate('admin.users.role.admin'));
+      expect(message).toContain('Padel Zonar Hub');
+      expect(confirm().disabled).toBeTrue();
+    });
+
+    it('starts the session with the user id and the reason, then opens the admin home', async () => {
+      await render();
+      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const success = spyOn(notifications, 'success');
+      openDialogFor('user-1');
+
+      typeReason('  Ticket 42: no ve sus torneos  ');
+      confirm().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(impersonation.start).toHaveBeenCalledOnceWith('user-1', 'Ticket 42: no ve sus torneos');
+      expect(navigate).toHaveBeenCalledOnceWith('/admin');
+      expect(success).toHaveBeenCalledOnceWith(translate('admin.impersonation.toastStarted'));
+      expect(host().querySelector('app-impersonate-user-dialog')).toBeNull();
+    });
+
+    it('does not start without a reason', async () => {
+      await render();
+      openDialogFor('user-1');
+
+      typeReason('   ');
+      confirm().click();
+      await component.startImpersonation('   ');
+
+      expect(confirm().disabled).toBeTrue();
+      expect(impersonation.start).not.toHaveBeenCalled();
+    });
+
+    const errorCases: [string, string][] = [
+      ['impersonation.featureDisabled', 'admin.impersonation.errors.featureDisabled'],
+      ['common.notFound', 'admin.impersonation.errors.featureDisabled'],
+      ['common.forbidden', 'admin.impersonation.errors.notSysadmin'],
+      ['impersonation.notSysadmin', 'admin.impersonation.errors.notSysadmin'],
+      ['impersonation.targetInvalid', 'admin.impersonation.errors.targetInvalid'],
+      ['something.else', 'common.unexpectedError']
+    ];
+
+    for (const [code, key] of errorCases) {
+      it(`shows ${key} when the API answers ${code}, stays on the page and keeps the dialog open`, async () => {
+        await render();
+        const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+        const error = spyOn(notifications, 'error');
+        impersonation.start.and.rejectWith(new Error(code));
+        openDialogFor('user-1');
+
+        typeReason('Soporte');
+        confirm().click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(translate(key)).not.toBe(key);
+        expect(error).toHaveBeenCalledOnceWith(translate(key));
+        expect(navigate).not.toHaveBeenCalled();
+        expect(host().querySelector('app-impersonate-user-dialog')).not.toBeNull();
+        expect(confirm().disabled).toBeFalse();
+      });
+    }
+
+    it('translates the new impersonation keys in es, en and pt', () => {
+      const keys = ['admin.users.action.impersonate', 'admin.impersonation.reasonRequiredLabel',
+        'admin.impersonation.reasonHint', 'admin.impersonation.errors.reasonTooLong'];
+      for (const locale of ['es', 'en', 'pt'] as const) {
+        for (const key of keys) {
+          expect(TRANSLATIONS[locale][key]).withContext(`${locale} ${key}`).toBeTruthy();
         }
       }
     });

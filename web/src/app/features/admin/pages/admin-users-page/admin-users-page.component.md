@@ -52,6 +52,24 @@ first-200 `getAll`/`getById` reads were removed.
   aria-live status region (`users-state-help`) announces loading and error states; empty messages are
   scope-aware (`emptyAll` / `emptyOrganization` / `noOrganization`), all translated.
 
+## "Ingresar como" (impersonation)
+A real system admin (`AuthService.realUser().role === 'system_admin'`, not the impersonated role) gets the
+`impersonate` row action ("Ingresar como") for active users that are not system admins and are not themselves.
+The action stays hidden while an impersonation session is active, and until
+`ImpersonationService.checkAvailability()` (called once on init, only for a real system admin) reports the feature
+enabled; a failed check keeps it hidden.
+
+- The action opens `app-impersonate-user-dialog` with the user, role, organization and the 30-minute session length.
+  The reason is required (non-blank, at most 500 characters, as the API validates) and is recorded in the audit log.
+- Confirming calls `ImpersonationService.start(userId, reason)`; on success it shows `admin.impersonation.toastStarted`
+  and navigates to `/admin`, where the layout shows `zh-impersonation-banner` with the exit action.
+- Errors stay on the page with the dialog open and a translated toast: `impersonation.featureDisabled` or a plain 404
+  → `admin.impersonation.errors.featureDisabled`; `impersonation.notSysadmin` or 403 →
+  `admin.impersonation.errors.notSysadmin`; `impersonation.targetInvalid` → `admin.impersonation.errors.targetInvalid`;
+  network, timeout and 401 use their common messages; anything else → `common.unexpectedError`.
+- `provideImpersonation()` (`core/impersonation/impersonation.providers.ts`, registered in `app.config.ts`) creates the
+  API repository at startup; without it `start()` failed and `stop()` never reached the API.
+
 ## Permission source search
 The "replicate permissions from user" source is **not** derived from the Users table. It uses
 `ApiAdminUserRepository.searchPermissionSources` (`/api/admin/users/permission-sources`), never the
@@ -189,6 +207,9 @@ Unit tests cover:
   active organization, stale scope responses ignored, role-revocation fallback, organization switch
   restoring organization mode with cleared selection, accurate server paging without slicing in table
   and cards, and scope/state help translated (es/en/pt) in a polite aria-live region
+- "Ingresar como": visibility (real system admin, active non-system-admin users, not self, feature on, no active
+  session, failed availability check), confirmation content, reason required, `start` called with id and trimmed
+  reason, navigation to `/admin`, and error toasts per API code without navigating
 - Permission source search: DOM labels and live region, independence from the Users list, 300ms debounce,
   minimum length, Enter, stale responses (query/form close/organization/edited user), edited-user
   exclusion, selection retention and reset, loading/empty/error/retry, refine hint, copy action

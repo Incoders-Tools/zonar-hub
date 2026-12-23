@@ -352,6 +352,18 @@
   </app-confirm-dialog>
 }
 
+<!-- "Ingresar como": system admin only, reason required (audited by the API) -->
+@if (impersonationTarget(); as target) {
+  <app-impersonate-user-dialog
+    [targetName]="target.fullName"
+    [roleLabel]="impersonationRoleLabel(target)"
+    [organizationName]="target.organizations ?? ''"
+    [loading]="startingImpersonation()"
+    (confirmed)="startImpersonation($event)"
+    (cancelled)="closeImpersonation()">
+  </app-impersonate-user-dialog>
+}
+
 <!-- Role Defaults Suggestion Dialog -->
 @if (showRoleDefaultsDialog()) {
   <app-confirm-dialog

@@ -8,6 +8,7 @@ import { AsyncButtonComponent } from '../../../../shared/components/async-button
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { DateInputComponent } from '../../../../shared/components/date-input/date-input.component';
 import { SportIconComponent } from '../../../../shared/components/sport-icon/sport-icon.component';
+import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { OnboardingStateService } from '../../../../core/services/onboarding-state.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -57,7 +58,8 @@ interface OrgTypeOption {
     FormShellComponent,
     DateInputComponent,
     DateInputComponent,
-    SportIconComponent
+    SportIconComponent,
+    ZhOptionCardsComponent
   ],
   templateUrl: './admin-onboarding-page.component.html',
   styleUrl: './admin-onboarding-page.component.scss'
@@ -193,6 +195,18 @@ export class AdminOnboardingPageComponent implements OnInit, OnDestroy {
   readonly selectedSportIds = computed<Set<string>>(() => new Set(this.selectedSportIdsOrder()));
   readonly primarySportId = computed<string | null>(() => this.selectedSportIdsOrder()[0] ?? null);
   readonly hasMultipleSports = computed<boolean>(() => this.selectedSportIdsOrder().length > 1);
+  /** The primary sport carries the "Principal" badge on its card. */
+  readonly sportOptions = computed<ZhOptionCard[]>(() => {
+    const primaryId = this.primarySportId();
+    const primaryBadge = this.i18n.translate('onboarding.sport.primaryBadge');
+    return this.availableSports().map(sport => ({
+      value: sport.id,
+      label: sport.name,
+      icon: sport.icon,
+      iconSource: sport.iconSource,
+      badge: sport.id === primaryId ? primaryBadge : undefined
+    }));
+  });
   readonly primarySport = computed(() => {
     const id = this.primarySportId();
     if (!id) return null;
@@ -383,19 +397,12 @@ export class AdminOnboardingPageComponent implements OnInit, OnDestroy {
     this.userPrefs.applyEffectiveSettings();
   }
 
-  /** Sport multi-select. Insertion order is preserved so the first selection
-   *  becomes the primary sport. */
-  toggleSport(sportId: string): void {
-    const current = this.selectedSportIdsOrder();
-    const next = current.includes(sportId)
-      ? current.filter(id => id !== sportId)
-      : [...current, sportId];
+  /** Sport multi-select. The option cards keep the selection order, so the first
+   *  selection becomes the primary sport. */
+  onSportsChange(value: ZhOptionCardsValue): void {
+    const next = Array.isArray(value) ? value : [];
     this.selectedSportIdsOrder.set(next);
     this.sportValid.set(next.length > 0);
-  }
-
-  isSportSelected(sportId: string): boolean {
-    return this.selectedSportIdsOrder().includes(sportId);
   }
 
   /** Organization type selection */

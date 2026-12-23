@@ -21,6 +21,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { DrawPlannerService } from '../../../../core/services/draw-planner.service';
 import { TournamentService } from '../../../../core/services/tournament.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { PublicTournamentLinkService } from '../../../../core/services/public-tournament-link.service';
 import {
   DrawFormat,
   DrawMatch,
@@ -139,6 +140,7 @@ export class AdminDrawPlannerPageComponent {
   protected readonly planner = inject(DrawPlannerService);
   protected readonly tournamentService = inject(TournamentService);
   private readonly notifications = inject(NotificationService);
+  private readonly publicLinks = inject(PublicTournamentLinkService);
   private readonly i18n = inject(I18nService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -213,6 +215,18 @@ export class AdminDrawPlannerPageComponent {
     this.drawStatus() === 'draft' && !this.isPreview() && !this.isBusy());
   readonly canDelete = computed(() =>
     this.drawStatus() === 'draft' && !this.hasResults() && !this.isBusy());
+  /**
+   * Public link of the published draw (S8): shown as soon as it is published and while it stays published, so the
+   * admin can review it and unpublish it to edit. Null for a draft or a private tournament (it is not public yet).
+   */
+  readonly publicDrawUrl = computed(() => {
+    const tournament = this.planner.tournament();
+    if (this.drawStatus() !== 'published' || !tournament?.isPublic || !tournament.publicSlug) return null;
+    return this.publicLinks.drawShareUrl(tournament.publicSlug);
+  });
+  /** Published draw of a tournament whose page is not public: explain why nobody else sees it and how to fix it. */
+  readonly publishedButPrivate = computed(() =>
+    this.drawStatus() === 'published' && !!this.planner.tournament() && !this.planner.tournament()?.isPublic);
   /** Results are entered on the saved draw only, never on an unsaved preview. */
   readonly canEnterResults = computed(() => this.draw() != null && !this.isPreview());
 
@@ -447,6 +461,11 @@ export class AdminDrawPlannerPageComponent {
       await this.planner.unpublish();
       this.notifications.success('adminDraw.messages.unpublished');
     });
+  }
+
+  copyPublicDrawLink(): void {
+    const slug = this.planner.tournament()?.publicSlug;
+    if (slug) void this.publicLinks.copyDrawShareUrl(slug);
   }
 
   requestDelete(): void {

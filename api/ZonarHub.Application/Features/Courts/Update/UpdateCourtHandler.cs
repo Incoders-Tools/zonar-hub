@@ -1,17 +1,27 @@
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Courts;
+using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Users;
 using MediatR;
 
 namespace ZonarHub.Application.Features.Courts.Update;
 
-internal sealed class UpdateCourtHandler : IRequestHandler<UpdateCourtCommand, Result>
+public sealed class UpdateCourtHandler : IRequestHandler<UpdateCourtCommand, Result>
 {
+    private readonly CourtOrganizationAccess _access;
     private readonly ICourtRepository _courts;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateCourtHandler(ICourtRepository courts, IUnitOfWork unitOfWork)
+    public UpdateCourtHandler(
+        ICurrentUser currentUser,
+        IUserRepository users,
+        IOrganizationRepository organizations,
+        ICourtRepository courts,
+        IComplexRepository complexes,
+        IUnitOfWork unitOfWork)
     {
+        _access = new CourtOrganizationAccess(currentUser, users, organizations, complexes);
         _courts = courts;
         _unitOfWork = unitOfWork;
     }
@@ -22,6 +32,11 @@ internal sealed class UpdateCourtHandler : IRequestHandler<UpdateCourtCommand, R
         if (court is null)
         {
             return Result.Failure(CourtErrors.NotFound);
+        }
+
+        if (await _access.CheckComplexAsync(court.ComplexId, CourtErrors.NotFound, cancellationToken) is { } denied)
+        {
+            return Result.Failure(denied);
         }
 
         var updateResult = court.Update(request.Name, request.IsActive);

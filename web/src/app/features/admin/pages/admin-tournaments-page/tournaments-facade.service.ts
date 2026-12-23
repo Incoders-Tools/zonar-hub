@@ -14,6 +14,7 @@ import { ApiEligibilityProfileRepository } from '../../../../core/repositories/a
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { withTournamentDisplayNames } from '../../../../core/services/tournament-display-names.service';
 
 export interface TournamentFilters {
   name?: string;
@@ -289,22 +290,20 @@ export class TournamentsFacadeService {
   }
 
   private hydrateNames(tournament: Tournament): Tournament {
-    const sport = this.sportsState().find(s => s.id === tournament.sportId);
-    const complex = this.complexesState().find(c => c.id === tournament.complexId);
-    const category = this.categoriesState().find(c => c.id === tournament.categoryId);
-    const gender = this.gendersState().find(g => g.id === tournament.genderId);
-    const modality = this.modalitiesState().find(m => m.id === tournament.modalityId);
     const tournamentType = this.tournamentTypesState().find(t => t.id === tournament.tournamentTypeId);
     const ruleSet = this.ruleSetsState().find(r => r.id === tournament.ruleSetId);
 
+    // Same resolution as every other consumer of the tournaments (TournamentService), plus the ABM-only names.
+    const named = withTournamentDisplayNames(tournament, {
+      complexes: this.complexesState(),
+      categories: this.categoriesState(),
+      genders: this.gendersState(),
+      modalities: this.modalitiesState(),
+      sports: this.sportsState()
+    });
+
     return {
-      ...tournament,
-      sportName: sport?.name ?? tournament.sportName ?? '',
-      complexName: complex?.name ?? tournament.complexName ?? '',
-      categoryName: category?.name ?? tournament.categoryName ?? '',
-      genderLabel: gender?.name ?? tournament.genderLabel ?? '',
-      modalityName: modality?.nameEs ?? tournament.modalityName,
-      modalityKey: modality?.key ?? tournament.modalityKey,
+      ...named,
       tournamentTypeName: tournamentType?.name ?? tournament.tournamentTypeName ?? '',
       ruleSetDescription: ruleSet ? tournamentRuleDescription(ruleSet, this.i18n.locale()) : tournament.ruleSetDescription
     };

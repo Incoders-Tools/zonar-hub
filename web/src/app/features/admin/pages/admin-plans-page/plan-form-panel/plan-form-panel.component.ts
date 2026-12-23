@@ -6,16 +6,22 @@ import { AsyncButtonComponent } from '../../../../../shared/components/async-but
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { Plan, PlanType } from '../../../../../core/models';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
+import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
+import { I18nService } from '../../../../../core/i18n/i18n.service';
+
+const DEDICATED_FLAGS = ['dedicatedServer', 'dedicatedDatabase', 'dedicatedAI'] as const;
+type DedicatedFlag = typeof DEDICATED_FLAGS[number];
 
 @Component({
   selector: 'app-plan-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
   templateUrl: './plan-form-panel.component.html',
   styleUrl: './plan-form-panel.component.scss'
 })
 export class PlanFormPanelComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(I18nService);
   private readonly subs: Subscription[] = [];
 
   readonly plan = input<Plan | null>(null);
@@ -33,6 +39,12 @@ export class PlanFormPanelComponent implements OnInit, OnDestroy {
     { value: 'enterprise', labelKey: 'admin.plans.key.enterprise' },
     { value: 'single_use', labelKey: 'admin.plans.key.singleUse' }
   ];
+
+  /** The three dedicated-resource booleans shown as one group of checkbox cards. */
+  readonly dedicatedOptions = computed<ZhOptionCard[]>(() =>
+    DEDICATED_FLAGS.map(flag => ({ value: flag, label: this.i18n.translate(`admin.plans.field.${flag}`) }))
+  );
+  readonly dedicatedFlags = signal<DedicatedFlag[]>([]);
 
   private readonly formValid = signal(false);
   private readonly formDirty = signal(false);
@@ -56,6 +68,7 @@ export class PlanFormPanelComponent implements OnInit, OnDestroy {
       isActive: [p?.isActive ?? true]
     });
 
+    this.dedicatedFlags.set(DEDICATED_FLAGS.filter(flag => this.form.get(flag)!.value === true));
     this.formValid.set(this.form.valid);
     this.subs.push(
       this.form.statusChanges.subscribe(() => this.formValid.set(this.form.valid)),
@@ -86,6 +99,15 @@ export class PlanFormPanelComponent implements OnInit, OnDestroy {
       dedicatedAI: v.dedicatedAI,
       isActive: v.isActive
     });
+  }
+
+  onDedicatedChange(value: ZhOptionCardsValue): void {
+    const selected = new Set(Array.isArray(value) ? value : []);
+    this.form.markAsDirty();
+    for (const flag of DEDICATED_FLAGS) {
+      this.form.get(flag)!.setValue(selected.has(flag));
+    }
+    this.dedicatedFlags.set(DEDICATED_FLAGS.filter(flag => selected.has(flag)));
   }
 
   onCancel(): void {

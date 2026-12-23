@@ -29,12 +29,6 @@
 .form-field {
   margin-bottom: var(--zh-space-md);
 
-  &--inline {
-    display: flex;
-    flex-direction: column;
-    gap: var(--zh-space-xs);
-  }
-
   &__label {
     display: block;
     font-size: var(--zh-font-size-sm);
@@ -76,22 +70,8 @@
     margin-top: var(--zh-space-xs);
   }
 
-  &__toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--zh-space-sm);
-    cursor: pointer;
-
-    input[type='checkbox'] {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--zh-primary);
-    }
-  }
-
-  &__toggle-text {
-    font-size: var(--zh-font-size-sm);
-    color: var(--zh-text-primary);
+  &__dedicated {
+    display: block;
   }
 }
 

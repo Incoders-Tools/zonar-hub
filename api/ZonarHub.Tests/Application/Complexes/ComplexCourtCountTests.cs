@@ -1,9 +1,9 @@
 using System.Text.Json;
 using ZonarHub.Application.Features.Complexes;
 using ZonarHub.Application.Features.Complexes.Update;
-using ZonarHub.Infrastructure.Persistence.InMemory;
 using ZonarHub.Domain.Complexes;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Users;
 using Xunit;
 
 namespace ZonarHub.Tests.Application.Complexes;
@@ -28,13 +28,16 @@ public class ComplexCourtCountTests
     public async Task UpdatePreservesExistingCourtCountInResponse()
     {
         var id = new ComplexId(Guid.NewGuid());
-        var repository = new InMemoryComplexRepository(new InMemoryComplexStore());
-        var existing = Complex.Reconstitute(id, new OrganizationId(Guid.NewGuid()),
+        var h = new ComplexesTestHarness();
+        var repository = h.Complexes;
+        var organization = await h.SeedOrganizationAsync(Guid.NewGuid());
+        await h.AuthenticateAsync(UserRole.SystemAdmin, tenantId: null);
+        var existing = Complex.Reconstitute(id, organization.Id,
             "Venue", null, "Address", null, null, 0, 0, null, null, null, true,
             DateTime.UtcNow, DateTime.UtcNow, 4);
         await repository.AddAsync(existing);
 
-        var result = await new UpdateComplexHandler(repository).Handle(
+        var result = await h.Update.Handle(
             new UpdateComplexCommand(id.Value, "Renamed", null, "New address", null, null,
                 0, 0, null, null, null, true), CancellationToken.None);
 

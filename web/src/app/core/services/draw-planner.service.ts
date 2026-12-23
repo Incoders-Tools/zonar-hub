@@ -11,6 +11,7 @@ import {
 import { ApiTournamentAdminRepository } from '../repositories/api/api-tournament-admin.repository';
 import { ApiTournamentDrawRepository } from '../repositories/api/api-tournament-draw.repository';
 import { ApiRegistrationRepository } from '../repositories/api/api-registration.repository';
+import { TournamentDisplayNamesService, withTournamentDisplayNames } from './tournament-display-names.service';
 
 /** Court list of the result dialog: not requested yet, loading, loaded (possibly empty) or failed. */
 export type DrawCourtsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -30,6 +31,7 @@ export class DrawPlannerService {
   private readonly drawRepository = inject(ApiTournamentDrawRepository);
   private readonly tournamentRepository = inject(ApiTournamentAdminRepository);
   private readonly registrationRepository = inject(ApiRegistrationRepository);
+  private readonly displayNames = inject(TournamentDisplayNamesService);
 
   private readonly tournamentIdState = signal<string | null>(null);
   private readonly tournamentState = signal<Tournament | null>(null);
@@ -68,11 +70,13 @@ export class DrawPlannerService {
     this.errorState.set(null);
     this.previewState.set(null);
     try {
-      const [tournament, draw] = await Promise.all([
+      // The modality key picks the default participation format, so the tournament gets its catalog names first.
+      const [tournament, draw, lookups] = await Promise.all([
         this.tournamentRepository.getById(tournamentId),
-        this.drawRepository.get(tournamentId)
+        this.drawRepository.get(tournamentId),
+        this.displayNames.loadLookups()
       ]);
-      this.tournamentState.set(tournament ?? null);
+      this.tournamentState.set(tournament ? withTournamentDisplayNames(tournament, lookups) : null);
       this.drawState.set(draw);
     } catch (error) {
       this.errorState.set(error instanceof Error ? error.message : 'common.unexpectedError');

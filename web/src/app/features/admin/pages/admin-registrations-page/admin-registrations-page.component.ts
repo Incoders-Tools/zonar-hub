@@ -495,6 +495,13 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     }));
   }
 
+  /** The tournament chosen in the assistant (S12) becomes the page's tournament too. */
+  onAssistantTournamentSelected(tournamentId: string): void {
+    if (this.tournaments().some(t => t.id === tournamentId) && this.tournamentControl.value !== tournamentId) {
+      this.tournamentControl.setValue(tournamentId);
+    }
+  }
+
   onChatbotModeChanged(mode: ChatbotMode): void {
     if (mode === 'floating') {
       // User closed the embedded chat

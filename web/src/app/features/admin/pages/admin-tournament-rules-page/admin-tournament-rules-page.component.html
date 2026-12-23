@@ -124,9 +124,9 @@
 
             <!-- Form Actions -->
             <div formActions class="tournament-rules-page__form-actions">
-              <button type="button" (click)="onCancel()" class="tournament-rules-page__btn-cancel">
+              <app-async-button variant="outline" (clicked)="onCancel()" data-testid="tournament-rules-cancel">
                 {{ 'common.cancel' | t }}
-              </button>
+              </app-async-button>
               <app-async-button
                 type="submit"
                 [loading]="facade.saving()"

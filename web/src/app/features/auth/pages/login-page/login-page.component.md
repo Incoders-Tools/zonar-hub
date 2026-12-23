@@ -8,7 +8,8 @@ Authentication entry point for Zonar Hub. Allows registered users to sign in wit
 
 - Used by all user roles: players, admins, system admins
 - After login, users are routed based on role (admin → `/admin`, player → `/player`)
-- System admins who need onboarding are redirected to `/admin/onboarding`
+- Organization admins and editors who still need onboarding are redirected to `/admin/onboarding`; a system admin
+  always lands on `/admin` and gets no onboarding progress (no wizard, tour or setup checklist)
 - Brute-force protection: after repeated failures, the account is temporarily blocked
 
 ## Inputs / Outputs

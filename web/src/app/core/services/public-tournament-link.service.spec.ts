@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from './notification.service';
-import { PublicTournamentLinkService, publicTournamentPath } from './public-tournament-link.service';
+import { PublicTournamentLinkService, publicTournamentDrawPath, publicTournamentPath } from './public-tournament-link.service';
 
 describe('PublicTournamentLinkService', () => {
   let service: PublicTournamentLinkService;
@@ -31,6 +31,21 @@ describe('PublicTournamentLinkService', () => {
     expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano-a1b2c3`);
     expect(notification.success).toHaveBeenCalledOnceWith('admin.tournaments.share.copySuccess');
     expect(notification.error).not.toHaveBeenCalled();
+  });
+
+  it('builds the draw route path and share URL from the slug', () => {
+    expect(publicTournamentDrawPath('copa-verano-a1b2c3')).toBe('/tournaments/copa-verano-a1b2c3/draw');
+    expect(service.drawShareUrl('copa-verano-a1b2c3')).toBe(`${window.location.origin}/tournaments/copa-verano-a1b2c3/draw`);
+  });
+
+  it('copies the draw share URL to the clipboard and confirms success', async () => {
+    const writeText = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+
+    const copied = await service.copyDrawShareUrl('copa-verano-a1b2c3');
+
+    expect(copied).toBeTrue();
+    expect(writeText).toHaveBeenCalledOnceWith(`${window.location.origin}/tournaments/copa-verano-a1b2c3/draw`);
+    expect(notification.success).toHaveBeenCalledOnceWith('admin.tournaments.share.copySuccess');
   });
 
   it('reports an error when the clipboard rejects the write', async () => {

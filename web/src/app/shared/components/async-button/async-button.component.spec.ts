@@ -36,6 +36,28 @@ describe('AsyncButtonComponent', () => {
     expect(fixture.nativeElement.classList).toContain('async-btn-host--block');
   });
 
+  it('renders each variant as its own class, primary by default', () => {
+    const button = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button().classList).toContain('async-btn--primary');
+
+    for (const variant of ['secondary', 'outline', 'danger']) {
+      fixture.componentRef.setInput('variant', variant);
+      fixture.detectChanges();
+      expect(button().classList).toContain(`async-btn--${variant}`);
+      expect(button().classList).not.toContain('async-btn--primary');
+    }
+  });
+
+  it('emits from an outline button like any other variant', () => {
+    const spy = spyOn(component.clicked, 'emit');
+    fixture.componentRef.setInput('variant', 'outline');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('does not emit while disabled or loading', () => {
     const spy = spyOn(component.clicked, 'emit');
     fixture.componentRef.setInput('disabled', true);

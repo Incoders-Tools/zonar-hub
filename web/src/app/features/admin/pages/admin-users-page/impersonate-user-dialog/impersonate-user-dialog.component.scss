@@ -1,0 +1,83 @@
+// Same overlay and surface as the shared app-confirm-dialog, plus the reason field.
+.impersonate-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--zh-surface-overlay);
+  z-index: 1000;
+  padding: var(--zh-space-md);
+}
+
+.impersonate-dialog {
+  background: var(--zh-surface-elevated);
+  border-radius: var(--zh-radius-xl);
+  box-shadow: var(--zh-elevation-lg);
+  padding: var(--zh-space-xl);
+  max-width: 480px;
+  width: 100%;
+
+  &__title {
+    font-size: var(--zh-font-size-xl);
+    font-weight: 700;
+    margin-bottom: var(--zh-space-sm);
+  }
+
+  &__message {
+    color: var(--zh-text-secondary);
+    margin-bottom: var(--zh-space-md);
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+  }
+
+  &__label {
+    font-weight: 500;
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-primary);
+  }
+
+  &__input {
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-sm);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-primary);
+    background: var(--zh-surface-base);
+    resize: vertical;
+    transition: border-color var(--zh-transition-fast);
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 1px;
+    }
+
+    &--error {
+      border-color: var(--zh-status-error);
+    }
+  }
+
+  &__hint {
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-text-secondary);
+  }
+
+  &__error {
+    min-height: 1em;
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-status-error);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--zh-space-sm);
+    margin-top: var(--zh-space-md);
+  }
+}

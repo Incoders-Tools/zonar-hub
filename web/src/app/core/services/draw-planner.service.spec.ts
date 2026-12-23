@@ -4,6 +4,7 @@ import { ApiTournamentAdminRepository } from '../repositories/api/api-tournament
 import { ApiTournamentDrawRepository } from '../repositories/api/api-tournament-draw.repository';
 import { ApiRegistrationRepository } from '../repositories/api/api-registration.repository';
 import { DrawParticipant } from '../models';
+import { TournamentDisplayNamesService } from './tournament-display-names.service';
 
 describe('DrawPlannerService', () => {
   let service: DrawPlannerService;
@@ -20,7 +21,11 @@ describe('DrawPlannerService', () => {
         DrawPlannerService,
         { provide: ApiRegistrationRepository, useValue: registrations },
         { provide: ApiTournamentAdminRepository, useValue: { getById: () => Promise.resolve({ id: 't-1' }) } },
-        { provide: ApiTournamentDrawRepository, useValue: { get: () => Promise.resolve(null) } }
+        { provide: ApiTournamentDrawRepository, useValue: { get: () => Promise.resolve(null) } },
+        {
+          provide: TournamentDisplayNamesService,
+          useValue: { loadLookups: () => Promise.resolve({ modalities: [{ id: 'mod-1', key: 'single', nameEs: 'Singles' }] }) }
+        }
       ]
     });
     service = TestBed.inject(DrawPlannerService);
@@ -32,6 +37,16 @@ describe('DrawPlannerService', () => {
 
     expect(await service.loadConfirmedParticipants()).toEqual(confirmed);
     expect(registrations.getDrawParticipants).toHaveBeenCalledOnceWith('t-1');
+  });
+
+  it('resolves the catalog names of the loaded tournament (the API returns ids only)', async () => {
+    const tournaments = TestBed.inject(ApiTournamentAdminRepository) as unknown as { getById: () => Promise<unknown> };
+    tournaments.getById = () => Promise.resolve({ id: 't-1', modalityId: 'mod-1' });
+
+    await service.load('t-1');
+
+    expect(service.tournament()?.modalityKey).toBe('single');
+    expect(service.tournament()?.modalityName).toBe('Singles');
   });
 
   it('rejects with the translation key of the failure', async () => {

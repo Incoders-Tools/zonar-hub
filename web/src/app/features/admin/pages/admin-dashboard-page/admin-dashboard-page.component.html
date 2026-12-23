@@ -37,7 +37,7 @@
   }
 
   <!-- Without an active organization only the organization step is known; no summary counts are shown -->
-  @if (!activeOrg.activeOrganizationId()) {
+  @if (showSetupGuidance() && !activeOrg.activeOrganizationId()) {
     <div class="setup-checklist">
       <div class="setup-checklist__header">
         <h2 class="setup-checklist__title">{{ 'dashboard.checklist.title' | t }}</h2>
@@ -53,7 +53,7 @@
   }
 
   <!-- Setup Progress Checklist -->
-  @if (summary() && !isSetupComplete()) {
+  @if (showSetupGuidance() && summary() && !isSetupComplete()) {
     <div class="setup-checklist">
       <div class="setup-checklist__header">
         <h2 class="setup-checklist__title">{{ 'dashboard.checklist.title' | t }}</h2>

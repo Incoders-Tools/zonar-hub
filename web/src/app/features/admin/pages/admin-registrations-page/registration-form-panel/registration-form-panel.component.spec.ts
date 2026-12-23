@@ -117,6 +117,50 @@ describe('RegistrationFormPanelComponent', () => {
     expect(element.textContent).toContain('Copa Verano');
   });
 
+  describe('tournament details (S13)', () => {
+    function row(field: string): { label: string; value: string } {
+      const element_ = element.querySelector(`[data-field="${field}"]`);
+      const read = (selector: string) => element_?.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      return { label: read('.registration-form__tournament-card-label'), value: read('.registration-form__tournament-card-value') };
+    }
+
+    it('shows the complex, category, gender and modality of the tournament', async () => {
+      await render({ tournament: { ...tournament, modalityName: 'Dobles' } });
+
+      expect(row('tournament-complex')).toEqual({ label: 'Complejo', value: 'Arena' });
+      expect(row('tournament-category')).toEqual({ label: 'Categoría', value: 'Cuarta' });
+      expect(row('tournament-gender')).toEqual({ label: 'Género', value: 'Femenino' });
+      expect(row('tournament-modality')).toEqual({ label: 'Modalidad', value: 'Dobles' });
+      expect(row('tournament-max')).toEqual({ label: 'Parejas máximas', value: '8' });
+    });
+
+    it('names every complex of a tournament held in several complexes', async () => {
+      await render({ tournament: { ...tournament, complexIds: ['c-1', 'c-2'], complexName: 'Arena, Club Sur' } });
+
+      expect(row('tournament-complex')).toEqual({ label: 'Complejos', value: 'Arena, Club Sur' });
+    });
+
+    it('labels the maximum by the modality of a singles tournament', async () => {
+      await render({ tournament: { ...tournament, modalityKey: 'single', modalityName: 'Singles' } });
+
+      expect(row('tournament-modality').value).toBe('Singles');
+      expect(row('tournament-max').label).toBe('Jugadores máximos');
+    });
+
+    it('says "Sin definir" for details the tournament does not set instead of an empty value', async () => {
+      await render({ tournament: {
+        ...tournament, complexId: '', complexName: '', categoryId: '', categoryName: '', genderId: '', genderLabel: '',
+        modalityKey: undefined, modalityName: undefined
+      } });
+
+      expect(row('tournament-complex').value).toBe('Sin definir');
+      expect(row('tournament-category').value).toBe('Sin definir');
+      expect(row('tournament-gender').value).toBe('Sin definir');
+      expect(row('tournament-modality').value).toBe('Sin definir');
+      expect(element.querySelector('.registration-form__tournament-card')?.textContent).not.toContain('·');
+    });
+  });
+
   it('uses the slots of the assigned active profile', async () => {
     const profile = {
       id: 'ep-1', name: 'Single', key: 'single', description: null, sortOrder: 1, isActive: true, createdAt: '', updatedAt: '',
@@ -225,6 +269,30 @@ describe('RegistrationFormPanelComponent', () => {
       publicNameConsent: false
     });
     expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the public-name consent as a switch with its hint, off by default', async () => {
+    await render();
+
+    const consent = element.querySelector('#registration-public-name-consent') as HTMLInputElement;
+    expect(consent.getAttribute('role')).toBe('switch');
+    expect(consent.checked).toBeFalse();
+    const hint = element.querySelector(`#${consent.getAttribute('aria-describedby')}`) as HTMLElement;
+    expect(hint.textContent?.trim()).toBe(i18n.translate('registrations.form.publicNameConsentHint'));
+    expect(element.querySelector('zh-switch')?.textContent).toContain(i18n.translate('registrations.form.publicNameConsent'));
+  });
+
+  it('sends the public-name consent once the operator turns the switch on', async () => {
+    await render();
+    await pick(1, ana);
+    await pick(2, bea);
+
+    (element.querySelector('#registration-public-name-consent') as HTMLInputElement).click();
+    await settle(fixture);
+    saveButton().click();
+    await settle(fixture);
+
+    expect(facade.create).toHaveBeenCalledOnceWith(jasmine.objectContaining({ publicNameConsent: true }));
   });
 
   it('stays open when the API refuses the registration', async () => {

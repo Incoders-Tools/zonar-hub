@@ -195,22 +195,6 @@
     border-top: 1px solid var(--zh-border-subtle);
   }
 
-  &__btn-cancel {
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border-radius: var(--zh-radius-sm);
-    font-size: var(--zh-font-size-sm);
-    font-weight: 500;
-    cursor: pointer;
-    background-color: var(--zh-surface-muted);
-    color: var(--zh-text-primary);
-    border: 1px solid var(--zh-border-subtle);
-    transition: background-color var(--zh-transition-fast);
-
-    &:hover {
-      background-color: var(--zh-surface-elevated);
-    }
-  }
-
   &__btn-save {
     padding: var(--zh-space-sm) var(--zh-space-md);
     border-radius: var(--zh-radius-sm);

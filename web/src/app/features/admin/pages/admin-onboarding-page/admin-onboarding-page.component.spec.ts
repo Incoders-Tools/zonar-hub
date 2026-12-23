@@ -47,17 +47,53 @@ describe('AdminOnboardingPageComponent', () => {
       fixture.detectChanges();
     });
 
+    function sportOptions(): HTMLElement[] {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.onboarding__sport-grid .zh-option-card'));
+    }
+
+    function pick(index: number): void {
+      (sportOptions()[index].querySelector('input') as HTMLInputElement).click();
+      fixture.detectChanges();
+    }
+
     it('renders the svg drawing for an svg-source sport option', () => {
-      const options = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.onboarding__sport-option'));
+      const options = sportOptions();
 
       expect(options[0].querySelector('img.sport-icon--svg')?.getAttribute('src')).toBe('uploads/sports-icons/padel.svg');
       expect(options[0].textContent).not.toContain('padel');
     });
 
     it('renders the emoji for a unicode-source sport option', () => {
-      const options = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.onboarding__sport-option'));
+      const options = sportOptions();
 
       expect(options[1].querySelector('.sport-icon--unicode')?.textContent?.trim()).toBe('⚽');
+    });
+
+    it('treats the first selected sport as primary and shows its badge', () => {
+      expect(component.canProceed()).toBe(false);
+
+      pick(1);
+      pick(0);
+
+      expect(component.selectedSportIdsOrder()).toEqual(['sp2', 'sp1']);
+      expect(component.primarySportId()).toBe('sp2');
+      expect(component.canProceed()).toBe(true);
+      const [padel, futbol] = sportOptions();
+      expect(futbol.querySelector('.zh-option-card__badge')).toBeTruthy();
+      expect(padel.querySelector('.zh-option-card__badge')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.onboarding__sport-primary-hint')).toBeTruthy();
+    });
+
+    it('moves the primary badge to the next sport when the primary one is removed', () => {
+      pick(1);
+      pick(0);
+      pick(1);
+
+      expect(component.selectedSportIdsOrder()).toEqual(['sp1']);
+      const [padel, futbol] = sportOptions();
+      expect(padel.querySelector('.zh-option-card__badge')).toBeTruthy();
+      expect(futbol.querySelector('.zh-option-card__badge')).toBeNull();
+      expect(futbol.classList).not.toContain('zh-option-card--selected');
     });
   });
 });

@@ -47,7 +47,10 @@ None (route-level container).
 - Importer: the shared `app-file-importer` (keys `registrations.importer.*`) with the importer's own tournament
   selector (`zh-select`, `importerTournamentControl`) projected as its prerequisite; every step stays disabled until a
   tournament is chosen. Parsing and import are still simulated.
-- AI agent: unchanged placeholder.
+- AI agent: the embedded `app-chatbot-bubble` (context `registrations`, still a local mock) receives the tournaments of
+  the active organization; its greeting offers the 3 most recent ones plus "Other" as quick replies (S12). The
+  tournament chosen in the conversation (`tournamentSelected`) becomes the page's tournament (`tournamentControl`);
+  an id outside the active organization is ignored.
 
 ## Accessibility notes
 

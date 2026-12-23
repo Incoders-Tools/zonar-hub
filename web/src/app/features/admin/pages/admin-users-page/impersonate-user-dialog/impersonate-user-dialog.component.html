@@ -1,0 +1,52 @@
+<div class="impersonate-overlay" (click)="onCancel()">
+  <div
+    class="impersonate-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="impersonate-dialog-title"
+    aria-describedby="impersonate-dialog-message"
+    (click)="$event.stopPropagation()"
+    (keydown.escape)="onCancel()">
+    <h3 id="impersonate-dialog-title" class="impersonate-dialog__title">{{ 'admin.impersonation.confirmTitle' | t }}</h3>
+    <p id="impersonate-dialog-message" class="impersonate-dialog__message" data-testid="impersonate-message">{{ message() }}</p>
+
+    <!-- Confirmation goes through the button only; a native submit would reload the page -->
+    <form class="impersonate-dialog__form" (submit)="$event.preventDefault()">
+      <label class="impersonate-dialog__label" for="impersonate-reason">
+        {{ 'admin.impersonation.reasonRequiredLabel' | t }} *
+      </label>
+      <textarea
+        #reasonInput
+        id="impersonate-reason"
+        class="impersonate-dialog__input"
+        rows="3"
+        required
+        [formControl]="reason"
+        [class.impersonate-dialog__input--error]="errorKey()"
+        [placeholder]="'admin.impersonation.reasonPlaceholder' | t"
+        [attr.aria-invalid]="!!errorKey()"
+        aria-describedby="impersonate-reason-hint impersonate-reason-error"
+        (blur)="reasonTouched.set(true)"></textarea>
+      <span id="impersonate-reason-hint" class="impersonate-dialog__hint">{{ 'admin.impersonation.reasonHint' | t }}</span>
+      <span id="impersonate-reason-error" class="impersonate-dialog__error" aria-live="polite" data-testid="impersonate-reason-error">
+        @if (errorKey()) {
+          {{ errorKey()! | t }}
+        }
+      </span>
+
+      <div class="impersonate-dialog__actions">
+        <app-async-button variant="outline" [disabled]="loading()" (clicked)="onCancel()" data-testid="impersonate-cancel">
+          {{ 'common.cancel' | t }}
+        </app-async-button>
+        <app-async-button
+          variant="primary"
+          [disabled]="!canConfirm()"
+          [loading]="loading()"
+          (clicked)="onConfirm()"
+          data-testid="impersonate-confirm">
+          {{ 'admin.impersonation.confirmCta' | t }}
+        </app-async-button>
+      </div>
+    </form>
+  </div>
+</div>

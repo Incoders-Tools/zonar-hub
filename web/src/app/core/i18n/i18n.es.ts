@@ -477,6 +477,10 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'registrations.form.tournamentComplex': 'Complejo',
   'registrations.form.tournamentDates': 'Fechas',
   'registrations.form.tournamentCategory': 'Categoría',
+  'registrations.form.tournamentComplexes': 'Complejos',
+  'registrations.form.tournamentGender': 'Género',
+  'registrations.form.tournamentModality': 'Modalidad',
+  'registrations.form.notDefined': 'Sin definir',
   'registrations.form.tournamentMaxPairs': 'Parejas máximas',
   'registrations.form.tournamentMaxPlayers': 'Jugadores máximos',
   'registrations.form.tournamentMaxTeams': 'Equipos máximos',
@@ -797,6 +801,9 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'La funcionalidad de impersonación no está habilitada.',
   'admin.impersonation.errors.notSysadmin': 'Solo los administradores de sistema pueden impersonar.',
   'admin.impersonation.errors.sensitiveBlocked': 'Esta acción está bloqueada durante la impersonación.',
+  'admin.impersonation.reasonRequiredLabel': 'Motivo',
+  'admin.impersonation.reasonHint': 'El motivo queda registrado en la auditoría de la sesión.',
+  'admin.impersonation.errors.reasonTooLong': 'El motivo no puede superar los 500 caracteres.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Plantillas de Email',
@@ -1067,6 +1074,12 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   
   // Context-specific greetings
   'chatbot.registrations.greeting': '¡Hola! Soy el asistente de inscripciones. Puedo ayudarte a cargar inscripciones en cualquier formato: texto, JSON, Excel, CSV o incluso desde una imagen. ¿En qué torneo querés registrar participantes?',
+  'chatbot.quickReplies.label': 'Respuestas sugeridas',
+  'chatbot.registrations.otherTournament': 'Otro',
+  'chatbot.registrations.askTournamentName': 'Escribí el nombre del torneo y lo busco.',
+  'chatbot.registrations.tournamentSelected': 'Perfecto, trabajamos con "{name}". Pegá o escribí los participantes que querés inscribir.',
+  'chatbot.registrations.tournamentNotFound': 'No encontré un torneo con "{query}". Probá con otra parte del nombre o elegí uno de la lista.',
+  'chatbot.registrations.tournamentAmbiguous': 'Encontré varios torneos con "{query}". ¿Cuál es?',
   'chatbot.players.greeting': '¡Hola! Soy el asistente de jugadores. Puedo ayudarte a gestionar jugadores, importar listados y consultar información del padrón. ¿Qué necesitás hacer?',
   'chatbot.tournaments.greeting': '¡Hola! Soy el asistente de torneos. Puedo ayudarte con la creación, configuración y gestión de torneos. ¿En qué puedo ayudarte?',
   
@@ -1529,6 +1542,7 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'Nuevo usuario',
   'admin.users.action.bulkDelete': 'Eliminar usuarios',
   'admin.users.action.duplicate': 'Duplicar usuario',
+  'admin.users.action.impersonate': 'Ingresar como',
   'admin.users.action.cannotDeleteSelf': 'No podés eliminarte a vos mismo',
   'admin.users.action.cannotDeleteSelfMessage': 'No podés eliminar tu propio usuario. Pedile a otro administrador que lo haga.',
   'admin.users.form.create': 'Crear usuario',
@@ -2788,6 +2802,11 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'adminDraw.hints.resultsDelete': 'Una grilla con resultados no se puede eliminar.',
   'adminDraw.hints.publicTournament': 'El torneo es público: al publicar, la grilla se muestra en su página pública.',
   'adminDraw.hints.privateTournament': 'El torneo es privado: la grilla publicada no se verá públicamente hasta que el torneo sea público.',
+  'adminDraw.publicLink.title': 'Enlace público de la grilla',
+  'adminDraw.publicLink.open': 'Abrir',
+  'adminDraw.publicLink.openLabel': 'Abrir la grilla pública en una pestaña nueva',
+  'adminDraw.publicLink.editHint': 'Revisala en la página pública. Para corregirla, despublicala, editala y volvé a publicarla.',
+  'adminDraw.publicLink.private': 'La grilla está publicada, pero la página del torneo es privada: nadie más puede verla. Para compartirla, editá el torneo en Torneos y activá "Mostrar públicamente".',
   'adminDraw.state.title': 'Estado de la grilla',
   'adminDraw.state.description.none': 'Todavía no hay una grilla guardada para este torneo.',
   'adminDraw.state.description.draft': 'Borrador: solo la ve el equipo organizador.',

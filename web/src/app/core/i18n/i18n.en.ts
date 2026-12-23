@@ -471,6 +471,10 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'registrations.form.tournamentComplex': 'Complex',
   'registrations.form.tournamentDates': 'Dates',
   'registrations.form.tournamentCategory': 'Category',
+  'registrations.form.tournamentComplexes': 'Complexes',
+  'registrations.form.tournamentGender': 'Gender',
+  'registrations.form.tournamentModality': 'Modality',
+  'registrations.form.notDefined': 'Not set',
   'registrations.form.tournamentMaxPairs': 'Max pairs',
   'registrations.form.tournamentMaxPlayers': 'Max players',
   'registrations.form.tournamentMaxTeams': 'Max teams',
@@ -786,6 +790,9 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'admin.impersonation.errors.featureDisabled': 'The impersonation feature is not enabled.',
   'admin.impersonation.errors.notSysadmin': 'Only system administrators can impersonate users.',
   'admin.impersonation.errors.sensitiveBlocked': 'This action is blocked during impersonation.',
+  'admin.impersonation.reasonRequiredLabel': 'Reason',
+  'admin.impersonation.reasonHint': 'The reason is recorded in the session audit log.',
+  'admin.impersonation.errors.reasonTooLong': 'The reason cannot exceed 500 characters.',
 
   // ---- Email Templates ----
   'admin.email-templates.title': 'Email Templates',
@@ -1056,6 +1063,12 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   
   // Context-specific greetings
   'chatbot.registrations.greeting': 'Hi! I\'m the registrations assistant. I can help you load registrations in any format: text, JSON, Excel, CSV or even from an image. Which tournament would you like to register participants for?',
+  'chatbot.quickReplies.label': 'Suggested replies',
+  'chatbot.registrations.otherTournament': 'Other',
+  'chatbot.registrations.askTournamentName': 'Type the tournament name and I will look it up.',
+  'chatbot.registrations.tournamentSelected': 'Great, we are working with "{name}". Paste or type the participants you want to register.',
+  'chatbot.registrations.tournamentNotFound': 'I could not find a tournament matching "{query}". Try another part of the name or pick one from the list.',
+  'chatbot.registrations.tournamentAmbiguous': 'I found several tournaments matching "{query}". Which one is it?',
   'chatbot.players.greeting': 'Hi! I\'m the players assistant. I can help you manage players, import lists and query player information. What do you need to do?',
   'chatbot.tournaments.greeting': 'Hi! I\'m the tournaments assistant. I can help you with tournament creation, configuration and management. How can I assist you?',
   
@@ -1517,6 +1530,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'admin.users.action.create': 'New user',
   'admin.users.action.bulkDelete': 'Delete users',
   'admin.users.action.duplicate': 'Duplicate user',
+  'admin.users.action.impersonate': 'Sign in as',
   'admin.users.action.cannotDeleteSelf': 'You cannot delete yourself',
   'admin.users.action.cannotDeleteSelfMessage': 'You cannot delete your own user. Ask another administrator to do it.',
   'admin.users.form.create': 'Create user',
@@ -2766,6 +2780,11 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'adminDraw.hints.resultsDelete': 'A draw with results cannot be deleted.',
   'adminDraw.hints.publicTournament': 'The tournament is public: once published, the draw appears on its public page.',
   'adminDraw.hints.privateTournament': 'The tournament is private: the published draw will not be visible publicly until the tournament is public.',
+  'adminDraw.publicLink.title': 'Public draw link',
+  'adminDraw.publicLink.open': 'Open',
+  'adminDraw.publicLink.openLabel': 'Open the public draw in a new tab',
+  'adminDraw.publicLink.editHint': 'Review it on the public page. To correct it, unpublish it, edit it and publish it again.',
+  'adminDraw.publicLink.private': 'The draw is published, but the tournament page is private: nobody else can see it. To share it, edit the tournament in Tournaments and turn on "Show publicly".',
   'adminDraw.state.title': 'Draw status',
   'adminDraw.state.description.none': 'This tournament has no saved draw yet.',
   'adminDraw.state.description.draft': 'Draft: only the organizing team can see it.',
