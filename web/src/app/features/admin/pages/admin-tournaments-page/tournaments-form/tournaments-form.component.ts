@@ -7,6 +7,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { Tournament, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
@@ -18,6 +19,7 @@ import { dateRangeValidator } from '../../../../../shared/validators/date-range.
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { DateInputComponent } from '../../../../../shared/components/date-input/date-input.component';
 import { ZhSelectComponent } from '../../../../../shared/components/zh-select/zh-select.component';
+import { FieldHintComponent } from '../../../../../shared/components/field-hint/field-hint.component';
 import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { PublicTournamentLinkService } from '../../../../../core/services/public-tournament-link.service';
 
@@ -32,12 +34,14 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
     TranslatePipe,
     FormShellComponent,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     CollapsibleSectionComponent,
     ChildCollectionGridComponent,
     ActiveToggleComponent,
     DateInputComponent,
     ZhSelectComponent,
-    ZhOptionCardsComponent
+    ZhOptionCardsComponent,
+    FieldHintComponent
   ],
   templateUrl: './tournaments-form.component.html',
   styleUrl: './tournaments-form.component.scss'

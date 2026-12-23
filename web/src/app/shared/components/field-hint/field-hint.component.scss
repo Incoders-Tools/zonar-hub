@@ -1,0 +1,67 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.field-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zh-space-xs);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--zh-font-size-xs);
+  line-height: 1.4;
+  color: var(--zh-text-secondary);
+
+  // Collapsed: one line with an ellipsis; the full text stays in the page for assistive technologies
+  &__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &--expanded &__text {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.4em;
+    height: 1.4em;
+    padding: 0;
+    border: none;
+    border-radius: var(--zh-radius-full);
+    background: none;
+    color: var(--zh-text-muted);
+    cursor: pointer;
+    transition: color var(--zh-transition-fast), background var(--zh-transition-fast);
+
+    mat-icon {
+      width: 1.25em;
+      height: 1.25em;
+      font-size: 1.25em;
+      line-height: 1;
+    }
+
+    &:hover,
+    &[aria-expanded='true'] {
+      color: var(--zh-primary);
+    }
+
+    &:hover {
+      background: var(--zh-primary-soft);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-primary);
+      outline-offset: 1px;
+    }
+  }
+}

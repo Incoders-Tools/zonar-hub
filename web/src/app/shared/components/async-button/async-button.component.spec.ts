@@ -58,6 +58,33 @@ describe('AsyncButtonComponent', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('renders disabled with the muted disabled look instead of fading the variant', () => {
+    const button = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    expect(button().disabled).toBeTrue();
+    expect(button().classList).not.toContain('async-btn--loading');
+    expect(getComputedStyle(button()).opacity).toBe('1');
+    expect(getComputedStyle(button()).cursor).toBe('not-allowed');
+  });
+
+  it('marks loading as busy, keeps it blocked, and does not style it as disabled', () => {
+    const button = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+
+    expect(button().disabled).toBeTrue();
+    expect(button().classList).toContain('async-btn--loading');
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    expect(getComputedStyle(button()).cursor).toBe('progress');
+
+    fixture.componentRef.setInput('loading', false);
+    fixture.detectChanges();
+    expect(button().classList).not.toContain('async-btn--loading');
+    expect(button().hasAttribute('aria-busy')).toBeFalse();
+  });
+
   it('does not emit while disabled or loading', () => {
     const spy = spyOn(component.clicked, 'emit');
     fixture.componentRef.setInput('disabled', true);

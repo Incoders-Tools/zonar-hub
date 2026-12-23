@@ -246,12 +246,14 @@
             </div>
           </div>
 
-          <div class="billing-page__card-form-actions">
-            <button type="button" class="billing-page__card-action" (click)="cancelAddCard()">{{ 'common.cancel' | t }}</button>
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="cancelAddCard()">
+              {{ 'common.cancel' | t }}
+            </app-async-button>
             <app-async-button variant="primary" [loading]="addingCard()" (clicked)="saveNewCard()">
               {{ 'billing.saveCard' | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     } @else if (!savedCard()) {

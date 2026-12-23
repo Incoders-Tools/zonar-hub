@@ -81,26 +81,17 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-            @if (row.location) {
-              <p class="zh-list-card__subtitle">{{ row.location }}</p>
-            }
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'admin.complexes.column.courtsCount' | t }}:</strong> {{ row.courtsCount }}</span>
-          @if (isSystemAdmin()) {
-            <span><strong>{{ 'admin.complexes.column.key' | t }}:</strong> {{ row.key }}</span>
-            <span><strong>{{ 'admin.complexes.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-          }
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [subtitle]="row.location"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
+        <zh-list-card-fact icon="sports_tennis" [label]="'admin.complexes.column.courtsCount' | t">{{ row.courtsCount }}</zh-list-card-fact>
+        @if (isSystemAdmin()) {
+          <zh-list-card-fact icon="key" [label]="'admin.complexes.column.key' | t">{{ row.key }}</zh-list-card-fact>
+          <zh-list-card-fact icon="swap_vert" [label]="'admin.complexes.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+        }
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 

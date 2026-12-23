@@ -181,30 +181,17 @@
         (rowAction)="onRowActionClicked($event)"
         (retried)="facade.load()">
         <ng-template #cardTpl let-row>
-          <div class="zh-list-card">
-            <div class="zh-list-card__header">
-              <div class="zh-list-card__title">
-                @if (row.clubs) {
-                  <span class="zh-list-card__eyebrow">{{ row.clubs }}</span>
-                }
-                <h3 class="zh-list-card__name">{{ row.participantsDisplay }}</h3>
-                @if (row.contactEmail) {
-                  <p class="zh-list-card__subtitle">{{ row.contactEmail }}</p>
-                }
-              </div>
-              <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant }}">
-                {{ row.statusLabel | t }}
-              </span>
-            </div>
-            <div class="zh-list-card__meta">
-              <span><strong>{{ 'registrations.column.payment' | t }}:</strong> {{ row.paymentLabel | t }}</span>
-              <span><strong>{{ 'registrations.column.source' | t }}:</strong> {{ row.sourceLabel | t }}</span>
-              <span><strong>{{ 'registrations.column.registeredAt' | t }}:</strong> {{ row.createdAt }}</span>
-            </div>
-            @if (row.notes) {
-              <p class="zh-list-card__description">{{ row.notes }}</p>
-            }
-          </div>
+          <zh-list-card
+            [title]="row.participantsDisplay"
+            [eyebrow]="row.clubs"
+            [subtitle]="row.contactEmail"
+            [description]="row.notes"
+            [status]="row.statusLabel | t"
+            [statusVariant]="row.statusVariant">
+            <zh-list-card-fact icon="payments" [label]="'registrations.column.payment' | t">{{ row.paymentLabel | t }}</zh-list-card-fact>
+            <zh-list-card-fact icon="input" [label]="'registrations.column.source' | t">{{ row.sourceLabel | t }}</zh-list-card-fact>
+            <zh-list-card-fact icon="event" [label]="'registrations.column.registeredAt' | t">{{ row.createdAt | formatDate }}</zh-list-card-fact>
+          </zh-list-card>
         </ng-template>
       </zh-collection-view>
       }
@@ -236,22 +223,16 @@
             (templateRequested)="downloadRegistrationTemplate()"
             (fileChange)="onImporterFileChange($event)"
             (processRequested)="processImporterFile()">
-            <!-- The template and the import belong to one tournament: pick it first -->
-            <div class="admin-registrations__importer-tournament" fileImporterPrerequisite>
-              <zh-select
-                data-field="importer-tournament"
-                [label]="'registrations.importer.selectTournament' | t"
-                [placeholder]="'registrations.importer.tournamentPlaceholder' | t"
-                [required]="true"
-                [options]="tournamentOptions()"
-                [formControl]="importerTournamentControl" />
-              @if (importerTournamentId()) {
+            <!-- The template and the import belong to the tournament of the page picker above the tabs -->
+            @if (selectedTournament(); as importTournament) {
+              <p class="admin-registrations__importer-tournament" data-state="importer-tournament" role="status" fileImporterPrerequisite>
                 <span class="admin-registrations__importer-tournament-badge">
                   <mat-icon aria-hidden="true">check</mat-icon>
-                  {{ 'registrations.importer.tournamentSelected' | t }}
+                  <span>{{ 'registrations.importer.tournamentSelected' | t }}</span>
                 </span>
-              }
-            </div>
+                <strong class="admin-registrations__importer-tournament-name">{{ importTournament.name }}</strong>
+              </p>
+            }
           </app-file-importer>
 
           <!-- Preview tabla -->
@@ -325,26 +306,17 @@
         (rowAction)="onTokenAction($event)"
         (retried)="facade.load()">
         <ng-template #cardTpl let-row>
-          <div class="zh-list-card">
-            <div class="zh-list-card__header">
-              <div class="zh-list-card__title">
-                <span class="zh-list-card__eyebrow">{{ 'registrations.tokens.codeLabel' | t }}</span>
-                <h3 class="zh-list-card__name">{{ row.code }}</h3>
-                @if (row.assignedTo) {
-                  <p class="zh-list-card__subtitle">{{ row.assignedTo }}</p>
-                }
-              </div>
-              <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-                {{ row.statusLabel | t }}
-              </span>
-            </div>
-            <div class="zh-list-card__meta">
-              @if (row.createdBy) {
-                <span><strong>{{ 'registrations.tokens.createdBy' | t }}:</strong> {{ row.createdBy }}</span>
-              }
-              <span><strong>{{ 'registrations.tokens.expiresAt' | t }}:</strong> {{ row.expiresAt }}</span>
-            </div>
-          </div>
+          <zh-list-card
+            [title]="row.code"
+            [eyebrow]="'registrations.tokens.codeLabel' | t"
+            [subtitle]="row.assignedTo"
+            [status]="row.statusLabel | t"
+            [statusVariant]="row.statusVariant">
+            @if (row.createdBy) {
+              <zh-list-card-fact icon="person" [label]="'registrations.tokens.createdBy' | t">{{ row.createdBy }}</zh-list-card-fact>
+            }
+            <zh-list-card-fact icon="event_busy" [label]="'registrations.tokens.expiresAt' | t">{{ row.expiresAt | formatDate }}</zh-list-card-fact>
+          </zh-list-card>
         </ng-template>
       </zh-collection-view>
     }

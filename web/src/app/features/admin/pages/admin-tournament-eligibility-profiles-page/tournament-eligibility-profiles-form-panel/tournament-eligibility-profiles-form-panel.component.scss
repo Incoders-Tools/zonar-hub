@@ -60,25 +60,3 @@
   font-size: var(--zh-font-size-xs);
   color: var(--zh-text-muted);
 }
-
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--zh-space-sm);
-  padding-top: var(--zh-space-md);
-  border-top: 1px solid var(--zh-border-subtle);
-
-  .btn-cancel {
-    padding: var(--zh-space-sm) var(--zh-space-lg);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-sm);
-    background: transparent;
-    color: var(--zh-text-secondary);
-    font-size: var(--zh-font-size-sm);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--zh-surface-muted);
-    }
-  }
-}

@@ -49,72 +49,169 @@
 
   &__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     gap: var(--zh-space-md);
   }
 
   &__card {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: var(--zh-space-sm);
+    gap: var(--zh-space-md);
+    min-width: 0;
     padding: var(--zh-space-md);
-    background: var(--zh-surface-elevated);
+    background: var(--zh-surface-card, var(--zh-surface-elevated));
     border: 1px solid var(--zh-border-subtle);
     border-radius: var(--zh-radius-md);
     box-shadow: var(--zh-elevation-sm);
-    transition: box-shadow var(--zh-transition-fast), transform var(--zh-transition-fast);
+    transition: box-shadow var(--zh-transition-fast), border-color var(--zh-transition-fast),
+      transform var(--zh-transition-fast);
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--zh-border-strong);
+      box-shadow: var(--zh-elevation-md);
+    }
 
     &:hover {
-      box-shadow: var(--zh-elevation-md, var(--zh-elevation-sm));
       transform: translateY(-1px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+
+      &:hover {
+        transform: none;
+      }
     }
   }
 
+  // One row that never wraps: labelled actions, the "more" menu, and the
+  // destructive actions pushed to the far end behind a divider.
   &__card-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: var(--zh-space-xs);
+    min-width: 0;
     margin-top: auto;
     padding-top: var(--zh-space-sm);
     border-top: 1px solid var(--zh-border-subtle);
   }
 
-  &__card-action {
+  &__card-action,
+  &__card-more {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--zh-space-xs);
-    padding: var(--zh-space-xs) var(--zh-space-sm);
-    border: 1px solid var(--zh-border-subtle);
+    min-width: 0;
+    height: 2rem;
+    padding: 0 var(--zh-space-sm);
+    border: 1px solid transparent;
     border-radius: var(--zh-radius-sm);
     background: transparent;
     color: var(--zh-text-secondary);
+    font: inherit;
     font-size: var(--zh-font-size-xs);
+    font-weight: 600;
     cursor: pointer;
-    transition: background var(--zh-transition-fast), border-color var(--zh-transition-fast);
+    transition: background var(--zh-transition-fast), border-color var(--zh-transition-fast),
+      color var(--zh-transition-fast);
 
     &:hover {
-      background: var(--zh-surface-muted);
+      background: var(--zh-surface-hover);
+      color: var(--zh-text-primary);
     }
 
-    &--primary {
-      border-color: var(--zh-brand-primary, var(--zh-primary));
-      color: var(--zh-brand-primary, var(--zh-primary));
-    }
-
-    &--warn {
-      border-color: var(--zh-status-warning, #c19a00);
-      color: var(--zh-status-warning, #c19a00);
-    }
-
-    &--danger {
-      border-color: var(--zh-status-error, var(--zh-danger, #d32f2f));
-      color: var(--zh-status-error, var(--zh-danger, #d32f2f));
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 1px;
     }
 
     mat-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
     }
   }
+
+  &__card-action {
+    flex: 0 1 auto;
+
+    &--primary {
+      color: var(--zh-primary);
+
+      &:hover {
+        background: var(--zh-primary-soft);
+        color: var(--zh-primary);
+      }
+    }
+
+    &--warn {
+      color: var(--zh-status-warning-text);
+
+      &:hover {
+        background: var(--zh-status-warning-bg);
+        color: var(--zh-status-warning-text);
+      }
+    }
+
+    &--danger {
+      width: 2rem;
+      padding: 0;
+      color: var(--zh-danger);
+
+      &:hover {
+        background: var(--zh-danger-soft);
+        border-color: var(--zh-danger);
+        color: var(--zh-danger);
+      }
+    }
+  }
+
+  &__card-action-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__card-more {
+    flex: 0 0 auto;
+    width: 2rem;
+    padding: 0;
+
+    &[aria-expanded='true'] {
+      background: var(--zh-surface-selected);
+      color: var(--zh-text-primary);
+    }
+  }
+
+  &__card-danger {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: var(--zh-space-xs);
+    margin-left: auto;
+    padding-left: var(--zh-space-sm);
+    border-left: 1px solid var(--zh-border-subtle);
+  }
+}
+
+// Narrow cards keep every action on one line by dropping the labels; the
+// accessible name and tooltip still carry the text.
+@container (max-width: 15rem) {
+  .zh-collection-view__card-action-label {
+    display: none;
+  }
+
+  .zh-collection-view__card-action {
+    width: 2rem;
+    padding: 0;
+  }
+}
+
+// The menu renders in the CDK overlay, outside this component's host.
+::ng-deep .zh-collection-view__card-menu-item--warn {
+  color: var(--zh-status-warning-text);
 }

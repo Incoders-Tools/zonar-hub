@@ -214,17 +214,17 @@
           </app-collapsible-section>
 
           <!-- Actions -->
-          <div class="form-actions">
-            <button type="button" class="btn-cancel" (click)="closeFormPanel()">
+          <zh-form-actions>
+            <app-async-button variant="outline" data-action="cancel" (clicked)="closeFormPanel()">
               {{ 'common.cancel' | t }}
-            </button>
+            </app-async-button>
             <app-async-button
               [disabled]="form.invalid || !hasValidPermissionSelection()"
               [loading]="facade.saving()"
               (clicked)="onFormSave()">
               {{ (isEditing ? 'common.update' : 'common.create') | t }}
             </app-async-button>
-          </div>
+          </zh-form-actions>
         </form>
       </div>
     </div>
@@ -303,25 +303,16 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            @if (row.roleName || row.role) {
-              <span class="zh-list-card__eyebrow">{{ (row.roleName || row.role) | t }}</span>
-            }
-            <h3 class="zh-list-card__name">{{ row.fullName }}</h3>
-            <p class="zh-list-card__subtitle">{{ row.email }}</p>
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.status | t }}
-          </span>
-        </div>
+      <zh-list-card
+        [title]="row.fullName"
+        [eyebrow]="(row.roleName || row.role) ? ((row.roleName || row.role) | t) : null"
+        [subtitle]="row.email"
+        [status]="row.status | t"
+        [statusVariant]="row.statusVariant">
         @if (row.organizations) {
-          <div class="zh-list-card__meta">
-            <span><strong>{{ 'admin.users.column.organizations' | t }}:</strong> {{ row.organizations }}</span>
-          </div>
+          <zh-list-card-fact icon="corporate_fare" [label]="'admin.users.column.organizations' | t" wide>{{ row.organizations }}</zh-list-card-fact>
         }
-      </div>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

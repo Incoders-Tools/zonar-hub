@@ -87,8 +87,47 @@
 }
 
 .chatbot__header-title {
+  flex: 1;
+  min-width: 0;
   font-weight: 700;
   font-size: var(--zh-font-size-md);
+}
+
+.chatbot__header-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--zh-space-md);
+}
+
+.chatbot__new-conversation {
+  padding: var(--zh-space-2xs) var(--zh-space-sm);
+  border: 1px solid currentColor;
+  border-radius: var(--zh-radius-full);
+  background: none;
+  color: var(--zh-on-primary);
+  font: inherit;
+  font-size: var(--zh-font-size-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity var(--zh-transition-fast);
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--zh-on-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
 
 .chatbot__close {

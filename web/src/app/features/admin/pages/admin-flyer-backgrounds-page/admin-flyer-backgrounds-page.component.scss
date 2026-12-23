@@ -234,31 +234,6 @@
   margin-top: 0.25rem;
 }
 
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--zh-border-subtle);
-
-  .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: var(--zh-radius-sm);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    background: var(--zh-surface-muted);
-    color: var(--zh-text-primary);
-    border: 1px solid var(--zh-border-subtle);
-    transition: background 0.2s;
-
-    &:hover {
-      background: var(--zh-surface-elevated);
-    }
-  }
-}
-
 @media (max-width: 599px) {
   .flyer-backgrounds {
     padding: var(--zh-space-md);

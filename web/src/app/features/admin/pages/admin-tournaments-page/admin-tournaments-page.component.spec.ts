@@ -11,6 +11,7 @@ import { ActiveOrganizationService } from '../../../../core/services/active-orga
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PermissionService } from '../../../../core/auth/permission.service';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { cardActionIcons } from '../../../../shared/components/zh-collection-view/zh-collection-view.testing';
 import { Tournament } from '../../../../core/models';
 
 const base: Tournament = {
@@ -96,7 +97,8 @@ describe('AdminTournamentsPageComponent public link action', () => {
   }
 
   function actionIcons(el: HTMLElement): string[] {
-    return Array.from(el.querySelectorAll('.data-table__action-btn mat-icon, .zh-collection-view__card-action mat-icon'))
+    if (el.classList.contains('zh-collection-view__card')) return cardActionIcons(el, fixture);
+    return Array.from(el.querySelectorAll('.data-table__action-btn mat-icon'))
       .map(icon => icon.textContent?.trim() ?? '');
   }
 
@@ -163,6 +165,32 @@ describe('AdminTournamentsPageComponent public link action', () => {
     const payload = fixture.componentInstance.sharePayload()!;
     expect(payload.subtitle).toBe('Club Norte');
     expect(payload.details.map(d => d.value)).toEqual(['Arena', '05/12/2030', 'Dobles · 4ta', 'Sin límite']);
+  });
+
+  it('lays out the card actions as Edit and Draw buttons, Share and Copy link in the more menu, and Delete apart', async () => {
+    await render('cards');
+    const card = container('Copa Pública', 'cards');
+
+    const labelled = Array.from(card.querySelectorAll('.zh-collection-view__card-actions > .zh-collection-view__card-action'))
+      .map(button => button.querySelector('mat-icon')?.textContent?.trim());
+    expect(labelled).toEqual(['edit', 'account_tree']);
+    expect(card.querySelector('.zh-collection-view__card-more')).not.toBeNull();
+    expect(Array.from(card.querySelectorAll('.zh-collection-view__card-danger mat-icon')).map(i => i.textContent?.trim()))
+      .toEqual(['delete']);
+  });
+
+  it('shows the card facts with the app date format instead of ISO dates', async () => {
+    await render('cards');
+    const card = container('Copa Pública', 'cards');
+    const facts = Array.from(card.querySelectorAll('zh-list-card-fact')).map(fact => fact.textContent?.replace(/\s+/g, ' ').trim());
+
+    expect(card.querySelector('.zh-list-card__title')?.textContent?.trim()).toBe('Copa Pública');
+    expect(facts.some(text => text?.endsWith('Arena'))).toBeTrue();
+    expect(facts.some(text => text?.endsWith('01/12/2030'))).toBeTrue();
+    expect(facts.some(text => text?.endsWith('03/12/2030'))).toBeTrue();
+    expect(facts.some(text => text?.endsWith('16'))).toBeTrue();
+    expect(card.textContent).not.toContain('2030-12-01');
+    expect(container('Copa Completa', 'cards').textContent).toContain('∞');
   });
 
   it('opens the draw page of the row from the draw action', async () => {

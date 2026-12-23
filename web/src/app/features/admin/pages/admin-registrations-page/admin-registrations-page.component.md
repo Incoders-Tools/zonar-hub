@@ -44,9 +44,11 @@ None (route-level container).
 ## Other tabs
 
 - Tokens: registration tokens of the selected tournament (in-memory mock, unchanged).
-- Importer: the shared `app-file-importer` (keys `registrations.importer.*`) with the importer's own tournament
-  selector (`zh-select`, `importerTournamentControl`) projected as its prerequisite; every step stays disabled until a
-  tournament is chosen. Parsing and import are still simulated.
+- Importer: the shared `app-file-importer` (keys `registrations.importer.*`) works on the tournament of the page picker
+  above the tabs; it has no selector of its own. Its prerequisite slot shows a "Tournament selected" pill with the
+  tournament name (`role="status"`, pill and name centered on one row); every step stays disabled, with the
+  `selectTournamentFirst` notice, until the page picker has a tournament. Changing the page tournament drops the chosen
+  file and its preview; "Import more" keeps the tournament. Parsing and import are still simulated.
 - AI agent: the embedded `app-chatbot-bubble` (context `registrations`, still a local mock) receives the tournaments of
   the active organization; its greeting offers the 3 most recent ones plus "Other" as quick replies (S12). The
   tournament chosen in the conversation (`tournamentSelected`) becomes the page's tournament (`tournamentControl`);

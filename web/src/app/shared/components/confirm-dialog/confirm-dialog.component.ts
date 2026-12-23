@@ -1,11 +1,12 @@
 import { Component, input, output } from '@angular/core';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { AsyncButtonComponent } from '../async-button/async-button.component';
+import { ZhFormActionsComponent } from '../zh-form-actions/zh-form-actions.component';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
-  imports: [TranslatePipe, AsyncButtonComponent],
+  imports: [TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent],
   template: `
     <div class="confirm-overlay" (click)="onCancel()" role="dialog" [attr.aria-label]="titleKey() | t">
       <div class="confirm-dialog" (click)="$event.stopPropagation()">
@@ -14,17 +15,18 @@ import { AsyncButtonComponent } from '../async-button/async-button.component';
         @if (warningKey()) {
           <p class="confirm-dialog__warning">{{ warningKey() | t }}</p>
         }
-        <div class="confirm-dialog__actions">
-          <button class="confirm-dialog__cancel" [disabled]="loading()" (click)="onCancel()">
+        <zh-form-actions>
+          <app-async-button class="confirm-dialog__cancel" variant="outline" [disabled]="loading()" (clicked)="onCancel()">
             {{ cancelLabelKey() | t }}
-          </button>
+          </app-async-button>
           <app-async-button
+            class="confirm-dialog__confirm"
             [variant]="confirmVariant()"
             [loading]="loading()"
             (clicked)="confirmed.emit()">
             {{ confirmLabelKey() | t }}
           </app-async-button>
-        </div>
+        </zh-form-actions>
       </div>
     </div>
   `,

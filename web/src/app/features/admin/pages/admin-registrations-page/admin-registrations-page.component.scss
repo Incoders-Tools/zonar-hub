@@ -223,28 +223,41 @@
     width: 100%;
   }
 
+  // One row: the pill and the tournament name share the same vertical center
   &__importer-tournament {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--zh-space-sm) var(--zh-space-md);
+    margin: 0;
+    min-width: 0;
+  }
 
-    zh-select {
-      flex: 1 1 280px;
-      max-width: 480px;
-    }
+  &__importer-tournament-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--zh-font-size-md);
+    color: var(--zh-text-primary);
   }
 
   &__importer-tournament-badge {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
     gap: var(--zh-space-xs);
+    line-height: 1;
     padding: var(--zh-space-xs) var(--zh-space-md);
     border-radius: var(--zh-radius-full);
     background: var(--zh-primary-soft);
     color: var(--zh-primary);
     font-size: var(--zh-font-size-sm);
     font-weight: 600;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
   }
 
   &__importer-preview {

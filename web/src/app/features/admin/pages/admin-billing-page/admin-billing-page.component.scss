@@ -776,13 +776,6 @@
     color: var(--zh-error);
     margin-top: 2px;
   }
-
-  &__card-form-actions {
-    display: flex;
-    gap: var(--zh-space-sm);
-    justify-content: flex-end;
-    margin-top: var(--zh-space-sm);
-  }
 }
 
 @media (max-width: 600px) {

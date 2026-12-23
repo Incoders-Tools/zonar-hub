@@ -172,6 +172,60 @@
     }
   }
 
+  &__switches {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+  }
+
+  // Participants heading as a disclosure button (S6): same type as the section title, chevron first.
+  &__disclosure {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    padding: var(--zh-space-xxs) var(--zh-space-xs) var(--zh-space-xxs) 0;
+    border: none;
+    border-radius: var(--zh-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--zh-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+  }
+
+  &__disclosure-icon {
+    color: var(--zh-text-muted);
+    transform: rotate(-90deg);
+    transition: transform var(--zh-transition-fast);
+
+    &--expanded {
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__participants-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
   &__choice {
     display: inline-flex;
     align-items: center;
@@ -310,12 +364,6 @@
     color: var(--zh-text-muted);
   }
 
-  &__form-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--zh-space-sm);
-  }
-
   // Public link of the published draw (S8)
   &__public-link {
     display: flex;
@@ -442,7 +490,6 @@
       padding: var(--zh-space-md);
     }
 
-    &__form-actions,
     &__state-actions {
       flex-direction: column;
       align-items: stretch;

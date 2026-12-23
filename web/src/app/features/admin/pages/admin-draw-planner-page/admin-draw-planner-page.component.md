@@ -26,7 +26,8 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 ## Dependencies
 
 - `DrawPlannerService` (provided by the page): tournament + stored draw + unsaved preview state; calls `ApiTournamentDrawRepository` (D5 endpoints), `ApiTournamentAdminRepository.getById` and `ApiRegistrationRepository.getDrawParticipants` (confirmed registrations). The tournament gets its catalog names and modality key from `TournamentDisplayNamesService` (the API returns ids only), so the default participation format follows the real modality.
-- `PublicTournamentLinkService`: `drawShareUrl` / `copyDrawShareUrl` build and copy the public draw link (`/tournaments/:slug/draw`).
+- `PublicTournamentLinkService`: `shareUrl` / `copyShareUrl` build and copy the tournament's public URL (`/tournaments/:slug`, the same link as the tournament form); `tabUrl(slug, 'bracket')` builds the "Open" link on the Cuadros tab.
+- `ZhSwitchComponent` (on/off draw options) and `ChildCollectionGridComponent` with `focusAddedRow` (participant rows).
 - `draw-participant-entries.ts` (pure): paste parser, participant validation, draw participants to entries (`drawEntriesFromParticipants`, used for a loaded draw and the import), request mapping, seed validation.
 - `match-result-rules.ts` (pure): result availability (bye / pending participants), lock rule and score rules used by result entry.
 - `MatchResultDialogComponent` (`./match-result-dialog/`): the result dialog.
@@ -39,15 +40,17 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 | --- | --- |
 | `format` | `singleElimination` · `roundRobin` · `groupsThenKnockout` |
 | `participationFormat` | `pair` · `individual` · `team`; defaults from the tournament modality (singles → individual, team modalities → team, otherwise pair). Changing it changes the participant columns. |
-| `thirdPlaceMatch` | Single elimination and groups then knockout. |
+| `thirdPlaceMatch` | Single elimination and groups then knockout. Shared `zh-switch`. |
 | `legs` | 1 or 2; round robin and the group stage. |
 | `groupSizing` + `groupCount` (≥ 1) / `groupSize` (≥ 2), `qualifiersPerGroup` (≥ 1) | Groups then knockout; only the chosen sizing is sent. |
-| `thirdSetSuperTiebreak` | Scoring option used by result entry (D3). |
+| `thirdSetSuperTiebreak` | Scoring option used by result entry (D3). Shared `zh-switch` with the rule as its hint. |
 | `randomizationMode` | `seeded` (seed ranks respected) · `random` (seed ranks ignored). |
 | `seed` | Optional unsigned 64-bit decimal. Empty → the API generates one; after a preview the field shows the seed used, so saving reproduces the previewed draw. |
 | `participants` | `FormArray` of rows (`id`, `displayName`, `member1`, `member2`, `teamMembers`, `seedRank`, `separationKey`). |
 
 Participant columns per format: pair → player 1, player 2, display name (optional, defaults to "Player 1 / Player 2"), seed, club; individual → player, seed, club; team → team name, members separated by `/`, seed, club.
+
+Participants section (round 3, S6 and S7): the heading is a disclosure button (chevron, `aria-expanded`, `aria-controls`) that collapses the hint and the table; the count badge (`status`) and the issue list stay visible while it is collapsed. The state is kept for the browser session (`sessionStorage` key `zh.adminDraw.participantsExpanded`; expanded by default, and for this page only when storage is unavailable). "Add participant" moves the focus to the first field of the new row (Jugador 1 for pairs) and opens the section if it is collapsed.
 
 Participant validation (`validateDrawParticipantEntries`, same rules as the API): 2–256 participants; every member name filled; pair = 2 names, individual = 1, team needs a name and at least one member; seed rank a whole number ≥ 1; no duplicate names (case-insensitive) or seed ranks. Issues are listed by row ("Row 3: …").
 
@@ -92,7 +95,7 @@ Emphasis (S8): "Save draft" is the primary (green in the default theme) action o
 
 ## Public link of the published draw (S8)
 
-- While the draw is `published` and the tournament is public with a `publicSlug`, the state section shows the public draw link (`data-state="public-link"`): the URL, "Open" (a link styled as the primary button, new tab, `rel="noopener noreferrer"`) and "Copy link" (`PublicTournamentLinkService.copyDrawShareUrl`, shared copy toasts). It appears right after a successful publish and on every later load while the draw stays published; "Unpublish" stays available and the hint `public-link-edit` explains to unpublish, edit and publish again.
+- While the draw is `published` and the tournament is public with a `publicSlug`, the state section shows the public link (`data-state="public-link"`). It is the tournament's public URL `/tournaments/<slug>`, the same link as the tournament form's "Public link" (round 3, S5 and L2), not a separate draw page: the URL, "Open" (`/tournaments/<slug>?tab=bracket`, so it lands on the Cuadros tab; a link styled as the primary button, new tab, `rel="noopener noreferrer"`) and "Copy link" (`PublicTournamentLinkService.copyShareUrl`, shared copy toasts). It appears right after a successful publish and on every later load while the draw stays published; "Unpublish" stays available and the hint `public-link-edit` explains to unpublish, edit and publish again.
 - Published draw of a private tournament: `data-state="public-link-private"` explains that nobody else can see it and how to make the tournament public (Tournaments → "Show publicly").
 - Public tournament without a slug yet (`data-state="public-link-pending"`): the link is generated when the tournament is saved as public.
 - Draft or no draw: no link.
@@ -122,6 +125,8 @@ Inline hints (`data-hint`): result entry (or save first on a preview), results l
 
 - Sections are `section` elements labelled by their headings; inputs have labels; invalid inputs set `aria-invalid`; hints of the seed and paste box are linked with `aria-describedby`.
 - The participant count is a `status` region; issue lists are `aria-live="polite"`.
+- The participants heading contains the disclosure button, so the section keeps its `h3` label; the chevron is decorative. A new participant row receives the focus.
+- On/off options are `zh-switch` (native checkbox with `role="switch"`; Space and Enter toggle it; the hint is linked with `aria-describedby`).
 - Decorative icons are `aria-hidden`; the progress bar exposes its stage label.
 
 ## i18n notes

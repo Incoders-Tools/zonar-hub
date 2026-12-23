@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { Subscription } from 'rxjs';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
@@ -61,7 +62,7 @@ export interface OrganizationFormSubmitData {
 @Component({
   selector: 'app-organization-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
   templateUrl: './organization-form-panel.component.html',
   styleUrl: './organization-form-panel.component.scss'
 })

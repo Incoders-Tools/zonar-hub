@@ -4,10 +4,12 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
@@ -44,9 +46,11 @@ interface FlyerFilters {
     MatIcon,
     TranslatePipe,
     AsyncButtonComponent,
+    ZhFormActionsComponent,
     FormShellComponent,
     ConfirmDialogComponent,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
     FilterPanelComponent,
     HelpButtonComponent,
     ActiveToggleComponent,

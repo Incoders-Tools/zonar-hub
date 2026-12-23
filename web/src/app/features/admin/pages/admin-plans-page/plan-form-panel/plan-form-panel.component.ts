@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { Subscription } from 'rxjs';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { Plan, PlanType } from '../../../../../core/models';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
@@ -15,7 +16,7 @@ type DedicatedFlag = typeof DEDICATED_FLAGS[number];
 @Component({
   selector: 'app-plan-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent, FormShellComponent, ActiveToggleComponent, ZhOptionCardsComponent],
   templateUrl: './plan-form-panel.component.html',
   styleUrl: './plan-form-panel.component.scss'
 })

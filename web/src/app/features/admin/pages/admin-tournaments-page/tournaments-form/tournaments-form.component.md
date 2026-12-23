@@ -15,7 +15,7 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - `TournamentsFacadeService` (page-scoped) — lookups, courts, uniqueness checks, status computation and save
 - `PublicTournamentLinkService` (`core/services/public-tournament-link.service.ts`) — builds the share URL `{origin}/tournaments/{publicSlug}` and copies it with toast feedback
 - `AuthService`, `I18nService`, `DateFormatService`
-- Shared: `FormShellComponent`, `AsyncButtonComponent`, `CollapsibleSectionComponent`, `ChildCollectionGridComponent`, `ActiveToggleComponent`, `DateInputComponent`, `ZhSelectComponent`, `TranslatePipe`, `MatIcon`
+- Shared: `FormShellComponent`, `AsyncButtonComponent`, `CollapsibleSectionComponent`, `ChildCollectionGridComponent`, `ActiveToggleComponent`, `DateInputComponent`, `ZhSelectComponent`, `FieldHintComponent`, `TranslatePipe`, `MatIcon`
 - Shared validator: `dateRangeValidator` for the tournament and registration ranges
 
 ## Public visibility and share link
@@ -39,6 +39,14 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - On submit the facade receives the profile only when the choice changed (`null` clears it), and assigns it through `PUT /api/admin/tournaments/{id}/eligibility-profile` after the tournament save. A failed assignment keeps the saved tournament and shows `admin.tournaments.eligibilityProfile.assignFailed` with the reason.
 
 Why here and not on the profiles page: a tournament has at most one profile and the profile overrides the gender, category and modality chosen in this same form, so the operator decides both together; the profiles page would need a tournament picker per profile and would hide the override from the tournament screen.
+
+## Field hints and alignment (S10)
+- Every hint under a field uses the shared `app-field-hint` (the `zh-select` hints too): a one-line hint stays inline;
+  a longer one (eligibility profile, visibility help, registration window) is cut to one line with an "i" toggle
+  (`aria-expanded`) that opens it.
+- The grid cells start at the top and every field spaces label, control and hint with `--zh-space-xs` (the `zh-select`
+  rhythm), so the controls and the hints of a row line up whatever the hint length.
+- The public link box keeps `--zh-space-md` from the visibility help above it.
 
 ## Validation and disabled submit
 Complexes are picked with `zh-option-cards` (`card` variant, multiple, `stadium` icon, address and city as description). The first selected complex is the primary one (`complexId`); the selector turns invalid after a submit without complexes.

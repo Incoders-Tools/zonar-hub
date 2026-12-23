@@ -2,6 +2,8 @@ import { Component, inject, signal, ElementRef, viewChild, OnInit, OnDestroy, On
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ChatHistoryService, StoredChatConversation } from '../../../core/services/chat-history.service';
 
 interface ChatbotFaq {
   questionKey: string;
@@ -85,6 +87,10 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
 
   private readonly chatBody = viewChild<ElementRef>('chatBodyRef');
   private readonly i18nService = inject(I18nService);
+  private readonly auth = inject(AuthService);
+  private readonly history = inject(ChatHistoryService);
+  /** Owner and context whose stored conversation the messages belong to (`null` until restored). */
+  private restoredFor: string | null = null;
   private readonly openChatbotHandler = (e: Event) => this.handleOpenChatbot(e as CustomEvent);
 
   /** Track whether chatbot was visible before entering embedded mode */
@@ -173,16 +179,18 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnInit(): void {
     window.addEventListener('zh-open-chatbot', this.openChatbotHandler);
+    this.restoreConversation();
     this.ensureEmbeddedOpenState();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.restoreConversation();
     if (changes['mode']) {
       this.ensureEmbeddedOpenState();
     }
     // Tournaments that load after the greeting still reach its options while the user has not answered yet.
     if (changes['tournaments'] && this.messages().length === 1 && this.messages()[0].role === 'bot') {
-      this.messages.set([this.greetingMessage(this.messages()[0].timestamp)]);
+      this.updateMessages(() => [this.greetingMessage(this.messages()[0].timestamp)]);
     }
   }
 
@@ -192,16 +200,17 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
 
   private handleOpenChatbot(event: CustomEvent): void {
     const message = event.detail?.message;
+    this.restoreConversation();
     this.isOpen.set(true);
     this.chatMode.set(true);
 
     if (this.messages().length === 0) {
-      this.messages.set([this.greetingMessage()]);
+      this.updateMessages(() => [this.greetingMessage()]);
     }
 
     if (message) {
       // Send the pre-filled message
-      this.messages.update(msgs => [...msgs, {
+      this.updateMessages(msgs => [...msgs, {
         role: 'user',
         text: message,
         timestamp: new Date()
@@ -211,7 +220,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
       this.isTyping.set(true);
       setTimeout(() => {
         const reply = this.generateReply(message);
-        this.messages.update(msgs => [...msgs, {
+        this.updateMessages(msgs => [...msgs, {
           role: 'bot',
           text: reply,
           timestamp: new Date()
@@ -227,9 +236,10 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   openChat(): void {
+    this.restoreConversation();
     this.chatMode.set(true);
     if (this.messages().length === 0) {
-      this.messages.set([this.greetingMessage()]);
+      this.updateMessages(() => [this.greetingMessage()]);
     }
   }
 
@@ -241,7 +251,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     const text = this.userInput().trim();
     if (!text || this.isTyping()) return;
 
-    this.messages.update(msgs => [...msgs, {
+    this.updateMessages(msgs => [...msgs, {
       role: 'user',
       text,
       timestamp: new Date()
@@ -254,7 +264,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     const awaitingName = this.awaitingTournamentName();
     setTimeout(() => {
       const reply = awaitingName ? this.matchTournament(text) : { text: this.generateReply(text) };
-      this.messages.update(msgs => [...msgs, {
+      this.updateMessages(msgs => [...msgs, {
         role: 'bot',
         timestamp: new Date(),
         ...reply
@@ -268,7 +278,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
   selectQuickReply(reply: ChatQuickReply): void {
     if (this.isTyping()) return;
 
-    this.messages.update(msgs => [...msgs, { role: 'user', text: reply.label, timestamp: new Date() }]);
+    this.updateMessages(msgs => [...msgs, { role: 'user', text: reply.label, timestamp: new Date() }]);
     this.scrollToBottom();
     this.isTyping.set(true);
 
@@ -276,10 +286,79 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
       const answer = reply.kind === 'tournament' && reply.value
         ? this.selectTournament(reply.value)
         : this.askTournamentName();
-      this.messages.update(msgs => [...msgs, { role: 'bot', timestamp: new Date(), ...answer }]);
+      this.updateMessages(msgs => [...msgs, { role: 'bot', timestamp: new Date(), ...answer }]);
       this.isTyping.set(false);
       this.scrollToBottom();
     }, 800 + Math.random() * 700);
+  }
+
+  /** "New conversation": forgets the stored conversation and starts again from the greeting. */
+  newConversation(): void {
+    if (this.isTyping()) return;
+    const owner = this.ownerId();
+    if (owner) this.history.clear(owner, this.context);
+    this.awaitingTournamentName.set(false);
+    this.selectedTournamentId.set(null);
+    this.userInput.set('');
+    this.updateMessages(() => [this.greetingMessage()]);
+  }
+
+  /**
+   * The signed-in human the conversation is stored for; nothing is stored without a session or while impersonating
+   * (the effective user differs from the real one), so a conversation never leaks between identities.
+   */
+  private ownerId(): string | null {
+    const real = this.auth.realUser();
+    const current = this.auth.currentUser();
+    if (!real?.id || current?.id !== real.id) return null;
+    return real.id;
+  }
+
+  /** Loads the stored conversation of the current owner and context once (again only if either changes). */
+  private restoreConversation(): void {
+    const owner = this.ownerId();
+    const key = owner ? `${owner}|${this.context}` : null;
+    if (key === this.restoredFor) return;
+    const previous = this.restoredFor;
+    this.restoredFor = key;
+    const stored = owner ? this.history.load(owner, this.context) : null;
+    if (stored && stored.messages.length > 0) {
+      this.messages.set(stored.messages.map(message => ({ ...message, timestamp: new Date(message.timestamp) })));
+      this.selectedTournamentId.set(stored.selectedTournamentId);
+      this.awaitingTournamentName.set(stored.awaitingTournamentName);
+      return;
+    }
+    if (previous !== null) {
+      // The conversation in memory belongs to another identity or context: start a new one
+      this.messages.set([]);
+      this.selectedTournamentId.set(null);
+      this.awaitingTournamentName.set(false);
+      if (this.chatMode()) this.messages.set([this.greetingMessage()]);
+    }
+    this.persist();
+  }
+
+  /** Every change of the conversation goes through here so the stored copy stays current. */
+  private updateMessages(change: (messages: ChatMessage[]) => ChatMessage[]): void {
+    this.restoreConversation();
+    this.messages.update(change);
+    this.persist();
+  }
+
+  private persist(): void {
+    const owner = this.ownerId();
+    if (!owner || this.messages().length === 0 || `${owner}|${this.context}` !== this.restoredFor) return;
+    const conversation: StoredChatConversation = {
+      messages: this.messages().map(message => ({
+        role: message.role,
+        text: message.text,
+        timestamp: message.timestamp.toISOString(),
+        ...(message.quickReplies?.length ? { quickReplies: message.quickReplies } : {})
+      })),
+      selectedTournamentId: this.selectedTournamentId(),
+      awaitingTournamentName: this.awaitingTournamentName()
+    };
+    this.history.save(owner, this.context, conversation);
   }
 
   private askTournamentName(): Pick<ChatMessage, 'text' | 'quickReplies'> {
@@ -373,7 +452,7 @@ export class ChatbotBubbleComponent implements OnInit, OnChanges, OnDestroy {
     this.chatMode.set(true);
 
     if (this.messages().length === 0) {
-      this.messages.set([this.greetingMessage()]);
+      this.updateMessages(() => [this.greetingMessage()]);
     }
   }
 }

@@ -6,6 +6,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { MatIcon } from '@angular/material/icon';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
 import { FilterPanelComponent, FilterField, SortOption } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
@@ -44,7 +45,7 @@ const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set<DestructiveRegistration
 const STATUSES: TournamentRegistrationStatus[] = ['pending', 'confirmed', 'waitlisted', 'rejected', 'cancelled'];
 const PAYMENT_STATUSES: RegistrationPaymentStatus[] = ['notRequired', 'pending', 'paid', 'refunded', 'failed'];
 
-/** Shared pill variants (`data-table` pills and `.zh-list-card__status--*`). */
+/** Shared pill variants (`data-table` pills and the `zh-list-card` status pill). */
 const STATUS_VARIANTS: Record<TournamentRegistrationStatus, string> = {
   pending: 'warning', confirmed: 'active', waitlisted: 'info', rejected: 'danger', cancelled: 'inactive'
 };
@@ -98,6 +99,8 @@ function interpolate(template: string, params: Record<string, string | number>):
     TranslatePipe,
     MatIcon,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
+    FormatDatePipe,
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,
@@ -138,12 +141,11 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly tournamentControl = new FormControl('', { nonNullable: true });
 
   constructor() {
-    this.importerTournamentControl.valueChanges.pipe(takeUntilDestroyed())
-      .subscribe(id => this.importerTournamentId.set(id));
-
     this.tournamentControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(id => {
       this.closeForm();
       this.pendingAction.set(null);
+      // A file or preview of the importer belongs to the previous tournament
+      this.resetImporter();
       void this.facade.selectTournament(id || null);
     });
 
@@ -191,9 +193,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly importerImporting = signal(false);
   readonly importerPreview = signal<Record<string, unknown>[]>([]);
   readonly importerDone = signal(false);
-  readonly importerTournamentId = signal('');
-  /** Tournament of the importer tab's selector; mirrored into `importerTournamentId`. */
-  readonly importerTournamentControl = new FormControl('', { nonNullable: true });
+  /** The importer works on the page's tournament (picker above the tabs); it has no selector of its own. */
+  readonly importerTournamentId = computed(() => this.selectedTournament()?.id ?? '');
   readonly importerError = signal('');
 
   // Agent tab state
@@ -591,6 +592,5 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     this.importerPreview.set([]);
     this.importerDone.set(false);
     this.importerError.set('');
-    this.importerTournamentControl.setValue('');
   }
 }

@@ -8,7 +8,11 @@ import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { PublicRegistrationInfo, PublicTournament, localizedPublicName, publicTournamentStatusVariant } from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
-import { PUBLIC_TOURNAMENTS_ROUTE, publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
+import {
+  PUBLIC_TOURNAMENTS_ROUTE,
+  PUBLIC_TOURNAMENT_TAB_PARAM,
+  publicTournamentPath
+} from '../../../../core/services/public-tournament-link.service';
 import { ApiPublicRegistrationRepository } from '../../../../core/repositories/api/api-public-registration.repository';
 import { LoadingStateComponent } from '../../../../shared/components/loading-state/loading-state.component';
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
@@ -36,6 +40,8 @@ interface TournamentTabDefinition {
  * the participants tab (not public yet), a translated coming-soon state is shown instead of placeholder data.
  * The register call to action follows the public registration info (S2): a link to the wizard with the places left or
  * the waitlist hint while the window is open, the reason while it is closed, nothing when the info cannot be read.
+ * The `tab` query parameter (`?tab=bracket|results|participants`) selects the tab, so the published-draw link of the
+ * backoffice lands on Cuadros; an unknown value keeps the current tab.
  */
 @Component({
   selector: 'app-tournament-detail-page',
@@ -102,6 +108,10 @@ export class TournamentDetailPageComponent implements OnInit {
       this.slug = params.get('slug') ?? '';
       this.liveDraw.stop();
       void this.load();
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const tab = this.tabs.find(definition => definition.id === params.get(PUBLIC_TOURNAMENT_TAB_PARAM));
+      if (tab) this.activeTab.set(tab.id);
     });
   }
 

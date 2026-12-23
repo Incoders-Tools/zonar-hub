@@ -2,6 +2,7 @@ import { Component, inject, signal, computed } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { PlansPricingComponent, PricingPlanKey } from '../../../../shared/components/plans-pricing/plans-pricing.component';
 import { TenantContextService } from '../../../../core/services/tenant-context.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
@@ -11,7 +12,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 @Component({
   selector: 'app-admin-billing-page',
   standalone: true,
-  imports: [TranslatePipe, AsyncButtonComponent, ReactiveFormsModule, PlansPricingComponent],
+  imports: [TranslatePipe, AsyncButtonComponent, ZhFormActionsComponent, ReactiveFormsModule, PlansPricingComponent],
   templateUrl: './admin-billing-page.component.html',
   styleUrl: './admin-billing-page.component.scss'
 })

@@ -113,7 +113,7 @@ describe('OrganizationFormPanelComponent public profile', () => {
   const field = (name: string) => host().querySelector<HTMLInputElement>(`#org-${name}`)!;
   const errorOf = (name: string) => host().querySelector<HTMLElement>(`#org-${name}-error`);
   const consentToggle = () => host().querySelector<HTMLInputElement>('.organization-form-panel__public-profile input[type="checkbox"]')!;
-  const submitButton = () => host().querySelector<HTMLButtonElement>('app-async-button button')!;
+  const submitButton = () => host().querySelector<HTMLButtonElement>('app-async-button button[type="submit"]')!;
 
   function type(name: string, value: string): void {
     const input = field(name);

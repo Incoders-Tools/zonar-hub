@@ -1,0 +1,38 @@
+<article class="zh-list-card" [attr.aria-labelledby]="titleId">
+  <div class="zh-list-card__media">
+    <ng-content select="[zhListCardMedia]"></ng-content>
+  </div>
+
+  <header class="zh-list-card__header">
+    <div class="zh-list-card__heading">
+      <span class="zh-list-card__eyebrow">
+        @if (eyebrow()) {
+          <span class="zh-list-card__eyebrow-text">{{ eyebrow() }}</span>
+        }
+        <ng-content select="[zhListCardEyebrow]"></ng-content>
+      </span>
+      <h3 class="zh-list-card__title" [id]="titleId" [attr.title]="title()">{{ title() }}</h3>
+      @if (subtitle()) {
+        <p class="zh-list-card__subtitle" [attr.title]="subtitle()">{{ subtitle() }}</p>
+      }
+    </div>
+
+    <div class="zh-list-card__aside">
+      <ng-content select="[zhListCardAside]"></ng-content>
+      @if (badge()) {
+        <span class="zh-list-card__status zh-list-card__status--{{ badgeVariant() || 'info' }}">{{ badge() }}</span>
+      }
+      @if (status()) {
+        <span class="zh-list-card__status zh-list-card__status--{{ statusVariant() || 'neutral' }}">{{ status() }}</span>
+      }
+    </div>
+  </header>
+
+  @if (description()) {
+    <p class="zh-list-card__description">{{ description() }}</p>
+  }
+
+  <div class="zh-list-card__facts" role="list">
+    <ng-content></ng-content>
+  </div>
+</article>

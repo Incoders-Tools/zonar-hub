@@ -81,28 +81,19 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            @if (row.sportName) {
-              <span class="zh-list-card__eyebrow">{{ row.sportName }}</span>
-            }
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        <div class="zh-list-card__meta">
-          @if (row.categoryName) {
-            <span><strong>{{ 'admin.teams.column.category' | t }}:</strong> {{ row.categoryName }}</span>
-          }
-          @if (row.captainName) {
-            <span><strong>{{ 'admin.teams.column.captain' | t }}:</strong> {{ row.captainName }}</span>
-          }
-          <span><strong>{{ 'admin.teams.column.players' | t }}:</strong> {{ row.playerCount }}</span>
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [eyebrow]="row.sportName"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
+        @if (row.categoryName) {
+          <zh-list-card-fact icon="military_tech" [label]="'admin.teams.column.category' | t">{{ row.categoryName }}</zh-list-card-fact>
+        }
+        @if (row.captainName) {
+          <zh-list-card-fact icon="person" [label]="'admin.teams.column.captain' | t">{{ row.captainName }}</zh-list-card-fact>
+        }
+        <zh-list-card-fact icon="groups" [label]="'admin.teams.column.players' | t">{{ row.playerCount }}</zh-list-card-fact>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 

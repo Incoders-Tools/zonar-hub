@@ -6,6 +6,7 @@ import { AuthSession, LoginRequest, RegisterRequest, Tenant, User, UserRole } fr
 import { extractApiErrorCode } from '../repositories/api/api-error.util';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { publicRequestContext } from '../http/public-request.context';
+import { clearAllChatHistory } from '../services/chat-history.service';
 
 interface ApiTenantDto {
   id: string;
@@ -255,6 +256,8 @@ export class AuthService {
     this.sessionState.set(null);
     this.clearSessionStorage();
     this.clearTenantStorage();
+    // The assistant conversations belong to the session that ends
+    clearAllChatHistory();
   }
 
   updatePrimaryOrganization(organizationId: string): void {

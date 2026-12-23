@@ -79,7 +79,7 @@
             </div>
 
             <!-- Actions -->
-            <div formActions class="form-actions">
+            <zh-form-actions>
               <app-async-button
                 type="submit"
                 variant="primary"
@@ -87,7 +87,7 @@
                 [loading]="savingInfo()">
                 {{ 'common.save' | t }}
               </app-async-button>
-            </div>
+            </zh-form-actions>
           </form>
         </app-form-shell>
       </div>
@@ -155,7 +155,7 @@
             </div>
 
             <!-- Real-time apply notice -->
-            <div class="form-actions">
+            <div class="profile-page__realtime-hint">
               <span class="form-field__hint">{{ 'admin.profile.config.realtimeHint' | t }}</span>
             </div>
           </form>

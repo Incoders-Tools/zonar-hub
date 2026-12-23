@@ -327,7 +327,7 @@ describe('RegistrationFormPanelComponent', () => {
     const cancelled = jasmine.createSpy('cancelled');
     component.cancelled.subscribe(cancelled);
 
-    (element.querySelector('.registration-form__btn-cancel') as HTMLButtonElement).click();
+    (element.querySelector('[data-action="cancel"] button') as HTMLButtonElement).click();
 
     expect(cancelled).toHaveBeenCalledTimes(1);
     expect(facade.create).not.toHaveBeenCalled();

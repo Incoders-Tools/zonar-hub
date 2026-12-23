@@ -20,6 +20,7 @@ Shared reusable component for rendering editable child collections or selectable
 | `disabled` | `boolean` | `false` | Disable all interactions |
 | `loading` | `boolean` | `false` | Show loading state |
 | `maxRows` | `number \| null` | `null` | Max rows allowed in edit mode |
+| `focusAddedRow` | `boolean` | `false` | Edit mode: focus the first field of a row added with the add button |
 
 ## Outputs
 
@@ -82,6 +83,7 @@ Uses design tokens (`--zh-*`). No hardcoded colors.
 - Checkboxes have native input semantics
 - Drag handles use `cdkDragHandle`
 - Disabled state prevents all interactions
+- With `focusAddedRow`, adding a row moves the focus to its first field, so keyboard users can type at once
 
 ## Reuse Guidance
 Use this component instead of creating feature-specific child tables. If the interaction is header+items, parent+subtable, or FK-backed detail rows, this component handles it.

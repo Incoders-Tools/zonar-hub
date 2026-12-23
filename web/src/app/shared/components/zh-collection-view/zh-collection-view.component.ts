@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { CommonModule, NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { DataTableComponent, DataTableColumn } from '../data-table/data-table.component';
 import { DataTablePaginatorComponent } from '../data-table-paginator/data-table-paginator.component';
@@ -25,6 +27,13 @@ export interface ZhCollectionRowAction {
   labelKey: string;
   action: string;
   variant?: 'default' | 'primary' | 'warn' | 'danger';
+}
+
+/** How a card lays out its actions: labelled buttons, the "more" menu, and destructive buttons at the end. */
+export interface ZhCardActionGroups {
+  inline: ZhCollectionRowAction[];
+  overflow: ZhCollectionRowAction[];
+  danger: ZhCollectionRowAction[];
 }
 
 const STORAGE_PREFIX = 'zh.collection-view.mode';
@@ -48,6 +57,8 @@ const STORAGE_PREFIX = 'zh.collection-view.mode';
     CommonModule,
     NgTemplateOutlet,
     MatIcon,
+    MatMenuModule,
+    MatTooltip,
     TranslatePipe,
     DataTableComponent,
     DataTablePaginatorComponent,
@@ -77,6 +88,8 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
   readonly serverSide = input(false);
   readonly page = input(1);
   readonly totalCount = input<number | null>(null);
+  /** Non-destructive actions shown as labelled buttons on each card; the rest go to the "more" menu. */
+  readonly cardInlineActions = input(2);
 
   readonly rowAction = output<{ action: string; row: T }>();
   readonly selectionChanged = output<T[]>();
@@ -156,6 +169,22 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
   protected actionsForRow(row: T): ZhCollectionRowAction[] {
     const filter = this.rowActionsFilter();
     return filter ? filter(row) : this.rowActions();
+  }
+
+  /**
+   * Splits a card's actions, keeping their order: the first `cardInlineActions`
+   * non-destructive ones inline, the remaining ones in the overflow menu, and
+   * `danger` actions apart at the end so they are never next to a routine action.
+   */
+  protected cardActionGroups(row: T): ZhCardActionGroups {
+    const actions = this.actionsForRow(row);
+    const regular = actions.filter(action => action.variant !== 'danger');
+    const limit = Math.max(0, this.cardInlineActions());
+    return {
+      inline: regular.slice(0, limit),
+      overflow: regular.slice(limit),
+      danger: actions.filter(action => action.variant === 'danger')
+    };
   }
 
   protected onCardAction(action: string, row: T): void {

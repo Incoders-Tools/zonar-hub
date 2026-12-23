@@ -128,8 +128,8 @@ If they exist in the menu, they must have complete CRUD behavior.
 
 Every admin listing MUST be rendered through the shared `<zh-collection-view>`
 component (selector defined in `src/app/shared/components/zh-collection-view/`).
-The full contract — required inputs, default-mode rule, shared `.zh-list-card`
-markup, equivalence between table and cards, testing expectations — lives in
+The full contract — required inputs, default-mode rule, shared `<zh-list-card>`
+component, equivalence between table and cards, testing expectations — lives in
 `.github/skills/list-and-card-views/SKILL.md`. That skill is mandatory whenever
 you create or refactor a list.
 

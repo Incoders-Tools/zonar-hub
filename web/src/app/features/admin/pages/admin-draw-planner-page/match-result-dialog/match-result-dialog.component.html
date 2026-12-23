@@ -127,20 +127,20 @@
         }
       </form>
 
-      <div formActions class="match-result__actions">
+      <zh-form-actions formActions>
         @if (canClear()) {
-          <app-async-button class="match-result__clear" data-action="clear-result" variant="danger"
+          <app-async-button actionsStart class="match-result__clear" data-action="clear-result" variant="danger"
             [disabled]="locked() || saving()" (clicked)="requestClear()">
             {{ 'adminDraw.resultDialog.actions.clear' | t }}
           </app-async-button>
         }
-        <button type="button" class="match-result__cancel" data-action="cancel-result" [disabled]="saving()" (click)="cancel()">
+        <app-async-button variant="outline" data-action="cancel-result" [disabled]="saving()" (clicked)="cancel()">
           {{ 'common.cancel' | t }}
-        </button>
+        </app-async-button>
         <app-async-button data-action="save-result" [loading]="saving()" [disabled]="!canSubmit()" (clicked)="submit()">
           {{ 'adminDraw.resultDialog.actions.save' | t }}
         </app-async-button>
-      </div>
+      </zh-form-actions>
       @if (issue() && !saving()) {
         <p class="match-result__field-hint" data-hint="save-disabled">{{ 'adminDraw.resultDialog.disabledHint' | t }}</p>
       }

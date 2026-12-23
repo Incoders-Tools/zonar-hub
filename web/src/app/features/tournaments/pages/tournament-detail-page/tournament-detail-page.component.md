@@ -10,12 +10,13 @@ Public tournament detail reached through the share link: tournament information,
 - Reads `GET /api/public/tournaments/{slug}` anonymously through `PublicTournamentService.getBySlug`.
 - Draw and results tabs: once the tournament is loaded, the page starts its own `PublicDrawLiveService` (provided in the component) with the slug. It reads `GET /api/public/tournaments/{slug}/draw` and the tabs render `app-public-draw-panel`: the draw tab shows the bracket view, the results tab the list view of the same draw. When the tournament has no published draw (API 404), both tabs keep the translated coming-soon state, projected into the panel.
 - Live update (S5): the draw is requested again every 30 s while the document is visible. A hidden page is not polled; when it becomes visible again it refreshes at once if the last request is 30 s old or more, otherwise when the 30 s are up. Polling stops when the page is destroyed and when the slug changes (the answer for the previous slug is ignored). No draw request is made for a tournament that is not found or failed to load.
+- Initial tab: the `tab` query parameter (`PUBLIC_TOURNAMENT_TAB_PARAM`; `bracket`, `results` or `participants`) selects the tab, so the published-draw link of the admin draw page (`/tournaments/:slug?tab=bracket`, built with `publicTournamentTabPath`) lands on Cuadros. Without it, or with an unknown value, the page opens on the draw tab.
 - Participants tab: the participant list is not public yet, so it keeps the coming-soon state. The page shows no placeholder bracket data.
 - Register call to action (S2): once the tournament is loaded, the page reads `GET /api/public/tournaments/{slug}/registration` (`ApiPublicRegistrationRepository.getInfo`, public request). While the window is open it links to the wizard `/tournaments/:slug/register` with the places left, or the waitlist hint when new registrations would be waitlisted (they still can register). Before the window opens or after it ends, the link is replaced by the translated reason. When the info cannot be read (404 or any error) the block is hidden; the rest of the page is unaffected. A slug change discards the answer for the previous slug.
 
 ## Inputs / Outputs
 
-Routed page. Reads `slug` from the route `paramMap` and reloads when it changes.
+Routed page. Reads `slug` from the route `paramMap` and reloads when it changes; reads `tab` from the `queryParamMap`.
 
 ## Dependencies
 

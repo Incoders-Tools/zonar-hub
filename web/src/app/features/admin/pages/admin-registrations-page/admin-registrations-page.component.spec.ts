@@ -242,13 +242,13 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Ana Gil', 'registrations.action.reject');
     expect(element.querySelector('app-confirm-dialog')).not.toBeNull();
-    (element.querySelector('.confirm-dialog__cancel') as HTMLButtonElement).click();
+    (element.querySelector('.confirm-dialog__cancel button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(element.querySelector('app-confirm-dialog')).toBeNull();
     expect(repo.transition).not.toHaveBeenCalled();
 
     await clickAction('Ana Gil', 'registrations.action.reject');
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-1', 'reject', 2);
     expect(element.querySelector('app-confirm-dialog')).toBeNull();
@@ -259,7 +259,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Dani Sosa', 'registrations.action.cancel');
     expect(repo.transition).not.toHaveBeenCalled();
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-3', 'cancel', 2);
   });
@@ -272,7 +272,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
     await clickAction('Caro Ruiz', 'registrations.action.markRefunded');
     expect(repo.setPayment).toHaveBeenCalledTimes(1);
-    (element.querySelector('app-confirm-dialog app-async-button button') as HTMLButtonElement).click();
+    (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(repo.setPayment).toHaveBeenCalledWith('t-1', 'r-2', 'refunded', 2);
   });
@@ -360,17 +360,35 @@ describe('AdminRegistrationsPageComponent', () => {
         .toBe(i18n.translate('registrations.importer.selectTournamentFirst'));
     });
 
-    it('offers the tournaments of the active organization in its own selector', () => {
-      const options = Array.from(element.querySelectorAll('[data-field="importer-tournament"] option'))
-        .map(option => option.textContent?.trim());
-      expect(options).toEqual([i18n.translate('registrations.importer.tournamentPlaceholder'), 'Copa Verano']);
+    it('has no tournament selector of its own: the page picker above the tabs drives it (S1)', () => {
+      expect(element.querySelectorAll('zh-select[data-field="tournament"]').length).toBe(1);
+      expect(element.querySelector('[data-field="importer-tournament"]')).toBeNull();
+      expect(element.querySelector('[data-state="importer-tournament"]')).toBeNull();
+    });
+
+    it('shows the page tournament as the selected tournament of the importer', async () => {
+      await selectTournament();
+
+      const state = element.querySelector('app-file-importer [data-state="importer-tournament"]');
+      expect(state?.getAttribute('role')).toBe('status');
+      expect(state?.querySelector('.admin-registrations__importer-tournament-badge > span')?.textContent?.trim())
+        .toBe(i18n.translate('registrations.importer.tournamentSelected'));
+      expect(state?.querySelector('.admin-registrations__importer-tournament-name')?.textContent?.trim()).toBe('Copa Verano');
+      expect(element.querySelector('app-file-importer .file-importer__notice')).toBeNull();
+    });
+
+    it('aligns the pill and the tournament name on one vertical center', async () => {
+      await selectTournament();
+
+      const state = element.querySelector('[data-state="importer-tournament"]') as HTMLElement;
+      expect(getComputedStyle(state).display).toBe('flex');
+      expect(getComputedStyle(state).alignItems).toBe('center');
     });
 
     it('downloads the template and processes the file once a tournament is chosen', async () => {
       const download = spyOn(component, 'downloadRegistrationTemplate');
       const process = spyOn(component, 'processImporterFile').and.resolveTo();
-      component.importerTournamentControl.setValue('t-1');
-      await settle(fixture);
+      await selectTournament();
 
       expect(component.importerTournamentId()).toBe('t-1');
       importerButton('download-template').click();
@@ -383,14 +401,24 @@ describe('AdminRegistrationsPageComponent', () => {
       expect(process).toHaveBeenCalled();
     });
 
-    it('clears the tournament and the file when the importer is reset', async () => {
-      component.importerTournamentControl.setValue('t-1');
+    it('clears the file but keeps the page tournament when the importer is reset', async () => {
+      await selectTournament();
       component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
       component.resetImporter();
       await settle(fixture);
 
-      expect(component.importerTournamentId()).toBe('');
+      expect(component.importerTournamentId()).toBe('t-1');
       expect(component.importerFile()).toBeNull();
+      expect(importerButton('download-template').disabled).toBeFalse();
+    });
+
+    it('drops the chosen file when the page tournament changes', async () => {
+      await selectTournament();
+      component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
+      await selectTournament('');
+
+      expect(component.importerFile()).toBeNull();
+      expect(component.importerTournamentId()).toBe('');
       expect(importerButton('download-template').disabled).toBeTrue();
     });
   });

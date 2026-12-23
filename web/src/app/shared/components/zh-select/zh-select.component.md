@@ -12,7 +12,7 @@ Control select reutilizable para formularios administrativos. Estandariza markup
 | `required` | `boolean` | `false` | Muestra marcador `*` y `aria-required`. |
 | `options` | `ZhSelectOption[]` | `[]` | Opciones del select. |
 | `placeholder` | `string` | `''` | Opción inicial con value vacío. Render literal. |
-| `hint` | `string` | `''` | Ayuda bajo el control si no hay error. Render literal. |
+| `hint` | `string` | `''` | Ayuda bajo el control si no hay error. Render literal con `app-field-hint`: en línea si entra en un renglón; si no, un renglón con elipsis y un botón "i" (`aria-expanded`) que la despliega. |
 | `errorMessage` | `string` | `''` | Mensaje de error si `hasError()`. Render literal. |
 | `error` | `boolean` | `false` | Fuerza estado inválido. |
 | `disabled` | `boolean` | `false` | Alias de `disabledInput`; se combina con disabled del FormControl. |

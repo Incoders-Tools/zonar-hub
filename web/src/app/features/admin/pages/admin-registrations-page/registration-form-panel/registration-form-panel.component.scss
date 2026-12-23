@@ -128,33 +128,6 @@
     margin-top: var(--zh-space-xs);
   }
 
-  // ── Actions ──
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--zh-space-sm);
-    margin-top: var(--zh-space-md);
-    padding-top: var(--zh-space-md);
-    border-top: 1px solid var(--zh-border-subtle);
-  }
-
-  &__btn-cancel {
-    padding: var(--zh-space-sm) var(--zh-space-lg);
-    border-radius: var(--zh-radius-md);
-    font-size: var(--zh-font-size-sm);
-    font-weight: 600;
-    cursor: pointer;
-    background: var(--zh-surface-subtle);
-    color: var(--zh-text-primary);
-    border: 1px solid var(--zh-border-subtle);
-    transition:
-      background var(--zh-transition-fast),
-      color var(--zh-transition-fast);
-
-    &:hover {
-      background: var(--zh-surface-hover);
-    }
-  }
   // ── Tournament details card ──
   &__tournament-card {
     border: 1px solid var(--zh-border-subtle);
@@ -203,19 +176,5 @@
 @keyframes registration-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-// ── Responsive ──
-@media (max-width: 768px) {
-  .registration-form {
-    &__actions {
-      flex-direction: column-reverse;
-
-      app-async-button,
-      button {
-        width: 100%;
-      }
-    }
   }
 }

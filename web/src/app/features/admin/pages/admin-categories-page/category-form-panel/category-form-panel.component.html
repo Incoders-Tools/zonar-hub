@@ -95,10 +95,10 @@
         }
 
         <!-- Actions -->
-        <div formActions class="form-actions">
-          <button type="button" class="form-actions__cancel" (click)="onCancel()">
+        <zh-form-actions>
+          <app-async-button variant="outline" data-action="cancel" (clicked)="onCancel()">
             {{ 'common.cancel' | t }}
-          </button>
+          </app-async-button>
           <app-async-button
             type="submit"
             variant="primary"
@@ -106,6 +106,6 @@
             [loading]="saving()">
             {{ (isEditing ? 'common.update' : 'common.create') | t }}
           </app-async-button>
-        </div>
+        </zh-form-actions>
     </form>
   </app-form-shell>

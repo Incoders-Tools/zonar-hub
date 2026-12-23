@@ -129,6 +129,30 @@ describe('ChildCollectionGridComponent', () => {
       expect(component.canAddRow()).toBeFalse();
     });
 
+    it('focuses the first field of the added row when focusAddedRow is set', async () => {
+      fixture.componentRef.setInput('focusAddedRow', true);
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('.child-grid__btn-add') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const rows = fixture.nativeElement.querySelectorAll('.child-grid__row');
+      expect(rows.length).toBe(3);
+      expect(document.activeElement).toBe(rows[2].querySelector('input'));
+    });
+
+    it('keeps the focus on the add button by default', async () => {
+      const add = fixture.nativeElement.querySelector('.child-grid__btn-add') as HTMLButtonElement;
+      add.focus();
+
+      add.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(add);
+    });
+
     it('should not add or remove when disabled', () => {
       fixture.componentRef.setInput('disabled', true);
       fixture.detectChanges();
