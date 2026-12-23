@@ -38,27 +38,11 @@
             @if (mode() === 'bracket') {
               @let koPage = page(phase);
               <div class="draw-ko">
-                @if (koPage.roundTabs.length > 0) {
-                  <!-- Round selector (S4): jump to any round; the arrows keep paging -->
-                  <nav class="draw-ko__rounds" [attr.aria-label]="'bracket.rounds.label' | t">
-                    <ul class="draw-ko__round-tabs">
-                      @for (tab of koPage.roundTabs; track tab.round.key) {
-                        <li>
-                          <button
-                            type="button"
-                            class="draw-ko__round-tab"
-                            [class.draw-ko__round-tab--current]="tab.current"
-                            [attr.aria-current]="tab.current ? 'true' : null"
-                            [attr.aria-label]="tab.round.spokenLabel"
-                            (click)="selectRound(phase, tab.index)">{{ tab.round.label }}</button>
-                        </li>
-                      }
-                    </ul>
-                  </nav>
-                }
                 <div
                   class="draw-ko__viewport"
                   tabindex="-1"
+                  role="group"
+                  [attr.aria-label]="'bracket.rounds.label' | t"
                   [style.--draw-columns]="koPage.columnCount"
                   (keydown.arrowleft)="onViewportKeydown($event, phase, -1)"
                   (keydown.arrowright)="onViewportKeydown($event, phase, 1)">
@@ -72,13 +56,33 @@
                     <mat-icon aria-hidden="true">chevron_left</mat-icon>
                   </button>
 
-                  @for (column of koPage.columns; track column.round.key) {
-                    <h3 class="draw-ko__round-title" [id]="column.headingId" [style.grid-column]="column.gridColumn">
-                      <span class="draw-ko__round-label" [attr.aria-hidden]="column.round.spokenLabel ? 'true' : null">{{ column.round.label }}</span>
-                      @if (column.round.spokenLabel) {
-                        <span class="draw-view__sr-only">{{ column.round.spokenLabel }}</span>
+                  <!-- Header bar (S2): the round labels are the selectors; hidden rounds sit at its ends as jump buttons -->
+                  @for (column of koPage.columns; track column.round.key; let first = $first, last = $last) {
+                    <div class="draw-ko__head" [style.grid-column]="column.gridColumn">
+                      @if (first) {
+                        @for (jump of koPage.before; track jump.round.key) {
+                          <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
+                        }
                       }
-                    </h3>
+                      <h3 class="draw-ko__round-title" [id]="column.headingId">
+                        @if (koPage.selectable) {
+                          <button
+                            type="button"
+                            class="draw-ko__round-btn"
+                            aria-current="true"
+                            (click)="selectRound(phase, column.index)">
+                            <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
+                          </button>
+                        } @else {
+                          <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
+                        }
+                      </h3>
+                      @if (last) {
+                        @for (jump of koPage.after; track jump.round.key) {
+                          <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
+                        }
+                      }
+                    </div>
                   }
 
                   <button
@@ -177,6 +181,22 @@
     }
   }
 </div>
+
+<ng-template #roundName let-round>
+  <span class="draw-ko__round-label" [attr.aria-hidden]="round.spokenLabel ? 'true' : null">{{ round.label }}</span>
+  @if (round.spokenLabel) {
+    <span class="draw-view__sr-only">{{ round.spokenLabel }}</span>
+  }
+</ng-template>
+
+<ng-template #roundJump let-jump let-phase="phase">
+  <button
+    type="button"
+    class="draw-ko__jump"
+    [attr.aria-label]="jumpLabel(jump.round)"
+    [title]="jump.round.spokenLabel ?? jump.round.label"
+    (click)="selectRound(phase, jump.index)">{{ jump.round.shortLabel }}</button>
+</ng-template>
 
 <ng-template #matchday let-round>
   <section class="draw-matchday">

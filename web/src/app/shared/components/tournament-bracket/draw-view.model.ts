@@ -69,6 +69,8 @@ export interface DrawRoundView {
   label: string;
   /** Spoken label when it differs from the visible one (`Ronda de 16`). */
   spokenLabel: string | null;
+  /** Compact label of the round jump buttons in the bracket header bar (`R16`, `Cuartos`, `Semis`). */
+  shortLabel: string;
   matches: DrawMatchView[];
   restingNames: string[];
 }
@@ -233,7 +235,7 @@ class DrawViewBuilder {
     };
   }
 
-  private roundLabels(round: DrawRound): { label: string; spokenLabel: string | null } {
+  private roundLabels(round: DrawRound): { label: string; spokenLabel: string | null; shortLabel?: string } {
     const roundOf = /^round_of_(\d+)$/.exec(round.name);
     if (roundOf) {
       return {
@@ -243,20 +245,23 @@ class DrawViewBuilder {
     }
     switch (round.name) {
       case 'final': return { label: this.t('bracket.round.final'), spokenLabel: null };
-      case 'semifinal': return { label: this.t('bracket.round.semifinals'), spokenLabel: null };
-      case 'quarterfinal': return { label: this.t('bracket.round.quarterfinals'), spokenLabel: null };
+      case 'semifinal':
+        return { label: this.t('bracket.round.semifinals'), spokenLabel: null, shortLabel: this.t('bracket.round.semifinalsShort') };
+      case 'quarterfinal':
+        return { label: this.t('bracket.round.quarterfinals'), spokenLabel: null, shortLabel: this.t('bracket.round.quarterfinalsShort') };
       case 'matchday': return { label: format(this.t('bracket.round.matchday'), { n: round.number }), spokenLabel: null };
       default: return { label: format(this.t('bracket.round.number'), { n: round.number }), spokenLabel: null };
     }
   }
 
   private round(phaseId: string, round: DrawRound, restingIds: string[]): DrawRoundView {
-    const { label, spokenLabel } = this.roundLabels(round);
+    const { label, spokenLabel, shortLabel } = this.roundLabels(round);
     return {
       key: `${phaseId}-R${round.number}`,
       number: round.number,
       label,
       spokenLabel,
+      shortLabel: shortLabel ?? label,
       matches: round.matches.map(match => this.match(match, spokenLabel ?? label, false)),
       restingNames: restingIds.map(id => this.participants.get(id)?.displayName ?? this.t('bracket.tbd'))
     };
