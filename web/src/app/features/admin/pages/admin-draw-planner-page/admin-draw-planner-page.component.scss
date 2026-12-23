@@ -316,6 +316,71 @@
     gap: var(--zh-space-sm);
   }
 
+  // Public link of the published draw (S8)
+  &__public-link {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-primary-soft);
+  }
+
+  &__public-link-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    font-weight: 600;
+    color: var(--zh-text-primary);
+  }
+
+  &__public-link-url {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--zh-text-link);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__public-link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-sm);
+  }
+
+  // Link styled as the primary async-button: opening the public page is navigation, not an action.
+  &__link-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--zh-space-sm);
+    min-height: 44px;
+    padding: 0 var(--zh-space-lg);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    font-weight: 600;
+    font-size: var(--zh-font-size-md);
+    text-decoration: none;
+    transition: background var(--zh-transition-fast);
+
+    &:hover {
+      background: var(--zh-primary-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+  }
+
+  &__public-link mat-icon,
+  &__link-btn mat-icon {
+    font-size: var(--zh-font-size-md);
+    width: var(--zh-font-size-md);
+    height: var(--zh-font-size-md);
+  }
+
   &__state,
   &__result {
     display: flex;

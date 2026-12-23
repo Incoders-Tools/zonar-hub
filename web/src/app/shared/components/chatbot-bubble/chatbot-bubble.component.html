@@ -37,10 +37,25 @@
         </div>
       } @else {
         <div class="chatbot__chat-body" #chatBodyRef>
-          @for (msg of messages(); track msg.timestamp) {
+          @for (msg of messages(); track $index; let last = $last) {
             <div class="chatbot__message" [class.chatbot__message--user]="msg.role === 'user'" [class.chatbot__message--bot]="msg.role === 'bot'">
               <p>{{ msg.text }}</p>
             </div>
+            <!-- Options of the latest assistant message only: choosing one answers it -->
+            @if (last && msg.role === 'bot' && msg.quickReplies?.length && !isTyping()) {
+              <div class="chatbot__quick-replies" role="group" [attr.aria-label]="'chatbot.quickReplies.label' | t">
+                @for (reply of msg.quickReplies; track reply.id) {
+                  <button
+                    type="button"
+                    class="chatbot__quick-reply"
+                    [class.chatbot__quick-reply--other]="reply.kind === 'otherTournament'"
+                    [attr.data-quick-reply]="reply.id"
+                    (click)="selectQuickReply(reply)">
+                    {{ reply.label }}
+                  </button>
+                }
+              </div>
+            }
           }
           @if (isTyping()) {
             <div class="chatbot__message chatbot__message--bot chatbot__typing">

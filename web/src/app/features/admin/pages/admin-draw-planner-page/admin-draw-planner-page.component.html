@@ -217,18 +217,19 @@
             [placeholder]="('adminDraw.paste.placeholder.' + participationFormat()) | t"
             aria-describedby="draw-admin-paste-hint"></textarea>
           <div class="draw-admin__paste-actions">
-            <button type="button" class="draw-admin__secondary-btn" data-action="paste-check"
-              [disabled]="!pasteControl.value.trim() || hasResults()" (click)="checkPaste()">
+            <!-- "Replace participants" loads the checked list: the primary action of the paste box (S8) -->
+            <app-async-button data-action="paste-check" variant="secondary"
+              [disabled]="!pasteControl.value.trim() || hasResults()" (clicked)="checkPaste()">
               {{ 'adminDraw.paste.check' | t }}
-            </button>
-            <button type="button" class="draw-admin__secondary-btn" data-action="paste-replace"
-              [disabled]="!canImportPaste()" (click)="importPaste('replace')">
+            </app-async-button>
+            <app-async-button data-action="paste-replace"
+              [disabled]="!canImportPaste()" (clicked)="importPaste('replace')">
               {{ 'adminDraw.paste.replace' | t }}
-            </button>
-            <button type="button" class="draw-admin__secondary-btn" data-action="paste-append"
-              [disabled]="!canImportPaste()" (click)="importPaste('append')">
+            </app-async-button>
+            <app-async-button data-action="paste-append" variant="secondary"
+              [disabled]="!canImportPaste()" (clicked)="importPaste('append')">
               {{ 'adminDraw.paste.append' | t }}
-            </button>
+            </app-async-button>
           </div>
           @if (pasteResult(); as result) {
             @if (result.issues.length > 0) {
@@ -259,8 +260,9 @@
           }
         </section>
 
+        <!-- Saving the draft is the primary (green) action; previews are secondary (S8) -->
         <div formActions class="draw-admin__form-actions">
-          <app-async-button data-action="preview" [loading]="busyAction() === 'preview'" [disabled]="!canSubmit()" (clicked)="preview()">
+          <app-async-button data-action="preview" variant="secondary" [loading]="busyAction() === 'preview'" [disabled]="!canSubmit()" (clicked)="preview()">
             {{ 'adminDraw.actions.preview' | t }}
           </app-async-button>
           @if (draw()) {
@@ -269,7 +271,7 @@
               {{ 'adminDraw.actions.regenerate' | t }}
             </app-async-button>
           }
-          <app-async-button data-action="save" variant="secondary" [loading]="busyAction() === 'save'" [disabled]="!canSubmit()" (clicked)="save()">
+          <app-async-button data-action="save" [loading]="busyAction() === 'save'" [disabled]="!canSubmit()" (clicked)="save()">
             {{ 'adminDraw.actions.save' | t }}
           </app-async-button>
         </div>
@@ -312,6 +314,31 @@
           </div>
           @if (isPreview() && drawStatus() === 'draft') {
             <p class="draw-admin__hint" data-hint="save-before-publish">{{ 'adminDraw.hints.saveBeforePublish' | t }}</p>
+          }
+          <!-- Public link of the published draw: review it, share it, or unpublish to edit (S8) -->
+          @if (publicDrawUrl(); as url) {
+            <div class="draw-admin__public-link" data-state="public-link" role="group" aria-labelledby="draw-admin-public-link-title">
+              <span class="draw-admin__public-link-title" id="draw-admin-public-link-title">
+                <mat-icon aria-hidden="true">public</mat-icon>{{ 'adminDraw.publicLink.title' | t }}
+              </span>
+              <a class="draw-admin__public-link-url" data-field="public-draw-url" [href]="url" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+              <div class="draw-admin__public-link-actions">
+                <a class="draw-admin__link-btn" data-action="open-public-draw" [href]="url" target="_blank" rel="noopener noreferrer"
+                  [attr.aria-label]="'adminDraw.publicLink.openLabel' | t">
+                  <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'adminDraw.publicLink.open' | t }}
+                </a>
+                <app-async-button data-action="copy-public-draw" variant="secondary" (clicked)="copyPublicDrawLink()">
+                  <mat-icon aria-hidden="true">content_copy</mat-icon>{{ 'admin.tournaments.share.copy' | t }}
+                </app-async-button>
+              </div>
+              <p class="draw-admin__hint" data-hint="public-link-edit">{{ 'adminDraw.publicLink.editHint' | t }}</p>
+            </div>
+          } @else if (publishedButPrivate()) {
+            <p class="draw-admin__hint draw-admin__hint--warning" data-state="public-link-private" role="status">
+              <mat-icon aria-hidden="true">lock</mat-icon>{{ 'adminDraw.publicLink.private' | t }}
+            </p>
+          } @else if (drawStatus() === 'published') {
+            <p class="draw-admin__hint" data-state="public-link-pending" role="status">{{ 'admin.tournaments.share.generatedOnSave' | t }}</p>
           }
           @if (drawStatus() === 'published') {
             <p class="draw-admin__hint" data-hint="unpublish-to-delete">{{ 'adminDraw.hints.unpublishToDelete' | t }}</p>

@@ -8,19 +8,27 @@
           <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournament' | t }}</span>
           <span class="registration-form__tournament-card-value">{{ tournament().name }}</span>
         </div>
-        <div class="registration-form__tournament-card-row">
-          <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournamentComplex' | t }}</span>
-          <span class="registration-form__tournament-card-value">{{ tournament().complexName }}</span>
+        <div class="registration-form__tournament-card-row" data-field="tournament-complex">
+          <span class="registration-form__tournament-card-label">{{ tournamentComplexLabelKey() | t }}</span>
+          <span class="registration-form__tournament-card-value">{{ tournament().complexName || ('registrations.form.notDefined' | t) }}</span>
         </div>
         <div class="registration-form__tournament-card-row">
           <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournamentDates' | t }}</span>
           <span class="registration-form__tournament-card-value">{{ tournament().startDate | formatDate }} — {{ tournament().endDate | formatDate }}</span>
         </div>
-        <div class="registration-form__tournament-card-row">
+        <div class="registration-form__tournament-card-row" data-field="tournament-category">
           <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournamentCategory' | t }}</span>
-          <span class="registration-form__tournament-card-value">{{ tournament().categoryName }} · {{ tournament().genderLabel }}</span>
+          <span class="registration-form__tournament-card-value">{{ tournament().categoryName || ('registrations.form.notDefined' | t) }}</span>
         </div>
-        <div class="registration-form__tournament-card-row">
+        <div class="registration-form__tournament-card-row" data-field="tournament-gender">
+          <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournamentGender' | t }}</span>
+          <span class="registration-form__tournament-card-value">{{ tournament().genderLabel || ('registrations.form.notDefined' | t) }}</span>
+        </div>
+        <div class="registration-form__tournament-card-row" data-field="tournament-modality">
+          <span class="registration-form__tournament-card-label">{{ 'registrations.form.tournamentModality' | t }}</span>
+          <span class="registration-form__tournament-card-value">{{ tournament().modalityName || ('registrations.form.notDefined' | t) }}</span>
+        </div>
+        <div class="registration-form__tournament-card-row" data-field="tournament-max">
           <span class="registration-form__tournament-card-label">{{ tournamentMaxLabelKey() | t }}</span>
           <span class="registration-form__tournament-card-value">{{ tournament().maxPairs ?? ('registrations.capacity.unlimited' | t) }}</span>
         </div>
