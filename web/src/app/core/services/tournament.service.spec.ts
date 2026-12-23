@@ -27,7 +27,7 @@ describe('TournamentService', () => {
   let categories: jasmine.Spy;
 
   beforeEach(() => {
-    tournaments = jasmine.createSpyObj<ApiTournamentAdminRepository>('ApiTournamentAdminRepository', ['getAll', 'create', 'update', 'delete']);
+    tournaments = jasmine.createSpyObj<ApiTournamentAdminRepository>('ApiTournamentAdminRepository', ['getAll', 'getById', 'create', 'update', 'delete']);
     complexes = jasmine.createSpy('complexes').and.resolveTo([{ id: 'cx-1', name: 'Arena Norte' }, { id: 'cx-2', name: 'Club Sur' }]);
     categories = jasmine.createSpy('categories').and.resolveTo([{ id: 'cat-4', name: '4ta' }]);
     TestBed.configureTestingModule({
@@ -93,6 +93,20 @@ describe('TournamentService', () => {
 
     expect(created.complexName).toBe('Arena Norte');
     expect(service.getTournamentById('t-9')?.categoryName).toBe('4ta');
+  });
+
+  it('reads one tournament again and replaces it in the list with its names (S1)', async () => {
+    tournaments.getAll.and.resolveTo([apiTournament(), apiTournament({ id: 't-2', name: 'Copa Invierno' })]);
+    await service.loadTournaments();
+    tournaments.getById.and.resolveTo(apiTournament({ registrationsClosed: true }));
+
+    const refreshed = await service.refreshTournament('t-1');
+
+    expect(tournaments.getById).toHaveBeenCalledOnceWith('t-1');
+    expect(refreshed?.registrationsClosed).toBeTrue();
+    expect(service.getTournamentById('t-1')?.registrationsClosed).toBeTrue();
+    expect(service.getTournamentById('t-1')?.complexName).toBe('Arena Norte');
+    expect(service.tournaments().map(t => t.id)).toEqual(['t-1', 't-2']);
   });
 });
 

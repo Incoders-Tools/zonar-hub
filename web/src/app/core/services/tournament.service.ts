@@ -77,6 +77,18 @@ export class TournamentService {
     return created;
   }
 
+  /**
+   * Reads one tournament again (state changed by another endpoint, e.g. registrations closed) and replaces it in the
+   * list. Rejects with the repository error key; resolves undefined when it no longer exists.
+   */
+  async refreshTournament(id: string): Promise<Tournament | undefined> {
+    const stored = await this.repository.getById(id);
+    if (!stored) return undefined;
+    const refreshed = withTournamentDisplayNames(stored, this.lookups);
+    this.tournamentsState.update(items => items.map(t => t.id === refreshed.id ? refreshed : t));
+    return refreshed;
+  }
+
   async deleteTournament(id: string): Promise<void> {
     await this.repository.delete(id);
     this.tournamentsState.update(items => items.filter(t => t.id !== id));

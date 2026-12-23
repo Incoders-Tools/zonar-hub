@@ -86,55 +86,6 @@
   @include mixins.card;
   padding: var(--zh-space-md);
 
-  // Round selector (S4): one pill per round, the visible ones filled; scrolls sideways on narrow screens.
-  &__rounds {
-    margin-block-end: var(--zh-space-md);
-    overflow-x: auto;
-  }
-
-  &__round-tabs {
-    display: flex;
-    gap: var(--zh-space-xs);
-    margin: 0;
-    padding: var(--zh-space-xxs);
-    list-style: none;
-  }
-
-  &__round-tab {
-    padding: var(--zh-space-xs) var(--zh-space-md);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-full);
-    background: var(--zh-surface-card);
-    color: var(--zh-text-secondary);
-    font: inherit;
-    font-size: var(--zh-font-size-sm);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--zh-primary);
-      color: var(--zh-primary);
-    }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-    }
-
-    &--current {
-      border-color: var(--zh-primary);
-      background: var(--zh-primary);
-      color: var(--zh-on-primary);
-
-      &:hover {
-        background: var(--zh-primary-hover);
-        color: var(--zh-on-primary);
-      }
-    }
-  }
-
   &__viewport {
     display: grid;
     grid-template-columns: auto repeat(var(--draw-columns, 1), minmax(0, 1fr)) auto;
@@ -188,11 +139,21 @@
     }
   }
 
-  &__round-title {
+  // One header cell per visible column: the round label, plus the jump buttons of the hidden rounds at the ends.
+  &__head {
     grid-row: 1;
-    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    min-inline-size: 0;
+    padding-block: var(--zh-space-xs);
+  }
+
+  &__round-title {
+    flex: 1;
+    min-inline-size: 0;
     margin: 0;
-    padding-block: var(--zh-space-sm);
+    padding-block: var(--zh-space-xs);
     color: var(--zh-on-primary);
     font-size: var(--zh-font-size-sm);
     font-weight: 800;
@@ -200,6 +161,59 @@
     text-align: center;
     text-transform: uppercase;
     @include mixins.truncate;
+  }
+
+  // A visible round when not every round fits: selected (aria-current), shown as a lit segment of the bar.
+  &__round-btn {
+    display: block;
+    inline-size: 100%;
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border: none;
+    border-radius: var(--zh-radius-full);
+    background: color-mix(in srgb, var(--zh-on-primary) 16%, transparent);
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    @include mixins.truncate;
+
+    &:hover {
+      background: color-mix(in srgb, var(--zh-on-primary) 24%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-on-primary);
+      outline-offset: 1px;
+    }
+  }
+
+  // A hidden round: compact outlined label at the end of the bar where it lies.
+  &__jump {
+    flex: none;
+    max-inline-size: 7rem;
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border: 1px solid color-mix(in srgb, var(--zh-on-primary) 45%, transparent);
+    border-radius: var(--zh-radius-full);
+    background: transparent;
+    color: var(--zh-on-primary);
+    font: inherit;
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    @include mixins.truncate;
+
+    &:hover {
+      border-color: var(--zh-on-primary);
+      background: var(--zh-primary-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-on-primary);
+      outline-offset: 1px;
+    }
   }
 
   &__column {

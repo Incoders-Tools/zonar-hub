@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../../config/api-base-url.token';
 import { DrawParticipant } from '../../models/tournament-draw.model';
 import {
   ManualPaymentStatus,
+  RegistrationSeedAssignment,
   RegistrationTransition,
   TournamentRegistration,
   TournamentRegistrationCreate,
@@ -14,7 +15,8 @@ import {
 import { RegistrationRepository } from '../registration.repository';
 import { extractApiErrorCode } from './api-error.util';
 
-type RegistrationApiDto = TournamentRegistration;
+/** `seedRank` is optional so a response of an API without seeds still maps (no seed). */
+type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank'> & { seedRank?: number | null };
 
 interface RegistrationListApiDto {
   items: RegistrationApiDto[];
@@ -38,8 +40,14 @@ const REGISTRATION_ERROR_CODES = new Set([
   'registrations.player_already_registered', 'registrations.capacity_reached', 'registrations.invalid_transition',
   'registrations.invalid_payment_status', 'registrations.invalid_payment_transition',
   'registrations.concurrent_modification', 'registrations.invalid_contact_email', 'registrations.contact_email_required',
-  'registrations.notes_too_long'
+  'registrations.notes_too_long',
+  // Seeds (`PUT .../registrations/seeds`)
+  'registrations.seed_duplicate', 'registrations.seed_out_of_range', 'registrations.seed_not_confirmed',
+  'registrations.not_found_in_tournament'
 ]);
+
+/** Any other seeds refusal the API may name: one generic, translated explanation instead of the generic error. */
+const SEEDS_FALLBACK_KEY = 'registrations.errors.invalid_seeds';
 
 /** Tournament route refusals that come before any registration rule. */
 const TOURNAMENT_ERROR_KEYS: Record<string, string> = {
@@ -55,6 +63,7 @@ const TOURNAMENT_ERROR_KEYS: Record<string, string> = {
 export function registrationErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
   if (REGISTRATION_ERROR_CODES.has(code)) return code.replace('registrations.', 'registrations.errors.');
+  if (code.startsWith('registrations.') && code.includes('seed')) return SEEDS_FALLBACK_KEY;
   if (TOURNAMENT_ERROR_KEYS[code]) return TOURNAMENT_ERROR_KEYS[code];
   return code.startsWith('common.') ? code : 'common.unexpectedError';
 }
@@ -131,6 +140,19 @@ export class ApiRegistrationRepository implements RegistrationRepository {
     }));
   }
 
+  async close(tournamentId: string): Promise<void> {
+    await this.request(this.http.post<void>(`${this.endpoint(tournamentId)}/close`, {}));
+  }
+
+  async reopen(tournamentId: string): Promise<void> {
+    await this.request(this.http.post<void>(`${this.endpoint(tournamentId)}/reopen`, {}));
+  }
+
+  async saveSeeds(tournamentId: string, seeds: RegistrationSeedAssignment[]): Promise<void> {
+    const body = { seeds: seeds.map(seed => ({ registrationId: seed.registrationId, seedRank: seed.seedRank ?? null })) };
+    await this.request(this.http.put<void>(`${this.endpoint(tournamentId)}/seeds`, body));
+  }
+
   private async request<T>(call: Observable<T>): Promise<T> {
     try {
       return await firstValueFrom(call);
@@ -161,6 +183,7 @@ function toModel(dto: RegistrationApiDto): TournamentRegistration {
         club: p.club ?? null
       })),
     revision: dto.revision,
+    seedRank: dto.seedRank ?? null,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt
   };

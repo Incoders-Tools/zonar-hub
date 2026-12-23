@@ -9,7 +9,7 @@ namespace ZonarHub.Application.Features.PublicRegistrations;
 /// </summary>
 public static class PublicRegistrationErrors
 {
-    /// <summary>Today (UTC) is outside the registration window.</summary>
+    /// <summary>Today (UTC) is outside the registration window, or the organizer closed the registrations.</summary>
     public static readonly Error Closed = Error.Conflict("public_registrations.closed", "public_registrations.errors.closed");
 
     /// <summary>Missing, wrong, expired, already used or exhausted code; also a code of another email or tournament.</summary>

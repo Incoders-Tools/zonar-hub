@@ -42,7 +42,10 @@ public interface ITournamentRegistrationRepository
     /// </exception>
     Task<TournamentRegistrationDetails> CreateAsync(RegistrationRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Moves the registration at <paramref name="expected"/> to <paramref name="status"/> at the next revision.</summary>
+    /// <summary>
+    /// Moves the registration at <paramref name="expected"/> to <paramref name="status"/> at the next revision; a status
+    /// other than confirmed clears its seed rank.
+    /// </summary>
     /// <exception cref="PersistenceConflictException">
     /// <see cref="RegistrationErrors.ConcurrentModification"/> (not at <paramref name="expected"/> or deleted),
     /// <see cref="RegistrationErrors.InvalidTransition"/>, <see cref="RegistrationErrors.CapacityReached"/>.
@@ -59,6 +62,21 @@ public interface ITournamentRegistrationRepository
     Task<TournamentRegistrationDetails> SetPaymentStatusAsync(
         TournamentRegistrationVersion expected,
         RegistrationPaymentStatus paymentStatus,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Applies <paramref name="seeds"/> to the tournament's registrations with <see cref="RegistrationSeeding.Apply"/>
+    /// against the current rows; every registration whose seed changes moves to its next revision. Registrations not
+    /// listed keep their seed.
+    /// </summary>
+    /// <exception cref="PersistenceConflictException">
+    /// The <see cref="RegistrationSeeding.Apply"/> refusal (<see cref="RegistrationErrors.NotFoundInTournament"/>,
+    /// <see cref="RegistrationErrors.SeedNotConfirmed"/>, <see cref="RegistrationErrors.SeedOutOfRange"/>,
+    /// <see cref="RegistrationErrors.SeedDuplicate"/>), or <see cref="RegistrationErrors.ConcurrentModification"/>.
+    /// </exception>
+    Task SetSeedRanksAsync(
+        Guid tournamentId,
+        IReadOnlyCollection<RegistrationSeed> seeds,
         CancellationToken cancellationToken = default);
 
     /// <summary>

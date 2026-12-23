@@ -110,6 +110,56 @@ describe('ApiTournamentAdminRepository public visibility contract', () => {
   });
 });
 
+describe('ApiTournamentAdminRepository registrations close contract (S1)', () => {
+  let repository: ApiTournamentAdminRepository;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: ActiveOrganizationService, useValue: { activeOrganizationId: () => 'org-1' } }
+      ]
+    });
+    repository = TestBed.inject(ApiTournamentAdminRepository);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('maps registrationsClosed and registrationsClosedAtUtc from the API response', async () => {
+    const result = repository.getById('t-1');
+    http.expectOne('/api/admin/tournaments/t-1')
+      .flush({ ...dto, registrationsClosed: true, registrationsClosedAtUtc: '2026-12-20T10:00:00Z' });
+
+    const tournament = await result;
+    expect(tournament?.registrationsClosed).toBeTrue();
+    expect(tournament?.registrationsClosedAtUtc).toBe('2026-12-20T10:00:00Z');
+  });
+
+  it('reads open registrations when the API predates the fields', async () => {
+    const result = repository.getById('t-1');
+    http.expectOne('/api/admin/tournaments/t-1').flush(dto);
+
+    const tournament = await result;
+    expect(tournament?.registrationsClosed).toBeFalse();
+    expect(tournament?.registrationsClosedAtUtc).toBeNull();
+  });
+
+  it('never sends the closed flag in the tournament write: only close and reopen change it', async () => {
+    const result = repository.update('t-1', { isPublic: true });
+
+    http.expectOne('/api/admin/tournaments/t-1').flush({ ...dto, registrationsClosed: true });
+    await settle();
+    const request = http.expectOne(req => req.method === 'PUT');
+    expect('registrationsClosed' in request.request.body).toBeFalse();
+    expect('registrationsClosedAtUtc' in request.request.body).toBeFalse();
+    request.flush({ ...dto, registrationsClosed: true });
+    expect((await result).registrationsClosed).toBeTrue();
+  });
+});
+
 describe('ApiTournamentAdminRepository eligibility profile assignment', () => {
   let repository: ApiTournamentAdminRepository;
   let http: HttpTestingController;

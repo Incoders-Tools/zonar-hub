@@ -36,6 +36,8 @@ import {
 } from '../../../../core/models';
 import { matchResultAvailability } from '../../../../core/services/match-result-rules';
 import {
+  DRAW_IMPORT_CONFIRMED,
+  DRAW_IMPORT_QUERY_PARAM,
   DRAW_MAX_PARTICIPANTS,
   DRAW_MIN_PARTICIPANTS,
   DrawFormatSettings,
@@ -348,7 +350,7 @@ export class AdminDrawPlannerPageComponent {
       const id = params.get('tournamentId');
       this.tournamentId.set(id);
       if (id) {
-        void this.loadTournament(id);
+        void this.openTournament(id);
       } else {
         void this.tournamentService.loadTournaments();
       }
@@ -590,6 +592,19 @@ export class AdminDrawPlannerPageComponent {
   private applyImport(entries: DrawParticipantEntry[]): void {
     this.replaceParticipants(entries);
     this.notifications.success(interpolate(this.t('adminDraw.import.done'), { count: entries.length }));
+  }
+
+  /** Loads the tournament, then runs the import the address asks for (`?import=confirmed`, from registrations). */
+  private async openTournament(id: string): Promise<void> {
+    await this.loadTournament(id);
+    if (this.route.snapshot?.queryParamMap?.get(DRAW_IMPORT_QUERY_PARAM) !== DRAW_IMPORT_CONFIRMED) return;
+    // The import runs once: the parameter leaves the address so a reload does not repeat it
+    void this.router.navigate(['/admin/tournaments', id, 'draw'], { replaceUrl: true });
+    if (this.hasResults()) {
+      this.notifications.warning(this.t('adminDraw.import.lockedByResults'));
+      return;
+    }
+    await this.importConfirmed();
   }
 
   private async loadTournament(id: string): Promise<void> {

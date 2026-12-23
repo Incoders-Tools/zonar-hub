@@ -29,4 +29,16 @@ public class RegistrationWindowTests
         Assert.Equal(RegistrationWindowState.NotStarted, new RegistrationWindow(Opens, null).StateOn(Opens.AddDays(-1)));
         Assert.Equal(RegistrationWindowState.Open, new RegistrationWindow(null, null).StateOn(new DateOnly(2026, 11, 11)));
     }
+
+    [Theory]
+    [InlineData("2026-10-31")]
+    [InlineData("2026-11-01")]
+    [InlineData("2026-11-16")]
+    public void StateOn_ClosedByTheOrganizer_IsClosedOnEveryDay(string day)
+    {
+        var window = new RegistrationWindow(Opens, Closes, IsClosed: true);
+
+        Assert.Equal(RegistrationWindowState.Closed, window.StateOn(DateOnly.Parse(day, System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Equal(RegistrationWindowState.Closed, new RegistrationWindow(null, null, IsClosed: true).StateOn(new DateOnly(2026, 11, 11)));
+    }
 }

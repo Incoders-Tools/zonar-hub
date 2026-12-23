@@ -54,6 +54,31 @@ describe('TournamentListPageComponent', () => {
     expect(element.querySelector('a[href="/tournaments/copa-sur-x1"]')?.textContent?.trim()).toBe('Copa Sur');
   });
 
+  it('opens with the court header and the translated title (round 4 S3)', async () => {
+    http.expectOne('/api/public/tournaments').flush({ items: [] });
+    await settle();
+
+    expect(element.querySelector('.tournament-list__header h1')?.textContent?.trim()).toBe('Torneos');
+    expect(element.querySelector('.tournament-list__header app-public-court-backdrop')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows each card status translated, never as the raw catalog key', async () => {
+    http.expectOne('/api/public/tournaments').flush({
+      items: [
+        buildPublicTournament({ status: { key: 'upcoming', nameEs: null, nameEn: null, namePt: null } }),
+        buildPublicTournament({ slug: 'copa-sur-x1', status: { key: 'in_progress', nameEs: null, nameEn: null, namePt: null } })
+      ]
+    });
+    await settle();
+
+    const statuses = () => Array.from(element.querySelectorAll('.public-tournament-card__status')).map(status => status.textContent?.trim());
+    expect(statuses()).toEqual(['Próximo', 'En curso']);
+
+    TestBed.inject(I18nService).setLocale('pt');
+    fixture.detectChanges();
+    expect(statuses()).toEqual(['Em breve', 'Em andamento']);
+  });
+
   it('shows the organization block only on tournaments whose organization is public', async () => {
     http.expectOne('/api/public/tournaments').flush({
       items: [buildPublicTournament(), buildPublicTournament({ slug: 'copa-sur-x1', organization: null })]

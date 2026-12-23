@@ -15,6 +15,7 @@ Admin draw page (D9) of one tournament: the organizer enters the participants (t
 | Route | Behaviour |
 | --- | --- |
 | `/admin/tournaments/:tournamentId/draw` | The draw page of the tournament. Reached from the "Draw" row action of the tournaments list. |
+| `/admin/tournaments/:tournamentId/draw?import=confirmed` | Same page; imports the confirmed registrations with their seeds once loaded. Reached from "Generar cuadro" on the registrations page (S1). |
 | `/admin/draw-planner` | Kept for the existing menu entry: without a tournament id the page is a tournament picker; choosing a tournament navigates to `/admin/tournaments/:id/draw`. |
 
 Both routes use `data: { toolKey: 'draw-planner' }` with `toolGuard` (unchanged tool semantics).
@@ -69,13 +70,14 @@ Emphasis (S8): "Replace participants" is the primary `app-async-button` of the p
 
 ## Import confirmed registrations
 
-`GET /api/admin/tournaments/{tournamentId}/registrations/draw-participants` returns the confirmed registrations in creation order as `DrawParticipant` (D5): `id` = registration id, `members` in slot order, `displayName` joined with " / ", `separationKey` = club, `seedRank` empty.
+`GET /api/admin/tournaments/{tournamentId}/registrations/draw-participants` returns the confirmed registrations in creation order as `DrawParticipant` (D5): `id` = registration id, `members` in slot order, `displayName` joined with " / ", `separationKey` = club, `seedRank` = the seed the organizer chose on the registrations page (S1 of `odd/tasks/public-registrations.md`; null without one). The seed lands in each row's seed field and in the request.
 
 - **Replace, not merge.** The import replaces the participant list. S4 says only confirmed registrations go into the draw, so the list must match them exactly: a merge would duplicate a pair already typed by hand (different id, flagged as a duplicate name) and would keep a pair whose registration was cancelled since the last import. Rows can still be added or edited afterwards.
 - With an empty list the import applies at once. With rows already in the list, the shared `app-confirm-dialog` asks first (`adminDraw.import.confirm.*`); cancelling keeps the list untouched.
 - The registration ids become the draw participant ids, so a saved draw keeps them and a later import of the same registrations keeps the same ids.
 - States: loading (`data-state="import-loading"`, async-button spinner), empty (`data-state="import-empty"`: no confirmed registrations yet), error (`data-state="import-error"`, translated `registrations.errors.*` / `common.*` key). Success toast `adminDraw.import.done` with the count.
 - Locked like the paste when the draw has results. Nothing is saved until the organizer saves the draft.
+- **From registrations (S1).** "Generar cuadro" opens `/admin/tournaments/<id>/draw?import=confirmed` (`DRAW_IMPORT_QUERY_PARAM` / `DRAW_IMPORT_CONFIRMED` in `draw-participant-entries.ts`). Once the tournament is loaded the page runs the same import (same confirm-dialog when a stored draft has rows) and replaces the address without the parameter, so a reload does not import again. A draw with results imports nothing and warns with `adminDraw.import.lockedByResults`.
 
 ## Actions and disabled rules
 

@@ -61,6 +61,23 @@ describe('PublicTournamentCardComponent', () => {
       .toContain('Duplas');
   });
 
+  it('translates a status without catalog names instead of showing its raw key (round 4 S3)', () => {
+    render(buildPublicTournament({ status: { key: 'upcoming', nameEs: null, nameEn: null, namePt: null } }));
+
+    expect(text('.public-tournament-card__status')).toBe('Próximo');
+    expect(element.querySelector('.public-tournament-card__status')?.getAttribute('data-status')).toBe('upcoming');
+  });
+
+  it('shows the court backdrop in the media area when the tournament has no image', () => {
+    render(buildPublicTournament({ imageUrl: null, coverImageUrl: null }));
+
+    expect(element.querySelector('.public-tournament-card__media app-public-court-backdrop')).not.toBeNull();
+    expect(element.querySelector('.public-tournament-card__media .public-tournament-card__status')).not.toBeNull();
+
+    render(buildPublicTournament());
+    expect(element.querySelector('.public-tournament-card__media app-public-court-backdrop')).toBeNull();
+  });
+
   it('shows the tournament image, falling back to the cover image', () => {
     render(buildPublicTournament({ imageUrl: null, coverImageUrl: 'https://cdn.example.com/cover.jpg' }));
 

@@ -600,6 +600,80 @@ public sealed class TournamentRegistrationRepositoryTests(PostgreSqlFixture fixt
         Assert.Empty(context.ChangeTracker.Entries());
     }
 
+    [Fact]
+    public async Task SetSeedRanks_WritesTheChangedRanks_AndOnlyThoseMoveToTheNextRevision()
+    {
+        var s = await ScenarioAsync();
+        var (a, b, c) = (s.Row(s.Unlimited, "confirmed", 1), s.Row(s.Unlimited, "confirmed", 2), s.Row(s.Unlimited, "confirmed", 3));
+        c.SeedRank = 3;
+        await s.SeedAsync(a, b, c);
+        await using var context = Context(s.Db);
+        var clock = new TestClock(Now.AddMinutes(5));
+        var repository = Repository(context, clock);
+
+        await repository.SetSeedRanksAsync(s.Unlimited, [Seed(a, 2), Seed(b, 1), Seed(c, 3)]);
+        await repository.SetSeedRanksAsync(s.Unlimited, [Seed(c, null)]);
+
+        var listed = await repository.ListByTournamentAsync(s.Unlimited);
+        Assert.Equal(
+            new[] { (a.Id, (int?)2, 1), (b.Id, 1, 1), (c.Id, null, 1) }.OrderBy(x => x.Item1),
+            listed.Select(d => (d.Registration.Id.Value, d.Registration.SeedRank, d.Registration.Revision)).OrderBy(x => x.Item1));
+        Assert.Equal(Now.AddMinutes(5), (await repository.GetAsync(s.Unlimited, new TournamentRegistrationId(a.Id)))!.Registration.UpdatedAtUtc);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Theory]
+    [InlineData("pending", "registrations.seed_not_confirmed")]
+    [InlineData("otherTournament", "registrations.not_found_in_tournament")]
+    [InlineData("outOfRange", "registrations.seed_out_of_range")]
+    [InlineData("duplicate", "registrations.seed_duplicate")]
+    public async Task SetSeedRanks_RefusedByTheRules_ThrowsTheRuleError_AndWritesNothing(string scenario, string code)
+    {
+        var s = await ScenarioAsync();
+        var (a, b) = (s.Row(s.Unlimited, "confirmed", 1), s.Row(s.Unlimited, "confirmed", 2));
+        a.SeedRank = 1;
+        var pending = s.Row(s.Unlimited, "pending", 3);
+        var elsewhere = s.Row(s.Limited, "confirmed", 4);
+        await s.SeedAsync(a, b, pending, elsewhere);
+        await using var context = Context(s.Db);
+        var repository = Repository(context);
+        RegistrationSeed[] seeds = scenario switch
+        {
+            "pending" => [Seed(b, 2), Seed(pending, 1)],
+            "otherTournament" => [Seed(elsewhere, 2)],
+            "outOfRange" => [Seed(b, 3)],
+            _ => [Seed(b, 1)],
+        };
+
+        var refused = await Assert.ThrowsAsync<PersistenceConflictException>(() => repository.SetSeedRanksAsync(s.Unlimited, seeds));
+
+        Assert.Equal(code, refused.Error.Code);
+        var stored = await repository.ListByTournamentAsync(s.Unlimited);
+        Assert.All(stored, d => Assert.Equal(0, d.Registration.Revision));
+        Assert.Equal(
+            new[] { (a.Id, (int?)1), (b.Id, null), (pending.Id, null) }.OrderBy(x => x.Item1),
+            stored.Select(d => (d.Registration.Id.Value, d.Registration.SeedRank)).OrderBy(x => x.Item1));
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task Transition_LeavingConfirmed_ClearsTheSeedRank()
+    {
+        var s = await ScenarioAsync();
+        var seeded = s.Row(s.Unlimited, "confirmed", 1, 2);
+        seeded.SeedRank = 1;
+        await s.SeedAsync(seeded);
+        await using var context = Context(s.Db);
+
+        var cancelled = await Repository(context).TransitionAsync(Version(seeded), RegistrationStatus.Cancelled);
+
+        Assert.Equal((RegistrationStatus.Cancelled, (int?)null), (cancelled.Registration.Status, cancelled.Registration.SeedRank));
+        await using var reader = Context(s.Db);
+        Assert.Null((await reader.TournamentRegistrations.SingleAsync(r => r.Id == seeded.Id)).SeedRank);
+    }
+
+    private static RegistrationSeed Seed(TournamentRegistrationRow row, int? rank) => new(new TournamentRegistrationId(row.Id), rank);
+
     private static TournamentRegistrationRepository Repository(ZonarHubDbContext context, TestClock? clock = null) =>
         new(context, new NpgsqlDatabaseErrorClassifier(), clock ?? new TestClock(Now));
 

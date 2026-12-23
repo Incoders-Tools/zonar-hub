@@ -38,6 +38,19 @@ public static class RegistrationErrors
     /// <summary>The current payment status does not allow the mark (paid needs pending or failed, refunded needs paid).</summary>
     public static readonly Error InvalidPaymentTransition = Error.Conflict("registrations.invalid_payment_transition", "registrations.errors.invalid_payment_transition");
 
+    // Seeds (RegistrationSeeding).
+    /// <summary>A seed entry names a registration that is not one of the tournament's.</summary>
+    public static readonly Error NotFoundInTournament = Error.Validation("registrations.not_found_in_tournament", "registrations.errors.not_found_in_tournament");
+
+    /// <summary>A seed entry names a registration that is not confirmed.</summary>
+    public static readonly Error SeedNotConfirmed = Error.Validation("registrations.seed_not_confirmed", "registrations.errors.seed_not_confirmed");
+
+    /// <summary>A seed rank below 1 or above the number of confirmed registrations.</summary>
+    public static readonly Error SeedOutOfRange = Error.Validation("registrations.seed_out_of_range", "registrations.errors.seed_out_of_range");
+
+    /// <summary>Two registrations would share a seed rank, or one registration is listed twice.</summary>
+    public static readonly Error SeedDuplicate = Error.Validation("registrations.seed_duplicate", "registrations.errors.seed_duplicate");
+
     private static readonly IReadOnlyDictionary<string, Error> StoreRefusals = new[]
     {
         CapacityReached, PlayerAlreadyRegistered, ConcurrentModification, InvalidTransition, TournamentNotFound, PlayerNotFound,

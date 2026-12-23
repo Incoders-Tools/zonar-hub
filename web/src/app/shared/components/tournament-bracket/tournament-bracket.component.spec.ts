@@ -3,6 +3,7 @@ import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { BehaviorSubject } from 'rxjs';
 import { TournamentBracketComponent } from './tournament-bracket.component';
 import { DrawMatch, TournamentDraw } from '../../../core/models/tournament-draw.model';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import {
   buildDraw,
   buildEightPairKnockoutDraw,
@@ -34,9 +35,21 @@ describe('TournamentBracketComponent (draw view)', () => {
   const nextButton = () => element.querySelector('.draw-ko__next') as HTMLButtonElement;
   const previousButton = () => element.querySelector('.draw-ko__prev') as HTMLButtonElement;
   const visibleRoundLabels = () => texts('.draw-ko__round-label');
-  const roundTabs = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.draw-ko__rounds .draw-ko__round-tab'));
-  const roundTab = (label: string) => roundTabs().find(tab => text(tab) === label) as HTMLButtonElement;
-  const currentRoundTabs = () => roundTabs().filter(tab => tab.getAttribute('aria-current') === 'true').map(text);
+  const bar = () => element.querySelector('.draw-ko__viewport') as HTMLElement;
+  const roundButtons = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.draw-ko__round-title button'));
+  const currentRounds = () => roundButtons().filter(button => button.getAttribute('aria-current') === 'true')
+    .map(button => text(button.querySelector('.draw-ko__round-label')));
+  const jumps = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.draw-ko__jump'));
+  const jump = (label: string) => jumps().find(button => text(button) === label) as HTMLButtonElement;
+  /** Jump buttons before the first visible round label and after the last one, in bar order. */
+  const jumpSides = () => {
+    const titles = Array.from(element.querySelectorAll('.draw-ko__round-title'));
+    const precedes = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    return {
+      before: jumps().filter(button => precedes(button, titles[0])).map(text),
+      after: jumps().filter(button => precedes(titles[titles.length - 1], button)).map(text)
+    };
+  };
 
   beforeEach(async () => {
     wide$ = new BehaviorSubject<BreakpointState>({ matches: true, breakpoints: {} });
@@ -214,75 +227,107 @@ describe('TournamentBracketComponent (draw view)', () => {
     });
   });
 
-  describe('round selector (round 3 S4)', () => {
-    it('lists every round as a button in a labelled navigation, marking the visible rounds as current', () => {
+  describe('header bar round selector (round 4 S2)', () => {
+    it('adds no row of round buttons outside the header bar', () => {
       render(buildKnockoutDraw(32));
 
-      const nav = element.querySelector('.draw-ko__rounds') as HTMLElement;
-      expect(nav.tagName).toBe('NAV');
-      expect(nav.getAttribute('aria-label')).toBe('Rondas del cuadro');
-      expect(roundTabs().map(text)).toEqual(['R32', 'R16', 'Cuartos de final', 'Semifinales', 'Final']);
-      expect(roundTabs().every(tab => tab.type === 'button')).toBeTrue();
-      expect(currentRoundTabs()).toEqual(['R32', 'R16', 'Cuartos de final']);
-      expect(roundTab('Semifinales').hasAttribute('aria-current')).toBeFalse();
-      expect(roundTab('R32').classList).toContain('draw-ko__round-tab--current');
-      expect(roundTab('R32').getAttribute('aria-label')).toBe('Ronda de 32');
+      expect(element.querySelector('.draw-ko__rounds')).toBeNull();
+      expect(element.querySelector('.draw-ko nav')).toBeNull();
+      const buttons = Array.from(element.querySelectorAll('.draw-ko button')).filter(button => !button.closest('app-draw-match-card'));
+      expect(buttons.every(button => button.closest('.draw-ko__head') || button.classList.contains('draw-ko__nav'))).toBeTrue();
     });
 
-    it('brings a hidden round into view when its button is activated and announces it', () => {
+    it('makes the visible round labels of the bar buttons marked as current', () => {
       render(buildKnockoutDraw(32));
 
-      roundTab('Final').click();
+      expect(bar().getAttribute('role')).toBe('group');
+      expect(bar().getAttribute('aria-label')).toBe('Rondas del cuadro');
+      expect(roundButtons().every(button => button.type === 'button')).toBeTrue();
+      expect(currentRounds()).toEqual(['R32', 'R16', 'Cuartos de final']);
+      expect(text(roundButtons()[0].querySelector('.draw-view__sr-only'))).toBe('Ronda de 32');
+      expect(roundButtons().map(button => button.closest('h3')?.id ?? null)).toEqual(
+        Array.from(element.querySelectorAll('.draw-ko__column')).map(column => column.getAttribute('aria-labelledby')));
+    });
+
+    it('offers the hidden rounds as compact jump buttons at the end of the bar where they lie', () => {
+      render(buildKnockoutDraw(32));
+
+      expect(jumpSides()).toEqual({ before: [], after: ['Semis', 'Final'] });
+      expect(jump('Semis').getAttribute('aria-label')).toBe('Ver Semifinales');
+      expect(jump('Semis').title).toBe('Semifinales');
+      expect(jump('Semis').hasAttribute('aria-current')).toBeFalse();
+
+      nextButton().click();
       fixture.detectChanges();
+      expect(jumpSides()).toEqual({ before: ['R32', 'R16', 'Cuartos'], after: [] });
+      expect(jump('R32').getAttribute('aria-label')).toBe('Ver Ronda de 32');
+    });
+
+    it('brings a hidden round into view from its jump button, announces it and focuses its label', async () => {
+      render(buildKnockoutDraw(32));
+
+      jump('Final').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(visibleRoundLabels()).toEqual(['Cuartos de final', 'Semifinales', 'Final']);
-      expect(currentRoundTabs()).toEqual(['Cuartos de final', 'Semifinales', 'Final']);
+      expect(currentRounds()).toEqual(['Cuartos de final', 'Semifinales', 'Final']);
       expect(nextButton().disabled).toBeTrue();
       expect(previousButton().disabled).toBeFalse();
       expect(text(element.querySelector('.draw-ko__live'))).toBe('Mostrando: Cuartos de final, Semifinales, Final');
+      expect(document.activeElement).toBe(roundButtons()[2]);
 
       previousButton().click();
       fixture.detectChanges();
       expect(visibleRoundLabels()).toEqual(['R32', 'R16', 'Cuartos de final']);
     });
 
-    it('keeps the view when the activated round is already visible', () => {
+    it('keeps the view when a visible round label is activated', () => {
       render(buildKnockoutDraw(32));
 
-      roundTab('R16').click();
+      roundButtons()[1].click();
       fixture.detectChanges();
 
       expect(visibleRoundLabels()).toEqual(['R32', 'R16', 'Cuartos de final']);
+      expect(text(element.querySelector('.draw-ko__live'))).toBe('');
     });
 
-    it('shows exactly the selected round on narrow screens, keeping the arrows working', () => {
+    it('offers only the nearest hidden round on each side on narrow screens, reaching every round', () => {
       render(buildEightPairKnockoutDraw(), { wide: false });
 
-      expect(currentRoundTabs()).toEqual(['Cuartos de final']);
-      roundTab('Final').click();
+      expect(currentRounds()).toEqual(['Cuartos de final']);
+      expect(jumpSides()).toEqual({ before: [], after: ['Semis'] });
+
+      jump('Semis').click();
+      fixture.detectChanges();
+      expect(visibleRoundLabels()).toEqual(['Semifinales']);
+      expect(jumpSides()).toEqual({ before: ['Cuartos'], after: ['Final'] });
+
+      jump('Final').click();
       fixture.detectChanges();
       expect(visibleRoundLabels()).toEqual(['Final']);
-      expect(currentRoundTabs()).toEqual(['Final']);
+      expect(currentRounds()).toEqual(['Final']);
 
       previousButton().click();
       fixture.detectChanges();
       expect(visibleRoundLabels()).toEqual(['Semifinales']);
-      expect(currentRoundTabs()).toEqual(['Semifinales']);
     });
 
-    it('is not shown when every round fits', () => {
+    it('keeps plain round headings without buttons when every round fits', () => {
       render(buildEightPairKnockoutDraw());
 
-      expect(element.querySelector('.draw-ko__rounds')).toBeNull();
+      expect(roundButtons()).toEqual([]);
+      expect(jumps()).toEqual([]);
+      expect(visibleRoundLabels()).toEqual(['Cuartos de final', 'Semifinales', 'Final']);
     });
 
-    it('is not shown in list mode', () => {
+    it('follows the locale in the jump buttons', () => {
       render(buildKnockoutDraw(32));
-
-      (element.querySelectorAll('.draw-view__mode-btn')[1] as HTMLButtonElement).click();
+      TestBed.inject(I18nService).setLocale('en');
       fixture.detectChanges();
 
-      expect(element.querySelector('.draw-ko__rounds')).toBeNull();
+      expect(jumps().map(text)).toEqual(['Semis', 'Final']);
+      expect(jump('Semis').getAttribute('aria-label')).toBe('Show Semifinals');
     });
   });
 

@@ -52,7 +52,7 @@ public sealed record PublicRegistrationSubmittedResponse(
 public sealed record PublicRegistrationPaymentResponse(string Status, decimal? Amount);
 
 /// <summary>What the public registration form needs (D4). Dates are calendar days; today is taken in UTC.</summary>
-/// <param name="State"><c>open</c>, <c>notStarted</c> or <c>ended</c>.</param>
+/// <param name="State"><c>open</c>, <c>notStarted</c>, <c>ended</c>, or <c>closed</c> while the organizer keeps the registrations closed.</param>
 /// <param name="IsOpen">True when <paramref name="State"/> is <c>open</c>.</param>
 /// <param name="OpensOn">First day of the window; null when it does not restrict.</param>
 /// <param name="ClosesOn">Last day of the window; null when it does not restrict.</param>
