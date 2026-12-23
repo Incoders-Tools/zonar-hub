@@ -1,5 +1,6 @@
 using MediatR;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.AdminTournaments;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Tournaments;
@@ -12,6 +13,7 @@ public sealed class GetAdminDashboardSummaryHandler
 {
     private const int UserPageSize = 200;
 
+    private readonly TournamentOrganizationAccess _access;
     private readonly IOrganizationRepository _organizations;
     private readonly IComplexRepository _complexes;
     private readonly ICourtRepository _courts;
@@ -22,6 +24,7 @@ public sealed class GetAdminDashboardSummaryHandler
     private readonly IRegistrationReadRepository _registrations;
 
     public GetAdminDashboardSummaryHandler(
+        ICurrentUser currentUser,
         IOrganizationRepository organizations,
         IComplexRepository complexes,
         ICourtRepository courts,
@@ -31,6 +34,7 @@ public sealed class GetAdminDashboardSummaryHandler
         IOrganizationSportRepository organizationSports,
         IRegistrationReadRepository registrations)
     {
+        _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _organizations = organizations;
         _complexes = complexes;
         _courts = courts;
@@ -55,6 +59,11 @@ public sealed class GetAdminDashboardSummaryHandler
         if (organization is null)
         {
             return Result.Failure<AdminDashboardSummaryResponse>(AdminDashboardErrors.OrganizationNotFound);
+        }
+
+        if (!await _access.CanAccessAsync(request.OrganizationId, cancellationToken))
+        {
+            return Result.Failure<AdminDashboardSummaryResponse>(AdminTournamentErrors.Forbidden);
         }
 
         // The repositories share the request's DbContext, which runs one query at a time: await each in turn.

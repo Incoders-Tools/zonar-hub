@@ -48,6 +48,7 @@ public class AdminDashboardSummaryTests
         await h.AssignOrganizationsAsync(playerAssigned, organizationA);
         await h.SeedUserAsync(UserRole.Player, "player-b@zonarhub.dev", organizationB);
         await h.SeedUserAsync(UserRole.Viewer, "viewer-a@zonarhub.dev", organizationA);
+        await h.AuthenticateAsync(UserRole.SystemAdmin, tenantId: null);
 
         var result = await h.Summary.Handle(
             new GetAdminDashboardSummaryQuery(organizationA.Id.Value),

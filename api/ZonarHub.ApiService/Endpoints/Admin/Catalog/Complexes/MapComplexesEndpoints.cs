@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using ZonarHub.ApiService.Endpoints.Admin.Circuit.Tournaments;
 using ZonarHub.ApiService.Endpoints.Common;
 using ZonarHub.Application.Features.Complexes;
 using ZonarHub.Application.Features.Complexes.Create;
@@ -8,6 +9,7 @@ using ZonarHub.Application.Features.Complexes.GetAll;
 using ZonarHub.Application.Features.Complexes.Update;
 using ZonarHub.Application.Features.Complexes.SaveWithCourts;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Domain.Common;
 
 namespace ZonarHub.ApiService.Endpoints.Admin.Catalog.Complexes;
 
@@ -20,10 +22,9 @@ public static class ComplexesEndpointsExtensions
     {
         var group = app.MapGroup(RoutePrefix)
             .WithTags(Tag)
-            .RequireAuthorization();
+            .RequireAuthorization("AdminOrAbove");
 
         group.MapPost("/save", SaveAsync)
-            .RequireAuthorization("AdminOrAbove")
             .WithName("SaveComplexWithCourts")
             .WithSummary("Save a complex and courts atomically")
             .WithDescription("Creates or updates a complex and supplied courts in one transaction; omitted courts remain unchanged, explicit deleted court IDs are removed. Requires an active administrator authorized for the organization.")
@@ -35,33 +36,39 @@ public static class ComplexesEndpointsExtensions
         group.MapGet("/", ListAsync)
             .WithName("ListComplexes")
             .WithSummary("List complexes for an organization")
-            .WithDescription("Returns all complexes belonging to the given organization.")
+            .WithDescription("Returns all complexes belonging to the given organization. Requires an administrator of the organization's tenant or a system administrator; any other organization is refused with 403.")
             .Produces<IReadOnlyList<ComplexResponse>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateComplex")
             .WithSummary("Create a new complex/venue")
-            .WithDescription("Creates a new complex associated to the specified organization.")
+            .WithDescription("Creates a new complex associated to the specified organization. Requires an administrator of the organization's tenant or a system administrator; any other organization is refused with 403.")
             .Produces<ComplexResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateComplex")
             .WithSummary("Update a complex/venue")
+            .WithDescription("Updates a complex. A complex of an organization outside the caller's tenant is refused with 403; system administrators may update any complex.")
             .Produces<ComplexResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteComplex")
             .WithSummary("Delete a complex/venue")
+            .WithDescription("Deletes a complex. A complex of an organization outside the caller's tenant is refused with 403; system administrators may delete any complex.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         return app;
     }
@@ -73,7 +80,7 @@ public static class ComplexesEndpointsExtensions
         return result.IsSuccess ? Results.Ok(result.Value) : result.Error.Code == "complexes.aggregate_forbidden" ? Results.Forbid() : result.Error.ToProblem();
     }
 
-    private static async Task<IResult> ListAsync(
+    internal static async Task<IResult> ListAsync(
         [AsParameters] ListComplexesRequest req,
         IMediator mediator,
         CancellationToken ct)
@@ -84,10 +91,10 @@ public static class ComplexesEndpointsExtensions
         var result = await mediator.Send(new GetComplexesQuery(req.OrganizationId), ct);
         return result.IsSuccess
             ? Results.Ok(result.Value)
-            : result.Error.ToProblem();
+            : Failure(result.Error);
     }
 
-    private static async Task<IResult> CreateAsync(
+    internal static async Task<IResult> CreateAsync(
         CreateComplexRequest body,
         IMediator mediator,
         CancellationToken ct)
@@ -99,10 +106,10 @@ public static class ComplexesEndpointsExtensions
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? Results.Created($"{RoutePrefix}/{result.Value.Id}", result.Value)
-            : result.Error.ToProblem();
+            : Failure(result.Error);
     }
 
-    private static async Task<IResult> UpdateAsync(
+    internal static async Task<IResult> UpdateAsync(
         Guid id,
         [FromBody] UpdateComplexRequest body,
         IMediator mediator,
@@ -115,10 +122,10 @@ public static class ComplexesEndpointsExtensions
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? Results.Ok(result.Value)
-            : result.Error.ToProblem();
+            : Failure(result.Error);
     }
 
-    private static async Task<IResult> DeleteAsync(
+    internal static async Task<IResult> DeleteAsync(
         Guid id,
         IMediator mediator,
         CancellationToken ct)
@@ -126,8 +133,14 @@ public static class ComplexesEndpointsExtensions
         var result = await mediator.Send(new DeleteComplexCommand(id), ct);
         return result.IsSuccess
             ? Results.NoContent()
-            : result.Error.ToProblem();
+            : Failure(result.Error);
     }
+
+    /// <summary>The organization refusal shares the 403 problem of the tournament endpoints.</summary>
+    private static IResult Failure(Error error) =>
+        AdminTournamentsEndpointsExtensions.IsForbidden(error)
+            ? AdminTournamentsEndpointsExtensions.Forbidden(error)
+            : error.ToProblem();
 }
 
 internal sealed record ListComplexesRequest([FromQuery] Guid OrganizationId);
