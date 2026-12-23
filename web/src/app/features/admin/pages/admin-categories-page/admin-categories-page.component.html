@@ -74,25 +74,16 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <span class="zh-list-card__eyebrow">{{ row.shortName }}</span>
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <span class="zh-list-card__status"
-            [class.zh-list-card__status--active]="row.isActive"
-            [class.zh-list-card__status--inactive]="!row.isActive">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'categories.column.level' | t }}:</strong> {{ row.level }}</span>
-          @if (isSystemAdmin()) {
-            <span><strong>{{ 'categories.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-          }
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [eyebrow]="row.shortName"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.isActive ? 'active' : 'inactive'">
+        <zh-list-card-fact icon="military_tech" [label]="'categories.column.level' | t">{{ row.level }}</zh-list-card-fact>
+        @if (isSystemAdmin()) {
+          <zh-list-card-fact icon="swap_vert" [label]="'categories.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+        }
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

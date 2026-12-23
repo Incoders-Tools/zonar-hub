@@ -39,6 +39,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'common.no': 'No',
   'common.noResults': 'No results',
   'common.actions': 'Actions',
+  'common.moreActions': 'More actions',
   'common.details': 'Details',
   'common.active': 'Active',
   'common.inactive': 'Inactive',

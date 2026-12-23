@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
+import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
@@ -27,6 +29,8 @@ interface AppLogRow extends Record<string, unknown> {
     FormsModule,
     TranslatePipe,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
+    FormatDatePipe,
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,

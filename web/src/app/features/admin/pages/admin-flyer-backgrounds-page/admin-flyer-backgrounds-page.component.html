@@ -111,25 +111,16 @@
     emptyMessageKey="flyers.emptyState"
     (rowAction)="onRowAction($event)">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            @if (row.categoryLabel) {
-              <span class="zh-list-card__eyebrow">{{ row.categoryLabel | t }}</span>
-            }
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
+      <zh-list-card
+        [title]="row.name"
+        [eyebrow]="row.categoryLabel ? (row.categoryLabel | t) : null"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
         @if (row.thumbnailUrl) {
-          <img [src]="row.thumbnailUrl" [alt]="row.name" class="flyer-backgrounds__card-thumb" />
+          <img zhListCardMedia [src]="row.thumbnailUrl" [alt]="row.name" class="flyer-backgrounds__card-thumb" />
         }
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'flyers.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-        </div>
-      </div>
+        <zh-list-card-fact icon="swap_vert" [label]="'flyers.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

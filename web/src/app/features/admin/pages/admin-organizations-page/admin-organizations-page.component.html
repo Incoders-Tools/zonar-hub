@@ -71,27 +71,15 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            @if (row.typeLabel) {
-              <span class="zh-list-card__eyebrow">{{ row.typeLabel | t }}</span>
-            }
-            <h3 class="zh-list-card__name">{{ row.displayName }}</h3>
-            @if (row.legalName && row.legalName !== row.displayName) {
-              <p class="zh-list-card__subtitle">{{ row.legalName }}</p>
-            }
-          </div>
-          <div class="organizations-page__card-badges">
-            @if (row.isPrimary) {
-              <span class="zh-list-card__status zh-list-card__status--info">{{ 'org.selector.primary' | t }}</span>
-            }
-            <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-              {{ row.statusLabel | t }}
-            </span>
-          </div>
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.displayName"
+        [eyebrow]="row.typeLabel ? (row.typeLabel | t) : null"
+        [subtitle]="row.legalName && row.legalName !== row.displayName ? row.legalName : null"
+        [badge]="row.isPrimary ? ('org.selector.primary' | t) : null"
+        badgeVariant="info"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

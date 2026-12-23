@@ -82,29 +82,20 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            @if (row.tournamentTypeName) {
-              <span class="zh-list-card__eyebrow">{{ row.tournamentTypeName }}</span>
-            }
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <span class="zh-list-card__status zh-list-card__status--{{ row.statusVariant || 'neutral' }}">
-            {{ row.statusLabel | t }}
-          </span>
-        </div>
-        <div class="zh-list-card__meta">
-          @if (row.complexName) {
-            <span><strong>{{ 'admin.tournaments.column.complex' | t }}:</strong> {{ row.complexName }}</span>
-          }
-          <span><strong>{{ 'admin.tournaments.column.startDate' | t }}:</strong> {{ row.startDate }}</span>
-          <span><strong>{{ 'admin.tournaments.column.endDate' | t }}:</strong> {{ row.endDate }}</span>
-          @if (row.maxPairs) {
-            <span><strong>{{ 'admin.tournaments.column.maxPairs' | t }}:</strong> {{ row.maxPairs }}</span>
-          }
-        </div>
-      </div>
+      <zh-list-card
+        [title]="row.name"
+        [eyebrow]="row.tournamentTypeName"
+        [status]="row.statusLabel | t"
+        [statusVariant]="row.statusVariant">
+        @if (row.complexName) {
+          <zh-list-card-fact icon="location_on" [label]="'admin.tournaments.column.complex' | t" wide>{{ row.complexName }}</zh-list-card-fact>
+        }
+        <zh-list-card-fact icon="event" [label]="'admin.tournaments.column.startDate' | t">{{ row.startDate | formatDate }}</zh-list-card-fact>
+        <zh-list-card-fact icon="event_available" [label]="'admin.tournaments.column.endDate' | t">{{ row.endDate | formatDate }}</zh-list-card-fact>
+        @if (row.maxPairs) {
+          <zh-list-card-fact icon="groups" [label]="'admin.tournaments.column.maxPairs' | t">{{ row.maxPairs }}</zh-list-card-fact>
+        }
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

@@ -11,6 +11,7 @@ import { AsyncButtonComponent } from '../../../../shared/components/async-button
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
 import { FilterField, FilterPanelComponent } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
@@ -37,6 +38,7 @@ interface EmailTemplateRow extends Record<string, unknown> {
     MatIcon,
     TranslatePipe,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
     FilterPanelComponent,
     ActiveToggleComponent,
     AsyncButtonComponent,

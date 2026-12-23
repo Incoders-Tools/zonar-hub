@@ -8,6 +8,7 @@ import { FormShellComponent } from '../../../../shared/components/form-shell/for
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
 import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
@@ -47,6 +48,7 @@ interface FlyerFilters {
     FormShellComponent,
     ConfirmDialogComponent,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
     FilterPanelComponent,
     HelpButtonComponent,
     ActiveToggleComponent,

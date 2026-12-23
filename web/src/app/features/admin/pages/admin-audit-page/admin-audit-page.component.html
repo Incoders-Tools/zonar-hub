@@ -44,22 +44,14 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <span class="zh-list-card__eyebrow">{{ row.action }}</span>
-            <h3 class="zh-list-card__name">{{ row.entityType }}</h3>
-          </div>
-        </div>
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'admin.audit.column.timestamp' | t }}:</strong> {{ row.timestamp }}</span>
-          <span><strong>{{ 'admin.audit.column.user' | t }}:</strong> {{ row.userId }}</span>
-          <span><strong>{{ 'admin.audit.column.entityId' | t }}:</strong> {{ row.entityId }}</span>
-          @if (row.changes) {
-            <span><strong>{{ 'admin.audit.column.changes' | t }}:</strong> {{ row.changes }}</span>
-          }
-        </div>
-      </div>
+      <zh-list-card [title]="row.entityType" [eyebrow]="row.action">
+        <zh-list-card-fact icon="schedule" [label]="'admin.audit.column.timestamp' | t">{{ row.timestamp | formatDate }}</zh-list-card-fact>
+        <zh-list-card-fact icon="person" [label]="'admin.audit.column.user' | t">{{ row.userId }}</zh-list-card-fact>
+        <zh-list-card-fact icon="tag" [label]="'admin.audit.column.entityId' | t" wide>{{ row.entityId }}</zh-list-card-fact>
+        @if (row.changes) {
+          <zh-list-card-fact icon="difference" [label]="'admin.audit.column.changes' | t" wide>{{ row.changes }}</zh-list-card-fact>
+        }
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 </div>

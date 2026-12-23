@@ -6,6 +6,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { MatIcon } from '@angular/material/icon';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
 import { FilterPanelComponent, FilterField, SortOption } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
@@ -44,7 +45,7 @@ const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set<DestructiveRegistration
 const STATUSES: TournamentRegistrationStatus[] = ['pending', 'confirmed', 'waitlisted', 'rejected', 'cancelled'];
 const PAYMENT_STATUSES: RegistrationPaymentStatus[] = ['notRequired', 'pending', 'paid', 'refunded', 'failed'];
 
-/** Shared pill variants (`data-table` pills and `.zh-list-card__status--*`). */
+/** Shared pill variants (`data-table` pills and the `zh-list-card` status pill). */
 const STATUS_VARIANTS: Record<TournamentRegistrationStatus, string> = {
   pending: 'warning', confirmed: 'active', waitlisted: 'info', rejected: 'danger', cancelled: 'inactive'
 };
@@ -98,6 +99,8 @@ function interpolate(template: string, params: Record<string, string | number>):
     TranslatePipe,
     MatIcon,
     ZhCollectionViewComponent,
+    ...ZH_LIST_CARD,
+    FormatDatePipe,
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,

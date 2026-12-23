@@ -41,7 +41,7 @@ None.
 ## Variants and States
 - **Loading / Empty / Error** — delegated to `ZhCollectionViewComponent` (retry reloads through the facade)
 - **Data** — table or cards with filters, header actions, and row actions
-- **Primary marker** — table column `org.selector.primary` renders an `info` pill only on the primary row (blank labels render no pill); cards show a `zh-list-card__status--info` pill next to the status pill
+- **Primary marker** — table column `org.selector.primary` renders an `info` pill only on the primary row (blank labels render no pill); cards pass it as the `<zh-list-card>` `badge` (variant `info`, class `zh-list-card__status--info`) before the status pill
 - **Form panel** — create or edit mode
 - **Dialogs** — delete, bulk delete, and primary replacement confirmation
 - Changing the active organization resets form, dialogs, selection, and any pending primary confirmation, then reloads.
@@ -55,7 +55,7 @@ None.
 Uses `admin.organizations.*` (including `admin.organizations.publicProfile.*`), `organizations.errors.*`, `organization.type.*`, `common.*`, and the existing `org.selector.primary`, `org.selector.setPrimary`, and `org.selector.confirm*` keys. Locales: es, en, pt.
 
 ## Theming
-Pills reuse shared variants: table `data-variant="info"` and card `zh-list-card__status--info`. Card badge spacing uses `--zh-space-xs`. No hardcoded colors.
+Pills reuse shared variants: table `data-variant="info"` and card `zh-list-card__status--info` (rendered by `<zh-list-card>`). No hardcoded colors.
 
 ## Reuse Guidance
 Page-specific container. To add a conditional row action elsewhere, keep the base `rowActions` array and pass a `rowActionsFilter` to `zh-collection-view` so table and cards stay equivalent.

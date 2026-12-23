@@ -73,25 +73,19 @@
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
-      <div class="zh-list-card">
-        <div class="zh-list-card__header">
-          <div class="zh-list-card__title">
-            <span class="zh-list-card__eyebrow">
-              <app-sport-icon [icon]="row.icon" [source]="row.iconSource" [size]="16"></app-sport-icon>
-              · {{ row.key }}
-            </span>
-            <h3 class="zh-list-card__name">{{ row.name }}</h3>
-          </div>
-          <app-active-toggle
-            [value]="row.isActive"
-            mode="toggle"
-            (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
-          </app-active-toggle>
-        </div>
-        <div class="zh-list-card__meta">
-          <span><strong>{{ 'admin.sports.column.sortOrder' | t }}:</strong> {{ row.sortOrder }}</span>
-        </div>
-      </div>
+      <zh-list-card [title]="row.name">
+        <span zhListCardEyebrow class="sports-page__card-eyebrow">
+          <app-sport-icon [icon]="row.icon" [source]="row.iconSource" [size]="16"></app-sport-icon>
+          {{ row.key }}
+        </span>
+        <app-active-toggle
+          zhListCardAside
+          [value]="row.isActive"
+          mode="toggle"
+          (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
+        </app-active-toggle>
+        <zh-list-card-fact icon="swap_vert" [label]="'admin.sports.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>
+      </zh-list-card>
     </ng-template>
   </zh-collection-view>
 
