@@ -9,6 +9,9 @@ import { extractApiErrorCode } from './api-error.util';
 interface TournamentRuleApiDto {
   id: string;
   name: string;
+  nameEs: string | null;
+  nameEn: string | null;
+  namePt: string | null;
   descriptionEs: string | null;
   descriptionEn: string | null;
   descriptionPt: string | null;
@@ -24,6 +27,9 @@ interface TournamentRuleListResponse {
 
 interface CreateTournamentRuleRequest {
   name: string;
+  nameEs: string | null;
+  nameEn: string | null;
+  namePt: string | null;
   descriptionEs: string | null;
   descriptionEn: string | null;
   descriptionPt: string | null;
@@ -72,6 +78,9 @@ export class ApiTournamentRuleRepository implements TournamentRuleRepository {
     try {
       const body: CreateTournamentRuleRequest = {
         name: rule.name,
+        nameEs: this.normalize(rule.nameEs),
+        nameEn: this.normalize(rule.nameEn),
+        namePt: this.normalize(rule.namePt),
         descriptionEs: this.normalize(rule.descriptionEs),
         descriptionEn: this.normalize(rule.descriptionEn),
         descriptionPt: this.normalize(rule.descriptionPt),
@@ -93,6 +102,9 @@ export class ApiTournamentRuleRepository implements TournamentRuleRepository {
       const merged: TournamentRule = { ...current, ...changes, id };
       const body: UpdateTournamentRuleRequest = {
         name: merged.name,
+        nameEs: this.normalize(merged.nameEs),
+        nameEn: this.normalize(merged.nameEn),
+        namePt: this.normalize(merged.namePt),
         descriptionEs: this.normalize(merged.descriptionEs),
         descriptionEn: this.normalize(merged.descriptionEn),
         descriptionPt: this.normalize(merged.descriptionPt),
@@ -120,6 +132,9 @@ export class ApiTournamentRuleRepository implements TournamentRuleRepository {
     return {
       id: dto.id,
       name: dto.name,
+      nameEs: dto.nameEs ?? null,
+      nameEn: dto.nameEn ?? null,
+      namePt: dto.namePt ?? null,
       descriptionEs: dto.descriptionEs ?? null,
       descriptionEn: dto.descriptionEn ?? null,
       descriptionPt: dto.descriptionPt ?? null,

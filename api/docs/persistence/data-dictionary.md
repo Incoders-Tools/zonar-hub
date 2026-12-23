@@ -18,15 +18,15 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 
 | Table | Data class | Seeded by | Preserve on migration | Notes |
 | --- | --- | --- | --- | --- |
-| `sports` | System | HasData | yes | 5 sports; `modality_ids` is a JSON array stored as text. |
+| `sports` | System | HasData | yes | 5 sports; `modality_ids` is a JSON array stored as text, primary modality first (padel and pickleball: doubles, single; tenis: single, doubles; futbol and rugby: teams). |
 | `genders` | System | HasData | yes | 3 genders. |
 | `categories` | System | HasData | yes | 8 categories; `promotional` is inactive. |
 | `tournament_modalities` | System | HasData | yes | 3 modalities. |
 | `tournament_statuses` | System | HasData | yes | 4 statuses. |
-| `tournament_rules` | System | HasData | yes | 3 rule sets. |
+| `tournament_rules` | System | HasData | yes | 3 rule sets; `name_es`, `name_en`, `name_pt` are the localized names and `name` is the fallback when the reader's locale has none. |
 | `roles` | System | HasData | yes | 6 system roles. |
 | `system_modules` | System | HasData | yes | 4 permission modules. |
-| `system_tools` | System | HasData | yes | 26 tools; `key` is the alternate key referenced by permissions. |
+| `system_tools` | System | HasData | yes | 26 tools; `key` is the alternate key referenced by permissions. `is_system_admin_only` tools (including `tournament-modalities` and `plans`) are never granted to other roles, even by stored permissions. |
 | `email_templates` | System | HasData | yes | 7 templates; administrators can edit them, so copy edited rows. |
 | `system_settings` | Configuration | API | yes | `owner_scope_key` (`lower(key)\|scope\|tenant id or empty\|user id or empty`) is unique. |
 | `tenants` | Tenant | API | no | |

@@ -13,13 +13,18 @@ internal static class CatalogSeeds
     /// </summary>
     internal static readonly DateTime SeededAtUtc = new(2026, 12, 19, 0, 0, 0, DateTimeKind.Utc);
 
+    private const string SingleModalityId = "550e8400-e29b-41d4-a716-446655440001";
+    private const string DoublesModalityId = "550e8400-e29b-41d4-a716-446655440002";
+    private const string TeamsModalityId = "550e8400-e29b-41d4-a716-446655440003";
+
+    // Each sport lists its modalities with the primary one first; the tournament form preselects it.
     internal static readonly IReadOnlyList<SportRow> Sports =
     [
-        Sport("1c65fdf8-76fc-4a91-a2b5-1d70791bfde1", "Padel", "padel", "padel", "svg", 1),
-        Sport("f57e77a7-24ba-4fd3-a0d3-0b89df6222d2", "Tenis", "tenis", "🎾", "unicode", 2),
-        Sport("293aabec-31db-4f5a-9e22-8eb218f4d11a", "Futbol", "futbol", "⚽", "unicode", 3),
-        Sport("725d42b7-2298-4f55-acf4-4ab99f910fd2", "Rugby", "rugby", "🏉", "unicode", 4),
-        Sport("0f4f3d79-7e34-4df2-ae2f-93986db2b09c", "Pickleball", "pickleball", "🏓", "unicode", 5),
+        Sport("1c65fdf8-76fc-4a91-a2b5-1d70791bfde1", "Padel", "padel", "padel", "svg", 1, [DoublesModalityId, SingleModalityId]),
+        Sport("f57e77a7-24ba-4fd3-a0d3-0b89df6222d2", "Tenis", "tenis", "🎾", "unicode", 2, [SingleModalityId, DoublesModalityId]),
+        Sport("293aabec-31db-4f5a-9e22-8eb218f4d11a", "Futbol", "futbol", "⚽", "unicode", 3, [TeamsModalityId]),
+        Sport("725d42b7-2298-4f55-acf4-4ab99f910fd2", "Rugby", "rugby", "🏉", "unicode", 4, [TeamsModalityId]),
+        Sport("0f4f3d79-7e34-4df2-ae2f-93986db2b09c", "Pickleball", "pickleball", "🏓", "unicode", 5, [DoublesModalityId, SingleModalityId]),
     ];
 
     internal static readonly IReadOnlyList<EmailTemplateRow> EmailTemplates =
@@ -70,9 +75,9 @@ internal static class CatalogSeeds
 
     internal static readonly IReadOnlyList<TournamentModalityRow> TournamentModalities =
     [
-        Modality("550e8400-e29b-41d4-a716-446655440001", "Individual", "Single", "Individual", "single", 1),
-        Modality("550e8400-e29b-41d4-a716-446655440002", "Parejas", "Doubles", "Duplas", "doubles", 2),
-        Modality("550e8400-e29b-41d4-a716-446655440003", "Equipos", "Teams", "Equipes", "teams", 3),
+        Modality(SingleModalityId, "Individual", "Single", "Individual", "single", 1),
+        Modality(DoublesModalityId, "Parejas", "Doubles", "Duplas", "doubles", 2),
+        Modality(TeamsModalityId, "Equipos", "Teams", "Equipes", "teams", 3),
     ];
 
     internal static readonly IReadOnlyList<GenderRow> Genders =
@@ -112,7 +117,8 @@ internal static class CatalogSeeds
         Module("module_system", "system", 4),
     ];
 
-    // The former "tenants" tool was removed; "plans" and "billing" are open to admins.
+    // The former "tenants" tool was removed; "billing" is open to admins. The modalities catalog is global and organization
+    // admins see plans in billing, so "tournament-modalities" and "plans" belong to system admins.
     internal static readonly IReadOnlyList<SystemToolRow> SystemTools =
     [
         Tool("tool_dashboard", "dashboard", "module_dashboard", "admin.dashboard", "/admin", 1),
@@ -130,13 +136,13 @@ internal static class CatalogSeeds
         Tool("tool_genders", "genders", "module_catalog", "admin.genders", "/admin/catalogs/genders", 3),
         Tool("tool_sports", "sports", "module_catalog", "admin.sports", "/admin/catalogs/sports", 4),
         Tool("tool_tournament_statuses", "tournament-statuses", "module_catalog", "admin.tournamentStatuses", "/admin/catalogs/tournament-statuses", 5),
-        Tool("tool_tournament_modalities", "tournament-modalities", "module_catalog", "admin.tournamentModalities", "/admin/catalogs/tournament-modalities", 6),
+        Tool("tool_tournament_modalities", "tournament-modalities", "module_catalog", "admin.tournamentModalities", "/admin/catalogs/tournament-modalities", 6, systemAdminOnly: true),
         Tool("tool_flyer_backgrounds", "flyer-backgrounds", "module_catalog", "admin.flyerBackgrounds", "/admin/flyer-backgrounds", 7),
 
         Tool("tool_users", "users", "module_system", "admin.users", "/admin/system/users", 1),
         Tool("tool_roles", "roles", "module_system", "admin.roles", "/admin/system/roles", 2, systemAdminOnly: true),
         Tool("tool_organizations", "organizations", "module_system", "admin.organizations", "/admin/system/organizations", 4),
-        Tool("tool_plans", "plans", "module_system", "admin.plans", "/admin/system/plans", 5),
+        Tool("tool_plans", "plans", "module_system", "admin.plans", "/admin/system/plans", 5, systemAdminOnly: true),
         Tool("tool_actions", "actions", "module_system", "admin.nav.actions", "/admin/system/actions", 6, systemAdminOnly: true),
         Tool("tool_audit", "audit", "module_system", "admin.audit", "/admin/system/audit", 7, systemAdminOnly: true),
         Tool("tool_app_logs", "app-logs", "module_system", "admin.appLogs", "/admin/system/logs", 8, systemAdminOnly: true),
@@ -174,32 +180,42 @@ internal static class CatalogSeeds
     [
         Rule(
             "22222222-2222-2222-2222-000000000001", "Best of 3 + super tie-break",
+            ("Al mejor de 3 + super tie-break", "Best of 3 + super tie-break", "Melhor de 3 + super tie-break"),
             ("Tres sets, super tie-break a 10 puntos en el último set.",
              "Three sets, super tie-break to 10 points on the deciding set.",
              "Três sets, super tie-break até 10 pontos no set decisivo."),
             1),
         Rule(
             "22222222-2222-2222-2222-000000000002", "Pro Set 9 games",
+            ("Pro set a 9 juegos", "Pro Set 9 games", "Pro set de 9 games"),
             ("Un set largo a 9 juegos con tie-break en 8-8.",
              "A pro set to 9 games with a tie-break at 8-8.",
              "Pro set até 9 games com tie-break em 8-8."),
             2),
         Rule(
             "22222222-2222-2222-2222-000000000003", "Round Robin + Knockout",
+            ("Fase de grupos + eliminatoria", "Round Robin + Knockout", "Fase de grupos + eliminatória"),
             ("Fase de grupos seguida de eliminatoria directa.",
              "Group stage followed by single elimination knockout.",
              "Fase de grupos seguida de eliminatória direta."),
             3),
     ];
 
-    private static SportRow Sport(string id, string name, string key, string icon, string iconSource, int sortOrder) => new()
+    private static SportRow Sport(
+        string id,
+        string name,
+        string key,
+        string icon,
+        string iconSource,
+        int sortOrder,
+        string[] modalityIds) => new()
     {
         Id = Guid.Parse(id),
         Name = name,
         Key = key,
         Icon = icon,
         IconSource = iconSource,
-        ModalityIds = [],
+        ModalityIds = modalityIds.Select(Guid.Parse).ToList(),
         SortOrder = sortOrder,
         IsActive = true,
         CreatedAtUtc = SeededAtUtc,
@@ -322,11 +338,15 @@ internal static class CatalogSeeds
     private static TournamentRuleRow Rule(
         string id,
         string name,
+        (string Es, string En, string Pt) names,
         (string Es, string En, string Pt) descriptions,
         int sortOrder) => new()
     {
         Id = Guid.Parse(id),
         Name = name,
+        NameEs = names.Es,
+        NameEn = names.En,
+        NamePt = names.Pt,
         DescriptionEs = descriptions.Es,
         DescriptionEn = descriptions.En,
         DescriptionPt = descriptions.Pt,

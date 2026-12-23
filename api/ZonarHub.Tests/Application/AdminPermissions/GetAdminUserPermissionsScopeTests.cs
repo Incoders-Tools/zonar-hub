@@ -224,7 +224,7 @@ public class GetAdminUserPermissionsScopeTests
     }
 
     internal static GetAdminUserPermissionsHandler Handler(AdminUsersTestHarness h) =>
-        new(h.CurrentUser, h.Users, h.Assignments, h.UserPermissions, h.PermissionService, h.Organizations);
+        new(h.CurrentUser, h.Users, h.Assignments, h.UserPermissions, h.PermissionService, h.Organizations, h.PermissionCatalog);
 
     internal static async Task<User> SeedTargetAsync(
         AdminUsersTestHarness h,

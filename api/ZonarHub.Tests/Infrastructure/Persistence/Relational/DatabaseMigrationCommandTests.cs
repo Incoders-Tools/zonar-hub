@@ -7,6 +7,15 @@ namespace ZonarHub.Tests.Infrastructure.Persistence.Relational;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
 {
+    /// <summary>Every migration in the assembly; a fresh database applies all of them.</summary>
+    private static readonly int AllMigrations = CountMigrations();
+
+    private static int CountMigrations()
+    {
+        using var context = PostgreSqlFixture.CreateContext("Host=localhost;Database=unused");
+        return context.Database.GetMigrations().Count();
+    }
+
     [Theory]
     [InlineData(new[] { "--migrate" }, true)]
     [InlineData(new[] { "--urls", "http://+:8080", "--MIGRATE" }, true)]
@@ -26,10 +35,50 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
         var first = await RunAsync(configuration);
         var second = await RunAsync(configuration);
 
-        Assert.Equal((0, "Database migration completed with PostgreSql: 1 migration(s) applied.", ""), first);
+        Assert.Equal((0, $"Database migration completed with PostgreSql: {AllMigrations} migration(s) applied.", ""), first);
         Assert.Equal((0, "Database migration completed with PostgreSql: 0 migration(s) applied.", ""), second);
         await using var context = PostgreSqlFixture.CreateContext(connectionString);
         Assert.Equal(5, await context.Sports.CountAsync());
+    }
+
+    [Fact]
+    public async Task Run_CreatesTheConfiguredSystemAdmin_AfterMigrating_OnlyOnce()
+    {
+        var connectionString = await fixture.CreateEmptyDatabaseAsync();
+        var configuration = Configuration("PostgreSql", connectionString, ("Admin@Bootstrap.TEST", BootstrapPassword));
+
+        var first = await RunAsync(configuration);
+        var second = await RunAsync(configuration);
+
+        Assert.Equal(
+            (0, $"Database migration completed with PostgreSql: {AllMigrations} migration(s) applied.{Environment.NewLine}" +
+                "System admin bootstrap: created the system administrator from Bootstrap:SystemAdmin:Email.", ""),
+            first);
+        Assert.Equal(
+            (0, $"Database migration completed with PostgreSql: 0 migration(s) applied.{Environment.NewLine}" +
+                "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.", ""),
+            second);
+        await using var context = PostgreSqlFixture.CreateContext(connectionString);
+        var admin = await context.Users.SingleAsync();
+        Assert.Equal(
+            ("admin@bootstrap.test", "System Administrator", "system_admin", "role001", (Guid?)null, (Guid?)null, true, true),
+            (admin.Email, admin.FullName, admin.Role, admin.RoleId, admin.TenantId, admin.OrganizationId, admin.IsEmailVerified, admin.IsActive));
+        Assert.True(BCrypt.Net.BCrypt.Verify(BootstrapPassword, admin.PasswordHash));
+    }
+
+    [Fact]
+    public async Task Run_WithAnInvalidBootstrapPassword_StillSucceeds_AndNamesOnlyTheSetting()
+    {
+        var connectionString = await fixture.CreateEmptyDatabaseAsync();
+
+        var result = await RunAsync(Configuration("PostgreSql", connectionString, ("admin@bootstrap.test", "short")));
+
+        Assert.Equal(
+            (0, $"Database migration completed with PostgreSql: {AllMigrations} migration(s) applied.",
+                "System admin bootstrap skipped: Bootstrap:SystemAdmin:Password is missing or shorter than 8 characters."),
+            result);
+        await using var context = PostgreSqlFixture.CreateContext(connectionString);
+        Assert.False(await context.Users.AnyAsync());
     }
 
     [Theory]
@@ -82,12 +131,19 @@ public sealed class DatabaseMigrationCommandTests(PostgreSqlFixture fixture)
         Assert.Empty(await context.Database.GetPendingMigrationsAsync());
     }
 
-    private static IConfiguration Configuration(string provider, string? connectionString) =>
+    private const string BootstrapPassword = "S3cret-Bootstrap-Pw";
+
+    private static IConfiguration Configuration(
+        string provider,
+        string? connectionString,
+        (string Email, string Password)? systemAdmin = null) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Persistence:Provider"] = provider,
                 ["ConnectionStrings:ZonarHub"] = connectionString,
+                ["Bootstrap:SystemAdmin:Email"] = systemAdmin?.Email,
+                ["Bootstrap:SystemAdmin:Password"] = systemAdmin?.Password,
             })
             .Build();
 

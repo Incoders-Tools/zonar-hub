@@ -18,6 +18,9 @@ public class TournamentRulesLifecycleTests
         var created = await h.Create.Handle(
             new CreateTournamentRuleCommand(
                 "Best of 3",
+                "Al mejor de 3",
+                "Best of 3",
+                "Melhor de 3",
                 "Tres sets",
                 "Three sets",
                 "Três sets",
@@ -27,6 +30,7 @@ public class TournamentRulesLifecycleTests
         Assert.True(created.IsSuccess);
         Assert.Equal("Best of 3", created.Value.Name);
         Assert.Equal("Tres sets", created.Value.DescriptionEs);
+        Assert.Equal(("Al mejor de 3", "Best of 3", "Melhor de 3"), (created.Value.NameEs, created.Value.NameEn, created.Value.NamePt));
         Assert.True(created.Value.IsActive);
 
         var fetched = await h.GetById.Handle(
@@ -34,6 +38,7 @@ public class TournamentRulesLifecycleTests
             CancellationToken.None);
         Assert.True(fetched.IsSuccess);
         Assert.Equal(created.Value.Id, fetched.Value.Id);
+        Assert.Equal("Al mejor de 3", fetched.Value.NameEs);
 
         var listed = await h.GetAll.Handle(new GetTournamentRulesQuery(true), CancellationToken.None);
         Assert.True(listed.IsSuccess);
@@ -44,6 +49,9 @@ public class TournamentRulesLifecycleTests
             new UpdateTournamentRuleCommand(
                 created.Value.Id,
                 "Best of 5",
+                " Al mejor de 5 ",
+                "   ",
+                null,
                 "Cinco sets",
                 "Five sets",
                 "Cinco sets",
@@ -53,6 +61,7 @@ public class TournamentRulesLifecycleTests
 
         Assert.True(updated.IsSuccess);
         Assert.Equal("Best of 5", updated.Value.Name);
+        Assert.Equal(("Al mejor de 5", (string?)null, (string?)null), (updated.Value.NameEs, updated.Value.NameEn, updated.Value.NamePt));
         Assert.False(updated.Value.IsActive);
         Assert.Equal(Now.AddHours(1), updated.Value.UpdatedAt);
 
@@ -76,7 +85,7 @@ public class TournamentRulesLifecycleTests
         var h = new TournamentRulesTestHarness(Now);
 
         var result = await h.Create.Handle(
-            new CreateTournamentRuleCommand("   ", null, null, null, 0),
+            new CreateTournamentRuleCommand("   ", "Nombre", null, null, null, null, null, 0),
             CancellationToken.None);
 
         Assert.True(result.IsFailure);
@@ -89,7 +98,7 @@ public class TournamentRulesLifecycleTests
         var h = new TournamentRulesTestHarness(Now);
 
         var result = await h.Update.Handle(
-            new UpdateTournamentRuleCommand(Guid.NewGuid(), "x", null, null, null, 0, true),
+            new UpdateTournamentRuleCommand(Guid.NewGuid(), "x", null, null, null, null, null, null, 0, true),
             CancellationToken.None);
 
         Assert.True(result.IsFailure);

@@ -33,8 +33,14 @@
 
     <div class="billing-page__plan-details">
       <div class="billing-page__plan-info">
-        <span class="billing-page__plan-label">{{ 'billing.organization' | t }}</span>
-        <span class="billing-page__plan-value">{{ tenantContext.tenantName() }}</span>
+        <span class="billing-page__plan-label">{{ 'billing.accountHolder' | t }}</span>
+        <span class="billing-page__plan-value" data-testid="billing-account-holder">{{ tenantContext.tenantName() }}</span>
+      </div>
+      <div class="billing-page__plan-info">
+        <span class="billing-page__plan-label">{{ 'billing.activeOrganization' | t }}</span>
+        <span class="billing-page__plan-value" data-testid="billing-active-organization">
+          {{ activeOrg.activeOrganizationName() || ('org.selector.none' | t) }}
+        </span>
       </div>
       <div class="billing-page__plan-info">
         <span class="billing-page__plan-label">{{ 'billing.status' | t }}</span>

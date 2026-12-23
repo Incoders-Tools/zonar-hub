@@ -75,6 +75,9 @@ public static class TournamentRulesEndpointsExtensions
         var result = await sender.Send(
             new CreateTournamentRuleCommand(
                 body.Name,
+                body.NameEs,
+                body.NameEn,
+                body.NamePt,
                 body.DescriptionEs,
                 body.DescriptionEn,
                 body.DescriptionPt,
@@ -94,6 +97,9 @@ public static class TournamentRulesEndpointsExtensions
             new UpdateTournamentRuleCommand(
                 id,
                 body.Name,
+                body.NameEs,
+                body.NameEn,
+                body.NamePt,
                 body.DescriptionEs,
                 body.DescriptionEn,
                 body.DescriptionPt,
@@ -116,15 +122,27 @@ public static class TournamentRulesEndpointsExtensions
 
 public sealed record TournamentRuleListResponse(IReadOnlyList<TournamentRuleResponse> Items);
 
+/// <summary>
+/// A new rule set: <c>Name</c> is required and is the fallback; the localized names and descriptions are optional.
+/// </summary>
 public sealed record CreateTournamentRuleRequest(
     string Name,
+    string? NameEs,
+    string? NameEn,
+    string? NamePt,
     string? DescriptionEs,
     string? DescriptionEn,
     string? DescriptionPt,
     int SortOrder);
 
+/// <summary>
+/// The full rule set; a blank localized name or description is stored as null.
+/// </summary>
 public sealed record UpdateTournamentRuleRequest(
     string Name,
+    string? NameEs,
+    string? NameEn,
+    string? NamePt,
     string? DescriptionEs,
     string? DescriptionEn,
     string? DescriptionPt,

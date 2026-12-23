@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { buildImpersonationTarget } from '../../testing/helpers/build-impersonation-session';
@@ -168,5 +168,68 @@ describe('AuthService', () => {
     setup(true);
     // target.role = 'player' → effective user is not system_admin
     expect(service.isSystemAdmin()).toBeFalse();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Session renewal
+  // ---------------------------------------------------------------------------
+
+  const apiAuthResponse = (accessToken: string, refreshToken: string) => ({
+    accessToken,
+    refreshToken,
+    tokenType: 'Bearer',
+    expiresAtUtc: '2026-05-01T10:00:00Z',
+    user: {
+      id: 'user-1',
+      email: 'admin@zonarhub.dev',
+      fullName: 'Admin',
+      roleId: 'role002',
+      role: 'admin',
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00Z'
+    },
+    tenant: null
+  });
+
+  it('login() keeps the refresh token in the stored session', async () => {
+    setup();
+    const controller = TestBed.inject(HttpTestingController);
+    const pending = service.login({ email: 'admin@zonarhub.dev', password: 'secret' });
+    controller.expectOne('/api/auth/login').flush(apiAuthResponse('access-1', 'refresh-1'));
+    await pending;
+
+    expect(service.session()?.refreshToken).toBe('refresh-1');
+    expect(JSON.parse(localStorage.getItem('zh_auth_session')!).refreshToken).toBe('refresh-1');
+    controller.verify();
+  });
+
+  it('refreshSession() resolves false without a request when no session exists', async () => {
+    setup();
+    const controller = TestBed.inject(HttpTestingController);
+
+    expect(await service.refreshSession()).toBeFalse();
+    controller.expectNone('/api/auth/refresh');
+  });
+
+  it('refreshSession() adopts the session another tab renewed when its own refresh is rejected', async () => {
+    setup();
+    const controller = TestBed.inject(HttpTestingController);
+    const login = service.login({ email: 'admin@zonarhub.dev', password: 'secret' });
+    controller.expectOne('/api/auth/login').flush(apiAuthResponse('access-1', 'refresh-1'));
+    await login;
+
+    // Another tab rotated refresh-1 and stored its renewed session first.
+    const renewedElsewhere = { ...JSON.parse(localStorage.getItem('zh_auth_session')!), token: 'access-2', refreshToken: 'refresh-2' };
+    localStorage.setItem('zh_auth_session', JSON.stringify(renewedElsewhere));
+
+    const pending = service.refreshSession();
+    const refresh = controller.expectOne('/api/auth/refresh');
+    expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
+    refresh.flush({ code: 'user.invalid_refresh_token' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await pending).toBeTrue();
+    expect(service.session()?.token).toBe('access-2');
+    expect(service.session()?.refreshToken).toBe('refresh-2');
+    controller.verify();
   });
 });

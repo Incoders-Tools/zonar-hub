@@ -159,79 +159,21 @@
           <div class="players-page__importer-success">
             <mat-icon class="players-page__importer-success-icon">check_circle</mat-icon>
             <h3>{{ 'players.importer.success' | t }}</h3>
-            <button class="btn btn--secondary" (click)="resetImporter()">
-              {{ 'players.importer.importMore' | t }}
-            </button>
+            <app-async-button variant="secondary" (clicked)="resetImporter()">
+              <mat-icon aria-hidden="true">restart_alt</mat-icon>
+              <span>{{ 'players.importer.importMore' | t }}</span>
+            </app-async-button>
           </div>
         } @else {
 
-          <!-- Zone de subida -->
-          <div class="players-page__importer-zone">
-            <mat-icon class="players-page__importer-icon">upload_file</mat-icon>
-            <h3 class="players-page__importer-title">{{ 'players.importer.title' | t }}</h3>
-            <p class="players-page__importer-desc">{{ 'players.importer.description' | t }}</p>
-          </div>
-
-          <!-- Pasos -->
-          <div class="players-page__importer-steps">
-            <!-- Paso 1: Descargar plantilla -->
-            <div class="players-page__importer-step">
-              <span class="players-page__importer-step-number">1</span>
-              <div class="players-page__importer-step-body">
-                <span class="players-page__importer-step-title">{{ 'players.importer.step1' | t }}</span>
-                <p class="players-page__importer-step-desc">{{ 'players.importer.step1Desc' | t }}</p>
-                <button class="btn btn--secondary btn--sm" (click)="downloadPlayerTemplate()">
-                  <mat-icon>download</mat-icon>
-                  {{ 'players.importer.downloadBtn' | t }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Paso 2: Completar datos -->
-            <div class="players-page__importer-step">
-              <span class="players-page__importer-step-number">2</span>
-              <div class="players-page__importer-step-body">
-                <span class="players-page__importer-step-title">{{ 'players.importer.step2' | t }}</span>
-                <p class="players-page__importer-step-desc">{{ 'players.importer.step2Desc' | t }}</p>
-              </div>
-            </div>
-
-            <!-- Paso 3: Subir archivo -->
-            <div class="players-page__importer-step">
-              <span class="players-page__importer-step-number">3</span>
-              <div class="players-page__importer-step-body">
-                <span class="players-page__importer-step-title">{{ 'players.importer.step3' | t }}</span>
-                <p class="players-page__importer-step-desc">{{ 'players.importer.step3Desc' | t }}</p>
-                <input
-                  #playerFileInput
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  class="players-page__file-input"
-                  (change)="onImporterFileSelected($event)" />
-                <div class="players-page__importer-step-actions">
-                  <button class="btn btn--primary btn--sm" (click)="triggerFileInput(playerFileInput)">
-                    <mat-icon>attach_file</mat-icon>
-                    {{ 'players.importer.selectFile' | t }}
-                  </button>
-
-                  @if (importerFileName()) {
-                    <span class="players-page__importer-file-chip">
-                      <mat-icon>description</mat-icon>
-                      {{ importerFileName() }}
-                    </span>
-                  }
-
-                  <app-async-button
-                    variant="secondary"
-                    [disabled]="!importerFile()"
-                    [loading]="importerProcessing()"
-                    (clicked)="processImporterFile()">
-                    {{ 'players.importer.processFile' | t }}
-                  </app-async-button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <app-file-importer
+            keyPrefix="players.importer"
+            icon="group_add"
+            [file]="importerFile()"
+            [processing]="importerProcessing()"
+            (templateRequested)="downloadPlayerTemplate()"
+            (fileChange)="onImporterFileChange($event)"
+            (processRequested)="processImporterFile()" />
 
           <!-- Preview -->
           @if (importerPreview().length > 0) {
@@ -270,9 +212,9 @@
                 <p class="players-page__importer-error">{{ importerError() | t }}</p>
               }
               <div class="players-page__importer-actions">
-                <button class="btn btn--secondary" (click)="resetImporter()">
+                <app-async-button variant="secondary" (clicked)="resetImporter()">
                   {{ 'common.cancel' | t }}
-                </button>
+                </app-async-button>
                 <app-async-button
                   variant="primary"
                   [loading]="importerImporting()"

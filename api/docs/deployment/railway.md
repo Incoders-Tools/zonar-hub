@@ -28,13 +28,14 @@ empty `ZH_API_BASE_URL`. Requests are same-origin, so the API needs no CORS orig
 
 ## Service settings
 
-The only settings in Railway are the source and the root directory of each service. The repository holds no Railway
-configuration file (Railway deprecated `railway.json`), so the rest comes from the Dockerfiles:
+The only settings in Railway are the source, the root directory of each service and the API healthcheck. The
+repository holds no Railway configuration file (Railway deprecated `railway.json`), so the rest comes from the
+Dockerfiles:
 
-| Service | Source repository and branch | Root directory |
-| --- | --- | --- |
-| `api` | `Incoders-Tools/zonar-hub`, `main` | `/api` |
-| `web` | `Incoders-Tools/zonar-hub`, `main` | `/web` |
+| Service | Source repository and branch | Root directory | Healthcheck path |
+| --- | --- | --- | --- |
+| `api` | `Incoders-Tools/zonar-hub`, `main` | `/api` | `/alive` |
+| `web` | `Incoders-Tools/zonar-hub`, `main` | `/web` | none |
 
 Railway finds the `Dockerfile` in the root directory and builds it. Leave the start command and the pre-deploy command
 empty: a custom start command replaces the image's `CMD` and would skip the migration. Without watch paths, every
@@ -51,11 +52,11 @@ The API container starts with `deploy/start.sh`, which runs in this order:
 
 When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
 container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
+After the migrations succeed, the same command creates the first system administrator; see
+[System administrator](#system-administrator).
 
-No healthcheck is configured in Railway. Without one, Railway treats the deploy as live as soon as the container
-starts, so a failed migration shows as a crashed deploy instead of keeping the previous one serving. To keep the
-previous deployment until the new API answers, the owner can set the healthcheck path to `/alive` in the `api`
-service settings (Deploy → Healthcheck Path).
+The `api` service has the healthcheck path `/alive`. Railway sends traffic to a new deployment only after `/alive`
+answers `200`, so a failed migration fails that deployment and the previous one keeps serving.
 
 ### Healthcheck
 
@@ -88,14 +89,16 @@ Values live only in Railway. This page lists names, never values.
 
 | Name | Value |
 | --- | --- |
-| `ConnectionStrings__ZonarHub` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}`. Railway reference variables, resolved at deploy time; the password never appears in the repository. |
+| `ConnectionStrings__ZonarHub` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}`. Railway reference variables, resolved at deploy time; the password never appears in the repository. The API adds `GSS Encryption Mode=Disable` unless the string sets that key, because the image has no Kerberos library (`libgssapi_krb5`). |
 | `Persistence__Provider` | `PostgreSql` |
 | `Authentication__Jwt__Secret` | A long random secret, unique to this environment. |
 | `Security__TrustForwardedHeaders` | `true`. Every request reaches the API through the edge and nginx. |
 | `ASPNETCORE_ENVIRONMENT` | `Production`. The image also sets it by default. |
 | `Email__Provider` | `Resend`. Railway Hobby blocks outbound SMTP, so the `Smtp` provider cannot deliver from Railway. |
-| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. |
+| `Email__FromAddress`, `Email__FromName` | The sender of registration and account emails. The address must belong to a domain verified in Resend. Until zonar-hub has its own domain, the sender is `onboarding@resend.dev` with the name `Zonar Hub`; see [Known limits](#known-limits). |
 | `Email__Resend__ApiKey` | A Resend API key with sending access only, dedicated to zonar-hub. The owner sets it directly in Railway; it never goes in chat or Git. |
+| `Bootstrap__SystemAdmin__Email` | The email of the first system administrator; see [System administrator](#system-administrator). |
+| `Bootstrap__SystemAdmin__Password` | That administrator's initial password, at least 8 characters. Generated straight into Railway; it never goes in chat or Git. |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
 the error names the setting, never its value.
@@ -103,6 +106,23 @@ the error names the setting, never its value.
 The Resend sending quota belongs to the owner's Resend account and is shared with the other products that use it. A
 dedicated key per product makes its usage visible in Resend and lets the owner revoke it without touching the
 others. Each request carries an `Idempotency-Key`, so an HTTP retry never sends the same email twice.
+
+### System administrator
+
+The `--migrate` step creates the first system administrator from `Bootstrap__SystemAdmin__Email` and
+`Bootstrap__SystemAdmin__Password` (`ZonarHub.Infrastructure/Bootstrap/SystemAdminBootstrap.cs`):
+
+- Without an email it does nothing.
+- When a user with that email exists, it changes nothing: never the password, the role or the verification. Changing
+  the variables later does not change the account.
+- Otherwise it creates an active user named `System Administrator`, with the role `system_admin`, no tenant or
+  organization, the email already verified and the password hashed with BCrypt.
+- A missing or shorter than 8 characters password, or an invalid email, is reported in the deploy log by setting name,
+  and the account is skipped; a database error while saving it is reported the same way. Either way the deploy
+  still succeeds. The log never contains the password.
+
+To read the password, the owner opens the `api` service in the Railway dashboard, goes to **Variables** and reveals
+`Bootstrap__SystemAdmin__Password`, then signs in with the email and that password.
 
 ### `web`
 
@@ -144,5 +164,8 @@ domain or a custom domain, people keep using the same link:
 ## Known limits
 
 - One environment (`production`) and one API replica.
+- The sender is Resend's shared test address `onboarding@resend.dev`. Resend delivers from it only to the address that
+  owns the Resend account, so only that inbox receives verification and password-reset codes. When zonar-hub has a
+  domain verified in Resend, change `Email__FromAddress` to an address on it; no code changes.
 - ASP.NET Core data-protection keys live inside the container and are lost on every redeploy. JWT access and refresh
   tokens do not depend on them. Persist the keys before adding a feature that does.

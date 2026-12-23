@@ -9,10 +9,12 @@ import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../sh
 import { FilterPanelComponent, FilterField, SortOption } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
+import { FileImporterComponent } from '../../../../shared/components/file-importer/file-importer.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ZhSelectComponent, ZhSelectOption } from '../../../../shared/components/zh-select/zh-select.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { RegistrationFacadeService } from './registration-facade.service';
@@ -99,6 +101,7 @@ function interpolate(template: string, params: Record<string, string | number>):
     FilterPanelComponent,
     ConfirmDialogComponent,
     AsyncButtonComponent,
+    FileImporterComponent,
     HelpButtonComponent,
     ZhSelectComponent,
     EmptyStateComponent,
@@ -128,11 +131,16 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   private readonly activeOrg = inject(ActiveOrganizationService);
   private readonly notifications = inject(NotificationService);
   private readonly i18n = inject(I18nService);
+  /** Formats the share-image date with the user's date format. */
+  private readonly formatDate = new FormatDatePipe();
 
   /** Tournament whose registrations are shown. */
   readonly tournamentControl = new FormControl('', { nonNullable: true });
 
   constructor() {
+    this.importerTournamentControl.valueChanges.pipe(takeUntilDestroyed())
+      .subscribe(id => this.importerTournamentId.set(id));
+
     this.tournamentControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(id => {
       this.closeForm();
       this.pendingAction.set(null);
@@ -165,10 +173,6 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly tournamentOptions = computed<ZhSelectOption[]>(() =>
     this.tournaments().map(t => ({ value: t.id, label: t.name })));
 
-  /** Options of the importer tab's tournament selector. */
-  readonly tournamentFilterOptions = computed(() =>
-    this.tournaments().map(t => ({ value: t.id, labelKey: t.name })));
-
   readonly selectedTournament = computed(() => {
     const id = this.facade.tournamentId();
     return id ? this.tournaments().find(t => t.id === id) ?? null : null;
@@ -188,6 +192,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly importerPreview = signal<Record<string, unknown>[]>([]);
   readonly importerDone = signal(false);
   readonly importerTournamentId = signal('');
+  /** Tournament of the importer tab's selector; mirrored into `importerTournamentId`. */
+  readonly importerTournamentControl = new FormControl('', { nonNullable: true });
   readonly importerError = signal('');
 
   // Agent tab state
@@ -459,9 +465,9 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       type: 'registration',
       title: row.participantsDisplay,
       subtitle: this.selectedTournament()?.name ?? '',
-      lines: [
-        `📋 ${this.i18n.translate(row.statusLabel)}`,
-        `📅 ${row.createdAt}`
+      details: [
+        { label: this.i18n.translate('share.detail.status'), value: this.i18n.translate(row.statusLabel) },
+        { label: this.i18n.translate('share.detail.registeredAt'), value: this.formatDate.transform(row.createdAt) }
       ]
     });
   }
@@ -504,9 +510,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
 
   // ---- Importer ----
 
-  onImporterFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
+  onImporterFileChange(file: File | null): void {
     this.importerFile.set(file);
     this.importerFileName.set(file?.name ?? '');
     this.importerError.set('');
@@ -534,11 +538,6 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     } finally {
       this.importerProcessing.set(false);
     }
-  }
-
-  triggerFileInput(fileInput: HTMLInputElement): void {
-    fileInput.value = '';
-    fileInput.click();
   }
 
   downloadRegistrationTemplate(): void {
@@ -585,6 +584,6 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     this.importerPreview.set([]);
     this.importerDone.set(false);
     this.importerError.set('');
-    this.importerTournamentId.set('');
+    this.importerTournamentControl.setValue('');
   }
 }

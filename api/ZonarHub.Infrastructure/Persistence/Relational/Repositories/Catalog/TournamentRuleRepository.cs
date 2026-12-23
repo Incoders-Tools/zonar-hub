@@ -37,6 +37,9 @@ internal sealed class TournamentRuleRepository(ZonarHubDbContext context) : ITou
         {
             Id = rule.Id,
             Name = rule.Name,
+            NameEs = rule.NameEs,
+            NameEn = rule.NameEn,
+            NamePt = rule.NamePt,
             DescriptionEs = rule.DescriptionEs,
             DescriptionEn = rule.DescriptionEn,
             DescriptionPt = rule.DescriptionPt,
@@ -59,6 +62,9 @@ internal sealed class TournamentRuleRepository(ZonarHubDbContext context) : ITou
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(r => r.Name, rule.Name)
+                    .SetProperty(r => r.NameEs, rule.NameEs)
+                    .SetProperty(r => r.NameEn, rule.NameEn)
+                    .SetProperty(r => r.NamePt, rule.NamePt)
                     .SetProperty(r => r.DescriptionEs, rule.DescriptionEs)
                     .SetProperty(r => r.DescriptionEn, rule.DescriptionEn)
                     .SetProperty(r => r.DescriptionPt, rule.DescriptionPt)
@@ -77,6 +83,9 @@ internal sealed class TournamentRuleRepository(ZonarHubDbContext context) : ITou
     private static TournamentRuleDto ToDto(TournamentRuleRow row) => new(
         row.Id,
         row.Name,
+        row.NameEs,
+        row.NameEn,
+        row.NamePt,
         row.DescriptionEs,
         row.DescriptionEn,
         row.DescriptionPt,

@@ -60,6 +60,26 @@ public sealed class User : Entity<UserId>
         });
     }
 
+    /// <summary>
+    /// A system administrator provisioned by the deployment: active, without tenant or organization, and with the
+    /// email already verified because the operator configured it.
+    /// </summary>
+    public static Result<User> CreateSystemAdmin(
+        UserId id,
+        string email,
+        string fullName,
+        string passwordHash,
+        DateTime nowUtc)
+    {
+        var registered = Register(
+            id, email, fullName, phone: null, birthDate: null, passwordHash, UserRole.SystemAdmin, tenantId: null, nowUtc);
+
+        if (registered.IsSuccess)
+            registered.Value.IsEmailVerified = true;
+
+        return registered;
+    }
+
     public static User Reconstitute(
         UserId id,
         string email,
@@ -152,6 +172,9 @@ public sealed class User : Entity<UserId>
         PasswordHash = newPasswordHash;
         PasswordResetToken = null;
         PasswordResetTokenExpiresAtUtc = null;
+        // A new password ends every session that could still renew itself with the old one.
+        RefreshToken = null;
+        RefreshTokenExpiresAtUtc = null;
         UpdatedAtUtc = nowUtc;
         return Result.Success();
     }

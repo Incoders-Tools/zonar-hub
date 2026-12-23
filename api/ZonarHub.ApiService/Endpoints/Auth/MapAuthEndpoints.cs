@@ -3,13 +3,16 @@ using ZonarHub.Application.Features.Auth.CheckCode;
 using ZonarHub.Application.Features.Auth.CheckEmail;
 using ZonarHub.Application.Features.Auth.CheckPhone;
 using ZonarHub.Application.Features.Auth.ForgotPassword;
+using ZonarHub.Application.Features.Auth;
 using ZonarHub.Application.Features.Auth.Login;
+using ZonarHub.Application.Features.Auth.RefreshToken;
 using ZonarHub.Application.Features.Auth.Register;
 using ZonarHub.Application.Features.Auth.ResetPassword;
 using ZonarHub.Application.Features.Auth.SendVerificationCode;
 using ZonarHub.Application.Features.AdminPermissions;
 using ZonarHub.Application.Features.AdminPermissions.GetEffective;
 using ZonarHub.ApiService.Security;
+using ZonarHub.Domain.Users;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,6 +44,20 @@ public static class AuthEndpointsExtensions
 
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
+            .AllowAnonymous()
+            .RequireRateLimiting(ApiRateLimitPolicies.AnonymousAuth);
+
+        group.MapPost("/refresh", RefreshAsync)
+            .WithName("RefreshToken")
+            .WithSummary("Renew a session with a refresh token")
+            .WithDescription(
+                "Exchanges the refresh token returned by login, register or a previous refresh for a new access token " +
+                "and a new refresh token. The presented refresh token is rotated and stops working. Unknown, revoked or " +
+                "expired tokens return 401 with code 'user.invalid_refresh_token'; inactive users return 401 with code " +
+                "'user.inactive'. Impersonation tokens are not renewed through this endpoint.")
+            .Produces<AuthResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
             .RequireRateLimiting(ApiRateLimitPolicies.AnonymousAuth);
 
@@ -119,6 +136,25 @@ public static class AuthEndpointsExtensions
         return result.Match(r => (IResult)TypedResults.Ok(r));
     }
 
+    internal static async Task<IResult> RefreshAsync(
+        [FromBody] RefreshRequest body,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RefreshTokenCommand(body.RefreshToken), cancellationToken);
+        if (result.IsFailure &&
+            (result.Error == UserErrors.InvalidRefreshToken || result.Error == UserErrors.Inactive))
+        {
+            return TypedResults.Problem(
+                title: "Unauthorized",
+                detail: result.Error.MessageKey,
+                statusCode: StatusCodes.Status401Unauthorized,
+                extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code });
+        }
+
+        return result.Match(r => (IResult)TypedResults.Ok(r));
+    }
+
     private static async Task<IResult> ForgotPasswordAsync(
         [FromBody] ForgotPasswordRequest body,
         HttpContext httpContext,
@@ -184,6 +220,10 @@ public sealed record RegisterRequest(
     string VerificationCode);
 
 public sealed record LoginRequest(string Email, string Password);
+
+/// <summary>Request body of <c>POST /api/auth/refresh</c>.</summary>
+/// <param name="RefreshToken">Refresh token returned by the latest login, register or refresh response.</param>
+public sealed record RefreshRequest(string RefreshToken);
 
 public sealed record ForgotPasswordRequest(string Email, string? ResetUrlBase);
 

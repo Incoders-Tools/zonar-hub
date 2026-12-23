@@ -6,6 +6,9 @@ namespace ZonarHub.Application.Features.TournamentRules.Update;
 public sealed record UpdateTournamentRuleCommand(
     Guid Id,
     string Name,
+    string? NameEs,
+    string? NameEn,
+    string? NamePt,
     string? DescriptionEs,
     string? DescriptionEn,
     string? DescriptionPt,

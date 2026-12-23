@@ -304,4 +304,55 @@ describe('AdminRegistrationsPageComponent', () => {
     expect(element.querySelector('[data-state="no-tournament"]')).not.toBeNull();
     expect(component.facade.registrations()).toEqual([]);
   });
+
+  describe('importer tab', () => {
+    const importerButton = (action: string) =>
+      element.querySelector(`app-file-importer [data-action="${action}"] button, app-file-importer button[data-action="${action}"]`) as HTMLButtonElement;
+
+    beforeEach(async () => {
+      component.activeTab.set('importer');
+      await settle(fixture);
+    });
+
+    it('blocks the importer and explains why until a tournament is chosen', () => {
+      expect(importerButton('download-template').disabled).toBeTrue();
+      expect(importerButton('select-file').disabled).toBeTrue();
+      expect(element.querySelector('app-file-importer .file-importer__notice span')?.textContent?.trim())
+        .toBe(i18n.translate('registrations.importer.selectTournamentFirst'));
+    });
+
+    it('offers the tournaments of the active organization in its own selector', () => {
+      const options = Array.from(element.querySelectorAll('[data-field="importer-tournament"] option'))
+        .map(option => option.textContent?.trim());
+      expect(options).toEqual([i18n.translate('registrations.importer.tournamentPlaceholder'), 'Copa Verano']);
+    });
+
+    it('downloads the template and processes the file once a tournament is chosen', async () => {
+      const download = spyOn(component, 'downloadRegistrationTemplate');
+      const process = spyOn(component, 'processImporterFile').and.resolveTo();
+      component.importerTournamentControl.setValue('t-1');
+      await settle(fixture);
+
+      expect(component.importerTournamentId()).toBe('t-1');
+      importerButton('download-template').click();
+      expect(download).toHaveBeenCalled();
+
+      component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
+      await settle(fixture);
+      expect(element.querySelector('app-file-importer .file-importer__file-name')?.textContent?.trim()).toBe('inscripciones.csv');
+      importerButton('process').click();
+      expect(process).toHaveBeenCalled();
+    });
+
+    it('clears the tournament and the file when the importer is reset', async () => {
+      component.importerTournamentControl.setValue('t-1');
+      component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
+      component.resetImporter();
+      await settle(fixture);
+
+      expect(component.importerTournamentId()).toBe('');
+      expect(component.importerFile()).toBeNull();
+      expect(importerButton('download-template').disabled).toBeTrue();
+    });
+  });
 });

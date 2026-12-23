@@ -1,139 +1,138 @@
-import { Component, input, output, signal, inject, computed, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, input, output, signal, inject, computed, effect, OnInit, OnDestroy, HostListener, ElementRef, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { AsyncButtonComponent } from '../async-button/async-button.component';
 import { ContentService } from '../../../core/services/content.service';
-import { FlyerBackground } from '../../../core/models';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import {
+  DEFAULT_SHARE_FORMAT,
+  SHARE_FORMATS,
+  ShareBackground,
+  ShareContent,
+  ShareDetail,
+  ShareFormat,
+  ShareLogo,
+  ZONAR_BRAND_SWATCH,
+  ZONAR_LOGO_URL,
+  layoutShareImage,
+  opaqueBounds,
+  renderShareImage,
+  shareFileName,
+  shareFormatSpec
+} from './social-share-layout';
+
+/** One labelled fact of the image ("Fechas" → "25/12/2026 – 15/01/2027"); empty values are not drawn. */
+export type SocialShareDetail = ShareDetail;
 
 /**
- * Payload for social share preview.
+ * Payload for social share preview. Labels and values arrive already translated and formatted.
  */
 export interface SocialSharePayload {
   type: 'tournament' | 'registration' | 'general';
   title: string;
-  subtitle?: string;
-  lines: string[];
-  metadata?: Record<string, string>;
-  imageUrl?: string;
+  subtitle?: string | null;
+  details: SocialShareDetail[];
 }
+
+/** A selectable background: the Zonar Hub brand background or an active flyer background. */
+export interface ShareBackgroundOption {
+  id: string;
+  name: string;
+  /** CSS `background` of the selector swatch. */
+  swatch: string;
+  /** Image drawn with cover fit; null for the brand background. */
+  imageUrl: string | null;
+}
+
+export const BRAND_BACKGROUND_ID = 'zonar-hub';
 
 @Component({
   selector: 'app-social-share-preview',
   standalone: true,
   imports: [TranslatePipe, AsyncButtonComponent],
-  template: `
-    <div class="share-overlay" (click)="onOverlayClick($event)">
-      <div class="share-dialog" (click)="$event.stopPropagation()">
-        <div class="share-dialog__header">
-          <h2 class="share-dialog__title">{{ 'share.previewTitle' | t }}</h2>
-          <button class="share-dialog__close" type="button" (click)="close.emit()" [attr.aria-label]="'share.close' | t">✕</button>
-        </div>
-
-        <!-- Background selector -->
-        <div class="share-dialog__backgrounds">
-          <label class="share-dialog__bg-label">{{ 'share.selectBackground' | t }}</label>
-          <div class="share-dialog__bg-options">
-            @for (bg of availableBackgrounds(); track bg.id) {
-              <button
-                class="share-dialog__bg-thumb"
-                [class.share-dialog__bg-thumb--active]="selectedBackground()?.id === bg.id"
-                [style.backgroundImage]="'url(' + bg.thumbnailUrl + ')'"
-                (click)="selectedBackground.set(bg)">
-              </button>
-            }
-            @if (availableBackgrounds().length === 0) {
-              <p class="share-dialog__no-bg">{{ 'share.noBackgrounds' | t }}</p>
-            }
-          </div>
-        </div>
-
-        <!-- Preview canvas -->
-        <div class="share-dialog__preview"
-             [style.backgroundImage]="selectedBackground() ? 'url(' + selectedBackground()!.imageUrl + ')' : 'none'"
-             [style.backgroundColor]="'var(--zh-surface-elevated)'"
-             #previewEl>
-          <div class="share-dialog__preview-overlay">
-            <div class="share-dialog__preview-content">
-              <h3 class="share-dialog__preview-title">{{ payload().title }}</h3>
-              @if (payload().subtitle) {
-                <p class="share-dialog__preview-subtitle">{{ payload().subtitle }}</p>
-              }
-              <div class="share-dialog__preview-divider"></div>
-              <div class="share-dialog__preview-lines">
-                @for (line of payload().lines; track $index) {
-                  <span class="share-dialog__preview-line">{{ line }}</span>
-                }
-              </div>
-              @if (payload().metadata) {
-                <div class="share-dialog__preview-meta">
-                  @for (entry of metadataEntries(); track entry[0]) {
-                    <span class="share-dialog__preview-meta-item">
-                      <strong>{{ entry[0] }}</strong> {{ entry[1] }}
-                    </span>
-                  }
-                </div>
-              }
-            </div>
-            <div class="share-dialog__preview-watermark">
-              <span class="share-dialog__preview-watermark-text">ZONAR HUB</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="share-dialog__actions">
-          <button class="share-dialog__btn share-dialog__btn--secondary" (click)="close.emit()">
-            {{ 'share.close' | t }}
-          </button>
-          <app-async-button
-            variant="primary"
-            [loading]="downloading()"
-            (clicked)="downloadImage()">
-            {{ 'share.download' | t }}
-          </app-async-button>
-        </div>
-
-        <p class="share-dialog__hint">{{ 'share.shareToInstagramHint' | t }}</p>
-      </div>
-    </div>
-  `,
+  templateUrl: './social-share-preview.component.html',
   styleUrl: './social-share-preview.component.scss'
 })
 export class SocialSharePreviewComponent implements OnInit, OnDestroy {
   private readonly content = inject(ContentService);
+  private readonly i18n = inject(I18nService);
+  private readonly notifications = inject(NotificationService);
   private readonly doc = inject(DOCUMENT);
 
   readonly payload = input.required<SocialSharePayload>();
   readonly close = output<void>();
   readonly shared = output<void>();
 
-  readonly selectedBackground = signal<FlyerBackground | null>(null);
+  readonly formats = SHARE_FORMATS;
+  readonly format = signal<ShareFormat>(DEFAULT_SHARE_FORMAT);
+  readonly formatSpec = computed(() => shareFormatSpec(this.format()));
+  readonly selectedBackgroundId = signal(BRAND_BACKGROUND_ID);
   readonly downloading = signal(false);
 
-  readonly availableBackgrounds = computed(() => {
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  /** Bumped when web fonts finish loading so the preview is measured again with them. */
+  private readonly fontsVersion = signal(0);
+  private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
+  private renderToken = 0;
+  private logoBounds: ShareLogo['crop'] | null = null;
+
+  readonly backgroundOptions = computed<ShareBackgroundOption[]>(() => {
     const type = this.payload().type;
-    const category = type === 'tournament' ? 'tournament'
-      : type === 'registration' ? 'registration'
-      : 'general';
-    return this.content.flyerBackgrounds().filter(b => b.isActive && (b.category === category || b.category === 'general'));
+    const brand: ShareBackgroundOption = {
+      id: BRAND_BACKGROUND_ID,
+      name: this.i18n.translate('share.background.brand'),
+      swatch: ZONAR_BRAND_SWATCH,
+      imageUrl: null
+    };
+    const flyers = this.content.flyerBackgrounds()
+      .filter(b => b.isActive && (b.category === type || b.category === 'general'))
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(b => ({ id: b.id, name: b.name, swatch: `center / cover no-repeat url("${b.thumbnailUrl}")`, imageUrl: b.imageUrl }));
+    return [brand, ...flyers];
   });
 
-  readonly metadataEntries = computed(() => {
-    const meta = this.payload().metadata;
-    if (!meta) return [];
-    return Object.entries(meta);
+  readonly selectedBackground = computed(() =>
+    this.backgroundOptions().find(option => option.id === this.selectedBackgroundId()) ?? this.backgroundOptions()[0]);
+
+  /** What the image says, read by assistive technology in place of the canvas. */
+  readonly shareContent = computed<ShareContent>(() => {
+    const payload = this.payload();
+    return {
+      eyebrow: this.i18n.translate(`share.eyebrow.${payload.type}`),
+      title: payload.title,
+      subtitle: payload.subtitle,
+      details: payload.details
+    };
   });
+
+  readonly previewLabel = computed(() => {
+    const content = this.shareContent();
+    return [content.eyebrow, content.title, content.subtitle,
+      ...content.details.filter(d => (d.value ?? '').trim() !== '').map(d => `${d.label}: ${d.value}`)]
+      .filter(part => (part ?? '').trim() !== '')
+      .join('. ');
+  });
+
+  constructor() {
+    effect(() => {
+      const canvas = this.canvasRef()?.nativeElement;
+      const content = this.shareContent();
+      const format = this.format();
+      const background = this.selectedBackground();
+      this.fontsVersion();
+      if (canvas) void this.render(canvas, content, format, background);
+    });
+  }
 
   ngOnInit(): void {
     this.doc.body.style.overflow = 'hidden';
-    const bgs = this.availableBackgrounds();
-    if (bgs.length > 0) {
-      this.selectedBackground.set(bgs[0]);
-    }
+    this.doc.fonts?.ready.then(() => this.fontsVersion.update(v => v + 1));
   }
 
   ngOnDestroy(): void {
     this.doc.body.style.overflow = '';
+    this.renderToken++;
   }
 
   @HostListener('document:keydown.escape')
@@ -147,128 +146,72 @@ export class SocialSharePreviewComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Exports the preview canvas itself, so the file is exactly what the dialog shows. */
   async downloadImage(): Promise<void> {
+    const canvas = this.canvasRef()?.nativeElement;
+    if (!canvas) return;
     this.downloading.set(true);
     try {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      canvas.width = 1080;
-      canvas.height = 1920;
-
-      // Draw background
-      const bg = this.selectedBackground();
-      if (bg?.imageUrl) {
-        try {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          await new Promise<void>((resolve, reject) => {
-            img.onload = () => resolve();
-            img.onerror = () => reject();
-            img.src = bg.imageUrl;
-          });
-          ctx.drawImage(img, 0, 0, 1080, 1920);
-        } catch {
-          ctx.fillStyle = '#1a1a2e';
-          ctx.fillRect(0, 0, 1080, 1920);
-        }
-      } else {
-        ctx.fillStyle = '#1a1a2e';
-        ctx.fillRect(0, 0, 1080, 1920);
-      }
-
-      // Draw gradient overlay (bottom-heavy for text readability)
-      const gradient = ctx.createLinearGradient(0, 0, 0, 1920);
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 0.25)');
-      gradient.addColorStop(0.4, 'rgba(0, 0, 0, 0.35)');
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0.75)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // Draw content centered vertically
-      ctx.textAlign = 'center';
-
-      // Title - large and bold
-      ctx.font = 'bold 56px sans-serif';
-      ctx.fillStyle = '#ffffff';
-      let y = this.drawWrappedText(ctx, this.payload().title, 540, 640, 880, 68);
-
-      // Subtitle
-      if (this.payload().subtitle) {
-        y += 16;
-        ctx.font = '36px sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        y = this.drawWrappedText(ctx, this.payload().subtitle!, 540, y, 880, 44);
-      }
-
-      // Decorative divider
-      y += 24;
-      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(440, y);
-      ctx.lineTo(640, y);
-      ctx.stroke();
-      y += 32;
-
-      // Lines
-      ctx.font = '30px sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      for (const line of this.payload().lines) {
-        ctx.fillText(line, 540, y);
-        y += 46;
-      }
-
-      // Metadata
-      if (this.payload().metadata) {
-        y += 16;
-        ctx.font = '26px sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        for (const [key, value] of Object.entries(this.payload().metadata!)) {
-          ctx.fillText(`${key}: ${value}`, 540, y);
-          y += 38;
-        }
-      }
-
-      // Watermark - bottom right
-      ctx.textAlign = 'right';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillText('ZONAR HUB', 1040, 1880);
-
-      // Download
-      const link = document.createElement('a');
-      link.download = `zonar-${this.payload().type}-share.png`;
-      link.href = canvas.toDataURL('image/png');
+      await this.render(canvas, this.shareContent(), this.format(), this.selectedBackground());
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('empty image');
+      const url = URL.createObjectURL(blob);
+      const link = this.doc.createElement('a');
+      link.download = shareFileName(this.payload().type, this.payload().title, this.format());
+      link.href = url;
       link.click();
-
+      setTimeout(() => URL.revokeObjectURL(url), 0);
       this.shared.emit();
+    } catch {
+      // A background served without CORS taints the canvas and blocks the export.
+      this.notifications.error(this.i18n.translate('share.downloadError'));
     } finally {
       this.downloading.set(false);
     }
   }
 
-  private drawWrappedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): number {
-    const words = text.split(' ');
-    let line = '';
-    let currentY = y;
+  private async render(canvas: HTMLCanvasElement, content: ShareContent, format: ShareFormat, option: ShareBackgroundOption): Promise<void> {
+    const token = ++this.renderToken;
+    const [backgroundImage, logoImage] = await Promise.all([
+      option.imageUrl ? this.loadImage(option.imageUrl) : Promise.resolve(null),
+      this.loadImage(ZONAR_LOGO_URL)
+    ]);
+    if (token !== this.renderToken) return;
 
-    for (const word of words) {
-      const testLine = line ? `${line} ${word}` : word;
-      const metrics = ctx.measureText(testLine);
-      if (metrics.width > maxWidth && line) {
-        ctx.fillText(line, x, currentY);
-        line = word;
-        currentY += lineHeight;
-      } else {
-        line = testLine;
-      }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const measure = (text: string, font: string) => {
+      ctx.font = font;
+      return ctx.measureText(text).width;
+    };
+    const layout = layoutShareImage(content, format, measure);
+    canvas.width = layout.width;
+    canvas.height = layout.height;
+
+    const background: ShareBackground = backgroundImage
+      ? { kind: 'image', image: backgroundImage, width: backgroundImage.naturalWidth, height: backgroundImage.naturalHeight }
+      : { kind: 'brand' };
+    const logo: ShareLogo | null = logoImage ? { image: logoImage, crop: this.logoCrop(logoImage) } : null;
+    renderShareImage(ctx, layout, background, logo);
+  }
+
+  private logoCrop(image: HTMLImageElement): ShareLogo['crop'] {
+    this.logoBounds ??= opaqueBounds(image, this.doc);
+    return this.logoBounds;
+  }
+
+  private loadImage(url: string): Promise<HTMLImageElement | null> {
+    let load = this.images.get(url);
+    if (!load) {
+      load = new Promise(resolve => {
+        const img = new Image();
+        if (!url.startsWith('data:') && !url.startsWith('/')) img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+      this.images.set(url, load);
     }
-    if (line) {
-      ctx.fillText(line, x, currentY);
-      currentY += lineHeight;
-    }
-    return currentY;
+    return load;
   }
 }

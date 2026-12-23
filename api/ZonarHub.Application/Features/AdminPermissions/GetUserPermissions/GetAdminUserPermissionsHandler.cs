@@ -15,6 +15,7 @@ public sealed class GetAdminUserPermissionsHandler : IRequestHandler<GetAdminUse
     private readonly IUserOrganizationPermissionRepository _permissions;
     private readonly IUserPermissionService _permissionService;
     private readonly IOrganizationRepository _organizations;
+    private readonly ISystemPermissionCatalogRepository _catalog;
 
     public GetAdminUserPermissionsHandler(
         ICurrentUser currentUser,
@@ -22,7 +23,8 @@ public sealed class GetAdminUserPermissionsHandler : IRequestHandler<GetAdminUse
         IUserOrganizationAssignmentRepository assignments,
         IUserOrganizationPermissionRepository permissions,
         IUserPermissionService permissionService,
-        IOrganizationRepository organizations)
+        IOrganizationRepository organizations,
+        ISystemPermissionCatalogRepository catalog)
     {
         _currentUser = currentUser;
         _users = users;
@@ -30,6 +32,7 @@ public sealed class GetAdminUserPermissionsHandler : IRequestHandler<GetAdminUse
         _permissions = permissions;
         _permissionService = permissionService;
         _organizations = organizations;
+        _catalog = catalog;
     }
 
     public async Task<Result<AdminUserPermissionsResponse>> Handle(
@@ -70,7 +73,11 @@ public sealed class GetAdminUserPermissionsHandler : IRequestHandler<GetAdminUse
         }
 
         var persisted = await _permissions.GetByUserIdAsync(target.Id.Value, cancellationToken);
+        var restrictedToolKeys = target.Role == UserRole.SystemAdmin
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : await GetSystemAdminOnlyToolKeysAsync(cancellationToken);
         var groupedPersisted = persisted
+            .Where(permission => !restrictedToolKeys.Contains(permission.ToolKey))
             .GroupBy(permission => permission.OrganizationId)
             .ToDictionary(
                 group => group.Key,
@@ -92,6 +99,19 @@ public sealed class GetAdminUserPermissionsHandler : IRequestHandler<GetAdminUse
                 .ToList());
 
         return Result.Success(response);
+    }
+
+    /// <summary>
+    /// Tools only system administrators can hold. Rows stored before a tool became restricted never grant it (the
+    /// effective permissions drop it), so the matrix hides them too and saving it again does not resubmit them.
+    /// </summary>
+    private async Task<HashSet<string>> GetSystemAdminOnlyToolKeysAsync(CancellationToken cancellationToken)
+    {
+        var tools = await _catalog.ListToolsAsync(cancellationToken);
+        return tools
+            .Where(tool => tool.IsSystemAdminOnly)
+            .Select(tool => tool.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -1149,7 +1149,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             IconSource = "svg",
                             IsActive = true,
                             Key = "padel",
-                            ModalityIds = "[]",
+                            ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440002\",\"550e8400-e29b-41d4-a716-446655440001\"]",
                             Name = "Padel",
                             SortOrder = 1,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -1162,7 +1162,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             IconSource = "unicode",
                             IsActive = true,
                             Key = "tenis",
-                            ModalityIds = "[]",
+                            ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440001\",\"550e8400-e29b-41d4-a716-446655440002\"]",
                             Name = "Tenis",
                             SortOrder = 2,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -1175,7 +1175,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             IconSource = "unicode",
                             IsActive = true,
                             Key = "futbol",
-                            ModalityIds = "[]",
+                            ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440003\"]",
                             Name = "Futbol",
                             SortOrder = 3,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -1188,7 +1188,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             IconSource = "unicode",
                             IsActive = true,
                             Key = "rugby",
-                            ModalityIds = "[]",
+                            ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440003\"]",
                             Name = "Rugby",
                             SortOrder = 4,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -1201,7 +1201,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             IconSource = "unicode",
                             IsActive = true,
                             Key = "pickleball",
-                            ModalityIds = "[]",
+                            ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440002\",\"550e8400-e29b-41d4-a716-446655440001\"]",
                             Name = "Pickleball",
                             SortOrder = 5,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -1596,7 +1596,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Id = "tool_tournament_modalities",
                             CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            IsSystemAdminOnly = false,
+                            IsSystemAdminOnly = true,
                             Key = "tournament-modalities",
                             LabelKey = "admin.tournamentModalities",
                             ModuleId = "module_catalog",
@@ -1661,7 +1661,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Id = "tool_plans",
                             CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            IsSystemAdminOnly = false,
+                            IsSystemAdminOnly = true,
                             Key = "plans",
                             LabelKey = "admin.plans",
                             ModuleId = "module_system",
@@ -2401,6 +2401,21 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("character varying(160)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameEs")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name_es");
+
+                    b.Property<string>("NamePt")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name_pt");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -2428,6 +2443,9 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             DescriptionPt = "Três sets, super tie-break até 10 pontos no set decisivo.",
                             IsActive = true,
                             Name = "Best of 3 + super tie-break",
+                            NameEn = "Best of 3 + super tie-break",
+                            NameEs = "Al mejor de 3 + super tie-break",
+                            NamePt = "Melhor de 3 + super tie-break",
                             SortOrder = 1,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -2440,6 +2458,9 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             DescriptionPt = "Pro set até 9 games com tie-break em 8-8.",
                             IsActive = true,
                             Name = "Pro Set 9 games",
+                            NameEn = "Pro Set 9 games",
+                            NameEs = "Pro set a 9 juegos",
+                            NamePt = "Pro set de 9 games",
                             SortOrder = 2,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -2452,6 +2473,9 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             DescriptionPt = "Fase de grupos seguida de eliminatória direta.",
                             IsActive = true,
                             Name = "Round Robin + Knockout",
+                            NameEn = "Round Robin + Knockout",
+                            NameEs = "Fase de grupos + eliminatoria",
+                            NamePt = "Fase de grupos + eliminatória",
                             SortOrder = 3,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         });

@@ -4,7 +4,9 @@ import { TournamentsFormComponent } from './tournaments-form.component';
 import { TournamentsFacadeService } from '../tournaments-facade.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../../core/services/notification.service';
-import { Tournament } from '../../../../../core/models';
+import { Tournament, TournamentRule } from '../../../../../core/models';
+import { I18nService } from '../../../../../core/i18n/i18n.service';
+import { provideEagerTranslations } from '../../../../../core/i18n/i18n.testing';
 
 const baseTournament: Tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -20,7 +22,7 @@ function createFacadeStub() {
     sports: signal([{ id: 's-1', name: 'Pádel', isActive: true }]),
     genders: signal([{ id: 'g-1', name: 'Mixto' }]),
     categories: signal([]),
-    ruleSets: signal([]),
+    ruleSets: signal<TournamentRule[]>([]),
     modalities: signal([{ id: 'm-1', key: 'doubles', nameEs: 'Dobles', nameEn: 'Doubles', namePt: 'Duplas' }]),
     courtsForComplex: signal([]),
     loadingCourts: signal(false),
@@ -59,7 +61,8 @@ describe('TournamentsFormComponent public visibility', () => {
       providers: [
         { provide: TournamentsFacadeService, useValue: facade },
         { provide: AuthService, useValue: { isSystemAdmin: signal(false) } },
-        { provide: NotificationService, useValue: notification }
+        { provide: NotificationService, useValue: notification },
+        provideEagerTranslations()
       ]
     }).compileComponents();
 
@@ -178,6 +181,24 @@ describe('TournamentsFormComponent public visibility', () => {
 
     const payload = facade.saveTournament.calls.mostRecent().args[0];
     expect(payload.isPublic).toBeFalse();
+  });
+
+  describe('rule set selector (S14)', () => {
+    const proSet: TournamentRule = {
+      id: 'rule-pro-set', name: 'Pro Set 9 games',
+      nameEs: 'Pro set a 9 juegos', nameEn: 'Pro Set 9 games', namePt: 'Pro set de 9 games',
+      descriptionEs: 'Un set largo', descriptionEn: 'A pro set', descriptionPt: 'Um pro set',
+      sortOrder: 2, isActive: true, createdAt: '2026-12-19', updatedAt: '2026-12-19'
+    };
+
+    it('names and describes each active rule set in the user language', async () => {
+      await render(null, stub => stub.ruleSets.set([proSet, { ...proSet, id: 'rule-off', isActive: false }]));
+      const component = fixture.componentInstance;
+
+      expect(component.ruleSetOptions()).toEqual([{ value: 'rule-pro-set', label: 'Pro set a 9 juegos', description: 'Un set largo' }]);
+      await TestBed.inject(I18nService).setLocale('pt');
+      expect(component.ruleSetOptions()).toEqual([{ value: 'rule-pro-set', label: 'Pro set de 9 games', description: 'Um pro set' }]);
+    });
   });
 
   describe('eligibility profile picker (R2b, L8)', () => {
