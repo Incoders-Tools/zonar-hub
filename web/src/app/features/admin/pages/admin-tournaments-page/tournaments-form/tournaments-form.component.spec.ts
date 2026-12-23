@@ -297,4 +297,84 @@ describe('TournamentsFormComponent public visibility', () => {
       expect(facade.saveTournament).not.toHaveBeenCalled();
     });
   });
+
+  describe('field hints and alignment (S10)', () => {
+    /** Global tokens are not loaded in unit tests: set the ones the form geometry depends on. */
+    const tokens: Record<string, string> = {
+      '--zh-space-2xs': '2px', '--zh-space-xs': '4px', '--zh-space-sm': '8px', '--zh-space-md': '16px',
+      '--zh-space-lg': '24px', '--zh-space-xl': '32px', '--zh-font-size-xs': '0.75rem', '--zh-font-size-sm': '0.875rem',
+      '--zh-font-size-md': '1rem'
+    };
+
+    async function renderWide(width: number): Promise<void> {
+      await render({ ...baseTournament, isPublic: true, publicSlug: 'copa-verano-a1b2c3' });
+      await resize(width);
+    }
+
+    async function resize(width: number): Promise<void> {
+      host().style.display = 'block';
+      host().style.width = `${width}px`;
+      Object.entries(tokens).forEach(([name, value]) => host().style.setProperty(name, value));
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+      }
+      fixture.detectChanges();
+    }
+
+    /** Tops of the given element in each cell of the main grid that has one, grouped by grid row. */
+    function topsByRow(selector: string): number[][] {
+      const grid = host().querySelector('.tournaments-form__grid')!;
+      const rows = new Map<number, number[]>();
+      Array.from(grid.children).forEach(cell => {
+        const control = cell.querySelector(selector);
+        if (!control) return;
+        const rowTop = Math.round(cell.getBoundingClientRect().top);
+        rows.set(rowTop, [...(rows.get(rowTop) ?? []), control.getBoundingClientRect().top]);
+      });
+      return Array.from(rows.values());
+    }
+
+    it('lines the controls of each row up whatever the length of their hints', async () => {
+      await renderWide(1100);
+      for (const width of [1100, 820]) {
+        await resize(width);
+        const controls = topsByRow('select, input[type="text"], input[type="number"]').filter(row => row.length > 1);
+        expect(controls.length).withContext(`${width}px`).toBeGreaterThan(0);
+        controls.forEach(row => row.forEach(top => expect(top).withContext(`${width}px controls`).toBeCloseTo(row[0], 0)));
+        const hints = topsByRow('app-field-hint').filter(row => row.length > 1);
+        expect(hints.length).withContext(`${width}px`).toBeGreaterThan(0);
+        hints.forEach(row => row.forEach(top => expect(top).withContext(`${width}px hints`).toBeCloseTo(row[0], 0)));
+      }
+    });
+
+    it('shows every hint through the shared field hint, the long ones behind a closed "i" toggle', async () => {
+      await renderWide(1100);
+
+      expect(host().querySelector('span.tournaments-form__hint:not([role])')).toBeNull();
+      const eligibility = host().querySelector('.tournaments-form__eligibility-profile app-field-hint')!;
+      const eligibilityToggle = eligibility.querySelector<HTMLButtonElement>('.field-hint__toggle')!;
+      expect(eligibilityToggle.getAttribute('aria-expanded')).toBe('false');
+      expect(eligibility.querySelector('.field-hint__text')!.textContent!.trim())
+        .toBe(TestBed.inject(I18nService).translate('admin.tournaments.form.eligibilityProfileHint'));
+
+      const visibilityHelp = host().querySelector('.tournaments-form__visibility-help')!;
+      expect(visibilityHelp.tagName.toLowerCase()).toBe('app-field-hint');
+      expect(visibilityHelp.querySelector('.field-hint__toggle')!.getAttribute('aria-expanded')).toBe('false');
+
+      eligibilityToggle.click();
+      fixture.detectChanges();
+      expect(eligibilityToggle.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('separates the public link box from the visibility help', async () => {
+      await renderWide(1100);
+
+      const help = host().querySelector('.tournaments-form__visibility-help')!.getBoundingClientRect();
+      const share = host().querySelector<HTMLElement>('.tournaments-form__share')!;
+      // Its own margin, so the space does not depend on the paragraph margins of the global reset
+      expect(parseFloat(getComputedStyle(share).marginTop)).toBeGreaterThanOrEqual(16);
+      expect(share.getBoundingClientRect().top - help.bottom).toBeGreaterThanOrEqual(16);
+    });
+  });
 });

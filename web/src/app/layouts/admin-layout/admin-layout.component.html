@@ -60,7 +60,7 @@
         (click)="mobileSidebarOpen.set(false)">
         <span class="admin-sidebar__icon">{{ dashboardItem.icon }}</span>
         @if (!sidebarCollapsed()) {
-          <span class="admin-sidebar__label">{{ dashboardItem.labelKey | t }}</span>
+          <span class="admin-sidebar__label" [title]="dashboardItem.labelKey | t">{{ dashboardItem.labelKey | t }}</span>
         }
       </a>
 
@@ -84,7 +84,7 @@
               [attr.aria-expanded]="group.expanded"
               (click)="toggleGroup(group)">
               <span class="admin-sidebar__icon">{{ group.icon }}</span>
-              <span class="admin-sidebar__group-label">{{ group.labelKey | t }}</span>
+              <span class="admin-sidebar__group-label" [title]="group.labelKey | t">{{ group.labelKey | t }}</span>
               <span
                 class="material-symbols-rounded admin-sidebar__chevron"
                 [class.admin-sidebar__chevron--open]="group.expanded"
@@ -100,7 +100,7 @@
                     [attr.aria-expanded]="!!item.expanded"
                     (click)="toggleItemChildren(item)">
                     <span class="admin-sidebar__icon">{{ item.icon }}</span>
-                    <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                    <span class="admin-sidebar__label" [title]="item.labelKey | t">{{ item.labelKey | t }}</span>
                     <span
                       class="material-symbols-rounded admin-sidebar__chevron"
                       [class.admin-sidebar__chevron--open]="item.expanded"
@@ -114,7 +114,7 @@
                         routerLinkActive="admin-sidebar__link--active"
                         (click)="mobileSidebarOpen.set(false)">
                         <span class="admin-sidebar__icon">{{ child.icon }}</span>
-                        <span class="admin-sidebar__label">{{ child.labelKey | t }}</span>
+                        <span class="admin-sidebar__label" [title]="child.labelKey | t">{{ child.labelKey | t }}</span>
                       </a>
                     }
                   }
@@ -128,7 +128,7 @@
                       routerLinkActive="admin-sidebar__link--active"
                       (click)="mobileSidebarOpen.set(false)">
                       <span class="admin-sidebar__icon">{{ item.icon }}</span>
-                      <span class="admin-sidebar__label">{{ item.labelKey | t }}</span>
+                      <span class="admin-sidebar__label" [title]="item.labelKey | t">{{ item.labelKey | t }}</span>
                     </a>
                     @if (item.children) {
                       <button
@@ -152,7 +152,7 @@
                         routerLinkActive="admin-sidebar__link--active"
                         (click)="mobileSidebarOpen.set(false)">
                         <span class="admin-sidebar__icon">{{ child.icon }}</span>
-                        <span class="admin-sidebar__label">{{ child.labelKey | t }}</span>
+                        <span class="admin-sidebar__label" [title]="child.labelKey | t">{{ child.labelKey | t }}</span>
                       </a>
                     }
                   }

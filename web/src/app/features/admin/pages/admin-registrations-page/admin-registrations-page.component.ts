@@ -141,12 +141,11 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly tournamentControl = new FormControl('', { nonNullable: true });
 
   constructor() {
-    this.importerTournamentControl.valueChanges.pipe(takeUntilDestroyed())
-      .subscribe(id => this.importerTournamentId.set(id));
-
     this.tournamentControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(id => {
       this.closeForm();
       this.pendingAction.set(null);
+      // A file or preview of the importer belongs to the previous tournament
+      this.resetImporter();
       void this.facade.selectTournament(id || null);
     });
 
@@ -194,9 +193,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly importerImporting = signal(false);
   readonly importerPreview = signal<Record<string, unknown>[]>([]);
   readonly importerDone = signal(false);
-  readonly importerTournamentId = signal('');
-  /** Tournament of the importer tab's selector; mirrored into `importerTournamentId`. */
-  readonly importerTournamentControl = new FormControl('', { nonNullable: true });
+  /** The importer works on the page's tournament (picker above the tabs); it has no selector of its own. */
+  readonly importerTournamentId = computed(() => this.selectedTournament()?.id ?? '');
   readonly importerError = signal('');
 
   // Agent tab state
@@ -594,6 +592,5 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     this.importerPreview.set([]);
     this.importerDone.set(false);
     this.importerError.set('');
-    this.importerTournamentControl.setValue('');
   }
 }

@@ -128,6 +128,66 @@ describe('AdminLayoutComponent navigation chevrons', () => {
     expect(root.querySelector('.nav-child')).not.toBeNull();
   });
 
+  describe('with Catálogo and Sistema open (S9)', () => {
+    /** Global tokens are not loaded in unit tests: set the ones the sidebar geometry depends on. */
+    const tokens: Record<string, string> = {
+      '--zh-space-2xs': '2px', '--zh-space-xs': '4px', '--zh-space-sm': '8px', '--zh-space-md': '16px',
+      '--zh-space-lg': '24px', '--zh-space-xl': '32px', '--zh-font-size-xs': '0.75rem', '--zh-font-size-sm': '0.875rem',
+      '--zh-font-size-md': '1rem', '--zh-font-size-lg': '1.125rem', '--zh-sidebar-width': '260px'
+    };
+
+    function centerX(element: Element): number {
+      const rect = element.getBoundingClientRect();
+      return rect.left + rect.width / 2;
+    }
+
+    beforeEach(() => {
+      Object.entries(tokens).forEach(([name, value]) => root.style.setProperty(name, value));
+      groupHeader('Catálogo').click();
+      fixture.detectChanges();
+      groupHeader('Sistema').click();
+      fixture.detectChanges();
+      (root.querySelector('.admin-sidebar__link--submenu-header') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      (root.querySelector('.admin-sidebar__item-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    });
+
+    it('keeps every label on one left-aligned line with an ellipsis and the full label as its title', () => {
+      const labels = Array.from(root.querySelectorAll<HTMLElement>(
+        '.admin-sidebar__nav .admin-sidebar__label, .admin-sidebar__nav .admin-sidebar__group-label'));
+      expect(labels.map(label => label.textContent?.trim())).toContain('Entidades Auxiliares');
+
+      labels.forEach(label => {
+        const style = getComputedStyle(label);
+        expect(style.whiteSpace).withContext(label.textContent!).toBe('nowrap');
+        expect(style.overflow).withContext(label.textContent!).toBe('hidden');
+        expect(style.textOverflow).withContext(label.textContent!).toBe('ellipsis');
+        expect(['left', 'start']).withContext(label.textContent!).toContain(style.textAlign);
+        expect(label.getAttribute('title')).toBe(label.textContent!.trim());
+      });
+    });
+
+    it('starts the sub-menu header at the indentation of its sibling items, and its children at that of nested children', () => {
+      const icon = (selector: string) => root.querySelector(`${selector} .admin-sidebar__icon`)!.getBoundingClientRect().left;
+
+      expect(icon('.admin-sidebar__link--submenu-header')).toBe(icon('.admin-sidebar__link--nested[href="/admin/catalogs/complexes"]'));
+      expect(icon('.admin-sidebar__link--submenu-child')).toBe(icon('.nav-child'));
+      expect(icon('.admin-sidebar__link--submenu-child')).toBeGreaterThan(icon('.admin-sidebar__link--submenu-header'));
+    });
+
+    it('lines every chevron up in one column', () => {
+      const centers = Array.from(root.querySelectorAll('.admin-sidebar__nav .admin-sidebar__chevron')).map(centerX);
+      expect(centers.length).toBeGreaterThanOrEqual(5);
+      centers.forEach(center => expect(center).toBeCloseTo(centers[0], 0));
+    });
+
+    it('reserves the scrollbar space so opening groups does not shift the items', () => {
+      expect(getComputedStyle(root.querySelector('.admin-sidebar')!).scrollbarGutter).toBe('stable');
+      expect(getComputedStyle(root.querySelector('.admin-sidebar__nav')!).scrollbarGutter).toBe('stable');
+    });
+  });
+
   it('marks the sidebar collapse button as expanded until the sidebar collapses', () => {
     const collapse = root.querySelector('.admin-sidebar__collapse') as HTMLButtonElement;
     expect(collapse.getAttribute('aria-expanded')).toBe('true');

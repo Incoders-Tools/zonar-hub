@@ -223,22 +223,16 @@
             (templateRequested)="downloadRegistrationTemplate()"
             (fileChange)="onImporterFileChange($event)"
             (processRequested)="processImporterFile()">
-            <!-- The template and the import belong to one tournament: pick it first -->
-            <div class="admin-registrations__importer-tournament" fileImporterPrerequisite>
-              <zh-select
-                data-field="importer-tournament"
-                [label]="'registrations.importer.selectTournament' | t"
-                [placeholder]="'registrations.importer.tournamentPlaceholder' | t"
-                [required]="true"
-                [options]="tournamentOptions()"
-                [formControl]="importerTournamentControl" />
-              @if (importerTournamentId()) {
+            <!-- The template and the import belong to the tournament of the page picker above the tabs -->
+            @if (selectedTournament(); as importTournament) {
+              <p class="admin-registrations__importer-tournament" data-state="importer-tournament" role="status" fileImporterPrerequisite>
                 <span class="admin-registrations__importer-tournament-badge">
                   <mat-icon aria-hidden="true">check</mat-icon>
-                  {{ 'registrations.importer.tournamentSelected' | t }}
+                  <span>{{ 'registrations.importer.tournamentSelected' | t }}</span>
                 </span>
-              }
-            </div>
+                <strong class="admin-registrations__importer-tournament-name">{{ importTournament.name }}</strong>
+              </p>
+            }
           </app-file-importer>
 
           <!-- Preview tabla -->

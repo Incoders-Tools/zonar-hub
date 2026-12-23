@@ -36,6 +36,7 @@
   @if (hasError() && errorMessage()) {
     <span class="zh-select__error" role="alert">{{ errorMessage() }}</span>
   } @else if (hint()) {
-    <span class="zh-select__hint">{{ hint() }}</span>
+    <!-- One-line hints inline; longer ones collapse behind the shared "i" toggle -->
+    <app-field-hint class="zh-select__hint" [text]="hint()" [label]="label()" />
   }
 </div>

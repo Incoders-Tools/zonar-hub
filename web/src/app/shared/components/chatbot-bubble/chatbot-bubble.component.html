@@ -8,9 +8,23 @@
           </button>
         }
         <span class="chatbot__header-title">{{ 'chatbot.title' | t }}</span>
-        <button class="chatbot__close" type="button" (click)="toggle()" [attr.aria-label]="'common.close' | t">
-          ✕
-        </button>
+        <span class="chatbot__header-actions">
+          @if (chatMode()) {
+            <!-- Forgets the stored conversation and starts again from the greeting -->
+            <button
+              class="chatbot__new-conversation"
+              type="button"
+              data-action="new-conversation"
+              [disabled]="isTyping()"
+              [title]="'chatbot.chat.newConversation' | t"
+              (click)="newConversation()">
+              {{ 'chatbot.chat.newConversation' | t }}
+            </button>
+          }
+          <button class="chatbot__close" type="button" (click)="toggle()" [attr.aria-label]="'common.close' | t">
+            ✕
+          </button>
+        </span>
       </div>
 
       @if (!chatMode()) {

@@ -18,6 +18,7 @@ import { dateRangeValidator } from '../../../../../shared/validators/date-range.
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { DateInputComponent } from '../../../../../shared/components/date-input/date-input.component';
 import { ZhSelectComponent } from '../../../../../shared/components/zh-select/zh-select.component';
+import { FieldHintComponent } from '../../../../../shared/components/field-hint/field-hint.component';
 import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { PublicTournamentLinkService } from '../../../../../core/services/public-tournament-link.service';
 
@@ -37,7 +38,8 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
     ActiveToggleComponent,
     DateInputComponent,
     ZhSelectComponent,
-    ZhOptionCardsComponent
+    ZhOptionCardsComponent,
+    FieldHintComponent
   ],
   templateUrl: './tournaments-form.component.html',
   styleUrl: './tournaments-form.component.scss'

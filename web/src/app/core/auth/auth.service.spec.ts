@@ -57,6 +57,19 @@ describe('AuthService', () => {
     expect(impStub.forceStop).toHaveBeenCalledTimes(1);
   });
 
+  it('logout removes the stored assistant conversations of every user and keeps unrelated storage (S2)', () => {
+    setup(false);
+    localStorage.setItem('zh.chatbot.v1.user-1.registrations', '{"messages":[]}');
+    localStorage.setItem('zh.chatbot.v1.user-2.players', '{"messages":[]}');
+    localStorage.setItem('zh.collection-view.mode.admin-registrations', 'grid');
+
+    service.logout();
+
+    expect(localStorage.getItem('zh.chatbot.v1.user-1.registrations')).toBeNull();
+    expect(localStorage.getItem('zh.chatbot.v1.user-2.players')).toBeNull();
+    expect(localStorage.getItem('zh.collection-view.mode.admin-registrations')).toBe('grid');
+  });
+
   it('logout without an impersonation does not call the impersonation API', () => {
     setup(false);
 
