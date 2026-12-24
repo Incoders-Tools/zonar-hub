@@ -1,0 +1,89 @@
+<div class="integrations-page">
+  <header class="integrations-page__header">
+    <div>
+      <h1 class="integrations-page__title">{{ 'adminIntegrations.page.title' | t }}</h1>
+      <p class="integrations-page__subtitle">{{ 'adminIntegrations.page.subtitle' | t }}</p>
+    </div>
+    <div class="integrations-page__header-actions">
+      <app-help-button [titleKey]="'adminIntegrations.help.title'" [sections]="helpSections" />
+      @if (organizationId()) {
+        <app-async-button data-action="create-key" (clicked)="openCreate()">
+          <mat-icon aria-hidden="true">add</mat-icon>{{ 'adminIntegrations.actions.create' | t }}
+        </app-async-button>
+      }
+    </div>
+  </header>
+
+  <!-- What the integration API is for, and where it is documented -->
+  <section class="integrations-page__intro" aria-labelledby="integrations-intro-title">
+    <h2 class="integrations-page__intro-title" id="integrations-intro-title">
+      <mat-icon aria-hidden="true">hub</mat-icon>{{ 'adminIntegrations.intro.title' | t }}
+    </h2>
+    <p class="integrations-page__text">{{ 'adminIntegrations.intro.content' | t }}</p>
+    <p class="integrations-page__text">{{ 'adminIntegrations.intro.auth' | t }} <code>X-Api-Key</code></p>
+    <p class="integrations-page__text" data-hint="docs">
+      {{ 'adminIntegrations.intro.docs' | t }} <code>{{ docsPath }}</code>
+    </p>
+    @if (organizationName()) {
+      <p class="integrations-page__text integrations-page__organization" data-field="organization">
+        <mat-icon aria-hidden="true">apartment</mat-icon>{{ 'adminIntegrations.intro.organization' | t }} <strong>{{ organizationName() }}</strong>
+      </p>
+    }
+  </section>
+
+  @if (!organizationId()) {
+    <app-empty-state message="adminIntegrations.empty.noOrganization" data-state="no-organization" />
+  } @else {
+    <zh-collection-view
+      viewKey="admin-integrations-keys"
+      [items]="rows()"
+      [columns]="columns"
+      [loading]="service.loading()"
+      [error]="!!service.error()"
+      [rowActions]="rowActions"
+      [rowActionsFilter]="rowActionsFilter"
+      emptyMessageKey="adminIntegrations.empty.noKeys"
+      (rowAction)="onRowAction($event)"
+      (retried)="reload()">
+      <ng-template #cardTpl let-row>
+        <zh-list-card [title]="row.name" [subtitle]="row.prefix" [status]="row.statusLabel | t" [statusVariant]="row.statusVariant">
+          <zh-list-card-fact icon="key" [label]="'adminIntegrations.columns.scopes' | t" wide>{{ row.scopesLabel }}</zh-list-card-fact>
+          <zh-list-card-fact icon="event" [label]="'adminIntegrations.columns.created' | t">{{ row.createdAtUtc | formatDate }}</zh-list-card-fact>
+          <zh-list-card-fact icon="schedule" [label]="'adminIntegrations.columns.lastUsed' | t">
+            {{ row.lastUsedAtUtc ? (row.lastUsedAtUtc | formatDate) : ('adminIntegrations.never' | t) }}
+          </zh-list-card-fact>
+          @if (row.revoked) {
+            <zh-list-card-fact icon="block" [label]="'adminIntegrations.columns.revoked' | t">{{ row.revokedAtUtc | formatDate }}</zh-list-card-fact>
+          }
+          @if (row.createdBy) {
+            <zh-list-card-fact icon="person" [label]="'adminIntegrations.columns.createdBy' | t">{{ row.createdBy }}</zh-list-card-fact>
+          }
+        </zh-list-card>
+      </ng-template>
+    </zh-collection-view>
+    <p class="integrations-page__hint" data-hint="secret-never-shown">
+      <mat-icon aria-hidden="true">lock</mat-icon>{{ 'adminIntegrations.hints.secretNeverShown' | t }}
+    </p>
+  }
+</div>
+
+@if (showCreate()) {
+  <app-api-key-create-dialog
+    [saving]="service.creating()"
+    [errorKey]="createErrorKey()"
+    [created]="createdKey()"
+    (submitted)="create($event)"
+    (closed)="closeCreate()" />
+}
+
+@if (revokeTarget(); as target) {
+  <app-confirm-dialog
+    titleKey="adminIntegrations.revoke.title"
+    messageKey="adminIntegrations.revoke.message"
+    warningKey="adminIntegrations.revoke.warning"
+    confirmLabelKey="adminIntegrations.actions.revoke"
+    confirmVariant="danger"
+    [loading]="service.revokingId() === target.id"
+    (confirmed)="confirmRevoke()"
+    (cancelled)="cancelRevoke()" />
+}

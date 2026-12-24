@@ -52,6 +52,27 @@ public sealed class TournamentRegistrationRepositoryTests(PostgreSqlFixture fixt
     }
 
     [Fact]
+    public async Task Create_StoresTheGenderReviewFlag_AndConfirmingClearsIt_WhileOtherMovesKeepIt()
+    {
+        var s = await ScenarioAsync();
+        await using var context = Context(s.Db);
+        var repository = Repository(context);
+
+        var flagged = await repository.CreateAsync(s.Pair(s.Unlimited, 1, 2).ForGenderReview());
+        var plain = await repository.CreateAsync(s.Pair(s.Unlimited, 3, 4));
+        var waitlisted = await repository.TransitionAsync(flagged.Version, RegistrationStatus.Waitlisted);
+        var confirmed = await repository.TransitionAsync(waitlisted.Version, RegistrationStatus.Confirmed);
+
+        Assert.Equal((true, false), (flagged.Registration.RequiresGenderReview, plain.Registration.RequiresGenderReview));
+        Assert.Equal(RegistrationStatus.Pending, flagged.Registration.Status);
+        Assert.True(waitlisted.Registration.RequiresGenderReview);
+        Assert.False(confirmed.Registration.RequiresGenderReview);
+        await using var read = Context(s.Db);
+        Assert.False(await read.TournamentRegistrations.Where(r => r.Id == flagged.Registration.Id.Value).Select(r => r.RequiresGenderReview).SingleAsync());
+        Assert.False((await repository.GetAsync(s.Unlimited, plain.Registration.Id))!.Registration.RequiresGenderReview);
+    }
+
+    [Fact]
     public async Task Create_PlayerWithAnActiveRegistration_IsRefused_ButMayRegisterInAnotherTournament()
     {
         var s = await ScenarioAsync();

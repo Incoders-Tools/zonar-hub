@@ -121,6 +121,32 @@ describe('SocialSharePreviewComponent', () => {
     expect(component.downloading()).toBeFalse();
   });
 
+  describe('court lines over a flyer background (S5)', () => {
+    /** Selects the first flyer background and returns how many court outlines its render drew. */
+    async function courtOutlinesOnFlyer(sportKey: string | null): Promise<number> {
+      fixture.componentRef.setInput('payload', { ...payload, sportKey });
+      fixture.detectChanges();
+      const drawImage = spyOn(CanvasRenderingContext2D.prototype, 'drawImage').and.callThrough();
+      const strokeRect = spyOn(CanvasRenderingContext2D.prototype, 'strokeRect').and.callThrough();
+      element.querySelectorAll<HTMLButtonElement>('.share-dialog__bg-thumb')[1].click();
+      fixture.detectChanges();
+      // The flyer image is drawn first; the logo (when it loads) comes after the court lines
+      for (let attempt = 0; attempt < 100 && drawImage.calls.count() === 0; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(drawImage).toHaveBeenCalled();
+      return strokeRect.calls.count();
+    }
+
+    it('draws the court over the flyer background of a padel tournament', async () => {
+      expect(await courtOutlinesOnFlyer('padel')).toBe(1);
+    });
+
+    it('draws no court over the flyer background of another sport', async () => {
+      expect(await courtOutlinesOnFlyer('tennis')).toBe(0);
+    });
+  });
+
   it('emits close from the close button', () => {
     let closed = 0;
     component.close.subscribe(() => closed++);

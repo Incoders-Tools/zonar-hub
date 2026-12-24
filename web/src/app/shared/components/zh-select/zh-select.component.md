@@ -67,7 +67,8 @@ No expone outputs propios. El valor se comunica por CVA (`formControlName`, `ngM
 
 ## Theming
 - Usa tokens `--zh-*` para spacing, fuentes, superficies, bordes y estados.
-- Hardcoded/fallbacks observados: color embebido en SVG `fill='%234a6349'`, fallbacks `#d32f2f`, `rgba(59, 130, 246, 0.15)` y `rgba(211, 47, 47, 0.15)`.
+- El control usa el mixin compartido `form-control` (`styles/_mixins.scss`) con los tokens `--zh-control-height`, `--zh-control-radius`, `--zh-control-font-size` y `--zh-control-padding-inline`: un `zh-select` junto a un input nativo que use el mismo mixin tiene igual alto, ancho (toda la celda), radio y tipografía. El chevron es el del estilo global de `select`, que sigue el theme.
+- Fallbacks observados: `#d32f2f` y `rgba(211, 47, 47, 0.15)` del estado inválido.
 
 ## Testing
 - `zh-select.component.spec.ts` cubre required vacío/tocado, selección válida, error explícito con valor seleccionado, valor preseleccionado en el primer render y con opciones tardías o cambiadas, placeholder seleccionado sin valor (primera opción sin placeholder) y emisión del cambio.

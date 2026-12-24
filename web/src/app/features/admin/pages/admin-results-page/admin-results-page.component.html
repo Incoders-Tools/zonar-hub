@@ -1,0 +1,137 @@
+<div class="results-admin">
+  <header class="results-admin__header">
+    <div class="results-admin__heading">
+      <h1 class="results-admin__title">{{ 'adminResults.page.title' | t }}</h1>
+      <p class="results-admin__subtitle">{{ 'adminResults.page.subtitle' | t }}</p>
+    </div>
+    <div class="results-admin__header-actions">
+      <app-help-button [titleKey]="'adminResults.help.title'" [sections]="helpSections" />
+    </div>
+  </header>
+
+  <!-- Tournament picker: opens with the most recent active tournament -->
+  <section class="results-admin__picker" aria-labelledby="results-admin-picker-title">
+    <h2 class="results-admin__sr-only" id="results-admin-picker-title">{{ 'adminResults.picker.title' | t }}</h2>
+    @if (tournamentService.loading() && tournamentOptions().length === 0) {
+      <app-loading-state />
+    } @else if (tournamentOptions().length === 0) {
+      <app-empty-state message="adminResults.picker.empty" data-state="no-tournaments" />
+    } @else {
+      <zh-select
+        data-field="tournament"
+        [label]="'adminResults.picker.label' | t"
+        [placeholder]="'adminResults.picker.placeholder' | t"
+        [options]="tournamentOptions()"
+        [formControl]="pickerControl" />
+    }
+  </section>
+
+  @if (tournamentId()) {
+    @if (planner.loading() && !loadedCurrent()) {
+      <app-loading-state messageKey="adminResults.page.loading" />
+    } @else if (planner.error()) {
+      <app-error-state [message]="planner.error()!" (retried)="refresh()" />
+    } @else if (!tournament()) {
+      <app-empty-state message="adminResults.page.notFound" />
+    } @else if (!draw()) {
+      <!-- Results are entered on a saved draw: send the admin to the planner -->
+      <app-empty-state message="adminResults.empty.noDraw" data-state="no-draw">
+        <a class="results-admin__link-btn" data-action="open-planner" [routerLink]="['/admin/tournaments', tournamentId(), 'draw']">
+          <mat-icon aria-hidden="true">account_tree</mat-icon>{{ 'adminResults.actions.openPlanner' | t }}
+        </a>
+      </app-empty-state>
+    } @else {
+      <section class="results-admin__toolbar" aria-labelledby="results-admin-filters-title">
+        <h2 class="results-admin__sr-only" id="results-admin-filters-title">{{ 'adminResults.filters.title' | t }}</h2>
+        <div class="results-admin__status">
+          <app-status-badge [status]="drawStatus()" [label]="'adminDraw.status.' + drawStatus()" />
+          @if (drawStatus() === 'draft') {
+            <span class="results-admin__hint" data-hint="draft">{{ 'adminResults.hints.draft' | t }}</span>
+          }
+        </div>
+        <zh-option-cards
+          class="results-admin__filters"
+          data-field="status-filter"
+          mode="single"
+          variant="chip"
+          [options]="filterOptions()"
+          [value]="statusFilter()"
+          [ariaLabel]="'adminResults.filters.status' | t"
+          (selectionChange)="setStatusFilter($event)" />
+        <div class="results-admin__search">
+          <label class="results-admin__search-label" for="results-admin-search">{{ 'adminResults.filters.search' | t }}</label>
+          <div class="results-admin__search-box">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input id="results-admin-search" type="search" autocomplete="off" data-field="search"
+              [formControl]="searchControl" [placeholder]="'adminResults.filters.searchPlaceholder' | t" />
+          </div>
+        </div>
+        <div class="results-admin__actions">
+          <app-async-button data-action="refresh" variant="secondary" [loading]="planner.loading()" (clicked)="refresh()">
+            <mat-icon aria-hidden="true">refresh</mat-icon>{{ 'adminResults.actions.refresh' | t }}
+          </app-async-button>
+          <a class="results-admin__link-btn" data-action="open-planner" [routerLink]="['/admin/tournaments', tournamentId(), 'draw']">
+            <mat-icon aria-hidden="true">account_tree</mat-icon>{{ 'adminResults.actions.openPlanner' | t }}
+          </a>
+          @if (publicLink(); as url) {
+            <a class="results-admin__link-btn" data-action="open-public" [href]="url" target="_blank" rel="noopener noreferrer"
+              [attr.aria-label]="'adminResults.actions.openPublicLabel' | t">
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'adminResults.actions.openPublic' | t }}
+            </a>
+          }
+        </div>
+        @if (!publicLink()) {
+          <p class="results-admin__hint" data-hint="not-public">{{ 'adminResults.hints.notPublic' | t }}</p>
+        }
+      </section>
+
+      <p class="results-admin__hint" data-hint="entry">
+        <mat-icon aria-hidden="true">scoreboard</mat-icon>{{ 'adminResults.hints.entry' | t }}
+      </p>
+
+      @if (!hasMatches()) {
+        <app-empty-state message="adminResults.empty.noMatches" data-state="no-matches" />
+      } @else if (visibleGroups().length === 0) {
+        <app-empty-state message="adminResults.empty.noFilterMatches" data-state="no-filter-matches">
+          @if (searchControl.value) {
+            <button type="button" class="results-admin__secondary-btn" data-action="clear-search" (click)="clearSearch()">
+              {{ 'adminResults.actions.clearSearch' | t }}
+            </button>
+          }
+        </app-empty-state>
+      } @else {
+        <div class="results-admin__rounds">
+          @for (group of visibleGroups(); track group.key) {
+            <section class="results-admin__round" [attr.aria-labelledby]="'results-admin-round-' + group.key" [attr.data-round]="group.key">
+              <h3 class="results-admin__round-title" [id]="'results-admin-round-' + group.key">
+                {{ group.title }}
+                <span class="results-admin__round-count">{{ group.matches.length }}</span>
+              </h3>
+              <ul class="results-admin__matches">
+                @for (match of group.matches; track match.id) {
+                  <li><app-draw-match-card [match]="match" [resultEntry]="true" (activated)="openResult(match.source)" /></li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      }
+    }
+  }
+
+  @if (resultMatch(); as match) {
+    @if (draw(); as savedDraw) {
+      <app-match-result-dialog
+        [draw]="savedDraw"
+        [match]="match"
+        [saving]="resultSaving()"
+        [errorKey]="resultErrorKey()"
+        [courts]="planner.courts()"
+        [courtsStatus]="planner.courtsStatus()"
+        (courtsRetried)="retryCourts()"
+        (submitted)="saveResult($event)"
+        (cleared)="clearResult($event)"
+        (cancelled)="closeResult()" />
+    }
+  }
+</div>

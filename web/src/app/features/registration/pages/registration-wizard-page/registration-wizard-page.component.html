@@ -77,6 +77,7 @@
           <div class="rw-card__body rw__participants">
             @for (slot of facade.slots(); track slot.slotNumber; let i = $index) {
               @let prefix = 'slot-' + slot.slotNumber;
+              @let choices = slotChoices().get(slot.slotNumber);
               <fieldset class="rw-slot" [formGroup]="slotForm(i)">
                 <legend class="rw-slot__title">
                   {{ slot.label || (('registration.public.slot' | t) + ' ' + slot.slotNumber) }}
@@ -124,7 +125,7 @@
                     <label class="rw-field__label" [for]="prefix + '-genderId'">{{ 'admin.players.form.gender' | t }}</label>
                     <select class="rw-field__input" formControlName="genderId" [id]="prefix + '-genderId'">
                       <option value="">{{ 'admin.players.form.genderPlaceholder' | t }}</option>
-                      @for (gender of facade.genders(); track gender.id) {
+                      @for (gender of choices?.genders; track gender.id) {
                         <option [value]="gender.id">{{ gender.name }}</option>
                       }
                     </select>
@@ -134,7 +135,7 @@
                     <label class="rw-field__label" [for]="prefix + '-categoryId'">{{ 'admin.players.form.category' | t }}</label>
                     <select class="rw-field__input" formControlName="categoryId" [id]="prefix + '-categoryId'">
                       <option value="">{{ 'admin.players.form.categoryPlaceholder' | t }}</option>
-                      @for (category of facade.categories(); track category.id) {
+                      @for (category of choices?.categories; track category.id) {
                         <option [value]="category.id">{{ category.name }}</option>
                       }
                     </select>
@@ -179,6 +180,12 @@
                   </div>
                 </div>
 
+                @if (needsGenderReview(slot.slotNumber)) {
+                  <p class="rw-slot__notice" role="status" [attr.data-gender-review]="slot.slotNumber">
+                    {{ 'registration.public.genderReviewNotice' | t }}
+                  </p>
+                }
+
                 @if (slotErrors(slot.slotNumber).length > 0) {
                   <ul class="rw-slot__errors" role="alert" [attr.data-slot-errors]="slot.slotNumber">
                     @for (error of slotErrors(slot.slotNumber); track error) {
@@ -212,15 +219,27 @@
           </div>
 
           <div class="rw-card__body rw-verification">
-            <div class="rw-field">
-              <label class="rw-field__label" for="contact-email">{{ 'registration.public.contactEmail' | t }} *</label>
-              <input id="contact-email" class="rw-field__input" type="email" autocomplete="email" appNormalizeLowercase
-                     [formControl]="contactEmail" [placeholder]="'admin.players.form.emailPlaceholder' | t"
-                     aria-describedby="contact-email-hint" />
-              <span id="contact-email-hint" class="rw-field__hint">{{ 'registration.public.contactEmailHint' | t }}</span>
-              @if (contactEmail.invalid && contactEmail.touched) {
-                <span class="rw-field__error">{{ 'common.invalidEmail' | t }}</span>
+            <!-- Contact email (S8): the participants' emails as cards, the first one chosen, or another address -->
+            <div class="rw-field rw-contact">
+              @if (contactCandidates().length > 0) {
+                <span id="contact-email-label" class="rw-field__label">{{ 'registration.public.contactEmail' | t }} *</span>
+                <zh-option-cards class="rw-contact__cards" mode="single" variant="card" radius="compact"
+                                 ariaLabelledby="contact-email-label" [options]="contactOptions()"
+                                 [value]="contactChoice()" [disabled]="facade.submitting()"
+                                 (selectionChange)="chooseContact($event)" />
               }
+              @if (showContactInput()) {
+                <label class="rw-field__label" for="contact-email">
+                  {{ (contactCandidates().length > 0 ? 'registration.public.contactEmailOtherLabel' : 'registration.public.contactEmail') | t }} *
+                </label>
+                <input id="contact-email" class="rw-field__input" type="email" autocomplete="email" appNormalizeLowercase
+                       [formControl]="contactEmail" [placeholder]="'admin.players.form.emailPlaceholder' | t"
+                       aria-describedby="contact-email-hint" />
+                @if (contactEmail.invalid && contactEmail.touched) {
+                  <span class="rw-field__error">{{ 'common.invalidEmail' | t }}</span>
+                }
+              }
+              <span id="contact-email-hint" class="rw-field__hint">{{ 'registration.public.contactEmailHint' | t }}</span>
             </div>
 
             <div class="rw-verification__send">

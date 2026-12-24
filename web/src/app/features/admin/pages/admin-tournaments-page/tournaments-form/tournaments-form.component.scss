@@ -1,3 +1,5 @@
+@use '../../../../../../styles/mixins';
+
 .tournaments-form {
   display: flex;
   flex-direction: column;
@@ -41,37 +43,26 @@
       color: var(--zh-text-primary);
     }
 
-    input,
-    select,
-    textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--zh-border-subtle);
-      border-radius: var(--zh-radius-sm);
-      font-size: 0.875rem;
-      background-color: var(--zh-surface-elevated);
-      color: var(--zh-text-primary);
-      transition: border-color var(--zh-transition-fast);
+    // Native controls share the zh-select look (S6): same height, width (the whole cell), radius and type
+    input:not([type='checkbox']):not([type='radio']) {
+      @include mixins.form-control;
+    }
 
-      &:focus {
-        outline: none;
-        border-color: var(--zh-color-primary);
-        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
-      }
-
-      &.error {
-        border-color: var(--zh-color-danger);
-      }
-
-      &:disabled {
-        background-color: var(--zh-surface-muted);
-        color: var(--zh-text-secondary);
-        cursor: not-allowed;
-      }
+    select {
+      @include mixins.form-control;
+      @include mixins.form-control-select;
     }
 
     textarea {
-      resize: vertical;
-      min-height: 60px;
+      @include mixins.form-control-multiline;
+    }
+
+    input,
+    select,
+    textarea {
+      &.error {
+        border-color: var(--zh-color-danger);
+      }
     }
 
     &--checkbox {

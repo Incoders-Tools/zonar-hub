@@ -4,7 +4,8 @@ import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundRobinPhaseView, buildDra
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import {
   buildEightPairKnockoutDraw,
-  buildFivePairRoundRobinDraw
+  buildFivePairRoundRobinDraw,
+  buildSixPairByeKnockoutDraw
 } from '../../../../core/models/tournament-draw.testing';
 
 describe('DrawMatchCardComponent', () => {
@@ -86,5 +87,54 @@ describe('DrawMatchCardComponent', () => {
 
     render(knockoutMatch(2, 0));
     expect(element.querySelector('.match-card__meta')).toBeNull();
+  });
+
+  describe('result entry affordance (S2)', () => {
+    function renderEntry(match: DrawMatchView, resultEntry = true): HTMLButtonElement | null {
+      render(match);
+      fixture.componentRef.setInput('resultEntry', resultEntry);
+      fixture.detectChanges();
+      return element.querySelector('button.match-card');
+    }
+
+    it('invites to enter the result of a match whose two participants are known and not played yet', () => {
+      const button = renderEntry(knockoutMatch(1, 0))!;
+
+      expect(button.getAttribute('data-entry')).toBe('enter');
+      expect(button.classList).toContain('match-card--awaiting-result');
+      expect(text(element.querySelector('.match-card__entry-label'))).toBe('Cargar resultado');
+      expect(button.getAttribute('aria-label')).toMatch(/\. Cargar resultado$/);
+    });
+
+    it('offers to edit a recorded result, also for a match in progress', () => {
+      for (const match of [knockoutMatch(0, 0), knockoutMatch(0, 2)]) {
+        const button = renderEntry(match)!;
+
+        expect(button.getAttribute('data-entry')).toBe('edit');
+        expect(button.classList).not.toContain('match-card--awaiting-result');
+        expect(text(element.querySelector('.match-card__entry-label'))).toBe('Editar resultado');
+      }
+    });
+
+    it('explains that a match waits for its participants, still as a keyboard reachable button', () => {
+      const button = renderEntry(knockoutMatch(1, 1))!;
+
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.getAttribute('data-entry')).toBe('waiting');
+      expect(button.classList).toContain('match-card--waiting');
+      expect(text(element.querySelector('.match-card__entry-label'))).toBe('Esperando rivales');
+    });
+
+    it('shows no entry line outside result entry, nor on a bye match', () => {
+      const button = renderEntry(knockoutMatch(1, 0), false)!;
+      expect(button.getAttribute('data-entry')).toBeNull();
+      expect(button.getAttribute('aria-label')).not.toContain('Cargar resultado');
+      expect(element.querySelector('.match-card__entry')).toBeNull();
+
+      const phase = buildDrawView(buildSixPairByeKnockoutDraw(), t).phases[0] as DrawKnockoutPhaseView;
+      renderEntry(phase.rounds[0].matches[0]);
+      expect(element.querySelector('button')).toBeNull();
+      expect(element.querySelector('.match-card__entry')).toBeNull();
+    });
   });
 });

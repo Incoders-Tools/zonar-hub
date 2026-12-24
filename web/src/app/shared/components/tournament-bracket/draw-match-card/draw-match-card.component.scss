@@ -34,6 +34,28 @@
     }
   }
 
+  // Admin result entry (S2): a card that takes a result lifts on hover / focus and shows its action line.
+  &--entry:hover &__entry,
+  &--entry:focus-visible &__entry {
+    color: var(--zh-primary);
+    background: var(--zh-primary-soft);
+  }
+
+  // Both participants known and nothing played yet: the accent marks the matches still waiting for a result.
+  &--awaiting-result {
+    border-color: var(--zh-primary);
+    box-shadow: inset var(--zh-space-2xs) 0 0 var(--zh-primary), var(--zh-elevation-sm);
+  }
+
+  &--waiting {
+    cursor: help;
+
+    &:hover {
+      border-color: var(--zh-border-subtle);
+      box-shadow: var(--zh-elevation-sm);
+    }
+  }
+
   &--bye {
     background: var(--zh-surface-subtle);
     box-shadow: none;
@@ -187,5 +209,50 @@
 
   &__court {
     @include mixins.truncate;
+  }
+
+  &__entry {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border-block-start: 1px dashed var(--zh-border-subtle);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 600;
+    transition: color var(--zh-transition-fast), background var(--zh-transition-fast);
+
+    &[data-entry='enter'] {
+      color: var(--zh-primary);
+    }
+
+    &[data-entry='waiting'] {
+      color: var(--zh-text-muted);
+      font-weight: 400;
+      font-style: italic;
+    }
+  }
+
+  &--waiting:hover &__entry,
+  &--waiting:focus-visible &__entry {
+    color: var(--zh-text-muted);
+    background: none;
+  }
+
+  &__entry-icon {
+    inline-size: var(--zh-font-size-sm);
+    block-size: var(--zh-font-size-sm);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__entry-label {
+    @include mixins.truncate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-card,
+  .match-card__entry {
+    transition: none;
   }
 }

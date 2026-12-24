@@ -39,6 +39,8 @@ public sealed class DataClassTests
         ["tournament_registration_participants"] = DataClass.Tenant,
         ["tournament_draws"] = DataClass.Tenant,
         ["tournament_draw_match_results"] = DataClass.Tenant,
+        ["organization_api_keys"] = DataClass.Tenant,
+        ["integration_idempotency_records"] = DataClass.Tenant,
         ["impersonation_sessions"] = DataClass.Audit,
         ["impersonation_audit"] = DataClass.Audit,
     };

@@ -26,6 +26,9 @@ public sealed class TournamentRegistrationRow
     /// <summary>Seed rank for the draw (1 is the top seed); only a confirmed registration has one; set by the API.</summary>
     public int? SeedRank { get; set; }
 
+    /// <summary>A participant's gender needs the organizer's review; set on creation, cleared by the API on confirmation.</summary>
+    public bool RequiresGenderReview { get; set; }
+
     /// <summary>False once the status is rejected or cancelled; set by the API.</summary>
     public bool IsActive { get; set; }
 

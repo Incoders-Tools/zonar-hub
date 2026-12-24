@@ -46,7 +46,7 @@ public sealed class ProviderPortabilityTests
         Assert.Equal(5, await context.Sports.CountAsync());
         Assert.Equal(7, await context.EmailTemplates.CountAsync());
         Assert.Equal(3, await context.TournamentModalities.CountAsync());
-        Assert.Equal(3, await context.Genders.CountAsync());
+        Assert.Equal(4, await context.Genders.CountAsync());
         Assert.Equal(8, await context.Categories.CountAsync());
         Assert.Equal(6, await context.Roles.CountAsync());
         Assert.Equal(4, await context.SystemModules.CountAsync());

@@ -19,7 +19,7 @@ public static class AdminPlayersEndpointsExtensions
     private const string RoutePrefix = "/api/admin/organizations/{organizationId:guid}/players";
 
     private const string BodyDescription =
-        "Body { firstName, lastName, email?, phone?, documentId?, birthDate? (yyyy-MM-dd), genderId?, categoryId?, club?, isActive (update only) }. Text is trimmed, email stored lowercase. 400 players.* for invalid fields (first_name_required, last_name_required, name_too_long, invalid_email, field_too_long, birth_date_in_future, unknown_gender, unknown_category); 409 players.email_taken or players.document_taken when another player of the organization has it.";
+        "Body { firstName, lastName, email?, phone?, documentId?, birthDate? (yyyy-MM-dd), genderId?, categoryId?, club?, isActive (update only) }. Text is trimmed, email stored lowercase. 400 players.* for invalid fields (first_name_required, last_name_required, name_too_long, invalid_email, field_too_long, birth_date_in_future, unknown_gender, gender_not_allowed for a gender without appliesToPlayers, unknown_category); 409 players.email_taken or players.document_taken when another player of the organization has it.";
 
     public static IEndpointRouteBuilder MapAdminPlayersEndpoints(this IEndpointRouteBuilder app)
     {

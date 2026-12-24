@@ -1,3 +1,5 @@
+@use '../../../../../../styles/mixins';
+
 .form-field {
   margin-bottom: var(--zh-space-md);
 
@@ -15,22 +17,9 @@
     margin-bottom: var(--zh-space-xs);
   }
 
+  // Same height, radius and type as zh-select and the other form controls (S6)
   &__input {
-    width: 100%;
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-sm);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    font-family: inherit;
-    transition: border-color var(--zh-transition-fast);
-    box-sizing: border-box;
-
-    &:focus {
-      outline: none;
-      border-color: var(--zh-primary);
-    }
+    @include mixins.form-control;
 
     &--mono {
       font-family: monospace;
@@ -75,4 +64,11 @@
   display: block;
   margin-top: var(--zh-space-md);
   margin-bottom: var(--zh-space-md);
+}
+
+// The two scope switches stack with their hints (S4)
+.gender-form__scopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-sm);
 }

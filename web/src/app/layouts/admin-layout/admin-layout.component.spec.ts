@@ -111,6 +111,25 @@ describe('AdminLayoutComponent navigation of system-admin-only tools', () => {
     expect(await guard('tournament-modalities')).toBeTrue();
     expect(await guard('plans')).toBeTrue();
   });
+
+  it('lists Resultados right after the draw planner for everyone with the draw tool (S2)', async () => {
+    for (const role of ['admin', 'editor']) {
+      TestBed.resetTestingModule();
+      const layout = await setUp(role);
+      const routes = menuRoutes(layout);
+
+      expect(routes.indexOf('/admin/results')).withContext(role).toBe(routes.indexOf('/admin/draw-planner') + 1);
+    }
+  });
+
+  it('shows Integraciones to organization and system administrators only (S2)', async () => {
+    for (const [role, visible] of [['admin', true], ['system_admin', true], ['editor', false], ['user', false]] as const) {
+      TestBed.resetTestingModule();
+      const layout = await setUp(role);
+
+      expect(menuRoutes(layout).includes('/admin/system/integrations')).withContext(role).toBe(visible);
+    }
+  });
 });
 
 /** S1: the guided tour never starts for a real system administrator, also while impersonating; admins keep it. */

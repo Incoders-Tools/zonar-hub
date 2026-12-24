@@ -187,6 +187,65 @@ public class AdminTournamentRegistrationsEndpointTests
         Assert.Empty(h.Registrations.Writes);
     }
 
+    [Theory]
+    [InlineData(null, "confirmed", "confirmed", false)]
+    [InlineData("mixed", "confirmed", "confirmed", false)]
+    [InlineData("female", "confirmed", "pending", true)]
+    [InlineData("male", null, "pending", true)]
+    public async Task Create_UnspecifiedGender_IsAdmitted_AndHeldPendingForReviewInAGenderedTournament(
+        string? tournamentGender, string? requested, string status, bool review)
+    {
+        var h = new RegistrationsTestHarness();
+        var org = await h.OwnOrganizationAsync();
+        var gender = tournamentGender switch { "male" => Male, "female" => Female, "mixed" => Mixed, _ => (Guid?)null };
+        var tournament = await h.TournamentAsync(org, genderId: gender);
+        var ana = h.SeedPlayer(org, "Ana", "Gil", gender: Unspecified);
+        var bea = h.SeedPlayer(org, "Bea", "Paz", gender: tournamentGender == "male" ? Male : Female);
+
+        var created = Created(await Endpoints.CreateAsync(
+            tournament.Id, new CreateRegistrationBody([new(1, ana.Id.Value), new(2, bea.Id.Value)], requested), h.Sender, CancellationToken.None));
+
+        Assert.Equal((status, review), (created.Status, created.RequiresGenderReview));
+        Assert.Equal(review, h.Registrations.Find(created.Id)!.RequiresGenderReview);
+        Assert.Equal(["create"], h.Registrations.Writes);
+    }
+
+    [Fact]
+    public async Task Create_NoGender_InAGenderedTournament_KeepsTheStrictRule()
+    {
+        var h = new RegistrationsTestHarness();
+        var org = await h.OwnOrganizationAsync();
+        var tournament = await h.TournamentAsync(org, genderId: Female);
+        var ana = h.SeedPlayer(org, "Ana", "Gil");
+        var bea = h.SeedPlayer(org, "Bea", "Paz", gender: Female);
+
+        var result = await Endpoints.CreateAsync(
+            tournament.Id, new CreateRegistrationBody([new(1, ana.Id.Value), new(2, bea.Id.Value)]), h.Sender, CancellationToken.None);
+
+        AssertProblem(result, StatusCodes.Status400BadRequest, "registrations.gender_mismatch");
+        Assert.Empty(h.Registrations.Writes);
+    }
+
+    [Fact]
+    public async Task Confirm_AFlaggedRegistration_ClearsTheGenderReview()
+    {
+        var h = new RegistrationsTestHarness();
+        var org = await h.OwnOrganizationAsync();
+        var tournament = await h.TournamentAsync(org, genderId: Female);
+        var ana = h.SeedPlayer(org, "Ana", "Gil", gender: Unspecified);
+        var bea = h.SeedPlayer(org, "Bea", "Paz", gender: Female);
+        var created = Created(await Endpoints.CreateAsync(
+            tournament.Id, new CreateRegistrationBody([new(1, ana.Id.Value), new(2, bea.Id.Value)]), h.Sender, CancellationToken.None));
+
+        var listed = List(await Endpoints.ListAsync(tournament.Id, null, h.Sender, CancellationToken.None)).Items.Single();
+        var confirmed = Assert.IsType<Ok<TournamentRegistrationResponse>>(await Endpoints.ConfirmAsync(
+            tournament.Id, created.Id, new RegistrationRevisionBody(created.Revision), h.Sender, CancellationToken.None)).Value!;
+
+        Assert.True(listed.RequiresGenderReview);
+        Assert.Equal(("confirmed", false), (confirmed.Status, confirmed.RequiresGenderReview));
+        Assert.False(h.Registrations.Find(created.Id)!.RequiresGenderReview);
+    }
+
     [Fact]
     public async Task Create_SingleModality_TakesOneParticipant()
     {

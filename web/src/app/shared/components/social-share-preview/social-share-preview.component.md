@@ -8,7 +8,7 @@ Dialog that previews and downloads a shareable image (tournament, registration o
 
 | Input | Type | Default | Description |
 |-------|------|---------|-------------|
-| `payload` | `SocialSharePayload` | — | Required. `type`, `title`, optional `subtitle` and `details` (`{ label, value }`, already translated and formatted). Details with an empty value are not drawn. |
+| `payload` | `SocialSharePayload` | — | Required. `type`, `title`, optional `subtitle` and `details` (`{ label, value }`, already translated and formatted). Details with an empty value are not drawn. Optional `sportKey` (`padel`, `tennis`...) decides the court lines. |
 
 ## Outputs
 
@@ -37,7 +37,8 @@ Dialog that previews and downloads a shareable image (tournament, registration o
 | State | Description |
 |-------|-------------|
 | Format | One of the three formats; the preview canvas and the hint change with it. |
-| Background | Zonar Hub brand background (default, always available) or an active flyer background of the payload category or `general`, drawn with cover fit and a dark scrim. |
+| Background | Zonar Hub brand background (default, always available) or an active flyer background of the payload category or `general`, drawn with cover fit and a dark scrim. Flyer backgrounds carry no text: the facts are drawn over them. |
+| Court lines | A faint padel court drawn under the text (`shareShowsCourtLines`): on every background when `sportKey` is `padel`; never for another sport; without a sport, only on the brand background. The preview and the download use the same render, so they always match. |
 | Downloading | The download button shows its loading state. |
 | Error | A background served without CORS blocks the export; `share.downloadError` is shown. |
 

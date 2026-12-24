@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api-base-url.token';
-import { Gender } from '../../models';
+import { Gender, genderAppliesToPlayers, genderAppliesToTournaments } from '../../models';
 import { GenderRepository } from '../gender.repository';
 import { extractApiErrorCode } from './api-error.util';
 
@@ -12,6 +12,8 @@ interface GenderApiDto {
   key: string;
   isActive: boolean;
   sortOrder: number;
+  appliesToPlayers?: boolean | null;
+  appliesToTournaments?: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,6 +23,8 @@ interface GenderWriteRequest {
   key: string;
   isActive: boolean;
   sortOrder: number;
+  appliesToPlayers: boolean;
+  appliesToTournaments: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -60,7 +64,9 @@ export class ApiGenderRepository implements GenderRepository {
         name: gender.name,
         key: gender.key,
         isActive: gender.isActive,
-        sortOrder: gender.sortOrder
+        sortOrder: gender.sortOrder,
+        appliesToPlayers: genderAppliesToPlayers(gender),
+        appliesToTournaments: genderAppliesToTournaments(gender)
       };
 
       const created = await firstValueFrom(this.http.post<GenderApiDto>(this.endpoint, request));
@@ -81,7 +87,9 @@ export class ApiGenderRepository implements GenderRepository {
         name: changes.name ?? current.name,
         key: changes.key ?? current.key,
         isActive: changes.isActive ?? current.isActive,
-        sortOrder: changes.sortOrder ?? current.sortOrder
+        sortOrder: changes.sortOrder ?? current.sortOrder,
+        appliesToPlayers: changes.appliesToPlayers ?? genderAppliesToPlayers(current),
+        appliesToTournaments: changes.appliesToTournaments ?? genderAppliesToTournaments(current)
       };
 
       const updated = await firstValueFrom(this.http.put<GenderApiDto>(`${this.endpoint}/${id}`, request));
@@ -111,6 +119,9 @@ export class ApiGenderRepository implements GenderRepository {
       key: dto.key,
       isActive: dto.isActive,
       sortOrder: dto.sortOrder,
+      // An API without the flags yet keeps the seed rule by key
+      appliesToPlayers: dto.appliesToPlayers ?? genderAppliesToPlayers({ key: dto.key }),
+      appliesToTournaments: dto.appliesToTournaments ?? genderAppliesToTournaments({ key: dto.key }),
       createdAt: dto.createdAt,
       updatedAt: dto.updatedAt
     };

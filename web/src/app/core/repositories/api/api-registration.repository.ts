@@ -16,7 +16,10 @@ import { RegistrationRepository } from '../registration.repository';
 import { extractApiErrorCode } from './api-error.util';
 
 /** `seedRank` is optional so a response of an API without seeds still maps (no seed). */
-type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank'> & { seedRank?: number | null };
+type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank' | 'requiresGenderReview'> & {
+  seedRank?: number | null;
+  requiresGenderReview?: boolean | null;
+};
 
 interface RegistrationListApiDto {
   items: RegistrationApiDto[];
@@ -184,6 +187,7 @@ function toModel(dto: RegistrationApiDto): TournamentRegistration {
       })),
     revision: dto.revision,
     seedRank: dto.seedRank ?? null,
+    requiresGenderReview: dto.requiresGenderReview === true,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt
   };

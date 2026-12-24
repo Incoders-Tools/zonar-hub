@@ -11,6 +11,7 @@ Selector visual reutilizable para elegir una o varias opciones de un conjunto co
 | `options` | `ZhOptionCard[]` | `[]` | Opciones a mostrar, en el orden en que se renderizan. |
 | `mode` | `'multiple' \| 'single'` | `'multiple'` | `multiple`: checkboxes nativos, valor `string[]`. `single`: radios nativos, valor `string \| null`. |
 | `variant` | `'card' \| 'subtle' \| 'chip'` | `'card'` | Aspecto visual (ver Variantes). |
+| `radius` | `'default' \| 'compact'` | `'default'` | `compact` usa `--zh-radius-sm` en las tarjetas `card` y `subtle` para flujos que piden menos redondeo; `chip` siempre queda como píldora. |
 | `columns` | `number \| 'auto'` | `'auto'` | `auto` llena la fila con tarjetas de al menos 200 px. Un número fija el máximo de columnas en escritorio; en móvil siempre es una. No aplica a `chip`, que fluye en línea. |
 | `ariaLabel` | `string` | `''` | Nombre accesible del grupo (texto ya traducido). |
 | `ariaLabelledby` | `string` | `''` | Id del label visible del grupo; preferirlo a `ariaLabel` cuando hay un label en pantalla. |
@@ -100,7 +101,7 @@ readonly sportOptions = computed<ZhOptionCard[]>(() =>
 - `--zh-option-cards-min` (200 px) controla el ancho mínimo de la grilla `auto`; un consumidor puede redefinirlo en su host.
 
 ## Testing
-`zh-option-cards.component.spec.ts` cubre: render de checkboxes y radios con su grupo, iconos SVG/emoji, iniciales y descripción enlazada, escritura y lectura CVA, orden de selección, required, opción y control deshabilitados, Enter, touched en `focusout`, modo single, variantes `subtle`/`chip`, columnas fijas, y uso controlado con `[value]`/`selectionChange` (incluido `disabled`).
+`zh-option-cards.component.spec.ts` cubre: render de checkboxes y radios con su grupo, iconos SVG/emoji, iniciales y descripción enlazada, escritura y lectura CVA, orden de selección, required, opción y control deshabilitados, Enter, touched en `focusout`, modo single, variantes `subtle`/`chip`, radio `compact` (y chips sin cambio), columnas fijas, y uso controlado con `[value]`/`selectionChange` (incluido `disabled`).
 
 ## Adopción actual
 | Lugar | Variante | Enlace |
@@ -110,6 +111,7 @@ readonly sportOptions = computed<ZhOptionCard[]>(() =>
 | Onboarding paso 3 — deportes (badge "Principal" en el primero) | `card`, multiple | `[value]` + `selectionChange` |
 | Formulario de torneo — complejos (primero = principal) | `card`, multiple, icono `stadium` y dirección | `[value]` + `selectionChange` |
 | Formulario de plan — recursos dedicados | `subtle`, multiple, 3 columnas | `[value]` + `selectionChange` sobre tres booleanos |
+| Inscripción pública — email de contacto (emails de los participantes y "Usar otro email") | `card`, single, `radius="compact"`, icono Material | `[value]` + `selectionChange` |
 
 ## Guía de reutilización
 - Usarlo para hasta ~12 opciones que conviene ver todas a la vez. Más opciones, búsqueda o carga remota: `zh-select` o `participant-search`.

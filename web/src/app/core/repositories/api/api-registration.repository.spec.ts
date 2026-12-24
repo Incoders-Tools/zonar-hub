@@ -57,8 +57,19 @@ describe('ApiRegistrationRepository', () => {
           { slotNumber: 1, playerId: 'p-1', firstName: 'Ana', lastName: 'Gil', displayName: 'Ana Gil', club: 'Norte' },
           { slotNumber: 2, playerId: 'p-2', firstName: 'Bea', lastName: 'Paz', displayName: 'Bea Paz', club: null }
         ],
-        revision: 3, seedRank: null, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
+        revision: 3, seedRank: null, requiresGenderReview: false, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
       });
+    });
+
+    it('maps the gender review flag of a registration held for the organizer, false when absent (S4)', async () => {
+      const result = repository.list('t-1');
+      http.expectOne(r => r.url === baseUrl).flush({
+        items: [{ ...registrationDto, requiresGenderReview: true }, { ...registrationDto, id: 'r-2', requiresGenderReview: false }, { ...registrationDto, id: 'r-3' }],
+        capacity: capacityDto
+      });
+
+      const list = await result;
+      expect(list.items.map(item => item.requiresGenderReview)).toEqual([true, false, false]);
     });
 
     it('maps the seed rank of a confirmed registration (S1)', async () => {

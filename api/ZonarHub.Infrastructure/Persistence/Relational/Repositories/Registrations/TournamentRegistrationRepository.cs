@@ -117,6 +117,7 @@ internal sealed class TournamentRegistrationRepository(
                 ContactEmail = request.ContactEmail,
                 Notes = request.Notes,
                 PublicNameConsent = request.PublicNameConsent,
+                RequiresGenderReview = request.RequiresGenderReview,
                 IsActive = RegistrationRules.IsActive(admitted.Value),
                 Revision = 0,
                 CreatedAtUtc = nowUtc,
@@ -179,6 +180,8 @@ internal sealed class TournamentRegistrationRepository(
             row.IsActive = isActive;
             if (status != RegistrationStatus.Confirmed)
                 row.SeedRank = null;
+            else
+                row.RequiresGenderReview = false;
             Touch(row);
             await context.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
@@ -367,7 +370,8 @@ internal sealed class TournamentRegistrationRepository(
             row.Revision,
             Utc(row.CreatedAtUtc),
             Utc(row.UpdatedAtUtc),
-            row.SeedRank),
+            row.SeedRank,
+            row.RequiresGenderReview),
         participants);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);

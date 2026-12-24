@@ -2,7 +2,22 @@
 
 Backoffice side of the registrations feature (S3, S4; D2, D3, D5 of `zonar-hub/odd/tasks/registrations.md`).
 Code: `ZonarHub.ApiService/Endpoints/Admin/Circuit/{Players,EligibilityProfiles,Tournaments}/`, `ZonarHub.Application/Features/{Players,EligibilityProfiles,TournamentRegistrations}/`, `ZonarHub.Domain/Registrations/RegistrationEligibility.cs`.
-Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`.
+Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`.
+
+## Genders
+
+The gender catalog (`GET /api/catalog/genders`, anonymous; writes under the same route require authentication) returns `{ id, name, key, isActive, sortOrder, createdAt, updatedAt, appliesToPlayers, appliesToTournaments }`. Players pick from the genders with `appliesToPlayers`, tournaments from those with `appliesToTournaments`. Create and update accept both flags and default each to `true` when the body omits it.
+
+| Key | Name | Players | Tournaments |
+| --- | --- | --- | --- |
+| `male` | Caballeros | yes | yes |
+| `female` | Damas | yes | yes |
+| `mixed` | Mixto | no | yes |
+| `unspecified` | Sin definir | yes | no |
+
+- A player whose gender does not apply to players is `400 players.gender_not_allowed` (after `players.unknown_gender`), in the backoffice and in the public registration.
+- A tournament create or update whose gender does not apply to tournaments is `400 tournaments.gender_not_allowed` (detail `tournaments.errors.gender_not_allowed`). An id that is not in the catalog is not checked here.
+- Migration `AddGenderScopesAndRegistrationGenderReview` moved every player stored with `mixed` to `unspecified`.
 
 ## Access
 
@@ -21,7 +36,7 @@ Persistence and the SQL functions are those of migration `20261110100000_tournam
 | `PUT …/players/{id}` | `200` player, `400`, `404`, `409` as above |
 
 - `search` is a case-insensitive contains match on first name, last name, email or document. Results are ordered by last name, first name and id. `page` defaults to 1, `pageSize` to 20 (at most 200).
-- Body: `{ firstName, lastName, email?, phone?, documentId?, birthDate?, genderId?, categoryId?, club?, isActive }`. `isActive` is only read on update. `genderId` and `categoryId` must exist in the catalogs (`players.unknown_gender`, `players.unknown_category`).
+- Body: `{ firstName, lastName, email?, phone?, documentId?, birthDate?, genderId?, categoryId?, club?, isActive }`. `isActive` is only read on update. `genderId` and `categoryId` must exist in the catalogs (`players.unknown_gender`, `players.unknown_category`), and the gender must apply to players (`players.gender_not_allowed`, see [Genders](#genders)).
 - Players are never deleted, because their registrations keep referencing them. To retire a player, set `isActive: false`; new registrations then refuse that player. The user link (`userId`) is read-only here.
 
 ## Eligibility profiles
@@ -63,10 +78,11 @@ Persistence and the SQL functions are those of migration `20261110100000_tournam
 
 - Enum values are camelCase. `status` is one of `pending`, `confirmed`, `rejected`, `waitlisted`, `cancelled`. `source` is `public` or `admin`. `paymentStatus` is one of `notRequired`, `pending`, `paid`, `refunded`, `failed`.
 - `capacity` always counts every registration of the tournament, even when `status` filters the items.
-- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization (`404 registrations.player_not_found`). The D3 check comes next. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
+- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization (`404 registrations.player_not_found`). The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
 - **Status changes (D2).** `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
 - **Payment (D5).** The body `{ paymentStatus, revision? }` accepts `paid` (from `pending` or `failed`) or `refunded` (from `paid`), in any registration status. Any other value is `400 registrations.invalid_payment_status`. Any other origin is `409 registrations.invalid_payment_transition`.
 - **Seed rank.** Every registration carries `seedRank`: its seed for the draw (1 is the top seed), or `null` when unseeded. Only confirmed registrations have one; a move out of `confirmed` (for example a cancellation) clears it, and a newly confirmed registration starts unseeded.
+- **Gender review.** Every registration carries `requiresGenderReview`; see [Gender review](#gender-review).
 - **Revisions.** Status and payment requests accept an optional `revision`. When it is no longer current, the request fails with `409 registrations.concurrent_modification` and writes nothing. A change committed by someone else between the read and the write fails the same way.
 
 ### Manual close
@@ -112,11 +128,19 @@ Without a profile, each slot carries the tournament's gender and category and ha
 1. A filled slot outside the rules returns `400 registrations.invalid_slot`.
 2. An empty required slot returns `400 registrations.required_slot_missing`.
 3. Then each slot, in slot order:
-   - **Gender:** must be equal (`registrations.gender_mismatch`). The `mixed` gender admits any player.
+   - **Gender:** must be equal (`registrations.gender_mismatch`). The `mixed` gender admits any player. A player with the `unspecified` gender passes any gender rule; see [Gender review](#gender-review).
    - **Category:** must be at most one level away (`registrations.category_out_of_range`).
    - **Age:** whole years today (UTC) must fall within `minAge`..`maxAge` (`registrations.age_out_of_range`).
 
-Missing player data (gender, category or birth date) fails any rule that needs it.
+Missing player data (gender, category or birth date) fails any rule that needs it: a player without any gender still fails a `female` or `male` slot.
+
+### Gender review
+
+A player with the `unspecified` gender may register in a tournament (or a profile slot) without gender or with `mixed`, like any player. In a `female` or `male` slot the registration is accepted but held for the organizer:
+
+- it is created as `pending` (the store may still make it `waitlisted` when the places are taken), never `confirmed`, from the backoffice and from the public registration;
+- `requiresGenderReview` is `true` on the registration;
+- the organizer confirms it like any pending registration, and confirming clears the flag. Other status changes keep it.
 
 ### DrawParticipant
 

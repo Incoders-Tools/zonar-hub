@@ -1,4 +1,4 @@
-import { Component, inject, input, output, OnInit } from '@angular/core';
+import { Component, computed, inject, input, output, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
@@ -8,7 +8,7 @@ import { CollapsibleSectionComponent } from '../../../../../shared/components/co
 import { PhoneInputComponent } from '../../../../../shared/components/phone-input/phone-input.component';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { PlayerFacadeService } from '../player-facade.service';
-import { Player, Category, Gender } from '../../../../../core/models';
+import { Player, Category, Gender, genderAppliesToPlayers } from '../../../../../core/models';
 import { PlayerWrite } from '../../../../../core/repositories/player.repository';
 import { NormalizeNameDirective } from '../../../../../shared/directives/normalize-name.directive';
 import { NormalizeLowercaseDirective } from '../../../../../shared/directives/normalize-lowercase.directive';
@@ -49,6 +49,15 @@ export class PlayerFormPanelComponent implements OnInit {
   readonly genders = input<Gender[]>([]);
   readonly saved = output<void>();
   readonly cancelled = output<void>();
+
+  /**
+   * Genders a player may have (S4): the ones that apply to players ("Sin definir" yes, "Mixto" no), plus the stored one
+   * of the edited player so an older value still shows instead of a blank select.
+   */
+  readonly genderOptions = computed(() => {
+    const storedId = this.player()?.genderId;
+    return this.genders().filter(g => genderAppliesToPlayers(g) || g.id === storedId);
+  });
 
   form!: FormGroup;
   readonly today = new Date().toISOString().split('T')[0];

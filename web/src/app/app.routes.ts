@@ -205,6 +205,18 @@ export const routes: Routes = [
         data: { toolKey: 'draw-planner' }, canActivate: [toolGuard]
       },
       {
+        // Results screen (S2): entering results is part of the draw tool, so it shares its permission.
+        // Without a tournament id it opens the most recent active tournament.
+        path: 'results',
+        loadComponent: () => import('./features/admin/pages/admin-results-page/admin-results-page.component').then(m => m.AdminResultsPageComponent),
+        data: { toolKey: 'draw-planner' }, canActivate: [toolGuard]
+      },
+      {
+        path: 'results/:tournamentId',
+        loadComponent: () => import('./features/admin/pages/admin-results-page/admin-results-page.component').then(m => m.AdminResultsPageComponent),
+        data: { toolKey: 'draw-planner' }, canActivate: [toolGuard]
+      },
+      {
         path: 'system/users',
         loadComponent: () => import('./features/admin/pages/admin-users-page/admin-users-page.component').then(m => m.AdminUsersPageComponent),
         data: { toolKey: 'users' }, canActivate: [toolGuard]
@@ -248,6 +260,12 @@ export const routes: Routes = [
         path: 'system/settings',
         loadComponent: () => import('./features/admin/pages/admin-settings-page/admin-settings-page.component').then(m => m.AdminSettingsPageComponent),
         data: { toolKey: 'settings' }, canActivate: [toolGuard]
+      },
+      {
+        // API keys of the active organization (S2): organization administrators and system administrators only.
+        path: 'system/integrations',
+        loadComponent: () => import('./features/admin/pages/admin-integrations-page/admin-integrations-page.component').then(m => m.AdminIntegrationsPageComponent),
+        canActivate: [adminGuard]
       },
       {
         path: 'system/email-templates',

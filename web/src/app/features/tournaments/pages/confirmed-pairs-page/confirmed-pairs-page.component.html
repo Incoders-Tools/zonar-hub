@@ -8,34 +8,98 @@
     }
     @case ('notFound') {
       <div class="confirmed-pairs__not-found" role="status">
+        <mat-icon class="confirmed-pairs__not-found-icon" aria-hidden="true">search_off</mat-icon>
         <h1>{{ 'publicTournaments.detail.notFound.title' | t }}</h1>
         <p>{{ 'publicTournaments.detail.notFound.message' | t }}</p>
         <a [routerLink]="listPath">{{ 'tournaments.backToList' | t }}</a>
       </div>
     }
     @case ('loaded') {
-      <a [routerLink]="detailPath()" class="back-link">← {{ 'tournaments.backToDetail' | t }}</a>
-      <h1>{{ 'confirmedPairs.title' | t }}</h1>
-      <p class="subtitle">{{ tournament()!.name }}</p>
+      @let t = tournament()!;
+      <!-- Hero (results polish S1): the floodlit court of the tournament page, the title and the capacity strip -->
+      <header class="pairs-hero">
+        <app-public-court-backdrop />
 
-      @if (pairs().length === 0) {
-        <app-empty-state message="confirmedPairs.empty"></app-empty-state>
-      } @else {
-        <ol class="pairs-grid">
-          @for (pair of pairs(); track pair.position) {
-            <li class="pair-card">
-              <span class="pair-card__position" aria-hidden="true">{{ pair.position }}</span>
-              <div class="pair-card__players">
-                @for (name of pairNames(pair); track $index; let last = $last) {
-                  <span class="pair-card__name">{{ name }}</span>
-                  @if (!last) {
-                    <span class="pair-card__separator" aria-hidden="true">&amp;</span>
+        <div class="pairs-hero__inner">
+          <a [routerLink]="detailPath()" class="pairs-hero__back">
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            {{ 'registration.public.backToTournament' | t }}
+          </a>
+
+          <div class="pairs-hero__grid">
+            <div class="pairs-hero__main">
+              @if (t.sport || t.status) {
+                <div class="pairs-hero__signals">
+                  @if (t.sport; as sport) {
+                    <span class="pairs-hero__sport">
+                      <app-sport-icon [icon]="sport.icon" [source]="sport.iconSource" [alt]="sport.name" [size]="24"></app-sport-icon>
+                    </span>
                   }
+                  @if (t.status; as status) {
+                    <app-public-status-chip [status]="status" />
+                  }
+                </div>
+              }
+              <h1 class="pairs-hero__title">
+                <span class="pairs-hero__tournament">{{ t.name }}</span>
+                <span class="pairs-hero__page">{{ 'confirmedPairs.title' | t }}</span>
+              </h1>
+            </div>
+
+            <div class="pairs-hero__tally">
+              <p class="pairs-hero__count">{{ countText() }}</p>
+              @if (capacityText(); as capacity) {
+                <p class="pairs-hero__capacity">{{ capacity }}</p>
+                <span class="capacity-strip"
+                      aria-hidden="true"
+                      [class.capacity-strip--segmented]="capacitySegments() !== null"
+                      [style.--capacity-segments]="capacitySegments()">
+                  <span class="capacity-strip__fill" [style.inline-size.%]="capacityFill()"></span>
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+      </header>
+
+      @if (pairViews().length === 0) {
+        <section class="pairs-empty" aria-labelledby="pairs-empty-title">
+          <span class="pairs-empty__mark" aria-hidden="true">
+            <mat-icon>groups</mat-icon>
+          </span>
+          <h2 id="pairs-empty-title">{{ 'confirmedPairs.empty' | t }}</h2>
+          <p>{{ 'confirmedPairs.emptyHint' | t }}</p>
+          <a class="pairs-empty__link" [routerLink]="detailPath()">{{ 'registration.public.backToTournament' | t }}</a>
+        </section>
+      } @else {
+        <section class="pairs-roster" aria-labelledby="pairs-roster-title">
+          <h2 id="pairs-roster-title" class="pairs-roster__title">{{ 'confirmedPairs.listLabel' | t }}</h2>
+          <ol class="pairs-roster__list">
+            @for (pair of pairViews(); track pair.position) {
+              <li class="pair-row" [class.pair-row--anonymous]="pair.anonymous">
+                <span class="pair-row__position" aria-hidden="true">{{ pair.position }}</span>
+                @if (pair.anonymous) {
+                  <span class="pair-row__players">
+                    <mat-icon class="pair-row__private-icon" aria-hidden="true">visibility_off</mat-icon>
+                    <span class="pair-row__name">{{ pair.names[0] }}</span>
+                  </span>
+                } @else {
+                  <span class="pair-row__players pair-row__players--named">
+                    @for (name of pair.names; track $index) {
+                      <span class="pair-row__name">{{ name }}</span>
+                    }
+                  </span>
                 }
-              </div>
-            </li>
+              </li>
+            }
+          </ol>
+          @if (hasAnonymous()) {
+            <p class="pairs-roster__note">
+              <mat-icon aria-hidden="true">lock</mat-icon>
+              <span>{{ 'confirmedPairs.privacyNote' | t }}</span>
+            </p>
           }
-        </ol>
+        </section>
       }
     }
   }

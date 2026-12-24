@@ -256,6 +256,27 @@
     margin: var(--zh-space-md) 0 0;
     padding-left: var(--zh-space-lg);
   }
+
+  // Neutral review notice (S4): informative, not an error, so it uses the info surface and not the error colour.
+  &__notice {
+    margin: var(--zh-space-md) 0 0;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border-inline-start: 3px solid var(--zh-info);
+    border-radius: var(--zh-radius-sm);
+    background: var(--zh-info-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    line-height: 1.45;
+  }
+}
+
+// ── Contact email (S8) ──
+
+.rw-contact__cards {
+  // Email addresses need more room than the default 200 px cards.
+  --zh-option-cards-min: 240px;
+
+  margin-block-end: var(--zh-space-xs);
 }
 
 // ── Fields ──

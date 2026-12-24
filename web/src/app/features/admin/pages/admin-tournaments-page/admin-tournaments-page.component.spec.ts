@@ -54,7 +54,8 @@ describe('AdminTournamentsPageComponent public link action', () => {
       applyFilters: jasmine.createSpy('applyFilters'),
       clearFilters: jasmine.createSpy('clearFilters'),
       applySortOption: jasmine.createSpy('applySortOption'),
-      applySortRules: jasmine.createSpy('applySortRules')
+      applySortRules: jasmine.createSpy('applySortRules'),
+      sports: signal([{ id: 's-1', key: 'padel', name: 'Pádel' }, { id: 's-2', key: 'tennis', name: 'Tenis' }])
     };
 
     await TestBed.configureTestingModule({
@@ -153,8 +154,26 @@ describe('AdminTournamentsPageComponent public link action', () => {
         { label: 'Fechas', value: '01/12/2030 – 03/12/2030' },
         { label: 'Modalidad', value: '' },
         { label: 'Cupo', value: '16 lugares' }
-      ]
+      ],
+      sportKey: 'padel'
     });
+  });
+
+  it('shares the sport key of the tournament so padel gets its court lines (S5)', async () => {
+    tournaments[1] = { ...tournaments[1], sportId: 's-2' };
+    tournaments[2] = { ...tournaments[2], sportId: 'unknown' };
+    try {
+      await render('table');
+
+      clickAction(container('Copa Privada', 'table'), 'share');
+      expect(fixture.componentInstance.sharePayload()!.sportKey).toBe('tennis');
+
+      clickAction(container('Copa Sin Enlace', 'table'), 'share');
+      expect(fixture.componentInstance.sharePayload()!.sportKey).toBeNull();
+    } finally {
+      tournaments[1] = { ...tournaments[1], sportId: 's-1' };
+      tournaments[2] = { ...tournaments[2], sportId: 's-1' };
+    }
   });
 
   it('shares modality and category together, a single-day date and an unlimited capacity', async () => {

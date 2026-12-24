@@ -19,12 +19,13 @@ import { PhoneInputComponent } from '../../../../shared/components/phone-input/p
 import { LoadingStateComponent } from '../../../../shared/components/loading-state/loading-state.component';
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
 import { TutorialModalComponent } from '../../../../shared/components/tutorial-modal/tutorial-modal.component';
+import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { NormalizeNameDirective } from '../../../../shared/directives/normalize-name.directive';
 import { NormalizeLowercaseDirective } from '../../../../shared/directives/normalize-lowercase.directive';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { PublicRegistrationSlot } from '../../../../core/models';
+import { Category, Gender, PublicRegistrationSlot } from '../../../../core/models';
 import { publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
 import { ParticipantDraft, WizardFacadeService } from './wizard-facade.service';
 
@@ -39,6 +40,9 @@ type SlotForm = FormGroup<{ [K in keyof Omit<ParticipantDraft, 'slotNumber'>]: F
 const PARTICIPANTS_STEP = 0;
 const VERIFICATION_STEP = 1;
 const RESULT_STEP = 2;
+
+/** Contact email card that reveals the email input (S8). */
+export const OTHER_CONTACT_EMAIL = '__other__';
 
 /** An optional slot is either left empty or has both names. */
 const namesTogether: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
@@ -66,6 +70,7 @@ const namesTogether: ValidatorFn = (group: AbstractControl): ValidationErrors | 
     LoadingStateComponent,
     ErrorStateComponent,
     TutorialModalComponent,
+    ZhOptionCardsComponent,
     NormalizeNameDirective,
     NormalizeLowercaseDirective,
     TranslatePipe,
@@ -98,6 +103,33 @@ export class RegistrationWizardPageComponent implements OnInit {
   });
   private readonly email = signal('');
   private readonly emailValid = signal(false);
+  /** Chosen contact card: a participant email, `OTHER_CONTACT_EMAIL`, or `''` before any choice. */
+  readonly contactChoice = signal('');
+  /** Address typed under "use another email", kept while a participant card is chosen. */
+  private otherEmail = '';
+  readonly contactCandidates = computed(() => this.facade.contactCandidates(this.drafts()));
+  readonly contactOptions = computed<ZhOptionCard[]>(() => [
+    ...this.contactCandidates().map(c => ({
+      value: c.email, label: c.email, description: c.name, icon: 'person', iconSource: 'material' as const
+    })),
+    {
+      value: OTHER_CONTACT_EMAIL,
+      label: this.i18n.translate('registration.public.contactEmailOther'),
+      description: this.i18n.translate('registration.public.contactEmailOtherHint'),
+      icon: 'alternate_email',
+      iconSource: 'material'
+    }
+  ]);
+  /** The email input shows when no participant email exists or the visitor chose another one. */
+  readonly showContactInput = computed(() =>
+    this.contactCandidates().length === 0 || this.contactChoice() === OTHER_CONTACT_EMAIL);
+
+  /** Gender and category choices per slot number, limited to what the slot admits (S4, S7). */
+  readonly slotChoices = computed(() => new Map<number, { genders: Gender[]; categories: Category[] }>(
+    this.facade.slots().map(slot => [slot.slotNumber, {
+      genders: this.facade.genderOptions(slot),
+      categories: this.facade.categoryOptions(slot)
+    }])));
   readonly consent = new FormControl(false, { nonNullable: true });
   readonly code = signal('');
 
@@ -161,6 +193,19 @@ export class RegistrationWizardPageComponent implements OnInit {
     return this.precheck().slotErrors[slotNumber] ?? [];
   }
 
+  /** An unspecified-gender player in a female or male slot: the organizer reviews the registration. */
+  needsGenderReview(slotNumber: number): boolean {
+    return this.precheck().genderReviewSlots.includes(slotNumber);
+  }
+
+  chooseContact(value: ZhOptionCardsValue): void {
+    const choice = typeof value === 'string' ? value : '';
+    if (choice === '' || choice === this.contactChoice()) return;
+    if (this.contactChoice() === OTHER_CONTACT_EMAIL) this.otherEmail = this.contactEmail.value;
+    this.contactChoice.set(choice);
+    this.contactEmail.setValue(choice === OTHER_CONTACT_EMAIL ? this.otherEmail : choice);
+  }
+
   /** Translated requirements of a slot: gender, category with its tolerance, and age limits. */
   slotRules(slot: PublicRegistrationSlot): string[] {
     const t = (key: string) => this.i18n.translate(key);
@@ -186,11 +231,14 @@ export class RegistrationWizardPageComponent implements OnInit {
     // Once sent, the registration cannot be edited from here.
     if (this.facade.result() || this.facade.submitting() || step >= RESULT_STEP) return;
     if (step === VERIFICATION_STEP && !this.canContinue()) return;
+    if (step === VERIFICATION_STEP) this.syncContactChoice();
     this.currentStep.set(step);
   }
 
   next(): void {
-    if (this.canContinue()) this.currentStep.set(VERIFICATION_STEP);
+    if (!this.canContinue()) return;
+    this.syncContactChoice();
+    this.currentStep.set(VERIFICATION_STEP);
   }
 
   back(): void {
@@ -211,7 +259,8 @@ export class RegistrationWizardPageComponent implements OnInit {
     this.participants.clear({ emitEvent: false });
     for (const slot of this.facade.slots()) {
       const names = slot.required ? [Validators.required, Validators.maxLength(NAME_MAX)] : [Validators.maxLength(NAME_MAX)];
-      const text = (validators: ValidatorFn[] = []) => new FormControl('', { nonNullable: true, validators });
+      const text = (validators: ValidatorFn[] = [], value = '') => new FormControl(value, { nonNullable: true, validators });
+      const defaults = this.facade.slotDefaults(slot);
       this.participants.push(new FormGroup({
         firstName: text(names),
         lastName: text(names),
@@ -219,8 +268,8 @@ export class RegistrationWizardPageComponent implements OnInit {
         phone: text([Validators.maxLength(SHORT_FIELD_MAX)]),
         documentId: text([Validators.maxLength(SHORT_FIELD_MAX)]),
         birthDate: text(),
-        genderId: text(),
-        categoryId: text(),
+        genderId: text([], defaults.genderId),
+        categoryId: text([], defaults.categoryId),
         club: text([Validators.maxLength(CLUB_MAX)])
       }, { validators: slot.required ? [] : [namesTogether] }), { emitEvent: false });
     }
@@ -231,6 +280,22 @@ export class RegistrationWizardPageComponent implements OnInit {
     const slots = this.facade.slots();
     this.drafts.set(this.participants.getRawValue().map((value, i) => ({ slotNumber: slots[i].slotNumber, ...value })));
     this.participantsValid.set(this.participants.valid);
+  }
+
+  /**
+   * Keeps the contact choice valid for the participants as typed now: a chosen participant email that is still
+   * there or "another email" stays; otherwise the first participant email is proposed (S8).
+   */
+  private syncContactChoice(): void {
+    const candidates = this.contactCandidates();
+    const choice = this.contactChoice();
+    if (choice === OTHER_CONTACT_EMAIL || candidates.some(c => c.email === choice)) return;
+    if (candidates.length === 0) {
+      this.contactChoice.set('');
+      return;
+    }
+    this.contactChoice.set(candidates[0].email);
+    this.contactEmail.setValue(candidates[0].email);
   }
 
   private syncEmail(): void {

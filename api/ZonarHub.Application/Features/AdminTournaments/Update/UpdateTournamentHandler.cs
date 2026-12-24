@@ -11,6 +11,7 @@ public sealed class UpdateTournamentHandler
 {
     private readonly TournamentOrganizationAccess _access;
     private readonly ITournamentAdminRepository _tournaments;
+    private readonly IGenderRepository _genders;
     private readonly IClock _clock;
 
     public UpdateTournamentHandler(
@@ -18,10 +19,12 @@ public sealed class UpdateTournamentHandler
         IUserRepository users,
         IOrganizationRepository organizations,
         ITournamentAdminRepository tournaments,
+        IGenderRepository genders,
         IClock clock)
     {
         _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _tournaments = tournaments;
+        _genders = genders;
         _clock = clock;
     }
 
@@ -54,6 +57,12 @@ public sealed class UpdateTournamentHandler
         if (request.EndDate < request.StartDate)
         {
             return Result.Failure<TournamentResponse>(AdminTournamentErrors.InvalidDateRange);
+        }
+
+        var gender = await TournamentGenderRule.CheckAsync(_genders, request.GenderId, cancellationToken);
+        if (gender.IsFailure)
+        {
+            return Result.Failure<TournamentResponse>(gender.Error);
         }
 
         var dto = current with

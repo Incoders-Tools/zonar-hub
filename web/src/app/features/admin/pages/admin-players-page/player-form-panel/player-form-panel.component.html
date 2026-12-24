@@ -1,96 +1,59 @@
 <app-form-shell [titleKey]="titleKey">
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
-    <!-- First Name -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-firstName">{{ 'admin.players.form.firstName' | t }} *</label>
-      <input
-        class="form-field__input"
-        id="player-firstName"
-        type="text"
-        formControlName="firstName"
-        appNormalizeName
-        [placeholder]="'admin.players.form.firstNamePlaceholder' | t" />
-      @if (form.get('firstName')?.hasError('required') && form.get('firstName')?.touched) {
-        <span class="form-field__error">{{ 'common.required' | t }}</span>
-      }
-      @if (form.get('firstName')?.hasError('maxlength')) {
-        <span class="form-field__error">{{ 'players.errors.name_too_long' | t }}</span>
-      }
-    </div>
-
-    <!-- Last Name -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-lastName">{{ 'admin.players.form.lastName' | t }} *</label>
-      <input
-        class="form-field__input"
-        id="player-lastName"
-        type="text"
-        formControlName="lastName"
-        appNormalizeName
-        [placeholder]="'admin.players.form.lastNamePlaceholder' | t" />
-      @if (form.get('lastName')?.hasError('required') && form.get('lastName')?.touched) {
-        <span class="form-field__error">{{ 'common.required' | t }}</span>
-      }
-      @if (form.get('lastName')?.hasError('maxlength')) {
-        <span class="form-field__error">{{ 'players.errors.name_too_long' | t }}</span>
-      }
-    </div>
-
-    <!-- Email -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-email">{{ 'admin.players.form.email' | t }}</label>
-      <input
-        class="form-field__input"
-        id="player-email"
-        type="email"
-        formControlName="email"
-        appNormalizeLowercase
-        [placeholder]="'admin.players.form.emailPlaceholder' | t" />
-      <span class="form-field__hint">{{ 'admin.players.form.emailHint' | t }}</span>
-      @if (form.get('email')?.hasError('email') && form.get('email')?.touched) {
-        <span class="form-field__error">{{ 'common.invalidEmail' | t }}</span>
-      }
-    </div>
-
-    <!-- Eligibility data: optional, but D3 rules need it (L8) -->
-    <p class="form-field__hint player-form__eligibility-hint">{{ 'admin.players.form.eligibilityHint' | t }}</p>
-
-    <!-- Gender Select -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-genderId">{{ 'admin.players.form.gender' | t }}</label>
-      <select
-        class="form-field__input"
-        id="player-genderId"
-        formControlName="genderId">
-        <option value="">{{ 'admin.players.form.genderPlaceholder' | t }}</option>
-        @for (gender of genders(); track gender.id) {
-          <option [value]="gender.id">{{ gender.name }}</option>
+    <!-- Two columns pair the short fields (S3); the eligibility note and the optional section span both -->
+    <div class="player-form__grid">
+      <!-- First Name -->
+      <div class="form-field">
+        <label class="form-field__label" for="player-firstName">{{ 'admin.players.form.firstName' | t }} *</label>
+        <input
+          class="form-field__input"
+          id="player-firstName"
+          type="text"
+          formControlName="firstName"
+          appNormalizeName
+          [placeholder]="'admin.players.form.firstNamePlaceholder' | t" />
+        @if (form.get('firstName')?.hasError('required') && form.get('firstName')?.touched) {
+          <span class="form-field__error">{{ 'common.required' | t }}</span>
         }
-      </select>
-    </div>
-
-    <!-- Category Select -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-categoryId">{{ 'admin.players.form.category' | t }}</label>
-      <select
-        class="form-field__input"
-        id="player-categoryId"
-        formControlName="categoryId">
-        <option value="">{{ 'admin.players.form.categoryPlaceholder' | t }}</option>
-        @for (category of categories(); track category.id) {
-          <option [value]="category.id">{{ category.name }}</option>
+        @if (form.get('firstName')?.hasError('maxlength')) {
+          <span class="form-field__error">{{ 'players.errors.name_too_long' | t }}</span>
         }
-      </select>
-    </div>
+      </div>
 
-    <!-- Birth Date -->
-    <div class="form-field">
-      <label class="form-field__label" for="player-birthDate">{{ 'admin.players.form.birthDate' | t }}</label>
-      <app-date-input formControlName="birthDate" [max]="today"></app-date-input>
-    </div>
+      <!-- Last Name -->
+      <div class="form-field">
+        <label class="form-field__label" for="player-lastName">{{ 'admin.players.form.lastName' | t }} *</label>
+        <input
+          class="form-field__input"
+          id="player-lastName"
+          type="text"
+          formControlName="lastName"
+          appNormalizeName
+          [placeholder]="'admin.players.form.lastNamePlaceholder' | t" />
+        @if (form.get('lastName')?.hasError('required') && form.get('lastName')?.touched) {
+          <span class="form-field__error">{{ 'common.required' | t }}</span>
+        }
+        @if (form.get('lastName')?.hasError('maxlength')) {
+          <span class="form-field__error">{{ 'players.errors.name_too_long' | t }}</span>
+        }
+      </div>
 
-    <!-- Optional Fields Collapsible -->
-    <app-collapsible-section [titleKey]="'admin.players.form.optionalTitle'">
+      <!-- Email -->
+      <div class="form-field">
+        <label class="form-field__label" for="player-email">{{ 'admin.players.form.email' | t }}</label>
+        <input
+          class="form-field__input"
+          id="player-email"
+          type="email"
+          formControlName="email"
+          appNormalizeLowercase
+          [placeholder]="'admin.players.form.emailPlaceholder' | t" />
+        <span class="form-field__hint">{{ 'admin.players.form.emailHint' | t }}</span>
+        @if (form.get('email')?.hasError('email') && form.get('email')?.touched) {
+          <span class="form-field__error">{{ 'common.invalidEmail' | t }}</span>
+        }
+      </div>
+
       <!-- Phone -->
       <div class="form-field">
         <label class="form-field__label">{{ 'admin.players.form.phone' | t }}</label>
@@ -100,34 +63,76 @@
         }
       </div>
 
-      <!-- Document ID -->
+      <!-- Eligibility data: optional, but D3 rules need it (L8) -->
+      <p class="form-field__hint player-form__eligibility-hint player-form__full">{{ 'admin.players.form.eligibilityHint' | t }}</p>
+
+      <!-- Gender Select: only the genders that apply to players (S4) -->
       <div class="form-field">
-        <label class="form-field__label" for="player-documentId">{{ 'admin.players.form.documentId' | t }}</label>
-        <input
+        <label class="form-field__label" for="player-genderId">{{ 'admin.players.form.gender' | t }}</label>
+        <select
           class="form-field__input"
-          id="player-documentId"
-          type="text"
-          formControlName="documentId"
-          [placeholder]="'admin.players.form.documentIdPlaceholder' | t" />
-        <span class="form-field__hint">{{ 'admin.players.form.documentIdHint' | t }}</span>
-        @if (form.get('documentId')?.hasError('maxlength')) {
-          <span class="form-field__error">{{ 'players.errors.field_too_long' | t }}</span>
-        }
+          id="player-genderId"
+          formControlName="genderId">
+          <option value="">{{ 'admin.players.form.genderPlaceholder' | t }}</option>
+          @for (gender of genderOptions(); track gender.id) {
+            <option [value]="gender.id">{{ gender.name }}</option>
+          }
+        </select>
       </div>
 
-      <!-- Club -->
+      <!-- Category Select -->
       <div class="form-field">
-        <label class="form-field__label" for="player-club">{{ 'admin.players.form.club' | t }}</label>
-        <input
+        <label class="form-field__label" for="player-categoryId">{{ 'admin.players.form.category' | t }}</label>
+        <select
           class="form-field__input"
-          id="player-club"
-          type="text"
-          formControlName="club"
-          [placeholder]="'admin.players.form.clubPlaceholder' | t" />
-        <span class="form-field__hint">{{ 'admin.players.form.clubHint' | t }}</span>
-        @if (form.get('club')?.hasError('maxlength')) {
-          <span class="form-field__error">{{ 'players.errors.field_too_long' | t }}</span>
-        }
+          id="player-categoryId"
+          formControlName="categoryId">
+          <option value="">{{ 'admin.players.form.categoryPlaceholder' | t }}</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Birth Date -->
+      <div class="form-field">
+        <label class="form-field__label" for="player-birthDate">{{ 'admin.players.form.birthDate' | t }}</label>
+        <app-date-input formControlName="birthDate" [max]="today"></app-date-input>
+      </div>
+    </div>
+
+    <!-- Optional Fields Collapsible -->
+    <app-collapsible-section [titleKey]="'admin.players.form.optionalTitle'">
+      <div class="player-form__grid">
+        <!-- Document ID -->
+        <div class="form-field">
+          <label class="form-field__label" for="player-documentId">{{ 'admin.players.form.documentId' | t }}</label>
+          <input
+            class="form-field__input"
+            id="player-documentId"
+            type="text"
+            formControlName="documentId"
+            [placeholder]="'admin.players.form.documentIdPlaceholder' | t" />
+          <span class="form-field__hint">{{ 'admin.players.form.documentIdHint' | t }}</span>
+          @if (form.get('documentId')?.hasError('maxlength')) {
+            <span class="form-field__error">{{ 'players.errors.field_too_long' | t }}</span>
+          }
+        </div>
+
+        <!-- Club -->
+        <div class="form-field">
+          <label class="form-field__label" for="player-club">{{ 'admin.players.form.club' | t }}</label>
+          <input
+            class="form-field__input"
+            id="player-club"
+            type="text"
+            formControlName="club"
+            [placeholder]="'admin.players.form.clubPlaceholder' | t" />
+          <span class="form-field__hint">{{ 'admin.players.form.clubHint' | t }}</span>
+          @if (form.get('club')?.hasError('maxlength')) {
+            <span class="form-field__error">{{ 'players.errors.field_too_long' | t }}</span>
+          }
+        </div>
       </div>
     </app-collapsible-section>
 

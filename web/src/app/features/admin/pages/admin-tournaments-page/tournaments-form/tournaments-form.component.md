@@ -47,6 +47,10 @@ Why here and not on the profiles page: a tournament has at most one profile and 
 - The grid cells start at the top and every field spaces label, control and hint with `--zh-space-xs` (the `zh-select`
   rhythm), so the controls and the hints of a row line up whatever the hint length.
 - The public link box keeps `--zh-space-md` from the visibility help above it.
+- Native inputs, selects and textareas use the shared `form-control` mixins, the same as `zh-select`: every control of
+  the grid has the `--zh-control-height`, radius and type and fills its cell (S6). `app-date-input` keeps its own style.
+- The gender select offers the genders that apply to tournaments (`appliesToTournaments`: "Mixto" yes, "Sin definir"
+  no), plus the stored gender of the edited tournament (S4).
 
 ## Validation and disabled submit
 Complexes are picked with `zh-option-cards` (`card` variant, multiple, `stadium` icon, address and city as description). The first selected complex is the primary one (`complexId`); the selector turns invalid after a submit without complexes.

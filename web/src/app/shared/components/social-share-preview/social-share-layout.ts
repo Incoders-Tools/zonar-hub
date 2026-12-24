@@ -305,6 +305,24 @@ export function shareFileName(type: string, title: string, format: ShareFormat):
 /** Background drawn behind the layout: the Zonar Hub brand background or a loaded image. */
 export type ShareBackground = { kind: 'brand' } | { kind: 'image'; image: CanvasImageSource; width: number; height: number };
 
+/** Sport key whose tournaments get the court-lines overlay on every background. */
+export const PADEL_SPORT_KEY = 'padel';
+
+/**
+ * Whether the image draws the faint padel court over the background: always for padel, whatever the
+ * background; never for another sport, which must not show a court that is not theirs; and, when
+ * nothing names a sport, only on the brand background, where the court is part of the Zonar Hub look.
+ */
+export function shareShowsCourtLines(background: ShareBackground['kind'], sportKey: string | null | undefined): boolean {
+  const sport = (sportKey ?? '').trim().toLowerCase();
+  return sport === '' ? background === 'brand' : sport === PADEL_SPORT_KEY;
+}
+
+export interface ShareRenderOptions {
+  /** Sport of what is shared (`padel`, `tennis`...); null when it has none. */
+  sportKey?: string | null;
+}
+
 export interface ShareLogo {
   image: CanvasImageSource;
   /** Visible part of the image: the logo files carry wide transparent margins. */
@@ -343,7 +361,8 @@ export function renderShareImage(
   ctx: CanvasRenderingContext2D,
   layout: ShareLayout,
   background: ShareBackground,
-  logo: ShareLogo | null
+  logo: ShareLogo | null,
+  options: ShareRenderOptions = {}
 ): void {
   const { width, height } = layout;
   ctx.clearRect(0, 0, width, height);
@@ -358,6 +377,9 @@ export function renderShareImage(
     ctx.fillRect(0, 0, width, height);
   } else {
     drawBrandBackground(ctx, width, height);
+  }
+  if (shareShowsCourtLines(background.kind, options.sportKey)) {
+    drawCourtLines(ctx, width, height);
   }
 
   ctx.textAlign = 'left';
@@ -401,8 +423,10 @@ function drawBrandBackground(ctx: CanvasRenderingContext2D, width: number, heigh
   glow.addColorStop(1, 'rgba(47, 158, 98, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
+}
 
-  // Court lines: a faint outline of a court seen from above, cut by the right edge.
+/** A faint outline of a padel court seen from above, cut by the right edge; drawn under the text. */
+function drawCourtLines(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   ctx.strokeStyle = ZONAR_BRAND.line;
   ctx.lineWidth = Math.max(2, Math.round(width / 270));
   const courtWidth = width * 0.62;

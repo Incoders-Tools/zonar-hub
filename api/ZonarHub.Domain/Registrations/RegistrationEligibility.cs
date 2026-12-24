@@ -6,12 +6,14 @@ namespace ZonarHub.Domain.Registrations;
 public sealed record EligibilityCandidate(int SlotNumber, Guid? GenderId, Guid? CategoryId, DateOnly? BirthDate);
 
 /// <summary>
-/// Catalog facts the D3 rules need: the level of every category and the genders that do not restrict a slot (the
-/// <c>mixed</c> gender of a mixed tournament admits any player).
+/// Catalog facts the D3 rules need: the level of every category, the genders that do not restrict a slot (the
+/// <c>mixed</c> gender of a mixed tournament admits any player) and the player genders that a gendered slot admits only
+/// after an organizer's review (the <c>unspecified</c> gender).
 /// </summary>
 public sealed record EligibilityCatalog(
     IReadOnlyDictionary<Guid, int> CategoryLevels,
-    IReadOnlySet<Guid> UnrestrictedGenderIds);
+    IReadOnlySet<Guid> UnrestrictedGenderIds,
+    IReadOnlySet<Guid> ReviewGenderIds);
 
 /// <summary>
 /// D3 server-side eligibility of a registration's participants against participant slots: those of the tournament's
@@ -20,7 +22,7 @@ public sealed record EligibilityCatalog(
 /// </summary>
 /// <remarks>
 /// Every filled slot must exist in the rules and every required slot must be filled. Per slot, in slot order: a gender
-/// rule needs the same gender; a category rule needs a player category at most <see cref="CategoryTolerance"/> level away;
+/// rule needs the same gender, or a review gender (<see cref="RequiresGenderReview"/>); a category rule needs a player category at most <see cref="CategoryTolerance"/> level away;
 /// an age rule needs a birth date whose whole years on <c>today</c> fall in the range. Missing player data never proves
 /// eligibility, so it fails the rule it is needed for.
 /// </remarks>
@@ -69,7 +71,7 @@ public static class RegistrationEligibility
         foreach (var candidate in candidates.OrderBy(candidate => candidate.SlotNumber))
         {
             var slot = rules[candidate.SlotNumber];
-            if (slot.GenderId is { } gender && !catalog.UnrestrictedGenderIds.Contains(gender) && candidate.GenderId != gender)
+            if (IsGendered(slot, catalog) && candidate.GenderId != slot.GenderId && !IsReviewGender(candidate, catalog))
                 return Result.Failure(RegistrationErrors.GenderMismatch);
 
             if (slot.CategoryId is { } category && !IsWithinTolerance(candidate.CategoryId, category, catalog))
@@ -82,12 +84,35 @@ public static class RegistrationEligibility
         return Result.Success();
     }
 
+    /// <summary>
+    /// True when a candidate with a review gender (<c>unspecified</c>) fills a slot whose gender restricts it (not none and
+    /// not <c>mixed</c>): <see cref="Check"/> admits it, but the registration waits pending for the organizer, who checks
+    /// the gender before confirming. A candidate without any gender is not a review case; <see cref="Check"/> refuses it.
+    /// </summary>
+    public static bool RequiresGenderReview(
+        IReadOnlyList<EligibilitySlot> slots,
+        IReadOnlyList<EligibilityCandidate> candidates,
+        EligibilityCatalog catalog)
+    {
+        var rules = slots.ToDictionary(slot => slot.SlotNumber);
+        return candidates.Any(candidate =>
+            rules.TryGetValue(candidate.SlotNumber, out var slot)
+            && IsGendered(slot, catalog)
+            && IsReviewGender(candidate, catalog));
+    }
+
     /// <summary>Whole years from <paramref name="birthDate"/> to <paramref name="day"/>.</summary>
     public static int AgeOn(DateOnly birthDate, DateOnly day)
     {
         var age = day.Year - birthDate.Year;
         return birthDate.AddYears(age) > day ? age - 1 : age;
     }
+
+    private static bool IsGendered(EligibilitySlot slot, EligibilityCatalog catalog) =>
+        slot.GenderId is { } gender && !catalog.UnrestrictedGenderIds.Contains(gender);
+
+    private static bool IsReviewGender(EligibilityCandidate candidate, EligibilityCatalog catalog) =>
+        candidate.GenderId is { } gender && catalog.ReviewGenderIds.Contains(gender);
 
     private static bool IsWithinTolerance(Guid? playerCategory, Guid requiredCategory, EligibilityCatalog catalog) =>
         playerCategory is { } category

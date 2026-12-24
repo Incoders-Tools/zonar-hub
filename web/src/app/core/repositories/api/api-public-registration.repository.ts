@@ -33,7 +33,7 @@ const DOCUMENTED_CODES = new Set([
   'public_registrations.closed', 'public_registrations.invalid_code', 'public_registrations.code_cooldown',
   'public_registrations.participant_unavailable', 'eligibility_profiles.not_found',
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
-  'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.unknown_category',
+  'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'registrations.contact_email_required', 'registrations.invalid_contact_email', 'registrations.participants_required',
   'registrations.duplicate_player', 'registrations.invalid_slot', 'registrations.required_slot_missing',
   'registrations.gender_mismatch', 'registrations.category_out_of_range', 'registrations.age_out_of_range'

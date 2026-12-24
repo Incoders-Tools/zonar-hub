@@ -7,6 +7,7 @@ using ZonarHub.Application.Features.AdminTournaments.GetById;
 using ZonarHub.Application.Features.AdminTournaments.Update;
 using ZonarHub.Domain.Users;
 using ZonarHub.Tests.Application.AdminUsers;
+using ZonarHub.Tests.Application.PublicTournaments;
 
 namespace ZonarHub.Tests.Application.AdminTournaments;
 
@@ -139,15 +140,17 @@ internal sealed class AdminTournamentsListTestHarness
     {
         Users = new AdminUsersTestHarness(nowUtc);
         Tournaments = new RecordingTournamentAdminRepository(nowUtc);
+        Genders = FakeGenderRepository.Seeded(nowUtc);
         List = new GetTournamentsHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
         GetById = new GetTournamentByIdHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
-        Create = new CreateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Users.Clock);
-        Update = new UpdateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Users.Clock);
+        Create = new CreateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Users.Clock);
+        Update = new UpdateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Users.Clock);
         Delete = new DeleteTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
     }
 
     public AdminUsersTestHarness Users { get; }
     public RecordingTournamentAdminRepository Tournaments { get; }
+    public FakeGenderRepository Genders { get; }
     public GetTournamentsHandler List { get; }
     public GetTournamentByIdHandler GetById { get; }
     public CreateTournamentHandler Create { get; }

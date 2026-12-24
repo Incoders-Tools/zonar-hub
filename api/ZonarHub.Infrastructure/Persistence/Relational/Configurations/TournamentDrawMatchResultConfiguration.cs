@@ -23,6 +23,12 @@ internal sealed class TournamentDrawMatchResultConfiguration : IEntityTypeConfig
         builder.Property(x => x.FinishedAtUtc).HasColumnName("finished_at_utc");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        // Audit references without foreign keys: the origin outlives a deleted user or key.
+        builder.Property(x => x.OriginChannel).HasColumnName("origin_channel").HasMaxLength(20);
+        builder.Property(x => x.OriginUserId).HasColumnName("origin_user_id");
+        builder.Property(x => x.OriginApiKeyId).HasColumnName("origin_api_key_id");
+        builder.Property(x => x.OriginReference).HasColumnName("origin_reference").HasMaxLength(200);
+        builder.Property(x => x.OriginReportedBy).HasColumnName("origin_reported_by").HasMaxLength(200);
 
         builder.HasOne<TournamentDrawRow>().WithMany()
             .HasForeignKey(x => x.DrawId)

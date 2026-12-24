@@ -15,7 +15,7 @@ It replaces the previous `TournamentBracket` rendering of this folder (old `Brac
 ## Feature context
 
 - Public tournament page (F4): read-only grid, `interactive` false; activating a card opens the detail panel.
-- Admin draw page (F2) and result entry (F3): `interactive` true; activating a card emits `matchSelected` so the page opens its own result dialog.
+- Admin draw page (F2) and result entry (F3): `interactive` true; activating a card emits `matchSelected` so the page opens its own result dialog. Interactive cards also show their result entry state (S2, `resultEntry` of `app-draw-match-card`): "Cargar resultado" (both participants known, nothing played; accent border), "Editar resultado" (a result is recorded) or "Esperando rivales" (a participant is pending).
 
 The component never calls HTTP. Parents load the draw through a service and should pass it through `normalizeTournamentDraw` (the component also normalises its input; the call is idempotent).
 
@@ -34,7 +34,7 @@ The component never calls HTTP. Parents load the draw through a service and shou
 | Input | Type | Default | Description |
 |---|---|---|---|
 | `draw` | `TournamentDraw \| null` | `null` | The draw (D7). `null` or a draw without matches shows the empty state. |
-| `interactive` | `boolean` | `false` | When true, activating a match emits `matchSelected` instead of opening the detail panel. |
+| `interactive` | `boolean` | `false` | When true, activating a match emits `matchSelected` instead of opening the detail panel, and every card shows its result entry state (`data-entry` = `enter` / `edit` / `waiting`). |
 | `highlightParticipantId` | `string \| null` | `null` | Draw-local participant id emphasised in cards (inline marker) and standings (row background). |
 
 ## Outputs

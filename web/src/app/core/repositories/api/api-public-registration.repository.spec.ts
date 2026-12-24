@@ -127,6 +127,7 @@ describe('ApiPublicRegistrationRepository', () => {
       ['public_tournaments.not_found', 404, 'public_registrations.errors.not_found'],
       ['eligibility_profiles.not_found', 404, 'eligibility_profiles.errors.not_found'],
       ['players.unknown_gender', 400, 'players.errors.unknown_gender'],
+      ['players.gender_not_allowed', 400, 'players.errors.gender_not_allowed'],
       ['players.birth_date_in_future', 400, 'players.errors.birth_date_in_future'],
       ['registrations.duplicate_player', 400, 'registrations.errors.duplicate_player'],
       ['registrations.category_out_of_range', 400, 'registrations.errors.category_out_of_range'],

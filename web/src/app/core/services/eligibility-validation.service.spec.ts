@@ -13,7 +13,7 @@ const category = (id: string, level: number): Category => ({
 });
 const categories = [category('c-3', 3), category('c-4', 4), category('c-6', 6)];
 const gender = (id: string, key: string): Gender => ({ id, name: key, key, isActive: true, sortOrder: 1, createdAt: '', updatedAt: '' });
-const genders = [gender('g-f', 'female'), gender('g-m', 'male'), gender('g-x', 'mixed')];
+const genders = [gender('g-f', 'female'), gender('g-m', 'male'), gender('g-x', 'mixed'), gender('g-u', 'unspecified')];
 
 function player(overrides: Partial<Player> = {}): Player {
   return {
@@ -65,6 +65,24 @@ describe('EligibilityValidationService (D3 mirror, L8)', () => {
     it('makes a player without gender ineligible for a gender rule', () => {
       expect(check(player({ genderId: '' }), slot({ genderId: 'g-f' })).errors)
         .toEqual(['validation.eligibility.genderMismatch', 'validation.eligibility.missingGender']);
+      expect(check(player({ genderId: '' }), slot({ genderId: 'g-f' })).genderReview).toBeFalse();
+    });
+
+    it('admits an unspecified gender in a female or male slot for organizer review', () => {
+      for (const genderId of ['g-f', 'g-m']) {
+        const result = check(player({ genderId: 'g-u' }), slot({ genderId }));
+        expect(result.valid).toBeTrue();
+        expect(result.errors).toEqual([]);
+        expect(result.genderReview).toBeTrue();
+      }
+      expect(service.getPlayerAvailabilityState(
+        player({ genderId: 'g-u' }), 't-1', slot({ genderId: 'g-f' }), config, [], categories, genders)).toBe('available');
+    });
+
+    it('needs no review for an unspecified gender in a mixed slot or without a gender rule', () => {
+      expect(check(player({ genderId: 'g-u' }), slot({ genderId: 'g-x' }))).toEqual(jasmine.objectContaining({ valid: true, genderReview: false }));
+      expect(check(player({ genderId: 'g-u' }), slot())).toEqual(jasmine.objectContaining({ valid: true, genderReview: false }));
+      expect(check(player(), slot({ genderId: 'g-f' })).genderReview).toBeFalse();
     });
   });
 

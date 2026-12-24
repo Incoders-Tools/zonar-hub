@@ -21,7 +21,7 @@ internal sealed class PublicTournamentsTestHarness
     public PublicTournamentsTestHarness()
     {
         Categories.Items.Add(new CategoryDto(CategoryId, "Cuarta categoría", "4ta", "cuarta", 4, true, 1, Stamp, Stamp));
-        Genders.Items.Add(new GenderDto(GenderId, "Mixto", "mixed", true, 1, Stamp, Stamp));
+        Genders.Items.Add(new GenderDto(GenderId, "Mixto", "mixed", true, 1, Stamp, Stamp, AppliesToPlayers: false, AppliesToTournaments: true));
         Modalities.Items.Add(new TournamentModalityDto(ModalityId, "Parejas", "Pairs", "Duplas", "pairs", 1, true));
         Statuses.AddAsync(new TournamentStatusDto(
             Guid.NewGuid(), "registration_open", "Inscripción abierta", "Registration open", "Inscrição aberta",
@@ -126,12 +126,32 @@ internal sealed class FakeCategoryRepository : ICategoryRepository
 
 internal sealed class FakeGenderRepository : IGenderRepository
 {
+    public static readonly Guid Male = Guid.Parse("a1000000-0000-0000-0000-000000000001");
+    public static readonly Guid Female = Guid.Parse("a1000000-0000-0000-0000-000000000002");
+    public static readonly Guid Mixed = Guid.Parse("a1000000-0000-0000-0000-000000000003");
+    public static readonly Guid Unspecified = Guid.Parse("a1000000-0000-0000-0000-000000000004");
+
     public List<GenderDto> Items { get; } = [];
+
+    /// <summary>The four seeded genders with their scopes (Genders contract): mixed only for tournaments, unspecified only for players.</summary>
+    public static FakeGenderRepository Seeded(DateTime stamp)
+    {
+        var genders = new FakeGenderRepository();
+        genders.Items.AddRange(
+        [
+            new(Male, "Caballeros", "male", true, 1, stamp, stamp, AppliesToPlayers: true, AppliesToTournaments: true),
+            new(Female, "Damas", "female", true, 2, stamp, stamp, AppliesToPlayers: true, AppliesToTournaments: true),
+            new(Mixed, "Mixto", "mixed", true, 3, stamp, stamp, AppliesToPlayers: false, AppliesToTournaments: true),
+            new(Unspecified, "Sin definir", "unspecified", true, 4, stamp, stamp, AppliesToPlayers: true, AppliesToTournaments: false),
+        ]);
+        return genders;
+    }
 
     public Task<IReadOnlyList<GenderDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<GenderDto>>(Items);
 
-    public Task<GenderDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<GenderDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Items.SingleOrDefault(g => g.Id == id));
     public Task<GenderDto> AddAsync(GenderDto gender, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<GenderDto?> UpdateAsync(Guid id, GenderDto gender, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();

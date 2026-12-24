@@ -856,6 +856,17 @@ describe('AdminDrawPlannerPageComponent', () => {
       expect(element.querySelector('app-match-result-dialog')).toBeNull();
       expect(element.querySelector('[data-hint="result-entry-preview"]')).not.toBeNull();
       expect(element.querySelector('[data-hint="result-entry"]')).toBeNull();
+      expect(element.querySelector('[data-entry]')).withContext('no result entry marks on a preview').toBeNull();
+    });
+
+    it('marks the matches of the saved draw as result entry points (S2)', async () => {
+      drawRepo.get.and.resolveTo(draftWithResults());
+      await render();
+      showList();
+
+      expect(matchCard('KO-R1-M1')!.getAttribute('data-entry')).toBe('edit');
+      expect(matchCard('KO-R2-M1')!.getAttribute('data-entry')).toBe('enter');
+      expect(matchCard('KO-R2-M2')!.getAttribute('data-entry')).toBe('waiting');
     });
 
     it('saves the result and refreshes the bracket from the response (the winner reaches the next match)', async () => {

@@ -22,6 +22,8 @@ interface AdminNavItem {
   route?: string;
   icon: string;
   toolKey?: string;
+  /** Shown to organization administrators and system administrators only (not a tool permission). */
+  adminOnly?: boolean;
   children?: AdminNavItem[];
   isSubMenu?: boolean;
   expanded?: boolean;
@@ -145,7 +147,8 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
         { labelKey: 'admin.registrations', route: '/admin/registrations', icon: '📝', toolKey: 'registrations' },
         { labelKey: 'admin.players', route: '/admin/players', icon: '👤', toolKey: 'players' },
         { labelKey: 'admin.teams', route: '/admin/teams', icon: '🫂', toolKey: 'teams' },
-        { labelKey: 'admin.drawPlanner', route: '/admin/draw-planner', icon: '🎯', toolKey: 'draw-planner' }
+        { labelKey: 'admin.drawPlanner', route: '/admin/draw-planner', icon: '🎯', toolKey: 'draw-planner' },
+        { labelKey: 'admin.results', route: '/admin/results', icon: '🥇', toolKey: 'draw-planner' }
       ]
     },
     {
@@ -186,6 +189,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
         { labelKey: 'admin.appLogs', route: '/admin/system/logs', icon: '📋', toolKey: 'app-logs' },
         { labelKey: 'admin.security', route: '/admin/system/security', icon: '🛡️', toolKey: 'security' },
         { labelKey: 'admin.settings', route: '/admin/system/settings', icon: '⚙️', toolKey: 'settings' },
+        { labelKey: 'admin.integrations', route: '/admin/system/integrations', icon: '🔌', adminOnly: true },
         { labelKey: 'admin.emailTemplates', route: '/admin/system/email-templates', icon: '✉️', toolKey: 'email-templates' },
         { labelKey: 'admin.billing', route: '/admin/billing', icon: '💰', toolKey: 'billing' }
       ]
@@ -196,6 +200,8 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   readonly filteredNavGroups = computed<AdminNavGroup[]>(() => {
     const allowed = new Set(this.permissions.allowedTools());
     const hasTeamModality = this.sportContext.hasTeamModality();
+    const role = this.auth.currentUser()?.role;
+    const isAdmin = role === 'admin' || role === 'system_admin';
 
     return this.navGroups
       .map(group => {
@@ -224,6 +230,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
               return null;
             }
             // Simple item
+            if (item.adminOnly && !isAdmin) return null;
             if (item.toolKey && !allowed.has(item.toolKey)) return null;
             return item;
           })

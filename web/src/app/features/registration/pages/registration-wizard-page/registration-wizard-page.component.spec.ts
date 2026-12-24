@@ -18,8 +18,10 @@ const categories: Category[] = [
   { id: 'c-cuarta', name: 'Cuarta', shortName: '4ta', key: 'cuarta', level: 4, isActive: true, sortOrder: 4, createdAt: '', updatedAt: '' }
 ];
 const genders: Gender[] = [
-  { id: 'g-female', name: 'Femenino', key: 'female', isActive: true, sortOrder: 1, createdAt: '', updatedAt: '' },
-  { id: 'g-male', name: 'Masculino', key: 'male', isActive: true, sortOrder: 2, createdAt: '', updatedAt: '' }
+  { id: 'g-female', name: 'Femenino', key: 'female', isActive: true, sortOrder: 1, appliesToPlayers: true, appliesToTournaments: true, createdAt: '', updatedAt: '' },
+  { id: 'g-male', name: 'Masculino', key: 'male', isActive: true, sortOrder: 2, appliesToPlayers: true, appliesToTournaments: true, createdAt: '', updatedAt: '' },
+  { id: 'g-mixed', name: 'Mixto', key: 'mixed', isActive: true, sortOrder: 3, appliesToPlayers: false, appliesToTournaments: true, createdAt: '', updatedAt: '' },
+  { id: 'g-unspecified', name: 'Sin definir', key: 'unspecified', isActive: true, sortOrder: 4, appliesToPlayers: true, appliesToTournaments: false, createdAt: '', updatedAt: '' }
 ];
 const es = (key: string) => ES_TRANSLATIONS[key];
 
@@ -48,9 +50,10 @@ describe('RegistrationWizardPageComponent', () => {
     field.dispatchEvent(new Event(event));
     fixture.detectChanges();
   };
-  const fillSlot = (slot: number, firstName: string, lastName: string, genderId = 'g-female') => {
+  const fillSlot = (slot: number, firstName: string, lastName: string, genderId = 'g-female', email = '') => {
     type(`#slot-${slot}-firstName`, firstName);
     type(`#slot-${slot}-lastName`, lastName);
+    if (email) type(`#slot-${slot}-email`, email);
     type(`#slot-${slot}-genderId`, genderId, 'change');
     type(`#slot-${slot}-categoryId`, 'c-cuarta', 'change');
   };
@@ -67,12 +70,18 @@ describe('RegistrationWizardPageComponent', () => {
     fixture.detectChanges();
     render();
   };
-  const toVerification = () => {
-    fillSlot(1, 'Ana', 'Gil');
-    fillSlot(2, 'Bea', 'Paz');
+  const toVerification = (emails: [string, string] = ['', '']) => {
+    fillSlot(1, 'Ana', 'Gil', 'g-female', emails[0]);
+    fillSlot(2, 'Bea', 'Paz', 'g-female', emails[1]);
     button('.rw-step--participants .rw-card__footer app-async-button').click();
     fixture.detectChanges();
   };
+  const selectValue = (selector: string) => element.querySelector<HTMLSelectElement>(selector)!.value;
+  const optionValues = (selector: string) =>
+    Array.from(element.querySelectorAll<HTMLOptionElement>(`${selector} option`)).map(o => o.value);
+  const contactCards = () => Array.from(element.querySelectorAll<HTMLElement>('.rw-contact .zh-option-card'));
+  const contactRadio = (value: string) =>
+    element.querySelector<HTMLInputElement>(`.rw-contact .zh-option-card[data-value="${value}"] input`)!;
   const sendCode = () => {
     type('#contact-email', 'contact@club.test');
     button('.rw-verification__send').click();
@@ -138,13 +147,124 @@ describe('RegistrationWizardPageComponent', () => {
       expect(next().disabled).toBeTrue();
 
       fillSlot(1, 'Ana', 'Gil');
-      fillSlot(2, 'Bea', 'Paz', 'g-male');
+      fillSlot(2, 'Bea', 'Paz', '');
       expect(next().disabled).toBeTrue();
-      expect(text('[data-slot-errors="2"]')).toContain(es('validation.eligibility.genderMismatch'));
+      expect(text('[data-slot-errors="2"]')).toContain(es('validation.eligibility.missingGender'));
 
       type('#slot-2-genderId', 'g-female', 'change');
       expect(element.querySelector('[data-slot-errors="2"]')).toBeNull();
       expect(next().disabled).toBeFalse();
+    }));
+  });
+
+  describe('tournament defaults and gender options (S7, S4)', () => {
+    it('preselects the gender and category the slots require, so typed names are enough to continue', scenario(() => {
+      create();
+
+      expect([selectValue('#slot-1-genderId'), selectValue('#slot-1-categoryId')]).toEqual(['g-female', 'c-cuarta']);
+      expect([selectValue('#slot-2-genderId'), selectValue('#slot-2-categoryId')]).toEqual(['g-female', 'c-cuarta']);
+
+      type('#slot-1-firstName', 'Ana');
+      type('#slot-1-lastName', 'Gil');
+      type('#slot-2-firstName', 'Bea');
+      type('#slot-2-lastName', 'Paz');
+      expect(button('.rw-step--participants .rw-card__footer app-async-button').disabled).toBeFalse();
+    }));
+
+    it('preselects the tournament gender and category when the slots carry no rule', scenario(() => {
+      tournament = buildPublicTournament({ gender: { key: 'male', name: 'Caballeros' }, category: { key: 'cuarta', name: 'Cuarta', shortName: null } });
+      info = buildPublicRegistrationInfo({ slots: [1, 2].map(slotNumber =>
+        ({ slotNumber, label: null, required: true, genderId: null, categoryId: null, minAge: null, maxAge: null })) });
+      create();
+
+      expect([selectValue('#slot-1-genderId'), selectValue('#slot-1-categoryId')]).toEqual(['g-male', 'c-cuarta']);
+      expect(optionValues('#slot-1-genderId')).toEqual(['', 'g-female', 'g-male', 'g-unspecified']);
+    }));
+
+    it('offers the slot gender and "Sin definir" only, never the tournament-only Mixto', scenario(() => {
+      create();
+
+      expect(optionValues('#slot-1-genderId')).toEqual(['', 'g-female', 'g-unspecified']);
+      expect(optionValues('#slot-1-genderId')).not.toContain('g-mixed');
+    }));
+
+    it('shows a neutral review notice when an unspecified player registers for a female tournament', scenario(() => {
+      create();
+      fillSlot(1, 'Ana', 'Gil', 'g-unspecified');
+      fillSlot(2, 'Bea', 'Paz');
+
+      expect(text('[data-gender-review="1"]')).toBe(es('registration.public.genderReviewNotice'));
+      expect(element.querySelector('[data-gender-review="1"]')?.getAttribute('role')).toBe('status');
+      expect(element.querySelector('[data-gender-review="2"]')).toBeNull();
+      expect(element.querySelector('[data-slot-errors="1"]')).toBeNull();
+      expect(button('.rw-step--participants .rw-card__footer app-async-button').disabled).toBeFalse();
+    }));
+  });
+
+  describe('contact email (S8)', () => {
+    it('offers the participant emails as cards with the first one chosen and sends the code there', scenario(() => {
+      create();
+      toVerification(['ana@club.test', 'bea@club.test']);
+
+      expect(contactCards().map(card => card.getAttribute('data-value'))).toEqual(['ana@club.test', 'bea@club.test', '__other__']);
+      expect(element.querySelector('.rw-contact .zh-option-cards')?.getAttribute('role')).toBe('radiogroup');
+      expect(contactRadio('ana@club.test').checked).toBeTrue();
+      expect(contactCards()[0].textContent).toContain('Ana Gil');
+      expect(element.querySelector('#contact-email')).toBeNull();
+      expect(button('.rw-verification__send').disabled).toBeFalse();
+
+      contactRadio('bea@club.test').click();
+      fixture.detectChanges();
+      button('.rw-verification__send').click();
+      render();
+
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', 'bea@club.test');
+    }));
+
+    it('reveals an email input for another address and keeps the email validation', scenario(() => {
+      create();
+      toVerification(['ana@club.test', '']);
+      expect(contactCards().length).toBe(2);
+
+      contactRadio('__other__').click();
+      fixture.detectChanges();
+      const input = element.querySelector<HTMLInputElement>('#contact-email')!;
+      expect(input.value).toBe('');
+      expect(button('.rw-verification__send').disabled).toBeTrue();
+
+      type('#contact-email', 'not-an-email');
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(text('.rw-contact .rw-field__error')).toBe(es('common.invalidEmail'));
+      expect(button('.rw-verification__send').disabled).toBeTrue();
+
+      type('#contact-email', 'tutor@club.test');
+      button('.rw-verification__send').click();
+      render();
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', 'tutor@club.test');
+    }));
+
+    it('keeps the typed address when switching back and forth, and shows the input alone without participant emails', scenario(() => {
+      create();
+      toVerification(['ana@club.test', '']);
+      contactRadio('__other__').click();
+      fixture.detectChanges();
+      type('#contact-email', 'tutor@club.test');
+
+      contactRadio('ana@club.test').click();
+      fixture.detectChanges();
+      expect(element.querySelector('#contact-email')).toBeNull();
+      contactRadio('__other__').click();
+      fixture.detectChanges();
+      expect(element.querySelector<HTMLInputElement>('#contact-email')!.value).toBe('tutor@club.test');
+
+      element.querySelector<HTMLButtonElement>('.rw-step--verification .rw-card__footer button.rw-btn--ghost')!.click();
+      fixture.detectChanges();
+      type('#slot-1-email', '');
+      button('.rw-step--participants .rw-card__footer app-async-button').click();
+      fixture.detectChanges();
+      expect(contactCards().length).toBe(0);
+      expect(element.querySelector('#contact-email')).not.toBeNull();
     }));
   });
 

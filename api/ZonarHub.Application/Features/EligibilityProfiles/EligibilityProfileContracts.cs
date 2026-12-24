@@ -60,8 +60,9 @@ internal static class EligibilityProfileMapper
         (body.Slots ?? []).Select(s => new EligibilitySlot(s.SlotNumber, s.GenderId, s.CategoryId, s.MinAge, s.MaxAge, s.Label, s.Required)).ToList();
 
     /// <summary>
-    /// Every slot's gender and category exist in the catalogs: <see cref="EligibilityProfileErrors.UnknownGender"/> or
-    /// <see cref="EligibilityProfileErrors.UnknownCategory"/> otherwise.
+    /// Every slot's gender and category exist in the catalogs (<see cref="EligibilityProfileErrors.UnknownGender"/> or
+    /// <see cref="EligibilityProfileErrors.UnknownCategory"/> otherwise) and the gender applies to tournaments
+    /// (<see cref="EligibilityProfileErrors.GenderNotAllowed"/>).
     /// </summary>
     public static async Task<Result> CheckReferencesAsync(
         CatalogReferences catalogs,
@@ -74,6 +75,8 @@ internal static class EligibilityProfileMapper
         var catalog = await catalogs.LoadAsync(cancellationToken);
         if (!slots.All(s => catalog.HasGender(s.GenderId)))
             return Result.Failure(EligibilityProfileErrors.UnknownGender);
+        if (!slots.All(s => catalog.AllowsTournamentGender(s.GenderId)))
+            return Result.Failure(EligibilityProfileErrors.GenderNotAllowed);
 
         return slots.All(s => catalog.HasCategory(s.CategoryId))
             ? Result.Success()

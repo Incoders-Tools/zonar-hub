@@ -27,4 +27,9 @@ public static class AdminTournamentErrors
     public static readonly Error InvalidDateRange = Error.Validation(
         "tournaments.invalid_date_range",
         "tournaments.errors.invalid_date_range");
+
+    /// <summary>The gender exists but does not apply to tournaments (the seeded <c>unspecified</c>).</summary>
+    public static readonly Error GenderNotAllowed = Error.Validation(
+        "tournaments.gender_not_allowed",
+        "tournaments.errors.gender_not_allowed");
 }
