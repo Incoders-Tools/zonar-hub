@@ -1,0 +1,134 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ZonarHub.Infrastructure.Bootstrap;
+using ZonarHub.Infrastructure.Persistence.Relational;
+
+namespace ZonarHub.Infrastructure.DemoData;
+
+/// <summary>The tournament from <c>DemoData:TournamentSlug</c> that names the organization a pack seeds.</summary>
+internal sealed record DemoPackTarget(Guid TournamentId, Guid OrganizationId, Guid SportId, Guid? GenderId, Guid? CategoryId);
+
+/// <summary>
+/// Seeds the extra demo data packs listed in <c>DemoData:Packs</c> (a comma list, any case; known packs:
+/// <see cref="MultisportPack"/>) into the organization of the tournament from <c>DemoData:TournamentSlug</c>; the
+/// <c>--migrate</c> command runs it after <see cref="DemoDataSeeder"/>. Without either setting it does nothing.
+/// </summary>
+/// <remarks>
+/// <para>Idempotency, per pack and organization: every tournament a pack creates has the key <c>demo-&lt;pack&gt;-...</c>
+/// (<see cref="MarkerPrefix"/>), unique in the organization. A pack whose organization already has a tournament with that
+/// key prefix writes nothing. The tournaments are the pack's first non-repeatable writes (enabling sports and the demo
+/// complex are reused when present), so a run that stopped halfway is never repeated on top of itself.</para>
+/// <para>Writes go through the backoffice use cases, acting as <see cref="DemoDataSeeder"/> does. An unknown pack is
+/// reported and skipped; a failing pack is reported by name and the next one still runs; the exit code stays 0.</para>
+/// </remarks>
+internal static class DemoDataPacks
+{
+    internal const string PacksSetting = "DemoData:Packs";
+
+    internal const string MultisportPack = "multisport";
+
+    /// <summary>Seeds one pack and returns its summary; refused registrations go to <paramref name="error"/>.</summary>
+    private delegate Task<string> PackSeeder(
+        ZonarHubDbContext context,
+        ServiceProvider services,
+        DemoPackTarget target,
+        TextWriter error,
+        CancellationToken cancellationToken);
+
+    private static readonly Dictionary<string, PackSeeder> Packs = new(StringComparer.Ordinal)
+    {
+        [MultisportPack] = DemoMultisportPack.SeedAsync,
+    };
+
+    /// <summary>The key prefix of every tournament the pack creates: its idempotency marker.</summary>
+    internal static string MarkerPrefix(string pack) => $"demo-{pack}-";
+
+    public static async Task RunAsync(
+        ZonarHubDbContext context,
+        IConfiguration configuration,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        var requested = (configuration[PacksSetting] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(pack => pack.ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (requested.Count == 0)
+            return;
+
+        var slug = configuration[DemoDataSeeder.TournamentSlugSetting]?.Trim();
+        if (string.IsNullOrEmpty(slug))
+        {
+            await error.WriteLineAsync(
+                $"Demo data packs skipped: {PacksSetting} needs {DemoDataSeeder.TournamentSlugSetting} to name the organization.");
+            return;
+        }
+
+        foreach (var pack in requested)
+        {
+            if (!Packs.TryGetValue(pack, out var seed))
+            {
+                await error.WriteLineAsync($"Demo data pack '{pack}' from {PacksSetting} is unknown; ignored.");
+                continue;
+            }
+
+            await RunPackAsync(context, configuration, pack, seed, slug, output, error, cancellationToken);
+        }
+    }
+
+    private static async Task RunPackAsync(
+        ZonarHubDbContext context,
+        IConfiguration configuration,
+        string pack,
+        PackSeeder seed,
+        string slug,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var target = await context.Tournaments.AsNoTracking()
+                .Where(t => t.PublicSlug == slug)
+                .Select(t => new DemoPackTarget(t.Id, t.OrganizationId, t.SportId, t.GenderId, t.CategoryId))
+                .FirstOrDefaultAsync(cancellationToken);
+            if (target is null)
+            {
+                await error.WriteLineAsync(
+                    $"Demo data pack '{pack}' skipped: no tournament has the public slug '{slug}' from {DemoDataSeeder.TournamentSlugSetting}.");
+                return;
+            }
+
+            var prefix = MarkerPrefix(pack);
+            if (await context.Tournaments.AsNoTracking().AnyAsync(
+                    t => t.OrganizationId == target.OrganizationId && t.Key != null && t.Key.StartsWith(prefix),
+                    cancellationToken))
+            {
+                await output.WriteLineAsync(
+                    $"Demo data pack '{pack}': the organization of the tournament from {DemoDataSeeder.TournamentSlugSetting} already has it; nothing changed.");
+                return;
+            }
+
+            var actor = await DemoDataSeeder.FindActorAsync(context, configuration, cancellationToken);
+            if (actor is null)
+            {
+                await error.WriteLineAsync(
+                    $"Demo data pack '{pack}' skipped: no active system administrator exists to act as; set " +
+                    $"{SystemAdminBootstrap.EmailSetting} so the bootstrap creates one.");
+                return;
+            }
+
+            await using var services = DemoDataSeeder.BuildServices(configuration, actor.Value);
+            var summary = await seed(context, services, target, error, cancellationToken);
+            await output.WriteLineAsync($"Demo data pack '{pack}': {summary}.");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The migrations already succeeded; a failed pack is reported without failing the deploy.
+            await error.WriteLineAsync($"Demo data pack '{pack}' from {PacksSetting} failed: {exception.Message}");
+        }
+    }
+}
