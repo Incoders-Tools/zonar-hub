@@ -248,8 +248,12 @@ internal sealed class RegistrationsTestHarness
         Enumerable.Range(1, count).Select(n => SeedPlayer(organizationId, prefix, $"{n:00}", status: status)).ToList();
 
     /// <summary>The team registered at <paramref name="status"/> with its members as participants (seeded, not a request write).</summary>
-    public TournamentRegistrationDetails SeedTeamRegistration(TournamentAdminDto tournament, RegistrationStatus status, Team team) =>
-        Registrations.Seed(tournament, status, team.Members.Select(id => Players.Find(id)!).ToList(), teamId: team.Id);
+    public TournamentRegistrationDetails SeedTeamRegistration(
+        TournamentAdminDto tournament,
+        RegistrationStatus status,
+        Team team,
+        bool publicNameConsent = false) =>
+        Registrations.Seed(tournament, status, team.Members.Select(id => Players.Find(id)!).ToList(), teamId: team.Id, publicNameConsent: publicNameConsent);
 
     /// <summary>Two players of <paramref name="organizationId"/> registered at <paramref name="status"/> (seeded, not a request write).</summary>
     public TournamentRegistrationDetails SeedRegistration(
@@ -713,11 +717,12 @@ internal sealed class InMemoryTournamentRegistrationRepository : ITournamentRegi
         RegistrationStatus status,
         IReadOnlyList<Player> members,
         int? seedRank = null,
-        TeamId? teamId = null)
+        TeamId? teamId = null,
+        bool publicNameConsent = false)
     {
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), new TournamentId(tournament.Id), new OrganizationId(tournament.OrganizationId),
-            status, RegistrationSource.Admin, RegistrationPaymentStatus.NotRequired, null, null, false,
+            status, RegistrationSource.Admin, RegistrationPaymentStatus.NotRequired, null, null, publicNameConsent,
             members.Select((p, i) => new RegistrationParticipant(i + 1, p.Id)).ToList(), 0, nowUtc.AddMinutes(_rows.Count), nowUtc, seedRank,
             teamId: teamId);
         _rows.Add(registration);

@@ -11,7 +11,8 @@ public sealed record GetPublicConfirmedPairsQuery(string Slug) : IRequest<Result
 
 /// <remarks>
 /// Only member names leave the API, and only for registrations with <c>public_name_consent</c>; the others are listed
-/// with <see cref="PublicRegistrationKeys.AnonymousPair"/>. No registration or player ids, emails, phones or documents.
+/// with <see cref="PublicRegistrationKeys.AnonymousPair"/>. A team registration names its team either way: the team name is
+/// public (the team search shows it too). No registration, team or player ids, emails, phones or documents.
 /// </remarks>
 public sealed class GetPublicConfirmedPairsHandler
     : IRequestHandler<GetPublicConfirmedPairsQuery, Result<PublicConfirmedPairsResponse>>
@@ -37,12 +38,13 @@ public sealed class GetPublicConfirmedPairsHandler
         var confirmed = await _registrations.ListByTournamentAsync(loaded.Value.Id, RegistrationStatus.Confirmed, cancellationToken);
         return Result.Success(new PublicConfirmedPairsResponse(confirmed.Select((details, index) =>
         {
+            var teamName = details.Team?.Name;
             if (!details.Registration.PublicNameConsent)
-                return new PublicConfirmedPairResponse(index + 1, null, [], PublicRegistrationKeys.AnonymousPair);
+                return new PublicConfirmedPairResponse(index + 1, null, [], PublicRegistrationKeys.AnonymousPair, teamName);
 
             var members = details.Participants.OrderBy(p => p.SlotNumber).Select(p => p.DisplayName).ToList();
             return new PublicConfirmedPairResponse(
-                index + 1, string.Join(TournamentRegistrationMapper.MemberSeparator, members), members, null);
+                index + 1, string.Join(TournamentRegistrationMapper.MemberSeparator, members), members, null, teamName);
         }).ToList()));
     }
 }

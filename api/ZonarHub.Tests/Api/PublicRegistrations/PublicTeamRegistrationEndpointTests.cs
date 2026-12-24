@@ -278,6 +278,37 @@ public class PublicTeamRegistrationEndpointTests
             "public_registrations.contact_player_unavailable");
     }
 
+    // ---------- Confirmed pairs ----------
+
+    [Fact]
+    public async Task ConfirmedPairs_NameTheTeam_AndKeepTheMembersBehindTheirConsent()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var tournament = await h.TeamsTournamentAsync();
+        var named = h.R.SeedTeam(h.Organization, "Los Halcones", [h.SeedPlayer("Ana", "Gil"), h.SeedPlayer("Bea", "Paz")]);
+        var anonymous = h.R.SeedTeam(h.Organization, "Real Potrero", [h.SeedPlayer("Eva", "Sol"), h.SeedPlayer("Flor", "Luz")]);
+        h.R.SeedTeamRegistration(tournament, RegistrationStatus.Confirmed, named, publicNameConsent: true);
+        h.R.SeedTeamRegistration(tournament, RegistrationStatus.Confirmed, anonymous);
+        h.R.SeedTeamRegistration(tournament, RegistrationStatus.Pending, h.R.SeedTeam(h.Organization, "Unidos FC", [h.SeedPlayer("Gala", "Mar")]));
+        h.R.SeedRegistration(tournament, RegistrationStatus.Confirmed);
+
+        var pairs = Assert.IsType<Ok<PublicConfirmedPairsResponse>>(
+            await Endpoints.GetConfirmedPairsAsync(Slug, new DefaultHttpContext(), h.Sender, CancellationToken.None)).Value!;
+
+        Assert.Equal(
+            [
+                (1, "Ana Gil / Bea Paz", "Los Halcones", (string?)null),
+                (2, null, "Real Potrero", "public_registrations.confirmed_pairs.anonymous"),
+                (3, null, null, "public_registrations.confirmed_pairs.anonymous"),
+            ],
+            pairs.Items.Select(p => (p.Position, p.DisplayName, p.TeamName, p.LabelKey)));
+        Assert.Equal([["Ana Gil", "Bea Paz"], [], []], pairs.Items.Select(p => p.Members));
+        var json = JsonSerializer.Serialize(pairs, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Contains("\"teamName\":null", json, StringComparison.Ordinal);
+        foreach (var secret in new[] { "Eva", "Flor", named.Id.Value.ToString(), anonymous.Id.Value.ToString() })
+            Assert.DoesNotContain(secret, json, StringComparison.Ordinal);
+    }
+
     private static async Task<string> CodeForPlayerAsync(PublicRegistrationsTestHarness h, Player player)
     {
         var sent = await h.SendCode.Handle(

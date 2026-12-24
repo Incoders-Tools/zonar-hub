@@ -147,17 +147,19 @@ public sealed record PublicConfirmedPairsResponse(IReadOnlyList<PublicConfirmedP
 
 /// <summary>
 /// A confirmed registration. With name consent it carries the member names; otherwise only <paramref name="LabelKey"/>,
-/// the translation key of an anonymous label.
+/// the translation key of an anonymous label. A team registration also carries the team name, with or without consent.
 /// </summary>
 /// <param name="Position">1-based position in the list.</param>
 /// <param name="DisplayName">Members joined with " / "; null without consent.</param>
 /// <param name="Members">Member names in slot order; empty without consent.</param>
 /// <param name="LabelKey">Null with consent.</param>
+/// <param name="TeamName">The registered team's name (public, as in the team search); null for a registration of players.</param>
 public sealed record PublicConfirmedPairResponse(
     int Position,
     string? DisplayName,
     IReadOnlyList<string> Members,
-    string? LabelKey);
+    string? LabelKey,
+    string? TeamName = null);
 
 /// <summary>The players found by <c>GET /api/public/tournaments/{slug}/players</c>, at most <see cref="PublicPlayerSearch.MaxResults"/>.</summary>
 public sealed record PublicPlayerSearchResponse(IReadOnlyList<PublicPlayerResponse> Items);

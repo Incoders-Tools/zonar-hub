@@ -11,14 +11,16 @@ internal sealed record DemoPackTarget(Guid TournamentId, Guid OrganizationId, Gu
 
 /// <summary>
 /// Seeds the extra demo data packs listed in <c>DemoData:Packs</c> (a comma list, any case; known packs:
-/// <see cref="MultisportPack"/>) into the organization of the tournament from <c>DemoData:TournamentSlug</c>; the
-/// <c>--migrate</c> command runs it after <see cref="DemoDataSeeder"/>. Without either setting it does nothing.
+/// <see cref="MultisportPack"/> and <see cref="TeamsPack"/>, run in the listed order) into the organization of the
+/// tournament from <c>DemoData:TournamentSlug</c>; the <c>--migrate</c> command runs it after <see cref="DemoDataSeeder"/>.
+/// Without either setting it does nothing.
 /// </summary>
 /// <remarks>
 /// <para>Idempotency, per pack and organization: every tournament a pack creates has the key <c>demo-&lt;pack&gt;-...</c>
 /// (<see cref="MarkerPrefix"/>), unique in the organization. A pack whose organization already has a tournament with that
 /// key prefix writes nothing. The tournaments are the pack's first non-repeatable writes (enabling sports and the demo
-/// complex are reused when present), so a run that stopped halfway is never repeated on top of itself.</para>
+/// complex are reused when present), so a run that stopped halfway is never repeated on top of itself. A pack that creates
+/// no tournament (<see cref="TeamsPack"/>) carries its own idempotency instead.</para>
 /// <para>Writes go through the backoffice use cases, acting as <see cref="DemoDataSeeder"/> does. An unknown pack is
 /// reported and skipped; a failing pack is reported by name and the next one still runs; the exit code stays 0.</para>
 /// </remarks>
@@ -28,6 +30,8 @@ internal static class DemoDataPacks
 
     internal const string MultisportPack = "multisport";
 
+    internal const string TeamsPack = "teams";
+
     /// <summary>Seeds one pack and returns its summary; refused registrations go to <paramref name="error"/>.</summary>
     private delegate Task<string> PackSeeder(
         ZonarHubDbContext context,
@@ -36,9 +40,14 @@ internal static class DemoDataPacks
         TextWriter error,
         CancellationToken cancellationToken);
 
-    private static readonly Dictionary<string, PackSeeder> Packs = new(StringComparer.Ordinal)
+    /// <summary>A known pack.</summary>
+    /// <param name="MarkedByTournaments">True when the pack's tournament keys are its idempotency marker (<see cref="MarkerPrefix"/>).</param>
+    private sealed record Pack(PackSeeder Seed, bool MarkedByTournaments);
+
+    private static readonly Dictionary<string, Pack> Packs = new(StringComparer.Ordinal)
     {
-        [MultisportPack] = DemoMultisportPack.SeedAsync,
+        [MultisportPack] = new Pack(DemoMultisportPack.SeedAsync, MarkedByTournaments: true),
+        [TeamsPack] = new Pack(DemoTeamsPack.SeedAsync, MarkedByTournaments: false),
     };
 
     /// <summary>The key prefix of every tournament the pack creates: its idempotency marker.</summary>
@@ -69,13 +78,13 @@ internal static class DemoDataPacks
 
         foreach (var pack in requested)
         {
-            if (!Packs.TryGetValue(pack, out var seed))
+            if (!Packs.TryGetValue(pack, out var known))
             {
                 await error.WriteLineAsync($"Demo data pack '{pack}' from {PacksSetting} is unknown; ignored.");
                 continue;
             }
 
-            await RunPackAsync(context, configuration, pack, seed, slug, output, error, cancellationToken);
+            await RunPackAsync(context, configuration, pack, known, slug, output, error, cancellationToken);
         }
     }
 
@@ -83,7 +92,7 @@ internal static class DemoDataPacks
         ZonarHubDbContext context,
         IConfiguration configuration,
         string pack,
-        PackSeeder seed,
+        Pack known,
         string slug,
         TextWriter output,
         TextWriter error,
@@ -103,7 +112,7 @@ internal static class DemoDataPacks
             }
 
             var prefix = MarkerPrefix(pack);
-            if (await context.Tournaments.AsNoTracking().AnyAsync(
+            if (known.MarkedByTournaments && await context.Tournaments.AsNoTracking().AnyAsync(
                     t => t.OrganizationId == target.OrganizationId && t.Key != null && t.Key.StartsWith(prefix),
                     cancellationToken))
             {
@@ -122,7 +131,7 @@ internal static class DemoDataPacks
             }
 
             await using var services = DemoDataSeeder.BuildServices(configuration, actor.Value);
-            var summary = await seed(context, services, target, error, cancellationToken);
+            var summary = await known.Seed(context, services, target, error, cancellationToken);
             await output.WriteLineAsync($"Demo data pack '{pack}': {summary}.");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

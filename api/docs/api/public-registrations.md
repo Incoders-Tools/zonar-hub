@@ -174,10 +174,12 @@ It returns `201` with `{ "reference": "…", "status": "pending", "payment": { "
 
 ```json
 { "items": [
-  { "position": 1, "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "labelKey": null },
-  { "position": 2, "displayName": null, "members": [], "labelKey": "public_registrations.confirmed_pairs.anonymous" }
+  { "position": 1, "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "labelKey": null, "teamName": null },
+  { "position": 2, "displayName": null, "members": [], "labelKey": "public_registrations.confirmed_pairs.anonymous", "teamName": "Los Halcones" }
 ] }
 ```
 
 - Names appear only for registrations with `publicNameConsent`. The others carry only the translatable `labelKey`.
+- `teamName` is the registered team's name for a team registration, with or without consent: the team name is public, as
+  in the team search. It is `null` for a registration of players. Member names still follow the consent rule above.
 - `200` responses send `Cache-Control: public, max-age=60`.
