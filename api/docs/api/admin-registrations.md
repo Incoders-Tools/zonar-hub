@@ -2,7 +2,7 @@
 
 Backoffice side of the registrations feature (S3, S4; D2, D3, D5 of `zonar-hub/odd/tasks/registrations.md`).
 Code: `ZonarHub.ApiService/Endpoints/Admin/Circuit/{Players,EligibilityProfiles,Tournaments}/`, `ZonarHub.Application/Features/{Players,EligibilityProfiles,TournamentRegistrations}/`, `ZonarHub.Domain/Registrations/RegistrationEligibility.cs`.
-Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`; the category tolerance and the players pending approval (S2, S4 of `zonar-hub/odd/tasks/registration-experience.md`) those of migration `AddCategoryToleranceAndPlayerApproval`.
+Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`; the category tolerance and the players pending approval (S2, S4 of `zonar-hub/odd/tasks/registration-experience.md`) those of migration `AddCategoryToleranceAndPlayerApproval`; the registration availability (S5 of `zonar-hub/odd/tasks/registration-and-admin-polish.md`) the column of migration `AddRegistrationAvailability`.
 
 ## Genders
 
@@ -42,6 +42,7 @@ The gender catalog (`GET /api/catalog/genders`, anonymous; writes under the same
 - Players are never deleted, because their registrations keep referencing them. To retire a player, set `isActive: false`; new registrations then refuse that player. The user link (`userId`) is read-only here.
 - Every player carries `status` (`active`, `pending_approval` or `rejected`) and `pendingSince` (UTC, `null` unless `pending_approval`). The body does not carry them: a player created here is `active`, and an update keeps the status.
 - `status` filters the list to that status. Without it the list shows every status except `rejected`, so the participant pickers show approved and pending players. Any other value is `400 players.invalid_status`.
+- **Dashboard count.** `GET /api/admin/dashboard/summary` reports in `totalPlayers` the organization's active, approved players of this list (`isActive: true`, `status: active`), not the user accounts with the player role (most players never have an account). The response shape is unchanged; `totalRegistrations` counts its pending, confirmed and waitlisted registrations and `adminCount` its active admin users.
 
 ### Players pending approval
 
@@ -86,18 +87,32 @@ A participant typed on the public registration form who is not an existing playe
 | `POST …/registrations` | `201` registration (see below) |
 | `POST …/registrations/{registrationId}/confirm` · `/reject` · `/waitlist` · `/cancel` | `200` registration at its next revision |
 | `PUT …/registrations/{registrationId}/payment` | `200` registration |
+| `PUT …/registrations/{registrationId}/availability` | `200` registration (see [Availability](#availability)) |
 | `GET …/registrations/draw-participants` | `200 [DrawParticipant]` |
 | `POST …/registrations/close` · `/reopen` | `204` (see [Manual close](#manual-close)) |
 | `PUT …/registrations/seeds` | `204` (see [Seeds](#seeds)) |
 
 - Enum values are camelCase. `status` is one of `pending`, `confirmed`, `rejected`, `waitlisted`, `cancelled`. `source` is `public` or `admin`. `paymentStatus` is one of `notRequired`, `pending`, `paid`, `refunded`, `failed`.
 - `capacity` always counts every registration of the tournament, even when `status` filters the items.
-- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization that is not rejected (`404 registrations.player_not_found`); a player pending approval may be registered, and a registration stored as `confirmed` approves it. The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
+- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent, availability? }` ([availability](#availability) is checked after the other input, before the players). Every player must be an active player of the tournament's organization that is not rejected (`404 registrations.player_not_found`); a player pending approval may be registered, and a registration stored as `confirmed` approves it. The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
 - **Status changes (D2).** A confirmation approves the registration's players pending approval. `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
 - **Payment (D5).** The body `{ paymentStatus, revision? }` accepts `paid` (from `pending` or `failed`) or `refunded` (from `paid`), in any registration status. Any other value is `400 registrations.invalid_payment_status`. Any other origin is `409 registrations.invalid_payment_transition`.
 - **Seed rank.** Every registration carries `seedRank`: its seed for the draw (1 is the top seed), or `null` when unseeded. Only confirmed registrations have one; a move out of `confirmed` (for example a cancellation) clears it, and a newly confirmed registration starts unseeded.
 - **Gender review.** Every registration carries `requiresGenderReview`; see [Gender review](#gender-review).
 - **Revisions.** Status and payment requests accept an optional `revision`. When it is no longer current, the request fails with `409 registrations.concurrent_modification` and writes nothing. A change committed by someone else between the read and the write fails the same way.
+
+### Availability
+
+Every registration carries `availability`: when its participants can (or cannot) play, captured for the match scheduler, or null when not given.
+
+```json
+{ "availability": { "kind": "available", "windows": [ { "date": "2026-11-20", "start": "18:00", "end": "21:00" } ] } }
+```
+
+- `kind` is `available` (they can play in the windows) or `unavailable` (they cannot). Windows are `{ date: "YYYY-MM-DD", start: "HH:mm", end: "HH:mm" }` (24 h), returned ordered by date and start.
+- The rules: windows inside the tournament's start and end dates, `start` before `end`, at most 20 windows, no overlap on one date (touching ends are allowed). Anything else, an unknown kind or a malformed date or time, is `400 registrations.invalid_availability` (detail `registrations.errors.invalid_availability`) and nothing is written. The public form uses the same rules with `public_registrations.invalid_availability` (see [public-registrations.md](public-registrations.md#availability)).
+- **Create** accepts it in the body. **Update** with `PUT …/registrations/{registrationId}/availability` and `{ availability, revision? }`: it replaces the availability (null clears it) in any registration status and returns the registration at its next revision. The tenant rule, then the availability, then `404 registrations.not_found` and `409 registrations.concurrent_modification` as for the payment.
+- Status, payment and seed changes keep it.
 
 ### Manual close
 

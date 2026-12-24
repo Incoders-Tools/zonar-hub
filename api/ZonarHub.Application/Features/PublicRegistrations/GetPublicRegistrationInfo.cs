@@ -70,7 +70,8 @@ public sealed class GetPublicRegistrationInfoHandler
                 .Select(s => new PublicRegistrationSlotResponse(s.SlotNumber, s.Label, s.Required, s.GenderId, s.CategoryId, s.MinAge, s.MaxAge))
                 .ToList(),
             tournament.CategoryTolerance,
-            PublicRegistrationKeys.ConsentText));
+            PublicRegistrationKeys.ConsentText,
+            AvailabilityRequested: true));
     }
 
     private static string StateName(RegistrationWindowState state) => state switch

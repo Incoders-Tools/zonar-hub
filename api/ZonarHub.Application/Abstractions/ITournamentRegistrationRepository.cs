@@ -43,7 +43,7 @@ public interface ITournamentRegistrationRepository
 
     /// <summary>
     /// Creates the registration at revision 0 with the status <see cref="RegistrationRules.Admit"/> decides from the
-    /// current counts (pending may become waitlisted) and the request's gender review flag. The organization is the tournament's.
+    /// current counts (pending may become waitlisted), the request's gender review flag and its availability. The organization is the tournament's.
     /// </summary>
     /// <exception cref="PersistenceConflictException">
     /// <see cref="RegistrationErrors.TournamentNotFound"/>, <see cref="RegistrationErrors.PlayerNotFound"/> (a player of
@@ -72,6 +72,15 @@ public interface ITournamentRegistrationRepository
     Task<TournamentRegistrationDetails> SetPaymentStatusAsync(
         TournamentRegistrationVersion expected,
         RegistrationPaymentStatus paymentStatus,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the availability of the registration at <paramref name="expected"/> (null clears it) at the next revision.</summary>
+    /// <exception cref="PersistenceConflictException">
+    /// <see cref="RegistrationErrors.ConcurrentModification"/> (not at <paramref name="expected"/> or deleted).
+    /// </exception>
+    Task<TournamentRegistrationDetails> SetAvailabilityAsync(
+        TournamentRegistrationVersion expected,
+        RegistrationAvailability? availability,
         CancellationToken cancellationToken = default);
 
     /// <summary>

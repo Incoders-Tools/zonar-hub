@@ -30,7 +30,7 @@ public class AdminTournamentRegistrationsEndpointTests
 {
     public static TheoryData<string> Operations => new()
     {
-        "list", "get", "create", "confirm", "reject", "waitlist", "cancel", "payment", "drawParticipants", "close", "reopen", "seeds",
+        "list", "get", "create", "confirm", "reject", "waitlist", "cancel", "payment", "drawParticipants", "close", "reopen", "seeds", "availability",
     };
 
     [Theory]
@@ -600,6 +600,7 @@ public class AdminTournamentRegistrationsEndpointTests
                 $"PUT {Players}/{{id:guid}}",
                 $"PUT {TournamentProfile}/",
                 $"PUT {Registrations}/seeds",
+                $"PUT {Registrations}/{{registrationId:guid}}/availability",
                 $"PUT {Registrations}/{{registrationId:guid}}/payment",
             ],
             endpoints
@@ -647,6 +648,8 @@ public class AdminTournamentRegistrationsEndpointTests
             "close" => Endpoints.CloseAsync(tournamentId, h.Sender, CancellationToken.None),
             "reopen" => CloseThenReopenAsync(h, registration, tournamentId),
             "seeds" => Endpoints.SetSeedsAsync(tournamentId, new RegistrationSeedsBody([new(id, 1)]), h.Sender, CancellationToken.None),
+            "availability" => Endpoints.SetAvailabilityAsync(
+                tournamentId, id, new RegistrationAvailabilityUpdateBody(new RegistrationAvailabilityBody("available", []), revision), h.Sender, CancellationToken.None),
             _ => Endpoints.DrawParticipantsAsync(tournamentId, h.Sender, CancellationToken.None),
         };
     }

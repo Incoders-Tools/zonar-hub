@@ -49,7 +49,7 @@ public static class AdminTournamentRegistrationsEndpointsExtensions
         group.MapPost("/", CreateAsync)
             .WithName("CreateAdminTournamentRegistration")
             .WithSummary("Register players in the tournament")
-            .WithDescription("Body { participants: [{ slotNumber, playerId }], status pending (default)|confirmed, contactEmail?, notes?, publicNameConsent }. Players must be active players of the tournament's organization (404 registrations.player_not_found). Eligibility (D3) uses the tournament's eligibility profile slots, else its modality (single 1, doubles or none 2, teams up to 16) with its gender (mixed admits any) and category (one level of tolerance): 400 registrations.invalid_slot, required_slot_missing, gender_mismatch, category_out_of_range, age_out_of_range; other 400 registrations.* for invalid input. A player with the unspecified gender passes a female or male slot, but the registration is then created pending (even when confirmed was requested) with requiresGenderReview true; confirming it clears the flag. A pending registration becomes waitlisted when confirmed plus pending reach maxPairs. paymentStatus starts pending when the tournament has a fee, else notRequired. 409 registrations.player_already_registered, registrations.capacity_reached (confirmed without a place).")
+            .WithDescription("Body { participants: [{ slotNumber, playerId }], status pending (default)|confirmed, contactEmail?, notes?, publicNameConsent, availability? }. availability is { kind: available|unavailable, windows: [{ date: YYYY-MM-DD, start: HH:mm, end: HH:mm }] }: windows inside the tournament dates, start before end, at most 20, no overlap on one date (400 registrations.invalid_availability); every registration returns it (null when not given). Players must be active players of the tournament's organization (404 registrations.player_not_found). Eligibility (D3) uses the tournament's eligibility profile slots, else its modality (single 1, doubles or none 2, teams up to 16) with its gender (mixed admits any) and category (one level of tolerance): 400 registrations.invalid_slot, required_slot_missing, gender_mismatch, category_out_of_range, age_out_of_range; other 400 registrations.* for invalid input. A player with the unspecified gender passes a female or male slot, but the registration is then created pending (even when confirmed was requested) with requiresGenderReview true; confirming it clears the flag. A pending registration becomes waitlisted when confirmed plus pending reach maxPairs. paymentStatus starts pending when the tournament has a fee, else notRequired. 409 registrations.player_already_registered, registrations.capacity_reached (confirmed without a place).")
             .Produces<TournamentRegistrationResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -65,6 +65,16 @@ public static class AdminTournamentRegistrationsEndpointsExtensions
             .WithName("SetAdminTournamentRegistrationPayment")
             .WithSummary("Mark a manual payment")
             .WithDescription($"Body {{ paymentStatus: paid|refunded, revision? }} for cash payments: paid from pending or failed, refunded from paid, in any registration status. 400 registrations.invalid_payment_status for another value; 409 registrations.invalid_payment_transition from another payment status; 404 registrations.not_found. {RevisionDescription}")
+            .Produces<TournamentRegistrationResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPut("/{registrationId:guid}/availability", SetAvailabilityAsync)
+            .WithName("SetAdminTournamentRegistrationAvailability")
+            .WithSummary("Replace the availability of a registration")
+            .WithDescription($"Body {{ availability: {{ kind: available|unavailable, windows: [{{ date: YYYY-MM-DD, start: HH:mm, end: HH:mm }}] }} or null, revision? }}. Returns the registration at its next revision; null clears the availability. Any registration status may change it. Windows must fall inside the tournament's start and end dates, start before they end, be at most 20 and not overlap on one date (touching ends are allowed): else 400 registrations.invalid_availability, also for an unknown kind or a malformed date or time. 404 registrations.not_found. {RevisionDescription}")
             .Produces<TournamentRegistrationResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -189,6 +199,17 @@ public static class AdminTournamentRegistrationsEndpointsExtensions
         AdminPlayersEndpointsExtensions.Map(
             await sender.Send(
                 new SetTournamentRegistrationPaymentCommand(tournamentId, registrationId, body.PaymentStatus, body.Revision), cancellationToken),
+            r => TypedResults.Ok(r));
+
+    internal static async Task<IResult> SetAvailabilityAsync(
+        Guid tournamentId,
+        Guid registrationId,
+        [FromBody] RegistrationAvailabilityUpdateBody body,
+        ISender sender,
+        CancellationToken cancellationToken) =>
+        AdminPlayersEndpointsExtensions.Map(
+            await sender.Send(
+                new SetTournamentRegistrationAvailabilityCommand(tournamentId, registrationId, body.Availability, body.Revision), cancellationToken),
             r => TypedResults.Ok(r));
 
     internal static async Task<IResult> DrawParticipantsAsync(Guid tournamentId, ISender sender, CancellationToken cancellationToken) =>

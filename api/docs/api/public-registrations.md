@@ -2,6 +2,7 @@
 
 Anonymous registration of a pair on the public tournament page, verified by an emailed code (S2, S4; D2, D3, D4 of `zonar-hub/odd/tasks/registrations.md`).
 The player search, the players pending approval and the tournament's category tolerance come from S2 and S4 of `zonar-hub/odd/tasks/registration-experience.md` (migration `AddCategoryToleranceAndPlayerApproval`).
+The availability, the registered and masked players of the search and the contact email of a chosen player come from S2, S4 and S5 of `zonar-hub/odd/tasks/registration-and-admin-polish.md` (migration `AddRegistrationAvailability`).
 Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`, `ZonarHub.Application/Features/PublicRegistrations/`. The slot rules are shared with the backoffice (`ZonarHub.Application/Features/TournamentRegistrations/TournamentEligibilitySlots.cs`, see [admin-registrations.md](admin-registrations.md)).
 
 ## Endpoints
@@ -17,7 +18,7 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 - No authentication. The group is opened explicitly with `AllowAnonymous`.
 - Every route uses the visibility rule of the public tournament page. Unknown, malformed, non-public, inactive and cancelled slugs return `404 public_tournaments.not_found`.
 - Errors are RFC 7807 problems: `code` is the stable error code and `detail` its message key (`public_registrations.errors.*`, `players.errors.*`, `registrations.errors.*`).
-- No response carries organization ids, emails, phones, documents or birth dates. Only the [player search](#player-search) returns player ids, of active approved players, so the form can send them back as `playerId`.
+- No response carries organization ids, full emails, phones, documents or birth dates. Only the [player search](#player-search) returns player ids, of active approved players, so the form can send them back as `playerId` or as the [contact player](#contact-email-from-a-chosen-player), with a masked email.
 
 ## Form data
 
@@ -34,9 +35,12 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
   "fee": { "amountPerPair": 20000, "required": true },
   "slots": [{ "slotNumber": 1, "label": null, "required": true, "genderId": "…", "categoryId": "…", "minAge": null, "maxAge": null }],
   "categoryTolerance": 0,
-  "consentTextKey": "public_registrations.consent.public_name"
+  "consentTextKey": "public_registrations.consent.public_name",
+  "availabilityRequested": true
 }
 ```
+
+- **Availability.** `availabilityRequested` is always `true` for now: the form asks when the participants can (or cannot) play and sends it as the submission's [`availability`](#availability). It is reserved to become a per-tournament setting.
 
 - **Window (D2).** `state` is `open`, `notStarted`, `ended` or `closed`. The window runs from `registrationStartDate` to `registrationEndDate`, both days included, with today taken in UTC. A missing date does not restrict its side.
 - **Manual close.** While the organizer keeps the registrations closed (`POST /api/admin/tournaments/{id}/registrations/close`, see [admin-registrations.md](admin-registrations.md#manual-close)), `state` is `closed` and `isOpen` is false, whatever the dates. Reopening restores the date window.
@@ -50,11 +54,13 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 `GET …/players?q=<text>` finds the players the form may pick for a participant:
 
 ```json
-{ "items": [ { "id": "…", "displayName": "Ana Gil", "clubName": "Norte", "categoryName": "4ª", "genderKey": "female" } ] }
+{ "items": [ { "id": "…", "displayName": "Ana Gil", "clubName": "Norte", "categoryName": "4ª", "genderKey": "female", "alreadyRegistered": false, "maskedEmail": "a•••@club.test" } ] }
 ```
 
 - Only active, approved players (`status: active`) of the tournament's organization. Players pending approval, rejected or inactive players and players of other organizations are never returned.
-- Each item carries only `id`, `displayName`, `clubName` (null without a club), `categoryName` (the category's catalog name, null without one) and `genderKey` (`male`, `female`, `unspecified`, or null). Never an email, phone, document or birth date.
+- Each item carries only `id`, `displayName`, `clubName` (null without a club), `categoryName` (the category's catalog name, null without one), `genderKey` (`male`, `female`, `unspecified`, or null), `alreadyRegistered` and `maskedEmail`. Never a full email, nor a phone, document or birth date.
+- **Already registered.** `alreadyRegistered` is `true` when the player holds a `pending`, `confirmed` or `waitlisted` registration in this tournament; a rejected or cancelled registration, or one in another tournament, does not count. The form shows such a player read-only; a submission that chooses it anyway is still `409 public_registrations.participant_unavailable`.
+- **Masked email.** `maskedEmail` is the stored email's first character, `•••` and `@domain` (`ana@club.test` → `a•••@club.test`), or null when the player has no email. The form offers it as a contact option (see [Contact email from a chosen player](#contact-email-from-a-chosen-player)).
 - `q` must have at least 3 characters once trimmed, else `400 public_registrations.search_too_short`. It is matched against the first name, the last name and the display name, ignoring case and accents (`gonzalez` finds `González`).
 - At most 8 players, ordered by last name, then first name.
 - `404 public_tournaments.not_found` while the tournament is not on the public page (checked before `q`).
@@ -64,7 +70,7 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 
 ## Email code
 
-`POST …/registration/code` with `{ contactEmail }` sends a 6-digit code to that address.
+`POST …/registration/code` with `{ contactEmail }` sends a 6-digit code to that address. With `{ playerId }` it sends it to that player's stored email instead (see [Contact email from a chosen player](#contact-email-from-a-chosen-player)).
 
 - The code is valid for 15 minutes, and only for this tournament and address. It is not the sign-up verification code and does not use its cache key.
 - Only a salted SHA-256 hash is cached, under `public-registration-code:{tournamentId}:{email}`.
@@ -73,6 +79,14 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 - `400 registrations.contact_email_required` or `registrations.invalid_contact_email`. `409 public_registrations.closed` outside the window or while the organizer keeps the registrations closed.
 - The email uses the template `public_registrations.verification_code` (variables `code`, `expires_minutes`, `tournament_name`). Without a stored template it falls back to a built-in Spanish message.
 - The `public-registration-code` policy allows `Security:PublicRegistrationCodePermitLimit` requests (default 10) per caller every `Security:WindowSeconds` (default 60). Beyond that the response is `429` without a body.
+
+## Contact email from a chosen player
+
+The players chosen on the form may already have an email in the backoffice. The form lists them as contact options by name and [masked email](#player-search), and the visitor may still type a new address instead.
+
+- **Code.** `POST …/registration/code` with `{ "playerId": "…" }` sends the code to that player's stored email. The player must be an active, approved player of the tournament's organization with an email; otherwise (unknown id, another organization, inactive, pending approval, rejected, no email) the response is `409 public_registrations.contact_player_unavailable` (detail `public_registrations.errors.contact_player_unavailable`) and nothing is sent. `playerId` takes precedence over `contactEmail` when both are sent. The response, the window check, the cooldown and the lifetime are those of an email code: the code is bound to the stored email exactly as an email code is bound to its address.
+- **Submit.** Send `contactPlayerId` (instead of `contactEmail`, and taking precedence over it) with the same player. It must be the `playerId` of one of the submission's participants, else `409 public_registrations.contact_player_unavailable`; the player is checked again as above. The code must be the one sent to that player's stored email (a code of another address is `400 public_registrations.invalid_code`), and that email becomes the registration's `contactEmail`.
+- The stored email never appears in a response; the organizer sees it in the backoffice.
 
 ## Submit
 
@@ -86,9 +100,12 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
     { "slotNumber": 1, "playerId": "…" },
     { "slotNumber": 2, "firstName": "Ana", "lastName": "Gil", "email": "ana@club.test", "phone": null, "documentId": "30111222", "birthDate": "1990-05-01", "genderId": "…", "categoryId": "…", "club": "Norte" }
   ],
-  "publicNameConsent": true
+  "publicNameConsent": true,
+  "availability": { "kind": "available", "windows": [ { "date": "2026-11-20", "start": "18:00", "end": "21:00" } ] }
 }
 ```
+
+`contactPlayerId` may replace `contactEmail` (see [Contact email from a chosen player](#contact-email-from-a-chosen-player)). `availability` is optional.
 
 It returns `201` with `{ "reference": "…", "status": "pending", "payment": { "status": "pending", "amount": 20000 } }`.
 
@@ -99,9 +116,10 @@ It returns `201` with `{ "reference": "…", "status": "pending", "payment": { "
 - **Status (S4, D2).** The registration is `pending`. It is `waitlisted` when confirmed plus pending registrations already reach `maxPairs`. The organizer confirms or rejects it in the backoffice.
 - **Payment.** `payment.status` is `pending` with the fee as `amount` when the fee is positive, else `notRequired` with a null `amount`. Online payment fields will be added to `payment` without changing these.
 - **Reference.** The registration's id, to quote to the organizer.
+- <a id="availability"></a>**Availability (S5).** `availability` is `{ kind, windows }` or null: `kind` is `available` (the participants can play in the windows) or `unavailable` (they cannot); each window is `{ date: "YYYY-MM-DD", start: "HH:mm", end: "HH:mm" }` (24 h). The windows must fall inside the tournament's start and end dates, start before they end (so none crosses midnight), be at most 20, and not overlap on one date (touching ends are allowed). Anything else, an unknown kind or a malformed date or time, is `400 public_registrations.invalid_availability` (detail `public_registrations.errors.invalid_availability`). It is stored on the registration (windows ordered by date and start) and shown to the organizer (see [admin-registrations.md](admin-registrations.md#availability)).
 - **Order of checks.** Nothing is written on an error, and the code stays usable:
   1. `409 public_registrations.closed` outside the window or while the organizer keeps the registrations closed. `404 eligibility_profiles.not_found` when the referenced profile is not the organization's.
-  2. Input: `400 registrations.contact_email_required`, `invalid_contact_email`, `participants_required`, `players.*` for typed participants (names, email, lengths, `birth_date_in_future`, `unknown_gender`, `gender_not_allowed` for a gender that does not apply to players, `unknown_category`), and `registrations.duplicate_player` when an email or document repeats.
+  2. Input: `409 public_registrations.contact_player_unavailable` for a `contactPlayerId` that is not a chosen participant or not a usable contact, `400 registrations.contact_email_required`, `invalid_contact_email`, `participants_required`, `players.*` for typed participants (names, email, lengths, `birth_date_in_future`, `unknown_gender`, `gender_not_allowed` for a gender that does not apply to players, `unknown_category`), and `registrations.duplicate_player` when an email or document repeats, then `400 public_registrations.invalid_availability`.
   3. `400 public_registrations.invalid_code`: missing, wrong, expired, already used, or the code of another address or tournament. Five wrong attempts remove the code.
   4. Slots: `400 registrations.invalid_slot` (unknown or repeated slot), `registrations.duplicate_player` (one `playerId` twice) and `required_slot_missing`.
   5. D3 eligibility of the new participants' typed data, with the tournament's `categoryTolerance`: `400 registrations.gender_mismatch`, `category_out_of_range`, `age_out_of_range`. Missing data fails the rule that needs it (L8).

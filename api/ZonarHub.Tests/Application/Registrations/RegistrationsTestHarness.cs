@@ -64,6 +64,7 @@ internal sealed class RegistrationsTestHarness
             u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, Profiles, Modalities, Genders, Categories, u.Clock);
         Transition = new TransitionTournamentRegistrationHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, u.Clock);
         Payment = new SetTournamentRegistrationPaymentHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
+        SetAvailability = new SetTournamentRegistrationAvailabilityHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         DrawParticipants = new ListRegistrationDrawParticipantsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         SetClosed = new SetTournamentRegistrationsClosedHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, u.Clock);
         SetSeeds = new SetTournamentRegistrationSeedsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
@@ -95,6 +96,7 @@ internal sealed class RegistrationsTestHarness
     public CreateTournamentRegistrationHandler CreateRegistration { get; }
     public TransitionTournamentRegistrationHandler Transition { get; }
     public SetTournamentRegistrationPaymentHandler Payment { get; }
+    public SetTournamentRegistrationAvailabilityHandler SetAvailability { get; }
     public ListRegistrationDrawParticipantsHandler DrawParticipants { get; }
     public SetTournamentRegistrationsClosedHandler SetClosed { get; }
     public SetTournamentRegistrationSeedsHandler SetSeeds { get; }
@@ -214,6 +216,7 @@ internal sealed class RegistrationsTestHarness
                 CreateTournamentRegistrationCommand command => await h.CreateRegistration.Handle(command, cancellationToken),
                 TransitionTournamentRegistrationCommand command => await h.Transition.Handle(command, cancellationToken),
                 SetTournamentRegistrationPaymentCommand command => await h.Payment.Handle(command, cancellationToken),
+                SetTournamentRegistrationAvailabilityCommand command => await h.SetAvailability.Handle(command, cancellationToken),
                 ListRegistrationDrawParticipantsQuery query => await h.DrawParticipants.Handle(query, cancellationToken),
                 SetTournamentRegistrationsClosedCommand command => await h.SetClosed.Handle(command, cancellationToken),
                 SetTournamentRegistrationSeedsCommand command => await h.SetSeeds.Handle(command, cancellationToken),
@@ -548,7 +551,7 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), request.TournamentId, organization, admitted.Value, request.Source, request.PaymentStatus,
             request.ContactEmail, request.Notes, request.PublicNameConsent, request.Participants, 0, nowUtc.AddMinutes(_rows.Count), nowUtc,
-            requiresGenderReview: request.RequiresGenderReview);
+            requiresGenderReview: request.RequiresGenderReview, availability: request.Availability);
         _rows.Add(registration);
         CreatedRequests.Add(request);
         Writes.Add("create");
@@ -574,6 +577,16 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var stored = Expect(write, expected);
         Writes.Add(write);
         return Task.FromResult(Details(Replace(stored, stored.Status, paymentStatus)));
+    }
+
+    public Task<TournamentRegistrationDetails> SetAvailabilityAsync(
+        TournamentRegistrationVersion expected,
+        RegistrationAvailability? availability,
+        CancellationToken cancellationToken = default)
+    {
+        var stored = Expect("availability", expected);
+        Writes.Add("availability");
+        return Task.FromResult(Details(Replace(stored, stored.Status, stored.PaymentStatus, stored.SeedRank, availability)));
     }
 
     public Task SetSeedRanksAsync(Guid tournamentId, IReadOnlyCollection<RegistrationSeed> seeds, CancellationToken cancellationToken = default)
@@ -627,12 +640,16 @@ internal sealed class InMemoryTournamentRegistrationRepository(
     private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment) =>
         Replace(r, status, payment, r.SeedRank);
 
-    private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment, int? seedRank)
+    private TournamentRegistration Replace(TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment, int? seedRank) =>
+        Replace(r, status, payment, seedRank, r.Availability);
+
+    private TournamentRegistration Replace(
+        TournamentRegistration r, RegistrationStatus status, RegistrationPaymentStatus payment, int? seedRank, RegistrationAvailability? availability)
     {
         var updated = TournamentRegistration.Reconstitute(
             r.Id, r.TournamentId, r.OrganizationId, status, r.Source, payment, r.ContactEmail, r.Notes, r.PublicNameConsent,
             r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc, seedRank,
-            requiresGenderReview: r.RequiresGenderReview && status != RegistrationStatus.Confirmed);
+            requiresGenderReview: r.RequiresGenderReview && status != RegistrationStatus.Confirmed, availability: availability);
         _rows[_rows.IndexOf(r)] = updated;
         return updated;
     }

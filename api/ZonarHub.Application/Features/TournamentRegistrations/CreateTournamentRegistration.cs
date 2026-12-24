@@ -18,7 +18,8 @@ public sealed record CreateTournamentRegistrationCommand(Guid TournamentId, Crea
 
 /// <remarks>
 /// Order, nothing written before the store call: tenant rule; requested status (<see cref="RegistrationErrors.InvalidStatus"/>
-/// unless pending or confirmed); the <see cref="RegistrationRequest"/> rules; every player an active player of the
+/// unless pending or confirmed); the <see cref="RegistrationRequest"/> rules; the availability
+/// (<see cref="RegistrationErrors.InvalidAvailability"/>, against the tournament dates); every player an active player of the
 /// organization that is not rejected (<see cref="RegistrationErrors.PlayerNotFound"/>; a player pending approval may be
 /// picked); D3 eligibility (<see cref="RegistrationEligibility"/>) with the tournament's category tolerance against the slots
 /// of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules). A
@@ -86,7 +87,11 @@ public sealed class CreateTournamentRegistrationHandler
         if (built.IsFailure)
             return Failure(built.Error);
 
-        var registration = built.Value;
+        var availability = RegistrationAvailabilityContract.Parse(body.Availability, tournament);
+        if (availability.IsFailure)
+            return Failure(availability.Error);
+
+        var registration = built.Value.WithAvailability(availability.Value);
         var organization = new OrganizationId(tournament.OrganizationId);
         var players = (await _players.GetByIdsAsync(organization, registration.Participants.Select(p => p.PlayerId).ToList(), cancellationToken))
             .Where(p => p.IsActive && p.Status != PlayerStatus.Rejected)

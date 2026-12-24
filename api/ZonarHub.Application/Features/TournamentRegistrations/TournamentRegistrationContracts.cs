@@ -10,12 +10,14 @@ namespace ZonarHub.Application.Features.TournamentRegistrations;
 /// <param name="ContactEmail">Optional contact email (stored lowercase).</param>
 /// <param name="Notes">Optional organizer notes, up to 2000 characters.</param>
 /// <param name="PublicNameConsent">True when the names may appear in the public confirmed pairs (D4).</param>
+/// <param name="Availability">Optional availability of the participants (see <see cref="RegistrationAvailabilityBody"/>).</param>
 public sealed record CreateRegistrationBody(
     IReadOnlyList<RegistrationParticipantBody>? Participants,
     string? Status = null,
     string? ContactEmail = null,
     string? Notes = null,
-    bool PublicNameConsent = false);
+    bool PublicNameConsent = false,
+    RegistrationAvailabilityBody? Availability = null);
 
 /// <summary>A player in one slot of a new registration.</summary>
 public sealed record RegistrationParticipantBody(int SlotNumber, Guid PlayerId);
@@ -47,6 +49,7 @@ public sealed record RegistrationSeedBody(Guid RegistrationId, int? SeedRank);
 /// True when a participant with the <c>unspecified</c> gender joined a female or male tournament (or slot): the registration
 /// was held pending for the organizer to check the gender. Confirming it clears the flag.
 /// </param>
+/// <param name="Availability">When the participants can (or cannot) play; null when not given.</param>
 public sealed record TournamentRegistrationResponse(
     Guid Id,
     Guid TournamentId,
@@ -61,7 +64,8 @@ public sealed record TournamentRegistrationResponse(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     int? SeedRank,
-    bool RequiresGenderReview);
+    bool RequiresGenderReview,
+    RegistrationAvailabilityResponse? Availability = null);
 
 /// <summary>A participant of a registration.</summary>
 /// <param name="DisplayName">First and last name separated by a space.</param>
@@ -160,7 +164,8 @@ internal static class TournamentRegistrationMapper
             r.CreatedAtUtc,
             r.UpdatedAtUtc,
             r.SeedRank,
-            r.RequiresGenderReview);
+            r.RequiresGenderReview,
+            RegistrationAvailabilityContract.ToResponse(r.Availability));
     }
 
     /// <summary>

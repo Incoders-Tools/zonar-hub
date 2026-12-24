@@ -1,8 +1,15 @@
+using ZonarHub.Application.Features.TournamentRegistrations;
+
 namespace ZonarHub.Application.Features.PublicRegistrations;
 
 /// <summary>Body of <c>POST /api/public/tournaments/{slug}/registration/code</c> (S2, D4).</summary>
 /// <param name="ContactEmail">Address that receives the code (stored lowercase); the same one must submit the registration.</param>
-public sealed record PublicRegistrationCodeBody(string? ContactEmail);
+/// <param name="PlayerId">
+/// Instead of <paramref name="ContactEmail"/>: a player the visitor chose from the player search, whose stored email
+/// receives the code (it is never returned). It takes precedence over <paramref name="ContactEmail"/>; the submission then
+/// sends it as <c>contactPlayerId</c>.
+/// </param>
+public sealed record PublicRegistrationCodeBody(string? ContactEmail, Guid? PlayerId = null);
 
 /// <summary>The code was sent.</summary>
 /// <param name="ExpiresInSeconds">Lifetime of the code.</param>
@@ -14,11 +21,18 @@ public sealed record PublicRegistrationCodeResponse(int ExpiresInSeconds, int Re
 /// <param name="Code">The 6-digit code of that email.</param>
 /// <param name="Participants">One entry per filled slot (1-based) of the tournament's slots.</param>
 /// <param name="PublicNameConsent">True when the names may appear in the public confirmed pairs.</param>
+/// <param name="ContactPlayerId">
+/// Instead of <paramref name="ContactEmail"/>: the chosen participant (<c>playerId</c>) whose stored email received the
+/// code; that email becomes the registration's contact email. It takes precedence over <paramref name="ContactEmail"/>.
+/// </param>
+/// <param name="Availability">Optional availability of the participants, inside the tournament dates.</param>
 public sealed record PublicRegistrationBody(
     string? ContactEmail,
     string? Code,
     IReadOnlyList<PublicParticipantBody>? Participants,
-    bool PublicNameConsent = false);
+    bool PublicNameConsent = false,
+    Guid? ContactPlayerId = null,
+    RegistrationAvailabilityBody? Availability = null);
 
 /// <summary>
 /// A participant of the public form: a player chosen from the player search (<paramref name="PlayerId"/>), or the data typed
@@ -66,6 +80,9 @@ public sealed record PublicRegistrationPaymentResponse(string Status, decimal? A
 /// <param name="Slots">The slots every registration must fill, in slot order.</param>
 /// <param name="CategoryTolerance">The tournament's tolerance: levels a player's category may differ from a slot's category (0 to 3).</param>
 /// <param name="ConsentTextKey">Translation key of the consent text for <c>publicNameConsent</c>.</param>
+/// <param name="AvailabilityRequested">
+/// True when the form asks for the participants' availability; always true for now (reserved to make it per tournament).
+/// </param>
 public sealed record PublicRegistrationInfoResponse(
     string Slug,
     string State,
@@ -76,7 +93,8 @@ public sealed record PublicRegistrationInfoResponse(
     PublicRegistrationFeeResponse Fee,
     IReadOnlyList<PublicRegistrationSlotResponse> Slots,
     int CategoryTolerance,
-    string ConsentTextKey);
+    string ConsentTextKey,
+    bool AvailabilityRequested = true);
 
 /// <param name="MaxPairs">Places of the tournament; null without a limit.</param>
 /// <param name="PlacesLeft">Places not taken by confirmed or pending registrations; null without a limit.</param>
@@ -120,15 +138,28 @@ public sealed record PublicConfirmedPairResponse(
 public sealed record PublicPlayerSearchResponse(IReadOnlyList<PublicPlayerResponse> Items);
 
 /// <summary>
-/// An active, approved player of the tournament's organization, as the public form may show it. Never an email, phone,
-/// document, birth date or organization id.
+/// An active, approved player of the tournament's organization, as the public form may show it. Never a full email, nor a
+/// phone, document, birth date or organization id.
 /// </summary>
 /// <param name="Id">Player id, to send back as the participant's <c>playerId</c>.</param>
 /// <param name="DisplayName">First and last name separated by a space.</param>
 /// <param name="ClubName">The player's club; null when it has none.</param>
 /// <param name="CategoryName">Name of the player's category in the <c>categories</c> catalog; null when it has none.</param>
 /// <param name="GenderKey">Key of the player's gender in the <c>genders</c> catalog (<c>male</c>, <c>female</c>, <c>unspecified</c>); null when it has none.</param>
-public sealed record PublicPlayerResponse(Guid Id, string DisplayName, string? ClubName, string? CategoryName, string? GenderKey);
+/// <param name="AlreadyRegistered">
+/// True when the player holds a pending, confirmed or waitlisted registration in this tournament; the form shows it read-only.
+/// </param>
+/// <param name="MaskedEmail">
+/// The stored email as its first character, <c>•••</c> and <c>@domain</c> (<c>a•••@club.test</c>); null without an email.
+/// </param>
+public sealed record PublicPlayerResponse(
+    Guid Id,
+    string DisplayName,
+    string? ClubName,
+    string? CategoryName,
+    string? GenderKey,
+    bool AlreadyRegistered = false,
+    string? MaskedEmail = null);
 
 /// <summary>Stable keys of the public registration texts.</summary>
 public static class PublicRegistrationKeys
