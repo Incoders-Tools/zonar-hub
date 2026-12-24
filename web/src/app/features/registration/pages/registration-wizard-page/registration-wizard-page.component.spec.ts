@@ -112,8 +112,11 @@ describe('RegistrationWizardPageComponent', () => {
   /** Checked card of a gender or category field, or the value of the shared select when there are many choices. */
   const shownValue = (field: string) => {
     const select = element.querySelector<HTMLSelectElement>(`select#${field}`);
-    return select ? select.value
-      : element.querySelector<HTMLInputElement>(`[data-field="${field}"] input:checked`)?.value ?? '';
+    if (select) return select.value;
+    // zh-select renders a trigger button that mirrors its value in data-value
+    const trigger = element.querySelector<HTMLElement>(`[data-field="${field}"] .zh-select__trigger`);
+    if (trigger) return trigger.getAttribute('data-value') ?? '';
+    return element.querySelector<HTMLInputElement>(`[data-field="${field}"] input:checked`)?.value ?? '';
   };
   const offered = (field: string) => {
     const select = element.querySelector<HTMLSelectElement>(`select#${field}`);
