@@ -1,0 +1,89 @@
+<div class="pps pts" [class.pps--open]="expanded()">
+  <div class="pps__field">
+    <mat-icon class="pps__icon" aria-hidden="true">search</mat-icon>
+    <input #field
+           class="pps__input"
+           type="text"
+           role="combobox"
+           autocomplete="off"
+           spellcheck="false"
+           aria-autocomplete="list"
+           [id]="inputId()"
+           [value]="query()"
+           [disabled]="disabled()"
+           [placeholder]="'registration.public.team.searchPlaceholder' | t"
+           [attr.aria-expanded]="expanded()"
+           [attr.aria-controls]="listboxId()"
+           [attr.aria-activedescendant]="activeDescendant()"
+           [attr.aria-describedby]="hintId() + ' ' + statusId()"
+           (input)="onInput($event)"
+           (keydown)="onKeydown($event)"
+           (focus)="onFocus()"
+           (blur)="onBlur()" />
+    @if (state().kind === 'loading') {
+      <span class="pps__spinner" aria-hidden="true"></span>
+    }
+  </div>
+
+  <ul class="pps__listbox" role="listbox" [id]="listboxId()" [hidden]="!expanded()"
+      [attr.aria-label]="'registration.public.team.searchLabel' | t">
+    @for (team of items(); track team.id; let i = $index) {
+      <li class="pps__option"
+          role="option"
+          [id]="optionId(i)"
+          [class.pps__option--active]="i === activeIndex()"
+          [class.pps__option--excluded]="isUnavailable(team)"
+          [attr.data-registered]="team.alreadyRegistered ? 'true' : null"
+          [attr.aria-selected]="i === activeIndex()"
+          [attr.aria-disabled]="isUnavailable(team) ? 'true' : null"
+          (mousedown)="keepFocus($event)"
+          (mouseenter)="hover(i)"
+          (click)="choose(team)">
+        <span class="pps__avatar pts__avatar" aria-hidden="true"><mat-icon>groups</mat-icon></span>
+        <span class="pps__body">
+          <span class="pps__name">{{ team.name }}</span>
+          <span class="pps__meta">
+            @if (team.alreadyRegistered) {
+              <span class="pps__tag pps__tag--registered">
+                <mat-icon aria-hidden="true">event_available</mat-icon>{{ 'registration.public.player.alreadyRegistered' | t }}
+              </span>
+            } @else {
+              <span class="pts__count">{{ memberCountText(team) }}</span>
+            }
+          </span>
+        </span>
+      </li>
+    }
+  </ul>
+
+  <p class="pps__hint" [id]="hintId()">
+    @if (state().kind === 'short') {
+      {{ 'registration.public.player.minChars' | t }}
+    } @else {
+      {{ 'registration.public.team.searchHint' | t }}
+    }
+  </p>
+
+  <!-- One polite live region tells the outcome; the visible empty and error states below repeat it with actions -->
+  <span class="pps__status" role="status" [id]="statusId()">{{ statusText() }}</span>
+
+  @switch (state().kind) {
+    @case ('results') {
+      @if (items().length === 0) {
+        <div class="pps__empty" data-state="empty">
+          <p>{{ statusText() }}</p>
+          <button class="pps__action" type="button" (click)="createRequested.emit()">
+            {{ 'registration.public.team.create' | t }}
+          </button>
+        </div>
+      }
+    }
+    @case ('error') {
+      @let error = state();
+      <div class="pps__error" role="alert" data-state="error">
+        <p>{{ (error.kind === 'error' ? error.errorKey : 'common.unexpectedError') | t }}</p>
+        <button class="pps__action" type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+      </div>
+    }
+  }
+</div>

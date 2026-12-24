@@ -21,6 +21,7 @@ import {
 import { buildPublicTournament } from '../../../../core/models/public-tournament.testing';
 import { buildPublicRegistrationInfo } from '../../../../core/models/public-registration.testing';
 import { PLAYER_SEARCH_DEBOUNCE_MS } from '../../components/public-player-search/public-player-search.component';
+import { chooseZhSelectOption, zhSelectTrigger } from '../../../../shared/components/zh-select/zh-select.testing';
 
 const cuarta: Category = { id: 'c-cuarta', name: 'Cuarta', shortName: '4ta', key: 'cuarta', level: 4, isActive: true, sortOrder: 4, createdAt: '', updatedAt: '' };
 const genders: Gender[] = [
@@ -150,11 +151,12 @@ describe('RegistrationWizardPageComponent', () => {
     categories = [cuarta];
     submitted = { reference: 'reg-42', status: 'pending', payment: { status: 'pending', amount: 20000 } };
     repository = jasmine.createSpyObj<ApiPublicRegistrationRepository>('ApiPublicRegistrationRepository',
-      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs', 'searchPlayers']);
+      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs', 'searchPlayers', 'searchTeams']);
     repository.getInfo.and.callFake(() => Promise.resolve(info));
     repository.requestCode.and.resolveTo({ expiresInSeconds: 900, resendAfterSeconds: 60 });
     repository.submit.and.callFake(() => Promise.resolve(submitted));
     repository.searchPlayers.and.resolveTo([juana, rosa]);
+    repository.searchTeams.and.resolveTo([]);
 
     await TestBed.configureTestingModule({
       imports: [RegistrationWizardPageComponent],
@@ -839,6 +841,222 @@ describe('RegistrationWizardPageComponent', () => {
       submitNow();
       expect(repository.submit.calls.mostRecent().args[1].availability).toBeNull();
       tick(60_000);
+    }));
+  });
+
+  describe('teams tournament (teams S2)', () => {
+    const pumas = { id: 't-1', name: 'Los Pumas', memberCount: 12, alreadyRegistered: false };
+    const tigres = { id: 't-2', name: 'Los Tigres', memberCount: 10, alreadyRegistered: true };
+    const juanaWithEmail: PublicPlayerMatch = { ...juana, maskedEmail: 'j•••@gmail.com' };
+
+    beforeEach(() => {
+      tournament = buildPublicTournament({ modality: { key: 'teams', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Equipes' } });
+      info = buildPublicRegistrationInfo({ slots: [], teamMinMembers: 2, teamMaxMembers: 3 });
+      repository.searchTeams.and.resolveTo([pumas, tigres]);
+      repository.searchPlayers.and.resolveTo([juanaWithEmail, rosa]);
+    });
+
+    const typeIn = (selector: string, query: string) => {
+      type(selector, query);
+      tick(PLAYER_SEARCH_DEBOUNCE_MS);
+      fixture.detectChanges();
+      render();
+    };
+    const options = (scope: string) => Array.from(element.querySelectorAll<HTMLElement>(`${scope} [role="option"]`));
+    const mode = (value: 'search' | 'create') => {
+      element.querySelector<HTMLInputElement>(`.rw-team__modes .zh-option-card[data-value="${value}"] input`)!.click();
+      fixture.detectChanges();
+      render();
+    };
+    const click = (selector: string) => {
+      element.querySelector<HTMLButtonElement>(selector)!.click();
+      fixture.detectChanges();
+      render();
+    };
+    const addCircuitMember = (index: number) => {
+      typeIn('#team-member-search', 'jua');
+      options('.rw-team__adder')[index].click();
+      fixture.detectChanges();
+      render();
+    };
+    const addTypedMember = (firstName: string, lastName: string, email = '') => {
+      click('.rw-team__manual');
+      type('#team-member-firstName', firstName);
+      type('#team-member-lastName', lastName);
+      if (email) type('#team-member-email', email);
+      click('.rw-team__add');
+    };
+    const toVerificationWith = () => {
+      next();
+      skipAvailability();
+    };
+
+    it('names the first step "Equipo" and offers the team search or a new team instead of the slot players', scenario(() => {
+      create();
+
+      expect(element.querySelector('.rw-steps [aria-current="step"]')?.textContent).toContain(es('registration.step.team'));
+      expect(text('#rw-participants-title')).toBe(es('registration.public.team.title'));
+      expect(element.querySelector('.rw-player.rw-slot')).toBeNull();
+      expect(text('.rw-team__modes')).toContain(es('registration.public.team.modeSearch'));
+      expect(text('.rw-team__modes')).toContain(es('registration.public.team.modeCreate'));
+      expect(element.querySelector('#team-search')?.getAttribute('role')).toBe('combobox');
+      expect(text('.rw-lineup')).toContain(es('registration.public.team.title'));
+      expect(text('.rw-lineup')).toContain(es('registration.public.lineup.empty'));
+      expect(text('.rw-facts')).toContain(es('publicTournaments.field.registrationFeePerTeam'));
+    }));
+
+    it('keeps "Siguiente" from moving on without a team and says why', scenario(() => {
+      create();
+      next();
+
+      expect(element.querySelector('.rw-step--participants')).not.toBeNull();
+      expect(text('.rw-team__errors')).toContain(es('registration.public.team.errors.missing'));
+    }));
+
+    it('chooses a circuit team, lists a registered one read-only, and submits team { teamId } with a typed contact', scenario(() => {
+      create();
+      typeIn('#team-search', 'los');
+
+      const [first, registered] = options('.rw-team');
+      expect(first.textContent).toContain('Los Pumas');
+      expect(first.textContent).toContain(es('registration.public.team.memberCount.other').replace('{count}', '12'));
+      expect(registered.getAttribute('aria-disabled')).toBe('true');
+      expect(registered.textContent).toContain(es('registration.public.player.alreadyRegistered'));
+      first.click();
+      fixture.detectChanges();
+      render();
+
+      expect(text('.rw-team .rw-chosen__name')).toBe('Los Pumas');
+      expect(text('.rw-team .rw-chosen__change')).toBe(es('registration.public.player.change'));
+      expect(text('.rw-lineup')).toContain('Los Pumas');
+      expect(text('.rw-lineup')).toContain(es('registration.public.team.memberCount.other').replace('{count}', '12'));
+
+      toVerificationWith();
+      // A circuit team lists no members publicly: the contact is a typed address.
+      expect(contactCards().length).toBe(0);
+      sendCode();
+      typeCode('123456');
+      button('.rw-verification__submit').click();
+      render();
+
+      const [slug, body] = repository.submit.calls.mostRecent().args;
+      expect(slug).toBe('open-norte-abc123');
+      expect(body).toEqual(jasmine.objectContaining({
+        contactEmail: 'contact@club.test', participants: [], team: { teamId: 't-1' }
+      }));
+      expect(element.querySelector('.rw-result .rw-cta')?.textContent).toContain(es('registration.public.result.confirmedTeams'));
+    }));
+
+    it('goes back to the team search with "Cambiar"', scenario(() => {
+      create();
+      typeIn('#team-search', 'los');
+      options('.rw-team')[0].click();
+      fixture.detectChanges();
+      render();
+
+      click('.rw-team .rw-chosen__change');
+      expect(element.querySelector('#team-search')).not.toBeNull();
+      expect(text('.rw-lineup')).toContain(es('registration.public.lineup.empty'));
+    }));
+
+    it('creates a new team with circuit and typed members, counting them within the tournament limits', scenario(() => {
+      create();
+      mode('create');
+
+      expect(text('.rw-team__counter')).toBe('0 de 2–3 integrantes');
+      expect(text('.rw-team__review span')).toBe(es('registration.public.team.reviewNote'));
+      type('#team-name', 'Los Pumas');
+      addCircuitMember(0);
+      expect(text('.rw-team__counter')).toBe('1 de 2–3 integrantes');
+      expect(text('[data-member="1"]')).toContain('Juana Pérez');
+
+      // The chosen player is listed read-only in the next search.
+      typeIn('#team-member-search', 'jua');
+      expect(options('.rw-team__adder')[0].getAttribute('aria-disabled')).toBe('true');
+
+      addTypedMember('Bea', 'Paz', 'bea@club.test');
+      addTypedMember('Ana', 'Gil');
+      expect(text('.rw-team__counter')).toBe('3 de 2–3 integrantes');
+      // At the maximum the member search is gone.
+      expect(element.querySelector('#team-member-search')).toBeNull();
+      expect(text('.rw-team__full span')).toBe(es('registration.public.team.full'));
+      expect(text('.rw-lineup')).toContain('Los Pumas');
+      expect(text('.rw-lineup')).toContain('3 de 2–3 integrantes');
+
+      click('[data-member="3"] .rw-team__remove');
+      expect(text('.rw-team__counter')).toBe('2 de 2–3 integrantes');
+      expect(element.querySelector('#team-member-search')).not.toBeNull();
+    }));
+
+    it('does not add a typed member without both names', scenario(() => {
+      create();
+      mode('create');
+      click('.rw-team__manual');
+      type('#team-member-firstName', 'Bea');
+      click('.rw-team__add');
+
+      expect(element.querySelectorAll('.rw-team__member').length).toBe(0);
+      expect(element.querySelector('#team-member-lastName')?.getAttribute('aria-invalid')).toBe('true');
+    }));
+
+    it('stays on the step below the minimum or without a name, with the reason', scenario(() => {
+      create();
+      mode('create');
+      addTypedMember('Bea', 'Paz');
+      next();
+
+      expect(element.querySelector('.rw-step--participants')).not.toBeNull();
+      expect(text('.rw-team__errors')).toContain(es('registration.public.team.errors.nameRequired'));
+      expect(text('.rw-team__errors')).toContain(es('registration.public.team.errors.team_size_out_of_range'));
+    }));
+
+    it('offers the members as contacts and submits team { name, members } with contactPlayerId of a member', scenario(() => {
+      create();
+      mode('create');
+      type('#team-name', 'Los Pumas');
+      addCircuitMember(0);
+      click('.rw-team__manual');
+      type('#team-member-firstName', 'Bea');
+      type('#team-member-lastName', 'Paz');
+      type('#team-member-email', 'bea@club.test');
+      chooseZhSelectOption(fixture, zhSelectTrigger(element, '[data-field="team-member-genderId"]'), 'g-female');
+      click('.rw-team__add');
+      toVerificationWith();
+
+      expect(contactCards().map(card => card.getAttribute('data-value')))
+        .toEqual(['player:p-juana', 'bea@club.test', '__other__']);
+      expect(text('.rw-contact')).toContain('j•••@gmail.com');
+      button('.rw-verification__send').click();
+      render();
+      expect(repository.requestCode).toHaveBeenCalledWith('open-norte-abc123', { playerId: 'p-juana' });
+      typeCode('123456');
+      button('.rw-verification__submit').click();
+      render();
+
+      const body = repository.submit.calls.mostRecent().args[1];
+      expect(body).toEqual(jasmine.objectContaining({ contactPlayerId: 'p-juana', participants: [] }));
+      expect(body.team).toEqual({
+        name: 'Los Pumas',
+        members: [
+          { playerId: 'p-juana' },
+          { slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: 'bea@club.test', phone: null, documentId: null,
+            birthDate: null, genderId: 'g-female', categoryId: null, club: null }
+        ]
+      });
+    }));
+
+    it('keeps the new team when going back from the verification step', scenario(() => {
+      create();
+      mode('create');
+      type('#team-name', 'Los Pumas');
+      addTypedMember('Bea', 'Paz');
+      addTypedMember('Ana', 'Gil');
+      toVerificationWith();
+
+      click('.rw-step--verification .rw-back');
+      click('.rw-step--availability .rw-back');
+      expect((element.querySelector('#team-name') as HTMLInputElement).value).toBe('Los Pumas');
+      expect(element.querySelectorAll('.rw-team__member').length).toBe(2);
     }));
   });
 

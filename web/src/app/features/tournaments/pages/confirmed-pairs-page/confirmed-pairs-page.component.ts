@@ -9,7 +9,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import { PUBLIC_TOURNAMENTS_ROUTE, publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
 import { ApiPublicRegistrationRepository } from '../../../../core/repositories/api/api-public-registration.repository';
-import { PublicConfirmedPair, PublicTournament } from '../../../../core/models';
+import { PublicConfirmedPair, PublicTournament, isPublicTeamTournament } from '../../../../core/models';
 import { PublicCourtBackdropComponent } from '../../components/public-court-backdrop/public-court-backdrop.component';
 import { PublicStatusChipComponent } from '../../components/public-status-chip/public-status-chip.component';
 
@@ -17,6 +17,33 @@ export type ConfirmedPairsState = 'loading' | 'loaded' | 'notFound' | 'error';
 
 /** Label of a confirmed pair without public name consent (D4). */
 export const ANONYMOUS_PAIR_KEY = 'public_registrations.confirmed_pairs.anonymous';
+
+/** Label of a confirmed team without public name consent: the API label names a pair. */
+export const ANONYMOUS_TEAM_KEY = 'confirmedPairs.teams.anonymous';
+
+/** Texts of the page for a pairs tournament and for a teams tournament (teams S1: the page names teams). */
+const PAGE_TEXTS = {
+  pairs: {
+    title: 'confirmedPairs.title',
+    countOne: 'confirmedPairs.count.one',
+    countOther: 'confirmedPairs.count.other',
+    capacity: 'confirmedPairs.capacity',
+    empty: 'confirmedPairs.empty',
+    emptyHint: 'confirmedPairs.emptyHint',
+    listLabel: 'confirmedPairs.listLabel',
+    privacyNote: 'confirmedPairs.privacyNote'
+  },
+  teams: {
+    title: 'confirmedPairs.teams.title',
+    countOne: 'confirmedPairs.teams.count.one',
+    countOther: 'confirmedPairs.teams.count.other',
+    capacity: 'confirmedPairs.teams.capacity',
+    empty: 'confirmedPairs.teams.empty',
+    emptyHint: 'confirmedPairs.teams.emptyHint',
+    listLabel: 'confirmedPairs.teams.listLabel',
+    privacyNote: 'confirmedPairs.teams.privacyNote'
+  }
+} as const;
 
 /** Above this many places the capacity strip is drawn as one continuous bar instead of one segment per place. */
 const MAX_CAPACITY_SEGMENTS = 64;
@@ -31,7 +58,8 @@ export interface ConfirmedPairView {
 /**
  * Public confirmed pairs of a tournament, resolved by its share slug (`/tournaments/:slug/confirmed-pairs`), with the
  * floodlit hero of the public tournament pages (results polish S1). Names appear only for pairs that gave public name
- * consent; the others show the translated anonymised label.
+ * consent; the others show the translated anonymised label. A teams tournament reads "Equipos confirmados" (teams S1);
+ * the public payload carries the member names, not the team name, so a team row lists its members.
  */
 @Component({
   selector: 'app-confirmed-pairs-page',
@@ -66,6 +94,9 @@ export class ConfirmedPairsPageComponent implements OnInit {
     return tournament ? publicTournamentPath(tournament.slug) : null;
   });
 
+  /** Teams wording for a tournament of the teams modality. */
+  readonly texts = computed(() => isPublicTeamTournament(this.tournament()) ? PAGE_TEXTS.teams : PAGE_TEXTS.pairs);
+
   readonly pairViews = computed<ConfirmedPairView[]>(() => this.pairs().map(pair => ({
     position: pair.position,
     names: this.pairNames(pair),
@@ -75,7 +106,7 @@ export class ConfirmedPairsPageComponent implements OnInit {
 
   readonly countText = computed(() => {
     const count = this.pairs().length;
-    const key = count === 1 ? 'confirmedPairs.count.one' : 'confirmedPairs.count.other';
+    const key = count === 1 ? this.texts().countOne : this.texts().countOther;
     return this.i18n.translate(key).replace('{count}', String(count));
   });
   readonly maxPairs = computed(() => {
@@ -84,7 +115,7 @@ export class ConfirmedPairsPageComponent implements OnInit {
   });
   readonly capacityText = computed(() => {
     const max = this.maxPairs();
-    return max === null ? null : this.i18n.translate('confirmedPairs.capacity').replace('{max}', String(max));
+    return max === null ? null : this.i18n.translate(this.texts().capacity).replace('{max}', String(max));
   });
   /** Share of the places taken by confirmed pairs, 0–100. */
   readonly capacityFill = computed(() => {
@@ -122,6 +153,7 @@ export class ConfirmedPairsPageComponent implements OnInit {
   pairNames(pair: PublicConfirmedPair): string[] {
     if (pair.members.length > 0) return pair.members;
     if (pair.displayName) return [pair.displayName];
+    if (isPublicTeamTournament(this.tournament())) return [this.i18n.translate(ANONYMOUS_TEAM_KEY)];
     const key = pair.labelKey ?? ANONYMOUS_PAIR_KEY;
     const label = this.i18n.translate(key);
     return [label === key ? this.i18n.translate(ANONYMOUS_PAIR_KEY) : label];

@@ -48,6 +48,12 @@ export interface PublicRegistrationInfo {
    * tournament; only an explicit `false` hides the step.
    */
   availabilityRequested?: boolean;
+  /**
+   * Members a team needs, for tournaments of the teams modality (`odd/tasks/teams.md`, S4); null or missing means no
+   * limit on that side.
+   */
+  teamMinMembers?: number | null;
+  teamMaxMembers?: number | null;
 }
 
 /**
@@ -108,6 +114,27 @@ export interface PublicPlayerMatch {
 export const PUBLIC_PLAYER_SEARCH_MIN_LENGTH = 3;
 
 /**
+ * One result of `GET /api/public/tournaments/{slug}/teams?q=` (teams S2): an active, approved team of the tournament's
+ * organization and sport. Public data only: the members are not listed.
+ */
+export interface PublicTeamMatch {
+  id: string;
+  name: string;
+  memberCount: number;
+  /** The team already holds a pending, confirmed or waitlisted registration in this tournament. */
+  alreadyRegistered: boolean;
+}
+
+/** A member of a new team: a player chosen from the search (only its id travels), or one typed by the visitor. */
+export type PublicRegistrationTeamMember = { playerId: string } | PublicRegistrationTypedParticipant;
+
+/**
+ * The team of a submission for a teams tournament (teams S2): a circuit team from the search, or a new one that the API
+ * creates pending the organizer's approval, its typed members as pending players.
+ */
+export type PublicRegistrationTeam = { teamId: string } | { name: string; members: PublicRegistrationTeamMember[] };
+
+/**
  * The contact of a submission: a typed address, or the chosen player whose stored email received the code (polish S4).
  * Exactly one travels.
  */
@@ -119,6 +146,8 @@ export type PublicRegistrationSubmission = PublicRegistrationContact & {
   publicNameConsent: boolean;
   /** When the registered pair, player or team can or cannot play; null when the visitor skipped it (polish S5). */
   availability?: ParticipantAvailability | null;
+  /** Only for a teams tournament, whose `participants` then travel empty (teams S2). */
+  team?: PublicRegistrationTeam;
 };
 
 /** `201` of `POST …/registration`: public submissions arrive `pending`, or `waitlisted` when the places are taken (D2). */

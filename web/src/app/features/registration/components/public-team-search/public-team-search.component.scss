@@ -1,0 +1,13 @@
+// The field, listbox and states come from the player search styles (`styleUrls`); only the team marks live here.
+.pts {
+  &__avatar mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  &__count {
+    color: var(--zh-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+}

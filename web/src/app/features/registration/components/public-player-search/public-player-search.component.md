@@ -8,6 +8,10 @@ Circuit player search of the public registration wizard (`odd/tasks/registration
 
 `shared/components/participant-search` serves the backoffice: it reads full `Player` records, checks eligibility and availability against stored registrations, and needs a tournament id and a sport. The public search returns only public data (`PublicPlayerMatch`: id, display name, club, category, gender key, `alreadyRegistered`, `maskedEmail`) for an anonymous visitor, and is addressed by the share slug. The two have different data, rules and privacy, so this one lives in the registration feature.
 
+## Shared behavior
+
+The combobox behavior lives in `PublicSearchCombobox` (`../public-search-combobox/public-search-combobox.ts`), an abstract directive also extended by `PublicTeamSearchComponent` (teams S2). This component supplies its template, its read-only rule (`isUnavailable`), its status messages and its outputs. `PLAYER_SEARCH_DEBOUNCE_MS` equals the shared `PUBLIC_SEARCH_DEBOUNCE_MS`.
+
 ## Data source
 
 The `search` input: `(query) => Promise<PublicPlayerMatch[]>`, rejecting with a translation key. The wizard binds it to `WizardFacadeService.searchPlayers`, which calls `ApiPublicRegistrationRepository.searchPlayers` (`GET /api/public/tournaments/{slug}/players?q=`, anonymous, at most 8 results). The component never talks to HTTP.
@@ -18,7 +22,7 @@ The `search` input: `(query) => Promise<PublicPlayerMatch[]>`, rejecting with a 
 |---|---|---|---|
 | `search` | `PublicPlayerSearchFn` (required) | — | Looks up players for a trimmed query of at least 3 characters |
 | `inputId` | `string` | generated | Id of the text input, for an outer `<label for>` and focus |
-| `excludedIds` | `readonly string[]` | `[]` | Players chosen in other slots: listed with "Ya está en esta inscripción", not selectable |
+| `excludedIds` | `readonly string[]` | `[]` | Players chosen in other slots, or already members of the new team: listed with "Ya está en esta inscripción", not selectable |
 | `disabled` | `boolean` | `false` | Disables the input |
 
 ## Outputs

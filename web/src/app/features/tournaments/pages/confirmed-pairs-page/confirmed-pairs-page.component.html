@@ -42,7 +42,7 @@
               }
               <h1 class="pairs-hero__title">
                 <span class="pairs-hero__tournament">{{ t.name }}</span>
-                <span class="pairs-hero__page">{{ 'confirmedPairs.title' | t }}</span>
+                <span class="pairs-hero__page">{{ texts().title | t }}</span>
               </h1>
             </div>
 
@@ -67,13 +67,13 @@
           <span class="pairs-empty__mark" aria-hidden="true">
             <mat-icon>groups</mat-icon>
           </span>
-          <h2 id="pairs-empty-title">{{ 'confirmedPairs.empty' | t }}</h2>
-          <p>{{ 'confirmedPairs.emptyHint' | t }}</p>
+          <h2 id="pairs-empty-title">{{ texts().empty | t }}</h2>
+          <p>{{ texts().emptyHint | t }}</p>
           <a class="pairs-empty__link" [routerLink]="detailPath()">{{ 'registration.public.backToTournament' | t }}</a>
         </section>
       } @else {
         <section class="pairs-roster" aria-labelledby="pairs-roster-title">
-          <h2 id="pairs-roster-title" class="pairs-roster__title">{{ 'confirmedPairs.listLabel' | t }}</h2>
+          <h2 id="pairs-roster-title" class="pairs-roster__title">{{ texts().listLabel | t }}</h2>
           <ol class="pairs-roster__list">
             @for (pair of pairViews(); track pair.position) {
               <li class="pair-row" [class.pair-row--anonymous]="pair.anonymous">
@@ -96,7 +96,7 @@
           @if (hasAnonymous()) {
             <p class="pairs-roster__note">
               <mat-icon aria-hidden="true">lock</mat-icon>
-              <span>{{ 'confirmedPairs.privacyNote' | t }}</span>
+              <span>{{ texts().privacyNote | t }}</span>
             </p>
           }
         </section>

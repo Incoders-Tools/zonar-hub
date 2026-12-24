@@ -14,6 +14,7 @@ Hero of the public registration wizard (`odd/tasks/registration-experience.md`, 
 | `placesLeftText` | `string \| null` | `null` | "Quedan n lugares" |
 | `waitlistOnly` | `boolean` | `false` | Replaces the places with the waiting-list message |
 | `lineup` | `RegistrationLineupMember[]` | `[]` | One row per slot: number, label, name (`''` while empty) |
+| `team` | `RegistrationTeamSummary \| null` | `null` | Teams tournament (`odd/tasks/teams.md`, S2): one line with the team icon, "Equipo", the team name (`''` while none) and the member count text instead of the slot rows; the fee reads "Inscripción por equipo" |
 | `steps` | `RegistrationStep[]` | `[]` | Label key and `done`, `current` or `upcoming` |
 | `stepText` | `string` | `''` | "Paso n de 3", announced politely |
 
@@ -32,6 +33,7 @@ Hero of the public registration wizard (`odd/tasks/registration-experience.md`, 
 - The line-up number is dashed while the slot is empty and lit in the ball colour once it has a name.
 - The current step's segment and marker are lit; done steps show a check; on phones only the current step keeps its label.
 - The capacity chip hides when there is neither a places count nor a waiting list.
+- With `team`, the line-up is one lit line once the team has a name, with its member count under it (hidden while null).
 
 ## Accessibility
 
@@ -41,7 +43,7 @@ Hero of the public registration wizard (`odd/tasks/registration-experience.md`, 
 
 ## i18n
 
-`registration.title`, `registration.public.backToTournament`, `registration.tutorial.open`, `registration.public.lineup.*`, `registration.public.steps.label`, `registration.public.waitlistOnly`, `publicTournaments.detail.factsLabel`, `publicTournaments.field.registrationFee`, `tournaments.dates|complex|category|gender`, and the step label keys passed in.
+`registration.title`, `registration.public.backToTournament`, `registration.tutorial.open`, `registration.public.lineup.*`, `registration.public.steps.label`, `registration.public.waitlistOnly`, `publicTournaments.detail.factsLabel`, `publicTournaments.field.registrationFee`, `publicTournaments.field.registrationFeePerTeam`, `registration.public.team.title`, `tournaments.dates|complex|category|gender`, and the step label keys passed in.
 
 ## Theming
 

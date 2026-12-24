@@ -268,6 +268,17 @@
     font-style: normal;
     font-weight: 700;
   }
+
+  // A teams tournament: one line for the team, its marker the team icon, its member count under the name.
+  &__team &__number mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &__count {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 // Steps: three lights along the bottom of the hero; the current one is lit in the ball colour.

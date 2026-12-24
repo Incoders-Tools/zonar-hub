@@ -461,6 +461,120 @@ $ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }
 
+// ---- Team of a teams tournament (teams S2) ----
+
+.rw-team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+
+  &__modes {
+    --zh-option-cards-min: 220px;
+  }
+
+  &__new-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--zh-space-xs) var(--zh-space-md);
+  }
+
+  // The member counter: a quiet pill that turns to the primary tint once the count is within the limits.
+  &__counter {
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-muted);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+
+    &--ok {
+      background: var(--zh-primary-soft);
+      color: var(--zh-text-primary);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__members {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+  }
+
+  &__empty {
+    margin: 0;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__member {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-muted);
+    animation: rw-chosen-in 260ms $ease-out both;
+  }
+
+  &__avatar {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-hero-base);
+    color: var(--zh-public-ball);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 800;
+  }
+
+  &__name {
+    font-weight: 700;
+    @include mixins.truncate;
+  }
+
+  &__adder {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    padding-block-start: var(--zh-space-sm);
+    border-block-start: 1px dashed var(--zh-border-subtle);
+  }
+
+  &__adder-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-sm) var(--zh-space-lg);
+  }
+
+  &__add {
+    gap: var(--zh-space-xs);
+    border: none;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  &__errors {
+    margin: 0;
+  }
+}
+
 // ---- Fields ----
 
 .rw-field {
@@ -733,6 +847,7 @@ $ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 @media (prefers-reduced-motion: reduce) {
   .rw-step,
   .rw-chosen,
+  .rw-team__member,
   .rw-result__seal {
     animation: none;
   }

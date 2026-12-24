@@ -13,6 +13,15 @@ export interface RegistrationLineupMember {
   name: string;
 }
 
+/**
+ * The team a teams tournament registers (`odd/tasks/teams.md`, S2), as filled so far: `name` is `''` while none is
+ * chosen or typed; `memberCountText` is the translated member count, null while there is no team.
+ */
+export interface RegistrationTeamSummary {
+  name: string;
+  memberCountText: string | null;
+}
+
 export type RegistrationStepState = 'done' | 'current' | 'upcoming';
 
 export interface RegistrationStep {
@@ -41,6 +50,8 @@ export class RegistrationHeroComponent {
   readonly placesLeftText = input<string | null>(null);
   readonly waitlistOnly = input(false);
   readonly lineup = input<RegistrationLineupMember[]>([]);
+  /** For a teams tournament the line-up names the team and its member count instead of the slot players. */
+  readonly team = input<RegistrationTeamSummary | null>(null);
   readonly steps = input<RegistrationStep[]>([]);
   /** "Paso n de 3", announced politely when the step changes. */
   readonly stepText = input('');
