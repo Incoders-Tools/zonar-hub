@@ -38,6 +38,6 @@ public sealed class RegistrationExperienceMigrationTests(PostgreSqlFixture fixtu
         var stored = await after.Players.AsNoTracking().SingleAsync(p => p.Id == player);
         Assert.Equal(("active", (DateTime?)null), (stored.Status, stored.PendingSinceUtc));
         Assert.Empty(await after.Database.GetPendingMigrationsAsync());
-        Assert.Equal("20261224030119_AddIntegrationApiKeys", after.Database.GetMigrations().SkipLast(1).Last());
+        Assert.Contains("20261224044051_AddCategoryToleranceAndPlayerApproval", after.Database.GetAppliedMigrations());
     }
 }

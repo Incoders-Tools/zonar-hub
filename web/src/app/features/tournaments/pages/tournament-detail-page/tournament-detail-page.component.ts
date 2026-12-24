@@ -22,6 +22,7 @@ import { PublicDrawLiveService } from '../../../../core/services/public-draw-liv
 import { PublicDrawPanelComponent } from '../../components/public-draw-panel/public-draw-panel.component';
 import { PublicCourtBackdropComponent } from '../../components/public-court-backdrop/public-court-backdrop.component';
 import { PublicStatusChipComponent } from '../../components/public-status-chip/public-status-chip.component';
+import { RegistrationDisputeNoticeComponent } from '../../../registration/components/registration-dispute-notice/registration-dispute-notice.component';
 
 export type TournamentTab = 'bracket' | 'results' | 'participants';
 
@@ -68,7 +69,7 @@ interface TournamentTabDefinition {
   imports: [
     RouterLink, MatIcon, DecimalPipe, NgTemplateOutlet, TranslatePipe, FormatDatePipe, LoadingStateComponent, ErrorStateComponent,
     SportIconComponent, PublicOrganizationCardComponent, PublicDrawPanelComponent, PublicCourtBackdropComponent,
-    PublicStatusChipComponent
+    PublicStatusChipComponent, RegistrationDisputeNoticeComponent
   ],
   providers: [PublicDrawLiveService],
   templateUrl: './tournament-detail-page.component.html',

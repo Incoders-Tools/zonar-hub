@@ -4,13 +4,17 @@ import {
   Gender,
   Player,
   PublicPlayerMatch,
+  PublicRegistrationCodeTarget,
+  PublicRegistrationContact,
   PublicRegistrationInfo,
   PublicRegistrationParticipant,
   PublicRegistrationResult,
   PublicRegistrationSlot,
   PublicTournament,
+  ParticipantAvailability,
   SportParticipantConfig,
-  publicRegistrationClosedKey
+  publicRegistrationClosedKey,
+  sortAvailabilityWindows
 } from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import {
@@ -62,10 +66,32 @@ export interface SlotDefaults {
   categoryId: string;
 }
 
-/** A participant email offered as the contact email, with the participant's name. */
-export interface ContactCandidate {
-  email: string;
-  name: string;
+/**
+ * Where the code goes and whose email becomes the contact (polish S4): an address typed by the visitor, or the stored
+ * email of a chosen player, known to the page only masked.
+ */
+export type ContactTarget =
+  | { kind: 'email'; email: string }
+  | { kind: 'player'; playerId: string; maskedEmail: string };
+
+/**
+ * A contact offered as a card in the verification step, with the participant's name: a typed participant email, or
+ * a chosen player with a stored email. `value` identifies the card (`player:<id>` for a chosen player).
+ */
+export type ContactCandidate =
+  | { kind: 'email'; value: string; email: string; name: string }
+  | { kind: 'player'; value: string; playerId: string; maskedEmail: string; name: string };
+
+/** Same key for the same destination: a code only works for the target it was sent to. */
+export function contactTargetKey(target: ContactTarget): string {
+  return target.kind === 'player' ? `player:${target.playerId}` : `email:${target.email}`;
+}
+
+/** The target a contact card stands for. */
+export function candidateTarget(candidate: ContactCandidate): ContactTarget {
+  return candidate.kind === 'player'
+    ? { kind: 'player', playerId: candidate.playerId, maskedEmail: candidate.maskedEmail }
+    : { kind: 'email', email: candidate.email };
 }
 
 /**
@@ -100,8 +126,18 @@ export class WizardFacadeService {
   readonly genders = signal<Gender[]>([]);
 
   readonly codeSending = signal(false);
-  /** Address the last code went to; a code only works for that address. */
-  readonly codeSentTo = signal<string | null>(null);
+  /** Target the last code went to; a code only works for that target. */
+  readonly codeSentTarget = signal<ContactTarget | null>(null);
+  /** Address the last code went to, as the page may show it: typed, or masked for a chosen player. */
+  readonly codeSentTo = computed(() => {
+    const target = this.codeSentTarget();
+    return target === null ? null : target.kind === 'player' ? target.maskedEmail : target.email;
+  });
+  /**
+   * Chosen players the API refused as contact (409 `contact_player_unavailable`, polish S4): their card is no longer
+   * offered, so the visitor falls back to another email.
+   */
+  readonly unavailableContactPlayers = signal<readonly string[]>([]);
   /** Seconds before another code can be requested. */
   readonly resendIn = signal(0);
   readonly codeErrorKey = signal<string | null>(null);
@@ -112,6 +148,9 @@ export class WizardFacadeService {
 
   readonly slots = computed<PublicRegistrationSlot[]>(() =>
     [...(this.info()?.slots ?? [])].sort((a, b) => a.slotNumber - b.slotNumber));
+
+  /** The availability step shows unless the registration info turns it off explicitly (polish S5). */
+  readonly availabilityRequested = computed(() => this.info()?.availabilityRequested !== false);
 
   /** Genders a player may have (API scope `appliesToPlayers`): no Mixto, with Sin definir. */
   readonly playerGenders = computed(() => this.genders().filter(g => g.appliesToPlayers !== false));
@@ -229,31 +268,41 @@ export class WizardFacadeService {
   }
 
   /**
-   * Distinct emails typed for the participants, in slot order, to offer as the contact email (S8). A player chosen
-   * from the search has no public email, so it offers none.
+   * Contacts to offer, in slot order (S8, polish S4): a chosen player with a stored email (`maskedEmail`, the full one
+   * is never public) and the distinct emails typed for the participants. A player the API refused as contact is left
+   * out.
    */
   contactCandidates(drafts: ParticipantDraft[]): ContactCandidate[] {
     const candidates: ContactCandidate[] = [];
+    const refused = this.unavailableContactPlayers();
     for (const draft of [...drafts].sort((a, b) => a.slotNumber - b.slotNumber)) {
+      if (draft.chosen) {
+        const { id, maskedEmail, displayName } = draft.chosen;
+        const value = `player:${id}`;
+        if (!maskedEmail || refused.includes(id) || candidates.some(c => c.value === value)) continue;
+        candidates.push({ kind: 'player', value, playerId: id, maskedEmail, name: displayName });
+        continue;
+      }
       const email = draft.email.trim().toLowerCase();
-      if (draft.chosen || email === '' || !isFilled(draft) || candidates.some(c => c.email === email)) continue;
-      candidates.push({ email, name: `${draft.firstName.trim()} ${draft.lastName.trim()}`.trim() });
+      if (email === '' || !isFilled(draft) || candidates.some(c => c.value === email)) continue;
+      candidates.push({ kind: 'email', value: email, email, name: `${draft.firstName.trim()} ${draft.lastName.trim()}`.trim() });
     }
     return candidates;
   }
 
   /** Sends a code unless one is on its way or the resend wait still runs. */
-  async requestCode(contactEmail: string): Promise<void> {
+  async requestCode(target: ContactTarget): Promise<void> {
     if (this.codeSending() || this.resendIn() > 0) return;
     this.codeSending.set(true);
     this.codeErrorKey.set(null);
     try {
-      const sent = await this.repository.requestCode(this.slug, contactEmail);
-      this.codeSentTo.set(contactEmail);
+      const sent = await this.repository.requestCode(this.slug, toCodeTarget(target));
+      this.codeSentTarget.set(target);
       this.startCountdown(sent.resendAfterSeconds);
     } catch (error) {
       const key = errorKey(error);
       if (!this.handleClosing(key)) {
+        this.refuseContactPlayer(key, target);
         this.codeErrorKey.set(key);
         if (key === PUBLIC_REGISTRATION_ERRORS.codeCooldown || key === PUBLIC_REGISTRATION_ERRORS.tooManyRequests) {
           this.startCountdown(CODE_RESEND_FALLBACK_SECONDS);
@@ -264,23 +313,38 @@ export class WizardFacadeService {
     }
   }
 
-  /** Submits once: a second call while one is in flight, or with a failing pre-check, sends nothing. */
-  async submit(contactEmail: string, code: string, drafts: ParticipantDraft[], publicNameConsent: boolean): Promise<void> {
+  /**
+   * Submits once: a second call while one is in flight, or with a failing pre-check, sends nothing. Availability
+   * without windows travels as null (polish S5).
+   */
+  async submit(
+    contact: ContactTarget,
+    code: string,
+    drafts: ParticipantDraft[],
+    publicNameConsent: boolean,
+    availability: ParticipantAvailability | null = null
+  ): Promise<void> {
     if (this.submitting() || !this.validate(drafts).valid) return;
     this.submitting.set(true);
     this.submitErrorKey.set(null);
     try {
       const result = await this.repository.submit(this.slug, {
-        contactEmail,
+        ...toSubmissionContact(contact),
         code,
         participants: drafts.filter(isFilled).map(toParticipant),
-        publicNameConsent
+        publicNameConsent,
+        availability: availability && availability.windows.length > 0
+          ? { kind: availability.kind, windows: sortAvailabilityWindows(availability.windows) }
+          : null
       });
       this.stopCountdown();
       this.result.set(result);
     } catch (error) {
       const key = errorKey(error);
-      if (!this.handleClosing(key)) this.submitErrorKey.set(key);
+      if (!this.handleClosing(key)) {
+        this.refuseContactPlayer(key, contact);
+        this.submitErrorKey.set(key);
+      }
     } finally {
       this.submitting.set(false);
     }
@@ -296,6 +360,14 @@ export class WizardFacadeService {
       categoryId: this.categories().find(c => c.name === match.categoryName)?.id ?? '',
       birthDate: ''
     };
+  }
+
+  /** A chosen player without a usable email: stop offering it, and forget a code sent to it. */
+  private refuseContactPlayer(key: string, target: ContactTarget): void {
+    if (key !== PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable || target.kind !== 'player') return;
+    this.unavailableContactPlayers.update(ids => ids.includes(target.playerId) ? ids : [...ids, target.playerId]);
+    const sent = this.codeSentTarget();
+    if (sent && contactTargetKey(sent) === contactTargetKey(target)) this.codeSentTarget.set(null);
   }
 
   /** The window closed or the tournament stopped being public meanwhile: leave the form for that state. */
@@ -329,6 +401,14 @@ export class WizardFacadeService {
     }
     this.resendIn.set(0);
   }
+}
+
+function toCodeTarget(target: ContactTarget): PublicRegistrationCodeTarget {
+  return target.kind === 'player' ? { playerId: target.playerId } : { contactEmail: target.email };
+}
+
+function toSubmissionContact(target: ContactTarget): PublicRegistrationContact {
+  return target.kind === 'player' ? { contactPlayerId: target.playerId } : { contactEmail: target.email };
 }
 
 function errorKey(error: unknown): string {

@@ -158,3 +158,58 @@ public sealed class SetTournamentRegistrationPaymentHandler
             : Result.Success(TournamentRegistrationMapper.ToResponse(written.Value));
     }
 }
+
+/// <summary>Replaces (or clears) the availability of a registration from the backoffice (S5 of registration-and-admin-polish).</summary>
+/// <param name="Availability">The new availability; null clears it.</param>
+public sealed record SetTournamentRegistrationAvailabilityCommand(
+    Guid TournamentId,
+    Guid RegistrationId,
+    RegistrationAvailabilityBody? Availability,
+    int? ExpectedRevision) : IRequest<Result<TournamentRegistrationResponse>>;
+
+/// <remarks>
+/// Tenant rule; the availability (<see cref="RegistrationErrors.InvalidAvailability"/>, checked against the tournament
+/// dates); the registration and revision as in <see cref="TransitionTournamentRegistrationHandler"/>. Any registration status
+/// may change its availability.
+/// </remarks>
+public sealed class SetTournamentRegistrationAvailabilityHandler
+    : IRequestHandler<SetTournamentRegistrationAvailabilityCommand, Result<TournamentRegistrationResponse>>
+{
+    private readonly TournamentDrawScope _scope;
+    private readonly ITournamentRegistrationRepository _registrations;
+
+    public SetTournamentRegistrationAvailabilityHandler(
+        ICurrentUser currentUser,
+        IUserRepository users,
+        IOrganizationRepository organizations,
+        ITournamentAdminRepository tournaments,
+        ITournamentRegistrationRepository registrations)
+    {
+        _scope = new TournamentDrawScope(currentUser, users, organizations, tournaments);
+        _registrations = registrations;
+    }
+
+    public async Task<Result<TournamentRegistrationResponse>> Handle(
+        SetTournamentRegistrationAvailabilityCommand request,
+        CancellationToken cancellationToken)
+    {
+        var tournament = await _scope.LoadTournamentAsync(request.TournamentId, cancellationToken);
+        if (tournament.IsFailure)
+            return Result.Failure<TournamentRegistrationResponse>(tournament.Error);
+
+        var availability = RegistrationAvailabilityContract.Parse(request.Availability, tournament.Value);
+        if (availability.IsFailure)
+            return Result.Failure<TournamentRegistrationResponse>(availability.Error);
+
+        var current = await TransitionTournamentRegistrationHandler.LoadCurrentAsync(
+            _registrations, request.TournamentId, request.RegistrationId, request.ExpectedRevision, cancellationToken);
+        if (current.IsFailure)
+            return Result.Failure<TournamentRegistrationResponse>(current.Error);
+
+        var written = await PersistenceWrites.TryAsync(
+            () => _registrations.SetAvailabilityAsync(current.Value.Version, availability.Value, cancellationToken));
+        return written.IsFailure
+            ? Result.Failure<TournamentRegistrationResponse>(written.Error)
+            : Result.Success(TournamentRegistrationMapper.ToResponse(written.Value));
+    }
+}

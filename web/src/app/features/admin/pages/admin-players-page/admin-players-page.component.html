@@ -115,11 +115,25 @@
 
       <app-filter-panel
         [fields]="filterFields"
+        [sortFields]="sortFields"
+        [activeSortRules]="sortRules()"
         [collapsible]="true"
         [defaultCollapsed]="true"
         (filtersApplied)="onFiltersApplied($event)"
-        (filtersCleared)="onFiltersCleared()">
+        (filtersCleared)="onFiltersCleared()"
+        (sortRulesChanged)="onSortRulesChanged($event)">
       </app-filter-panel>
+
+      <!-- The chosen order applies to the visible page only (S11) -->
+      @if (sortRules().length > 0) {
+        <p class="players-page__sort-note" data-hint="sort" role="status">
+          <mat-icon aria-hidden="true">swap_vert</mat-icon>
+          <span>{{ 'admin.players.sort.pageHint' | t }}</span>
+          <button type="button" class="players-page__sort-reset" (click)="resetSort()">
+            {{ 'admin.players.sort.reset' | t }}
+          </button>
+        </p>
+      }
 
       @if (facade.error(); as errorKey) {
         <p class="players-page__load-error" role="alert">{{ errorKey | t }}</p>
@@ -138,7 +152,9 @@
         [totalCount]="facade.totalCount()"
         [rowActions]="playerRowActions"
         [rowActionsFilter]="playerRowActionsFilter"
+        [sortState]="tableSort()"
         emptyMessageKey="admin.players.emptyState"
+        (sorted)="onSorted($event)"
         (pageChange)="onPageChange($event)"
         (selectionChanged)="onSelectionChanged($event)"
         (rowAction)="onRowActionClicked($event)"

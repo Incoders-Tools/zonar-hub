@@ -50,6 +50,7 @@ tournament input
 | `contactEmail` | Optional, `Validators.email`. |
 | `notes` | Optional, at most 2000 characters. |
 | `publicNameConsent` | Shows the pair's names on the public confirmed list (D4); a `zh-switch` with its hint, off by default. |
+| `availability` | Optional (registration-and-admin-polish S5): the shared `zh-availability-editor` on the tournament dates; null when not given. Its validator mirrors the API rules, so an invalid window keeps save disabled; the API refusal `registrations.invalid_availability` is translated. Admin edit of a stored registration is not offered: the API has no admin update endpoint. |
 
 Save (`app-async-button`) needs: valid fields, every required slot filled, no slot outside the rules, every player eligible, a free place for `confirmed`, the rules loaded and no running save. While disabled, `registrations.form.saveDisabledHint` explains why.
 
@@ -78,7 +79,7 @@ Only semantic `--zh-*` tokens in the SCSS.
 
 ## Tests
 
-`registration-form-panel.component.spec.ts`: tournament details (complex, several complexes, category, gender, modality, max label by modality, "not set"), tournament slots without a profile, active and inactive profiles, rules error, save disabled until every slot holds an eligible player, gender mismatch, `mixed` gender, unavailable players, confirmed refused while full, create body in slot order, refused create keeps the panel open, invalid email, cancel.
+`registration-form-panel.component.spec.ts`: tournament details (complex, several complexes, category, gender, modality, max label by modality, "not set"), tournament slots without a profile, active and inactive profiles, rules error, save disabled until every slot holds an eligible player, gender mismatch, `mixed` gender, unavailable players, confirmed refused while full, create body in slot order, refused create keeps the panel open, invalid email, cancel; availability editor on the tournament days (not given by default), availability sent with the create, invalid window keeps save disabled.
 
 ## Reuse guidance
 

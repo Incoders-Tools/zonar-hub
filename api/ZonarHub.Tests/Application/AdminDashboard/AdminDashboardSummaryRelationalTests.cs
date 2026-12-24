@@ -2,7 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminDashboard.GetSummary;
 using ZonarHub.Tests.Application.AdminUsers;
+using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational;
+using ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Registrations;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Tenancy;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.VenueAndTournament;
 
@@ -33,7 +35,11 @@ public sealed class AdminDashboardSummaryRelationalTests(PostgreSqlFixture fixtu
             VenueData.Court(complexB.Id, "B1"),
             TestRows.Tournament(organization.Id, []),
             admin,
-            TenancyData.UserRow("player@dashboard.test", role: "player", roleId: "role006", tenantId: tenant.Id, organizationId: organization.Id));
+            TenancyData.UserRow("player@dashboard.test", role: "player", roleId: "role006", tenantId: tenant.Id, organizationId: organization.Id),
+            RegistrationTestData.NewPlayer(organization.Id, 1),
+            RegistrationTestData.NewPlayer(organization.Id, 2),
+            Inactive(RegistrationTestData.NewPlayer(organization.Id, 3)),
+            Pending(RegistrationTestData.NewPlayer(organization.Id, 4)));
 
         using var scope = host.NewScope();
         var currentUser = new TestCurrentUser();
@@ -48,8 +54,21 @@ public sealed class AdminDashboardSummaryRelationalTests(PostgreSqlFixture fixtu
         Assert.Equal(2, result.Value.ComplexCount);
         Assert.Equal(3, result.Value.CourtCount);
         Assert.Equal(1, result.Value.AdminCount);
-        Assert.Equal(1, result.Value.TotalPlayers);
+        Assert.Equal(2, result.Value.TotalPlayers);
         Assert.Equal(0, result.Value.TotalRegistrations);
         Assert.Equal(0, result.Value.ActiveSportsCount);
+    }
+
+    private static PlayerRow Inactive(PlayerRow row)
+    {
+        row.IsActive = false;
+        return row;
+    }
+
+    private static PlayerRow Pending(PlayerRow row)
+    {
+        row.Status = "pending_approval";
+        row.PendingSinceUtc = row.CreatedAtUtc;
+        return row;
     }
 }

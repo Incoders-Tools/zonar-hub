@@ -3,10 +3,11 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
-import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
+import { DataTableColumn, DataTableSort } from '../../../../shared/components/data-table/data-table.component';
+import { sortRows } from '../../../../shared/components/data-table/data-table-sort';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
 import { ZH_LIST_CARD } from '../../../../shared/components/zh-list-card/zh-list-card.component';
-import { FilterPanelComponent, FilterField } from '../../../../shared/components/filter-panel/filter-panel.component';
+import { FilterPanelComponent, FilterField, SortOption, SortRule } from '../../../../shared/components/filter-panel/filter-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AsyncButtonComponent } from '../../../../shared/components/async-button/async-button.component';
 import { FileImporterComponent } from '../../../../shared/components/file-importer/file-importer.component';
@@ -25,6 +26,8 @@ export type AdminPlayersTab = 'list' | 'agent' | 'importer';
 export interface PlayerRow extends Record<string, unknown> {
   id: string;
   name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   documentId: string;
   categoryName: string;
@@ -135,18 +138,43 @@ export class AdminPlayersPageComponent implements OnDestroy {
   readonly reviewRequest = signal<{ decision: PlayerReviewDecision; row: PlayerRow } | null>(null);
   readonly statusFilters = PLAYER_STATUS_FILTERS;
 
-  /** The API orders players by last name and first name; columns are not sortable client-side. */
+  /**
+   * The API orders each page by last name and first name. Sortable headers and the filter panel's sort builder reorder
+   * the rows of the visible page only, in the browser (S11): no request, and the order stays on the next page.
+   */
   readonly columns: DataTableColumn[] = [
+    { key: 'name', labelKey: 'admin.players.column.name', sortable: true },
+    { key: 'email', labelKey: 'admin.players.column.email', sortable: true },
+    { key: 'documentId', labelKey: 'admin.players.column.documentId', sortable: true },
+    { key: 'categoryName', labelKey: 'admin.players.column.category', sortable: true },
+    { key: 'genderLabel', labelKey: 'admin.players.column.gender', sortable: true },
+    { key: 'club', labelKey: 'admin.players.column.club', sortable: true },
+    { key: 'birthDate', labelKey: 'admin.players.column.birthDate', renderType: 'date', sortable: true },
+    { key: 'statusLabel', labelKey: 'admin.players.column.status', renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
+    { key: 'pendingSince', labelKey: 'admin.players.column.pendingSince', renderType: 'date', sortable: true }
+  ];
+
+  /** Criteria of the sort builder: the sortable columns plus first and last name on their own. */
+  readonly sortFields: SortOption[] = [
     { key: 'name', labelKey: 'admin.players.column.name' },
+    { key: 'lastName', labelKey: 'admin.players.form.lastName' },
+    { key: 'firstName', labelKey: 'admin.players.form.firstName' },
     { key: 'email', labelKey: 'admin.players.column.email' },
     { key: 'documentId', labelKey: 'admin.players.column.documentId' },
     { key: 'categoryName', labelKey: 'admin.players.column.category' },
     { key: 'genderLabel', labelKey: 'admin.players.column.gender' },
     { key: 'club', labelKey: 'admin.players.column.club' },
-    { key: 'birthDate', labelKey: 'admin.players.column.birthDate', renderType: 'date' },
-    { key: 'statusLabel', labelKey: 'admin.players.column.status', renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
-    { key: 'pendingSince', labelKey: 'admin.players.column.pendingSince', renderType: 'date' }
+    { key: 'birthDate', labelKey: 'admin.players.column.birthDate' }
   ];
+
+  /** Client-side order of the visible page; empty keeps the server order. */
+  readonly sortRules = signal<SortRule[]>([]);
+
+  /** The header arrow follows the first criterion when it is a column. */
+  readonly tableSort = computed<DataTableSort | null>(() => {
+    const first = this.sortRules()[0];
+    return first ? { key: first.field, direction: first.dir } : null;
+  });
 
   private readonly editAction: ZhCollectionRowAction = { icon: 'edit', labelKey: 'common.edit', action: 'edit', variant: 'primary' };
   private readonly deactivateAction: ZhCollectionRowAction = { icon: 'person_off', labelKey: 'admin.players.action.deactivate', action: 'deactivate', variant: 'danger' };
@@ -177,7 +205,7 @@ export class AdminPlayersPageComponent implements OnDestroy {
   ];
 
   readonly tableData = computed<PlayerRow[]>(() =>
-    this.facade.players().map(p => this.toRow(p))
+    sortRows(this.facade.players().map(p => this.toRow(p)), this.sortRules(), this.i18n.locale())
   );
 
   private toRow(p: Player): PlayerRow {
@@ -186,6 +214,8 @@ export class AdminPlayersPageComponent implements OnDestroy {
     return {
       id: p.id,
       name: `${p.firstName} ${p.lastName}`,
+      firstName: p.firstName,
+      lastName: p.lastName,
       email: p.email,
       documentId: p.documentId ?? '',
       categoryName: p.categoryName,
@@ -229,6 +259,20 @@ export class AdminPlayersPageComponent implements OnDestroy {
   onFiltersCleared(): void {
     this.selectedPlayers.set([]);
     this.facade.clearFilters();
+  }
+
+  /** Builder rules, in priority order; `[]` (the panel's clear) goes back to the server order. */
+  onSortRulesChanged(rules: SortRule[]): void {
+    this.sortRules.set(rules);
+  }
+
+  /** A header click sorts by that column alone, like a spreadsheet. */
+  onSorted(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortRules.set([{ field: event.key, dir: event.direction }]);
+  }
+
+  resetSort(): void {
+    this.sortRules.set([]);
   }
 
   selectStatus(status: PlayerStatusFilter): void {

@@ -12,7 +12,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational;
 /// <summary>
 /// <c>dotnet ZonarHub.ApiService.dll --migrate</c>: applies pending migrations with the configured provider and
 /// connection string, then creates the configured system administrator (<see cref="SystemAdminBootstrap"/>) and seeds the
-/// configured demo tournament (<see cref="DemoDataSeeder"/>, development environments only), and exits
+/// configured demo tournament (<see cref="DemoDataSeeder"/>) and the configured demo data packs
+/// (<see cref="DemoDataPacks"/>), both for development environments only, and exits
 /// (0 on success, 1 when the migration fails) without starting the web host. Used as the container start script
 /// (api/deploy/start.sh) before the API starts.
 /// </summary>
@@ -71,6 +72,7 @@ public static class DatabaseMigrationCommand
                 new SystemClock(TimeProvider.System));
             await bootstrap.RunAsync(configuration, output, error, cancellationToken);
             await DemoDataSeeder.RunAsync(context, configuration, output, error, cancellationToken);
+            await DemoDataPacks.RunAsync(context, configuration, output, error, cancellationToken);
 
             return 0;
         }

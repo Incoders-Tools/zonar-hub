@@ -47,7 +47,7 @@
       }
 
       <!-- Step 1: a circuit player from the search, or one typed by hand, per slot (S2) -->
-      @if (currentStep() === 0) {
+      @if (currentStep() === 'participants') {
         <section class="rw-sheet rw-step rw-step--participants" aria-labelledby="rw-participants-title">
           <div class="rw-sheet__head">
             <h2 id="rw-participants-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.participants.title' | t }}</h2>
@@ -262,8 +262,35 @@
         </section>
       }
 
-      <!-- Step 2: emailed code, public name consent and the single submission -->
-      @if (currentStep() === 1) {
+      <!-- Availability (polish S5): optional windows of the tournament days, when they can or cannot play -->
+      @if (currentStep() === 'availability') {
+        <section class="rw-sheet rw-step rw-step--availability" aria-labelledby="rw-availability-title">
+          <div class="rw-sheet__head">
+            <h2 id="rw-availability-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.availability.title' | t }}</h2>
+            <p class="rw-sheet__desc">{{ 'registration.public.availability.description' | t }}</p>
+          </div>
+
+          <app-registration-availability [startDate]="t.startDate" [endDate]="t.endDate" [(value)]="availability" />
+
+          <div class="rw-sheet__foot rw-sheet__foot--split">
+            <button class="rw-link rw-back" type="button" (click)="back()">
+              <mat-icon aria-hidden="true">arrow_back</mat-icon>
+              {{ 'common.back' | t }}
+            </button>
+            <div class="rw-sheet__action">
+              @if (availability().windows.length === 0) {
+                <p class="rw-sheet__hint">{{ 'registration.public.availability.skipHint' | t }}</p>
+              }
+              <app-async-button class="rw-next" (clicked)="continueFromAvailability()">
+                {{ (availability().windows.length === 0 ? 'registration.public.availability.skip' : 'common.next') | t }}
+              </app-async-button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Emailed code, public name consent and the single submission -->
+      @if (currentStep() === 'verification') {
         <section class="rw-sheet rw-step rw-step--verification" aria-labelledby="rw-verification-title">
           <div class="rw-sheet__head">
             <h2 id="rw-verification-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.verification.title' | t }}</h2>
@@ -271,7 +298,8 @@
           </div>
 
           <div class="rw-verification">
-            <!-- Contact email (S8): the participants' emails as cards, the first one chosen, or another address -->
+            <!-- Contact email (S8, polish S4): chosen players with a stored email (masked) and the typed emails as cards,
+                 the first one chosen, or another address -->
             <div class="rw-field rw-contact">
               @if (contactCandidates().length > 0) {
                 <span id="contact-email-label" class="rw-field__label">{{ 'registration.public.contactEmail' | t }} *</span>
@@ -350,8 +378,8 @@
         </section>
       }
 
-      <!-- Step 3: result -->
-      @if (currentStep() === 2) {
+      <!-- Result -->
+      @if (currentStep() === 'result') {
         @if (facade.result(); as result) {
           <section class="rw-sheet rw-step rw-result" aria-labelledby="rw-result-title">
             <div class="rw-result__seal" aria-hidden="true"><mat-icon>check</mat-icon></div>
@@ -370,6 +398,7 @@
               </div>
             </dl>
             <p class="rw-sheet__hint">{{ 'registration.public.result.referenceHint' | t }}</p>
+            <app-registration-dispute-notice class="rw-result__dispute" [organization]="t.organization" />
             <div class="rw-sheet__foot rw-sheet__foot--split">
               <a class="rw-link" [routerLink]="tournamentPath()">{{ 'registration.public.backToTournament' | t }}</a>
               <a class="rw-cta" [routerLink]="confirmedPairsPath()">{{ 'registration.public.result.confirmedPairs' | t }}</a>

@@ -119,6 +119,16 @@
       }
     </div>
 
+    <!-- Days and hours the participants can or cannot play (S5); null when not given -->
+    <zh-availability-editor
+      class="registration-form__field"
+      inputId="registration-availability"
+      legendKey="registrations.form.availability"
+      formControlName="availability"
+      data-field="availability"
+      [startDate]="tournament().startDate"
+      [endDate]="tournament().endDate" />
+
     <div class="registration-form__field">
       <label class="registration-form__label" for="registration-notes">
         {{ 'registrations.form.observations' | t }}

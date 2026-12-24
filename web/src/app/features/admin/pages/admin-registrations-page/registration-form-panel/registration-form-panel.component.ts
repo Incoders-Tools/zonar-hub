@@ -9,6 +9,8 @@ import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
 import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
+import { AvailabilityEditorComponent } from '../../../../../shared/components/availability-editor/availability-editor.component';
+import { ParticipantAvailability } from '../../../../../core/models/registration-availability.model';
 import { FormatDatePipe } from '../../../../../shared/pipes/format-date.pipe';
 import { RegistrationStrategyService } from '../../../../../core/services/registration-strategy.service';
 import { EligibilityValidationService, TournamentEligibilityRules } from '../../../../../core/services/eligibility-validation.service';
@@ -52,6 +54,7 @@ const NOTES_MAX_LENGTH = 2000;
     CollapsibleSectionComponent,
     ParticipantSearchComponent,
     ZhSwitchComponent,
+    AvailabilityEditorComponent,
     FormatDatePipe
   ],
   templateUrl: './registration-form-panel.component.html',
@@ -84,7 +87,9 @@ export class RegistrationFormPanelComponent implements OnInit {
     status: new FormControl<'pending' | 'confirmed'>('pending', { nonNullable: true }),
     contactEmail: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(NOTES_MAX_LENGTH)] }),
-    publicNameConsent: new FormControl(false, { nonNullable: true })
+    publicNameConsent: new FormControl(false, { nonNullable: true }),
+    /** When the participants can or cannot play (S5); the editor validates it against the tournament dates. */
+    availability: new FormControl<ParticipantAvailability | null>(null)
   });
 
   // State
@@ -239,7 +244,8 @@ export class RegistrationFormPanelComponent implements OnInit {
       status: value.status,
       contactEmail: value.contactEmail,
       notes: value.notes,
-      publicNameConsent: value.publicNameConsent
+      publicNameConsent: value.publicNameConsent,
+      availability: value.availability
     };
 
     if (await this.facade.create(registration)) {

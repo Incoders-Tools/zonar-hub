@@ -29,6 +29,7 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 | On | present | link `{origin}/tournaments/{slug}` (opens in a new tab, `rel="noopener noreferrer"`) and a "Copy link" button |
 | On | missing | note: the link is generated when the tournament is saved as public |
 
+- Link hint (`admin.tournaments.share.linkHint`, shared `app-field-hint`): invites to share the link so competitors see the tournament, register while registration is open and follow draws and results live (S8).
 - Copy writes the URL with `navigator.clipboard.writeText` and shows `admin.tournaments.share.copySuccess`, or `admin.tournaments.share.copyError` when the clipboard is unavailable or refuses.
 - The API generates the slug on the first public save and never changes it; the client never sends it.
 

@@ -84,7 +84,7 @@ describe('AdminResultsPageComponent (S2)', () => {
     await settle(fixture);
   }
 
-  const cardIds = () => Array.from(element.querySelectorAll('.results-admin__matches [data-match-id]'))
+  const cardIds = () => Array.from(element.querySelectorAll('.results-admin__rounds [data-match-id]'))
     .filter(node => node.tagName === 'BUTTON')
     .map(node => node.getAttribute('data-match-id'));
   const roundKeys = () => Array.from(element.querySelectorAll('[data-round]')).map(node => node.getAttribute('data-round'));
@@ -105,7 +105,7 @@ describe('AdminResultsPageComponent (S2)', () => {
   }
 
   function card(id: string): HTMLButtonElement {
-    return element.querySelector(`.results-admin__matches button[data-match-id="${id}"]`) as HTMLButtonElement;
+    return element.querySelector(`.results-admin__rounds button[data-match-id="${id}"]`) as HTMLButtonElement;
   }
 
   it('opens the most recent active tournament when the address has none', async () => {
@@ -123,6 +123,16 @@ describe('AdminResultsPageComponent (S2)', () => {
     expect(cardIds()).toEqual(['KO-R1-M3', 'KO-R2-M1', 'KO-R2-M2', 'KO-R3-M1', 'KO-R3-M2']);
     expect(chipLabels()).toEqual(['Pendientes (5)', 'Jugados (3)', 'Todos (8)']);
     expect(card('KO-R2-M1').getAttribute('data-entry')).toBe('enter');
+  });
+
+  it('renders the rounds through the shared draw list, with the match count of each round (S1)', async () => {
+    await render();
+
+    const list = element.querySelector('app-draw-match-list.results-admin__rounds') as HTMLElement;
+    expect(list).not.toBeNull();
+    expect(list.querySelectorAll('.draw-list__round').length).toBe(4);
+    expect(Array.from(list.querySelectorAll('.draw-list__count')).map(node => node.textContent?.trim())).toEqual(['1', '2', '1', '1']);
+    expect(list.querySelector('#results-admin-round-KO-R1')?.tagName).toBe('H3');
   });
 
   it('filters by played and all matches', async () => {

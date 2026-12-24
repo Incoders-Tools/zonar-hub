@@ -53,8 +53,8 @@ The API container starts with `deploy/start.sh`, which runs in this order:
 When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
 container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
 After the migrations succeed, the same command creates the first system administrator; see
-[System administrator](#system-administrator). Then, only when `DemoData__TournamentSlug` is set, it seeds demo data;
-see [Demo data](#demo-data).
+[System administrator](#system-administrator). Then, only when `DemoData__TournamentSlug` is set, it seeds demo data
+and the demo data packs listed in `DemoData__Packs`; see [Demo data](#demo-data).
 
 The `api` service has the healthcheck path `/alive`. Railway sends traffic to a new deployment only after `/alive`
 answers `200`, so a failed migration fails that deployment and the previous one keeps serving.
@@ -101,6 +101,7 @@ Values live only in Railway. This page lists names, never values.
 | `Bootstrap__SystemAdmin__Email` | The email of the first system administrator; see [System administrator](#system-administrator). |
 | `Bootstrap__SystemAdmin__Password` | That administrator's initial password, at least 8 characters. Generated straight into Railway; it never goes in chat or Git. |
 | `DemoData__TournamentSlug` | Optional, development only. The public slug of the tournament that receives demo players and registrations; see [Demo data](#demo-data). |
+| `DemoData__Packs` | Optional, development only. A comma list of extra demo data packs for the organization of `DemoData__TournamentSlug` (today: `multisport`); see [Demo data packs](#demo-data-packs). |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
 the error names the setting, never its value.
@@ -157,6 +158,51 @@ log ends with one line that counts the players and the registrations by status.
 - An unknown slug, a missing system administrator or a database error is reported in the deploy log by setting name,
   and the deploy still succeeds.
 - To stop seeding, remove the variable. The demo data stays; delete it from the backoffice if needed.
+
+#### Demo data packs
+
+> **Warning:** a pack adds public tournaments that anyone with the link can register in, enables sports for the
+> organization and adds a complex. Set `DemoData__Packs` only on a development environment, together with
+> `DemoData__TournamentSlug`.
+
+`DemoData__Packs` holds a comma list of packs (case and spaces do not matter; a repeated name runs once). After the
+tournament seeding above, the `--migrate` step runs each pack for the organization of the `DemoData__TournamentSlug`
+tournament (`ZonarHub.Infrastructure/DemoData/DemoDataPacks.cs`), acting as the same system administrator and through
+the same backoffice use cases. To enable the pack, set `DemoData__Packs=multisport` on the `api` service and redeploy.
+
+The `multisport` pack (`DemoMultisportPack.cs`) creates:
+
+- The sports Tenis, Pickleball, Futbol and Rugby enabled for the organization; the sports it had (padel included) stay.
+- The complex `Complejo Demo Multideporte` (key `demo-multisport`) with 6 courts: 2 for tenis, 2 for pickleball, 1 for
+  futbol and 1 for rugby. A complex with that key is reused.
+- 4 public tournaments with the complex and the courts of their sport, registrations open from the deploy day (UTC) for
+  20 days and played 27 and 28 days after it:
+
+  | Tournament | Sport, modality | Gender, category | Places | Registrations |
+  | --- | --- | --- | --- | --- |
+  | Demo Tenis Singles | tenis, single | Caballeros, 5ª, tolerance 1 | 8 | 4 confirmed, 2 pending, 1 waitlisted |
+  | Demo Pickleball Dobles Mixto | pickleball, doubles | Mixto, 6ª, tolerance 1 | 8 | 3 confirmed, 2 pending, 1 waitlisted |
+  | Demo Fútbol 5 Libre | futbol, teams | none, none | 8 | 6 teams of 6: 3 confirmed, 2 pending, 1 waitlisted |
+  | Demo Rugby Seven | rugby, teams | Caballeros, none | 6 | 4 teams of 7: 2 confirmed, 1 pending, 1 waitlisted |
+
+- 93 demo players, numbered after the highest `demo+N@zonarhub.test` email or `9000NNNN` document of the organization:
+  9 for tenis (one of 4ª, inside the tolerance, is confirmed; one spare of 3ª is outside it), 14 for pickleball (one
+  woman of 7ª), 36 for futbol, 28 for rugby, and 6 spares of the `DemoData__TournamentSlug` tournament with its gender
+  and category, with emails and no registration (to try the player search and the contact email options). 23 players
+  have no email. The contact of each registration is its first player with an email.
+- The API has no team entity: a team is one registration of the `teams` modality whose players fill its slots. Its name
+  is in the notes (`Demo: equipo Los Halcones`) and in the players' club.
+
+The log has one line per pack that counts what it created, by tournament and registration status.
+
+- Idempotency, per pack and organization: every tournament of a pack has the key `demo-<pack>-<sport>`, for example
+  `demo-multisport-tenis`. When the organization already has a tournament whose key starts with `demo-<pack>-`, the pack
+  writes nothing. The tournaments are created before any player, so a run that stopped halfway is not repeated.
+  To run a pack again, delete its tournaments from the backoffice (or change their keys).
+- An unknown pack name is reported in the deploy log and ignored; the other packs still run.
+- `DemoData__Packs` without `DemoData__TournamentSlug`, an unknown slug, a missing system administrator, a missing
+  catalog sport or a refused write is reported in the deploy log, and the deploy still succeeds.
+- To stop, remove the variable. The demo data stays; delete it from the backoffice if needed.
 
 ### `web`
 

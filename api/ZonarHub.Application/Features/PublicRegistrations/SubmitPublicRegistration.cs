@@ -19,10 +19,13 @@ public sealed record SubmitPublicRegistrationCommand(string Slug, PublicRegistra
 /// <list type="number">
 /// <item>showcase tournament; open window (<see cref="PublicRegistrationErrors.Closed"/>); its slots
 /// (<see cref="TournamentEligibilitySlots"/>);</item>
-/// <item>contact email; participants (<see cref="RegistrationErrors.ParticipantsRequired"/>), each typed one valid as a new
+/// <item>contact email: with a <c>contactPlayerId</c>, that id must be one of the chosen participants' <c>playerId</c> and an
+/// active, approved player of the organization with an email, whose stored email is used
+/// (<see cref="PublicRegistrationErrors.ContactPlayerUnavailable"/>); otherwise <c>contactEmail</c>; participants (<see cref="RegistrationErrors.ParticipantsRequired"/>), each typed one valid as a new
 /// <see cref="Player"/> with catalog references (<c>players.*</c>), no email or document repeated
 /// (<see cref="RegistrationErrors.DuplicatePlayer"/>); a participant with a <c>playerId</c> (chosen from the player search)
-/// skips these checks and its typed fields are ignored;</item>
+/// skips these checks and its typed fields are ignored; the availability against the tournament dates
+/// (<see cref="PublicRegistrationErrors.InvalidAvailability"/>);</item>
 /// <item>the code of the contact email for this tournament (<see cref="PublicRegistrationErrors.InvalidCode"/>);</item>
 /// <item>the typed slots: the <see cref="RegistrationRequest"/> rules (the same chosen player twice is
 /// <see cref="RegistrationErrors.DuplicatePlayer"/>), then every filled slot exists and every required slot is filled
@@ -92,15 +95,24 @@ public sealed class SubmitPublicRegistrationHandler
             return Failure(slots.Error);
 
         var body = request.Body;
-        var email = SendPublicRegistrationCodeHandler.ContactEmail(body.ContactEmail);
+        var organization = new OrganizationId(tournament.OrganizationId);
+        if (body.ContactPlayerId is { } contactPlayer
+            && !(body.Participants ?? []).Any(p => p is not null && p.PlayerId == contactPlayer))
+            return Failure(PublicRegistrationErrors.ContactPlayerUnavailable);
+
+        var email = await SendPublicRegistrationCodeHandler.ContactAsync(
+            _players, organization, body.ContactPlayerId, body.ContactEmail, cancellationToken);
         if (email.IsFailure)
             return Failure(email.Error);
 
-        var organization = new OrganizationId(tournament.OrganizationId);
         var catalog = await _catalogs.LoadAsync(cancellationToken);
         var typed = Typed(body.Participants, organization, catalog, now);
         if (typed.IsFailure)
             return Failure(typed.Error);
+
+        var availability = RegistrationAvailabilityContract.Parse(body.Availability, tournament);
+        if (availability.IsFailure)
+            return Failure(PublicRegistrationErrors.InvalidAvailability);
 
         // Held until the code is consumed or the submission is refused, so one code registers at most once.
         using var codeLock = await PublicRegistrationCodes.LockAsync(tournament.Id, email.Value, cancellationToken);
@@ -136,9 +148,9 @@ public sealed class SubmitPublicRegistrationHandler
             return Failure(built.Error);
 
         var registering = matches.Select(m => Candidate(m.SlotNumber, m.Registering)).ToList();
-        var registration = RegistrationEligibility.RequiresGenderReview(slots.Value, registering, eligibility)
+        var registration = (RegistrationEligibility.RequiresGenderReview(slots.Value, registering, eligibility)
             ? built.Value.ForGenderReview()
-            : built.Value;
+            : built.Value).WithAvailability(availability.Value);
 
         await _codes.ConsumeAsync(tournament.Id, email.Value, cancellationToken);
         foreach (var match in matches.Where(m => m.IsNew).OrderBy(m => m.SlotNumber))

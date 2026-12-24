@@ -12,13 +12,16 @@ import {
   TournamentRegistrationList,
   TournamentRegistrationStatus
 } from '../../models/tournament-registration.model';
+import { toRegistrationAvailability } from '../../models/registration-availability.model';
 import { RegistrationRepository } from '../registration.repository';
 import { extractApiErrorCode } from './api-error.util';
 
 /** `seedRank` is optional so a response of an API without seeds still maps (no seed). */
-type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank' | 'requiresGenderReview'> & {
+type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank' | 'requiresGenderReview' | 'availability'> & {
   seedRank?: number | null;
   requiresGenderReview?: boolean | null;
+  /** Absent on an API without availability: "not given". */
+  availability?: unknown;
 };
 
 interface RegistrationListApiDto {
@@ -43,7 +46,7 @@ const REGISTRATION_ERROR_CODES = new Set([
   'registrations.player_already_registered', 'registrations.capacity_reached', 'registrations.invalid_transition',
   'registrations.invalid_payment_status', 'registrations.invalid_payment_transition',
   'registrations.concurrent_modification', 'registrations.invalid_contact_email', 'registrations.contact_email_required',
-  'registrations.notes_too_long',
+  'registrations.notes_too_long', 'registrations.invalid_availability',
   // Seeds (`PUT .../registrations/seeds`)
   'registrations.seed_duplicate', 'registrations.seed_out_of_range', 'registrations.seed_not_confirmed',
   'registrations.not_found_in_tournament'
@@ -104,7 +107,9 @@ export class ApiRegistrationRepository implements RegistrationRepository {
       status: registration.status,
       contactEmail: blankToNull(registration.contactEmail),
       notes: blankToNull(registration.notes),
-      publicNameConsent: registration.publicNameConsent
+      publicNameConsent: registration.publicNameConsent,
+      // Sent only when the form gives it, so an API without availability keeps the body it knows
+      ...(registration.availability === undefined ? {} : { availability: registration.availability })
     };
     return toModel(await this.request(this.http.post<RegistrationApiDto>(this.endpoint(tournamentId), body)));
   }
@@ -188,6 +193,7 @@ function toModel(dto: RegistrationApiDto): TournamentRegistration {
     revision: dto.revision,
     seedRank: dto.seedRank ?? null,
     requiresGenderReview: dto.requiresGenderReview === true,
+    availability: toRegistrationAvailability(dto.availability),
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt
   };

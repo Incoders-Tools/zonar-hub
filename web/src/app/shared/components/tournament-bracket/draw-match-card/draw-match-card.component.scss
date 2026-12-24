@@ -248,6 +248,39 @@
   &__entry-label {
     @include mixins.truncate;
   }
+
+  // Overview card (S1): one tight line per pair, the result entry reduced to its icon (the label stays spoken).
+  &--compact &__row {
+    gap: var(--zh-space-xs);
+    min-block-size: 0;
+    padding: var(--zh-space-2xs) var(--zh-space-xs);
+  }
+
+  &--compact &__name,
+  &--compact &__set {
+    font-size: var(--zh-font-size-xs);
+    line-height: 1.25;
+  }
+
+  &--compact &__bye,
+  &--compact &__placeholder {
+    font-size: var(--zh-font-size-2xs);
+  }
+
+  &--compact &__check,
+  &--compact &__winner-icon {
+    inline-size: var(--zh-font-size-sm);
+    block-size: var(--zh-font-size-sm);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &--compact &__entry {
+    padding: var(--zh-space-2xs) var(--zh-space-xs);
+  }
+
+  &--compact &__entry-label {
+    @include mixins.visually-hidden;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

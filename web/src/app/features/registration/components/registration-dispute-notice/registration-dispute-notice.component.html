@@ -1,0 +1,28 @@
+<aside class="rdn" [class.rdn--hero]="tone() === 'hero'" [attr.aria-labelledby]="titleId">
+  <mat-icon class="rdn__icon" aria-hidden="true">support_agent</mat-icon>
+  <div class="rdn__body">
+    <p class="rdn__title" [id]="titleId">{{ 'registration.public.dispute.title' | t }}</p>
+    <p class="rdn__text">
+      @if (organization(); as organization) {
+        {{ ('registration.public.dispute.textNamed' | t).replace('{name}', organization.displayName) }}
+      } @else {
+        {{ 'registration.public.dispute.text' | t }}
+      }
+    </p>
+    @if (contacts().length > 0) {
+      <ul class="rdn__contacts">
+        @for (contact of contacts(); track contact.kind) {
+          <li>
+            <a class="rdn__contact" [attr.data-contact]="contact.kind" [href]="contact.href"
+               [attr.aria-label]="contact.label"
+               [attr.target]="contact.newTab ? '_blank' : null"
+               [attr.rel]="contact.newTab ? 'noopener noreferrer' : null">
+              <mat-icon aria-hidden="true">{{ contact.icon }}</mat-icon>
+              <span>{{ contact.text }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</aside>

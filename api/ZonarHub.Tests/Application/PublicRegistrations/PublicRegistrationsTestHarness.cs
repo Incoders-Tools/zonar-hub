@@ -25,11 +25,11 @@ internal sealed class PublicRegistrationsTestHarness
         R = new RegistrationsTestHarness();
         var tournaments = R.Tournaments.Tournaments;
         Info = new GetPublicRegistrationInfoHandler(Showcase, tournaments, R.Registrations, R.Profiles, R.Modalities, Clock);
-        SendCode = new SendPublicRegistrationCodeHandler(Showcase, tournaments, Cache, Email, Templates, Clock);
+        SendCode = new SendPublicRegistrationCodeHandler(Showcase, tournaments, Cache, R.Players, Email, Templates, Clock);
         Submit = new SubmitPublicRegistrationHandler(
             Showcase, tournaments, R.Registrations, R.Players, R.Profiles, R.Modalities, R.Genders, R.Categories, Cache, Clock);
         ConfirmedPairs = new GetPublicConfirmedPairsHandler(Showcase, tournaments, R.Registrations);
-        SearchPlayers = new SearchPublicPlayersHandler(Showcase, tournaments, R.Players, R.Genders, R.Categories);
+        SearchPlayers = new SearchPublicPlayersHandler(Showcase, tournaments, R.Players, R.Registrations, R.Genders, R.Categories);
         Sender = new HandlerSender(this);
     }
 

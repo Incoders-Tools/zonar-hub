@@ -266,9 +266,63 @@ describe('RegistrationFormPanelComponent', () => {
       status: 'pending',
       contactEmail: 'capitana@club.test',
       notes: '',
-      publicNameConsent: false
+      publicNameConsent: false,
+      availability: null
     });
     expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  describe('availability (S5)', () => {
+    function chooseKind(kind: string): void {
+      element.querySelector<HTMLInputElement>(`[data-field="availability"] input[value="${kind}"]`)!.click();
+      fixture.detectChanges();
+    }
+
+    function addWindow(): void {
+      element.querySelector<HTMLButtonElement>('[data-field="availability"] [data-action="add-window"]')!.click();
+      fixture.detectChanges();
+    }
+
+    it('offers the availability editor on the tournament days, not given by default', async () => {
+      await render();
+
+      expect(element.querySelector('[data-field="availability"] legend')?.textContent?.trim())
+        .toBe(i18n.translate('registrations.form.availability'));
+      expect(element.querySelector<HTMLInputElement>('[data-field="availability"] input[value="none"]')!.checked).toBeTrue();
+    });
+
+    it('sends the windows the pair can play', async () => {
+      await render();
+      await pick(1, ana);
+      await pick(2, bea);
+      chooseKind('available');
+      addWindow();
+      await settle(fixture);
+
+      saveButton().click();
+      await settle(fixture);
+
+      expect(facade.create).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        availability: { kind: 'available', windows: [{ date: '2030-12-01', start: '18:00', end: '22:00' }] }
+      }));
+    });
+
+    it('keeps save disabled while a window is invalid', async () => {
+      await render();
+      await pick(1, ana);
+      await pick(2, bea);
+      chooseKind('unavailable');
+      addWindow();
+      const end = element.querySelector<HTMLInputElement>('[data-field="availability"] [data-field="end"]')!;
+      end.value = '10:00';
+      end.dispatchEvent(new Event('input'));
+      end.dispatchEvent(new Event('blur'));
+      await settle(fixture);
+
+      expect(saveButton().disabled).toBeTrue();
+      expect(element.querySelector('[data-field="availability"] [role="alert"]')?.textContent?.trim())
+        .toBe(i18n.translate('availabilityEditor.issues.invalidRange'));
+    });
   });
 
   it('renders the public-name consent as a switch with its hint, off by default', async () => {

@@ -32,6 +32,13 @@ public sealed record RegistrationRequest
     /// <summary>Participants ordered by slot number.</summary>
     public IReadOnlyList<RegistrationParticipant> Participants { get; private init; } = [];
 
+    /// <summary>When the participants can (or cannot) play; null when not given. Set by <see cref="WithAvailability"/>.</summary>
+    public RegistrationAvailability? Availability { get; private init; }
+
+    /// <summary>The same request with <paramref name="availability"/> (validated against the tournament dates).</summary>
+    public RegistrationRequest WithAvailability(RegistrationAvailability? availability) =>
+        this with { Availability = availability };
+
     /// <summary>
     /// The same request held for the organizer's gender review: always requested as pending (never confirmed on
     /// creation, the store may still waitlist it) and flagged.

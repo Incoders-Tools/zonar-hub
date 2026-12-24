@@ -45,7 +45,7 @@ export class PublicPlayerSearchComponent {
   readonly search = input.required<PublicPlayerSearchFn>();
   /** Id of the text input, so an outer label or a focus call can reach it. */
   readonly inputId = input(`public-player-search-${nextId++}`);
-  /** Players already chosen in other slots: listed but not selectable. */
+  /** Players already chosen in other slots: listed but not selectable, like those already registered. */
   readonly excludedIds = input<readonly string[]>([]);
   readonly disabled = input(false);
 
@@ -112,6 +112,11 @@ export class PublicPlayerSearchComponent {
     return this.excludedIds().includes(player.id);
   }
 
+  /** Read-only rows: chosen in another slot, or already registered in this tournament (polish S2). */
+  isUnavailable(player: PublicPlayerMatch): boolean {
+    return player.alreadyRegistered === true || this.isExcluded(player);
+  }
+
   focus(): void {
     this.input().nativeElement.focus();
   }
@@ -176,13 +181,13 @@ export class PublicPlayerSearchComponent {
   }
 
   choose(player: PublicPlayerMatch): void {
-    if (this.isExcluded(player)) return;
+    if (this.isUnavailable(player)) return;
     this.open.set(false);
     this.selected.emit(player);
   }
 
   hover(index: number): void {
-    if (!this.isExcluded(this.items()[index])) this.activeIndex.set(index);
+    if (!this.isUnavailable(this.items()[index])) this.activeIndex.set(index);
   }
 
   /** Options take the pointer press without moving the focus off the input. */
@@ -212,17 +217,17 @@ export class PublicPlayerSearchComponent {
     let index = this.activeIndex();
     for (let i = 0; i < count; i++) {
       index = (index + delta + count) % count;
-      if (!this.isExcluded(items[index])) return index;
+      if (!this.isUnavailable(items[index])) return index;
     }
     return -1;
   }
 
   private firstSelectable(items: PublicPlayerMatch[]): number {
-    return items.findIndex(p => !this.isExcluded(p));
+    return items.findIndex(p => !this.isUnavailable(p));
   }
 
   private lastSelectable(items: PublicPlayerMatch[]): number {
-    for (let i = items.length - 1; i >= 0; i--) if (!this.isExcluded(items[i])) return i;
+    for (let i = items.length - 1; i >= 0; i--) if (!this.isUnavailable(items[i])) return i;
     return -1;
   }
 }

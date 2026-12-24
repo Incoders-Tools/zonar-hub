@@ -29,6 +29,9 @@ public sealed class TournamentRegistrationRow
     /// <summary>A participant's gender needs the organizer's review; set on creation, cleared by the API on confirmation.</summary>
     public bool RequiresGenderReview { get; set; }
 
+    /// <summary>When the participants can (or cannot) play, as JSON text; null when not given.</summary>
+    public RegistrationAvailabilityDocument? Availability { get; set; }
+
     /// <summary>False once the status is rejected or cancelled; set by the API.</summary>
     public bool IsActive { get; set; }
 

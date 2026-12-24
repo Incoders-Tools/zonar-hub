@@ -2,11 +2,13 @@ using ZonarHub.Application.Features.AdminDashboard.GetSummary;
 using ZonarHub.Domain.Complexes;
 using ZonarHub.Domain.Courts;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Sports;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Domain.Users;
 using ZonarHub.Infrastructure.Persistence.InMemory;
 using ZonarHub.Tests.Application.AdminUsers;
+using ZonarHub.Tests.Application.Registrations;
 using ZonarHub.Tests.Common;
 
 namespace ZonarHub.Tests.Application.AdminDashboard;
@@ -36,6 +38,7 @@ internal sealed class AdminDashboardSummaryTestHarness
         Users = new InMemoryUserRepository(userStore);
         Assignments = new InMemoryUserOrganizationAssignmentRepository(assignmentStore);
         OrganizationSports = new InMemoryOrganizationSportRepository(organizationSportStore);
+        Players = new InMemoryPlayerRepository();
 
         Summary = new GetAdminDashboardSummaryHandler(
             CurrentUser,
@@ -46,7 +49,8 @@ internal sealed class AdminDashboardSummaryTestHarness
             Users,
             Assignments,
             OrganizationSports,
-            Registrations);
+            Registrations,
+            Players);
     }
 
     public TestClock Clock { get; }
@@ -60,6 +64,7 @@ internal sealed class AdminDashboardSummaryTestHarness
     public InMemoryUserRepository Users { get; }
     public InMemoryUserOrganizationAssignmentRepository Assignments { get; }
     public InMemoryOrganizationSportRepository OrganizationSports { get; }
+    public InMemoryPlayerRepository Players { get; }
 
     private InMemoryRegistrationStore RegistrationStore { get; }
 
@@ -241,6 +246,23 @@ internal sealed class AdminDashboardSummaryTestHarness
             .ToList();
 
         return OrganizationSports.SetEnabledSportsAsync(organization.Id, ids, CancellationToken.None);
+    }
+
+    /// <summary>A player of the organization's <c>players</c> table (not a user account).</summary>
+    public Player SeedPlayer(Organization organization, string lastName, bool isActive = true, PlayerStatus status = PlayerStatus.Active)
+    {
+        var player = Player.Reconstitute(
+            PlayerId.New(),
+            organization.Id,
+            null,
+            new PlayerDetails("Player", lastName, null, null, null, null, null, null, null),
+            isActive,
+            Clock.UtcNow,
+            Clock.UtcNow,
+            status,
+            status == PlayerStatus.PendingApproval ? Clock.UtcNow : null);
+        Players.Seed(player);
+        return player;
     }
 
     public Task SeedRegistrationsAsync(Organization organization, int count)

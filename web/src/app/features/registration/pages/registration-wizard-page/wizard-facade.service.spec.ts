@@ -1,5 +1,5 @@
 import { TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
-import { ParticipantDraft, WizardFacadeService } from './wizard-facade.service';
+import { ContactTarget, ParticipantDraft, WizardFacadeService } from './wizard-facade.service';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import {
   ApiPublicRegistrationRepository,
@@ -30,6 +30,9 @@ const chosen = (slotNumber: number, match: Partial<PublicPlayerMatch> = {}): Par
   ...draft({ slotNumber, firstName: '', lastName: '', genderId: '', categoryId: '' }),
   chosen: { id: `p-${slotNumber}`, displayName: `Player ${slotNumber}`, clubName: null, categoryName: 'Level 4', genderKey: 'female', ...match }
 });
+
+const EMAIL: ContactTarget = { kind: 'email', email: 'contact@club.test' };
+const JUANA: ContactTarget = { kind: 'player', playerId: 'p-1', maskedEmail: 'j•••@gmail.com' };
 
 const pending: PublicRegistrationResult = { reference: 'reg-1', status: 'pending', payment: { status: 'pending', amount: 20000 } };
 
@@ -73,6 +76,15 @@ describe('WizardFacadeService', () => {
       expect(facade.tournament()?.name).toBe('Open Norte');
       expect(facade.slots().map(s => s.slotNumber)).toEqual([1, 2]);
       expect(facade.categories()).toEqual(categories);
+    });
+
+    it('asks for availability unless the registration info turns it off (polish S5)', async () => {
+      await facade.load('open-norte-abc123');
+      expect(facade.availabilityRequested()).toBeTrue();
+
+      info = buildPublicRegistrationInfo({ availabilityRequested: false });
+      await facade.load('open-norte-abc123');
+      expect(facade.availabilityRequested()).toBeFalse();
     });
 
     it('is not found when the tournament or its registration is not public', async () => {
@@ -255,7 +267,10 @@ describe('WizardFacadeService', () => {
         draft({ slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: ' ANA@club.test ' }),
         draft({ slotNumber: 3, firstName: 'Cora', lastName: 'Sol', email: 'cora@club.test' }),
         draft({ slotNumber: 4, firstName: 'Dana', lastName: 'Ruiz', email: '' })
-      ])).toEqual([{ email: 'ana@club.test', name: 'Ana Gil' }, { email: 'cora@club.test', name: 'Cora Sol' }]);
+      ])).toEqual([
+        { kind: 'email', value: 'ana@club.test', email: 'ana@club.test', name: 'Ana Gil' },
+        { kind: 'email', value: 'cora@club.test', email: 'cora@club.test', name: 'Cora Sol' }
+      ]);
     });
   });
 
@@ -269,11 +284,23 @@ describe('WizardFacadeService', () => {
       expect(repository.searchPlayers).toHaveBeenCalledOnceWith('open-norte-abc123', 'pér');
     });
 
-    it('offers no contact email for a chosen player, whose email is not public', async () => {
+    it('offers no contact for a chosen player without a stored email', async () => {
       await facade.load('open-norte-abc123');
 
       expect(facade.contactCandidates([chosen(1), draft({ slotNumber: 2, email: 'bea@club.test', firstName: 'Bea' })]))
-        .toEqual([{ email: 'bea@club.test', name: 'Bea Gil' }]);
+        .toEqual([{ kind: 'email', value: 'bea@club.test', email: 'bea@club.test', name: 'Bea Gil' }]);
+    });
+
+    it('offers a chosen player with a stored email by name and masked email, in slot order (polish S4)', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.contactCandidates([
+        draft({ slotNumber: 2, email: 'bea@club.test', firstName: 'Bea' }),
+        chosen(1, { displayName: 'Juana Pérez', maskedEmail: 'j•••@gmail.com' })
+      ])).toEqual([
+        { kind: 'player', value: 'player:p-1', playerId: 'p-1', maskedEmail: 'j•••@gmail.com', name: 'Juana Pérez' },
+        { kind: 'email', value: 'bea@club.test', email: 'bea@club.test', name: 'Bea Gil' }
+      ]);
     });
   });
 
@@ -281,10 +308,10 @@ describe('WizardFacadeService', () => {
     beforeEach(() => facade.load('open-norte-abc123'));
 
     it('sends the code and counts down the resend wait the API returned', fakeAsync(() => {
-      void facade.requestCode('contact@club.test');
+      void facade.requestCode(EMAIL);
       tick();
 
-      expect(repository.requestCode).toHaveBeenCalledWith('open-norte-abc123', 'contact@club.test');
+      expect(repository.requestCode).toHaveBeenCalledWith('open-norte-abc123', { contactEmail: 'contact@club.test' });
       expect(facade.codeSentTo()).toBe('contact@club.test');
       expect(facade.resendIn()).toBe(60);
       tick(59_000);
@@ -294,9 +321,9 @@ describe('WizardFacadeService', () => {
     }));
 
     it('ignores a second request while the wait runs', fakeAsync(() => {
-      void facade.requestCode('contact@club.test');
+      void facade.requestCode(EMAIL);
       tick();
-      void facade.requestCode('contact@club.test');
+      void facade.requestCode(EMAIL);
       tick();
 
       expect(repository.requestCode).toHaveBeenCalledTimes(1);
@@ -305,7 +332,7 @@ describe('WizardFacadeService', () => {
 
     it('shows the cooldown message with a countdown on 429 code_cooldown', fakeAsync(() => {
       repository.requestCode.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.codeCooldown));
-      void facade.requestCode('contact@club.test');
+      void facade.requestCode(EMAIL);
       tick();
 
       expect(facade.codeErrorKey()).toBe(PUBLIC_REGISTRATION_ERRORS.codeCooldown);
@@ -314,9 +341,29 @@ describe('WizardFacadeService', () => {
       discardPeriodicTasks();
     }));
 
+    it('sends { playerId } for a chosen player and shows its masked email as the destination (polish S4)', fakeAsync(() => {
+      void facade.requestCode(JUANA);
+      tick();
+
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', { playerId: 'p-1' });
+      expect(facade.codeSentTo()).toBe('j•••@gmail.com');
+      discardPeriodicTasks();
+    }));
+
+    it('stops offering a chosen player the API refuses as contact (409 contact_player_unavailable)', fakeAsync(() => {
+      repository.requestCode.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable));
+      void facade.requestCode(JUANA);
+      tick();
+
+      expect(facade.codeErrorKey()).toBe(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable);
+      expect(facade.codeSentTo()).toBeNull();
+      expect(facade.state()).toBe('ready');
+      expect(facade.contactCandidates([chosen(1, { maskedEmail: 'j•••@gmail.com' })])).toEqual([]);
+    }));
+
     it('switches to the closed state on 409 closed', fakeAsync(() => {
       repository.requestCode.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.closed));
-      void facade.requestCode('contact@club.test');
+      void facade.requestCode(EMAIL);
       tick();
 
       expect(facade.state()).toBe('closed');
@@ -330,7 +377,7 @@ describe('WizardFacadeService', () => {
     beforeEach(() => facade.load('open-norte-abc123'));
 
     it('posts the trimmed typed participants with empty fields as null and keeps the result', async () => {
-      await facade.submit('contact@club.test', '123456', [{ ...drafts[0], firstName: ' Ana ' }, drafts[1]], true);
+      await facade.submit(EMAIL, '123456', [{ ...drafts[0], firstName: ' Ana ' }, drafts[1]], true);
 
       expect(repository.submit).toHaveBeenCalledOnceWith('open-norte-abc123', {
         contactEmail: 'contact@club.test',
@@ -341,13 +388,45 @@ describe('WizardFacadeService', () => {
             birthDate: null, genderId: 'g-female', categoryId: 'c-4', club: null },
           { slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: null, phone: null, documentId: null,
             birthDate: null, genderId: 'g-female', categoryId: 'c-4', club: null }
-        ]
+        ],
+        availability: null
       });
       expect(facade.result()).toEqual(pending);
     });
 
+    it('submits contactPlayerId for a chosen contact player and the availability windows sorted (polish S4, S5)', async () => {
+      await facade.submit(JUANA, '123456', drafts, false, {
+        kind: 'unavailable',
+        windows: [{ date: '2099-11-21', start: '18:00', end: '23:00' }, { date: '2099-11-20', start: '08:00', end: '12:00' }]
+      });
+
+      const body = repository.submit.calls.mostRecent().args[1];
+      expect('contactEmail' in body).toBeFalse();
+      expect(body).toEqual(jasmine.objectContaining({
+        contactPlayerId: 'p-1',
+        availability: {
+          kind: 'unavailable',
+          windows: [{ date: '2099-11-20', start: '08:00', end: '12:00' }, { date: '2099-11-21', start: '18:00', end: '23:00' }]
+        }
+      }));
+    });
+
+    it('sends availability without windows as null', async () => {
+      await facade.submit(EMAIL, '123456', drafts, false, { kind: 'available', windows: [] });
+      expect(repository.submit.calls.mostRecent().args[1].availability).toBeNull();
+    });
+
+    it('drops a refused contact player on submit and keeps the form', async () => {
+      repository.submit.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable));
+      await facade.submit(JUANA, '123456', drafts, false);
+
+      expect(facade.submitErrorKey()).toBe(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable);
+      expect(facade.unavailableContactPlayers()).toEqual(['p-1']);
+      expect(facade.state()).toBe('ready');
+    });
+
     it('posts a chosen player as { slotNumber, playerId } next to a typed one', async () => {
-      await facade.submit('contact@club.test', '123456', [chosen(1, { id: 'p-7' }), drafts[1]], false);
+      await facade.submit(EMAIL, '123456', [chosen(1, { id: 'p-7' }), drafts[1]], false);
 
       expect(repository.submit.calls.mostRecent().args[1].participants).toEqual([
         { slotNumber: 1, playerId: 'p-7' },
@@ -357,8 +436,8 @@ describe('WizardFacadeService', () => {
     });
 
     it('sends a single request when submit is triggered twice', async () => {
-      const first = facade.submit('contact@club.test', '123456', drafts, false);
-      const second = facade.submit('contact@club.test', '123456', drafts, false);
+      const first = facade.submit(EMAIL, '123456', drafts, false);
+      const second = facade.submit(EMAIL, '123456', drafts, false);
       expect(facade.submitting()).toBeTrue();
       await Promise.all([first, second]);
 
@@ -367,13 +446,13 @@ describe('WizardFacadeService', () => {
     });
 
     it('does not send when the pre-check fails', async () => {
-      await facade.submit('contact@club.test', '123456', [drafts[0]], false);
+      await facade.submit(EMAIL, '123456', [drafts[0]], false);
       expect(repository.submit).not.toHaveBeenCalled();
     });
 
     it('keeps the form with the translated refusal, such as the generic L9 error', async () => {
       repository.submit.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.participantUnavailable));
-      await facade.submit('contact@club.test', '123456', drafts, false);
+      await facade.submit(EMAIL, '123456', drafts, false);
 
       expect(facade.submitErrorKey()).toBe('public_registrations.errors.participant_unavailable');
       expect(facade.result()).toBeNull();
@@ -382,7 +461,7 @@ describe('WizardFacadeService', () => {
 
     it('switches to the not-found state when the tournament stopped being public', async () => {
       repository.submit.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.notFound));
-      await facade.submit('contact@club.test', '123456', drafts, false);
+      await facade.submit(EMAIL, '123456', drafts, false);
       expect(facade.state()).toBe('notFound');
     });
   });

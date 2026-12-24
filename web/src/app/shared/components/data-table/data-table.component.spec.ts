@@ -17,6 +17,81 @@ describe('DataTableComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  describe('header sorting', () => {
+    const sortColumns: DataTableColumn[] = [
+      { key: 'name', labelKey: 'table.name', sortable: true },
+      { key: 'club', labelKey: 'table.club', sortable: true },
+      { key: 'note', labelKey: 'table.note' }
+    ];
+    let emitted: { key: string; direction: 'asc' | 'desc' }[];
+
+    const el = () => fixture.nativeElement as HTMLElement;
+    const header = (index: number) => el().querySelectorAll<HTMLElement>('thead th')[index];
+    const sortButton = (index: number) => header(index).querySelector<HTMLButtonElement>('button.data-table__sort-btn');
+    const arrow = (index: number) => header(index).querySelector('.data-table__sort-icon')?.getAttribute('data-direction') ?? null;
+
+    beforeEach(() => {
+      emitted = [];
+      fixture.componentInstance.sorted.subscribe(event => emitted.push(event));
+      fixture.componentRef.setInput('columns', sortColumns);
+      fixture.componentRef.setInput('data', [{ id: '1', name: 'Ana', club: 'B', note: 'x' }]);
+      fixture.detectChanges();
+    });
+
+    it('renders sortable headers as buttons whose text stays the column name', () => {
+      expect(header(0).textContent?.trim()).toBe('table.name');
+      expect(sortButton(0)?.getAttribute('type')).toBe('button');
+      expect(sortButton(1)).not.toBeNull();
+      expect(sortButton(2)).toBeNull();
+      expect(header(0).getAttribute('aria-sort')).toBe('none');
+      expect(header(2).hasAttribute('aria-sort')).toBeFalse();
+    });
+
+    it('toggles ascending and descending on each click with a visible arrow and aria-sort', () => {
+      sortButton(0)!.click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([{ key: 'name', direction: 'asc' }]);
+      expect(arrow(0)).toBe('asc');
+      expect(header(0).getAttribute('aria-sort')).toBe('ascending');
+
+      sortButton(0)!.click();
+      fixture.detectChanges();
+      expect(emitted[1]).toEqual({ key: 'name', direction: 'desc' });
+      expect(arrow(0)).toBe('desc');
+      expect(header(0).getAttribute('aria-sort')).toBe('descending');
+
+      // Another column starts ascending and takes the arrow
+      sortButton(1)!.click();
+      fixture.detectChanges();
+      expect(emitted[2]).toEqual({ key: 'club', direction: 'asc' });
+      expect(arrow(0)).toBeNull();
+      expect(arrow(1)).toBe('asc');
+    });
+
+    it('shows the sort the host controls through sortState and toggles from it', () => {
+      fixture.componentRef.setInput('sortState', { key: 'club', direction: 'desc' });
+      fixture.detectChanges();
+      expect(arrow(1)).toBe('desc');
+      expect(arrow(0)).toBeNull();
+
+      sortButton(1)!.click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([{ key: 'club', direction: 'asc' }]);
+
+      // A null state clears the arrow even after a click (the host dropped the sort)
+      fixture.componentRef.setInput('sortState', null);
+      fixture.detectChanges();
+      expect(arrow(0)).toBeNull();
+      expect(arrow(1)).toBeNull();
+    });
+
+    it('never emits for a non-sortable header', () => {
+      header(2).click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([]);
+    });
+  });
+
   describe('pill render type', () => {
     const pillColumns: DataTableColumn[] = [
       { key: 'name', labelKey: 'table.name' },

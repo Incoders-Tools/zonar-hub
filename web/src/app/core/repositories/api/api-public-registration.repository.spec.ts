@@ -70,7 +70,7 @@ describe('ApiPublicRegistrationRepository', () => {
 
   describe('requestCode', () => {
     it('posts { contactEmail } anonymously and resolves the 202 timings', async () => {
-      const result = repository.requestCode('open-norte-abc123', 'contact@club.test');
+      const result = repository.requestCode('open-norte-abc123', { contactEmail: 'contact@club.test' });
 
       const request = http.expectOne(`${base}/registration/code`);
       expect(request.request.method).toBe('POST');
@@ -82,24 +82,43 @@ describe('ApiPublicRegistrationRepository', () => {
     });
 
     it('rejects with the cooldown key on 429 public_registrations.code_cooldown', async () => {
-      const result = repository.requestCode('open-norte-abc123', 'contact@club.test');
+      const result = repository.requestCode('open-norte-abc123', { contactEmail: 'contact@club.test' });
       http.expectOne(`${base}/registration/code`).flush(...problem('public_registrations.code_cooldown', 429));
 
       expect(await rejection(result)).toBe(PUBLIC_REGISTRATION_ERRORS.codeCooldown);
     });
 
     it('rejects with the too-many-requests key on a 429 of the rate limiter, which has no body', async () => {
-      const result = repository.requestCode('open-norte-abc123', 'contact@club.test');
+      const result = repository.requestCode('open-norte-abc123', { contactEmail: 'contact@club.test' });
       http.expectOne(`${base}/registration/code`).flush(null, { status: 429, statusText: 'Too Many Requests' });
 
       expect(await rejection(result)).toBe(PUBLIC_REGISTRATION_ERRORS.tooManyRequests);
     });
 
     it('rejects with the closed key on 409 public_registrations.closed', async () => {
-      const result = repository.requestCode('open-norte-abc123', 'contact@club.test');
+      const result = repository.requestCode('open-norte-abc123', { contactEmail: 'contact@club.test' });
       http.expectOne(`${base}/registration/code`).flush(...problem('public_registrations.closed', 409));
 
       expect(await rejection(result)).toBe(PUBLIC_REGISTRATION_ERRORS.closed);
+    });
+
+    it('posts { playerId } alone for the stored email of a chosen player (polish S4)', async () => {
+      const result = repository.requestCode('open-norte-abc123', { playerId: 'p-1' });
+
+      const request = http.expectOne(`${base}/registration/code`);
+      expect(request.request.body).toEqual({ playerId: 'p-1' });
+      expectAnonymous(request);
+      request.flush({ expiresInSeconds: 900, resendAfterSeconds: 60 }, { status: 202, statusText: 'Accepted' });
+
+      expect(await result).toEqual({ expiresInSeconds: 900, resendAfterSeconds: 60 });
+    });
+
+    it('rejects with the contact-player key on 409 public_registrations.contact_player_unavailable', async () => {
+      const result = repository.requestCode('open-norte-abc123', { playerId: 'p-1' });
+      http.expectOne(`${base}/registration/code`).flush(...problem('public_registrations.contact_player_unavailable', 409));
+
+      expect(await rejection(result)).toBe(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable);
+      expect(ES_TRANSLATIONS[PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable]).toBeTruthy();
     });
   });
 
@@ -124,6 +143,8 @@ describe('ApiPublicRegistrationRepository', () => {
       ['public_registrations.invalid_code', 400, 'public_registrations.errors.invalid_code'],
       ['public_registrations.participant_unavailable', 409, 'public_registrations.errors.participant_unavailable'],
       ['public_registrations.closed', 409, 'public_registrations.errors.closed'],
+      ['public_registrations.contact_player_unavailable', 409, 'public_registrations.errors.contact_player_unavailable'],
+      ['public_registrations.invalid_availability', 400, 'public_registrations.errors.invalid_availability'],
       ['public_tournaments.not_found', 404, 'public_registrations.errors.not_found'],
       ['eligibility_profiles.not_found', 404, 'eligibility_profiles.errors.not_found'],
       ['players.unknown_gender', 400, 'players.errors.unknown_gender'],
@@ -139,8 +160,24 @@ describe('ApiPublicRegistrationRepository', () => {
         http.expectOne(`${base}/registration`).flush(...problem(code, status));
 
         expect(await rejection(result)).toBe(key);
+        expect(ES_TRANSLATIONS[key]).withContext(key).toBeTruthy();
       });
     }
+
+    it('posts contactPlayerId instead of contactEmail and the availability windows (polish S4, S5)', async () => {
+      const { participants } = buildPublicRegistrationSubmission();
+      const availability = { kind: 'unavailable' as const, windows: [{ date: '2099-11-20', start: '08:00', end: '12:00' }] };
+      const result = repository.submit('open-norte-abc123',
+        { contactPlayerId: 'p-1', code: '123456', participants, publicNameConsent: false, availability });
+
+      const request = http.expectOne(`${base}/registration`);
+      expect(request.request.body.contactPlayerId).toBe('p-1');
+      expect('contactEmail' in request.request.body).toBeFalse();
+      expect(request.request.body.availability).toEqual(availability);
+      request.flush({ reference: 'reg-3', status: 'pending', payment: { status: 'notRequired', amount: null } });
+
+      expect((await result).reference).toBe('reg-3');
+    });
 
     it('rejects an undocumented code with the generic error instead of an unresolved key', async () => {
       const result = repository.submit('open-norte-abc123', buildPublicRegistrationSubmission());
@@ -153,7 +190,8 @@ describe('ApiPublicRegistrationRepository', () => {
   describe('searchPlayers', () => {
     const items = [
       { id: 'p-1', displayName: 'Juan Pérez', clubName: 'Club Norte', categoryName: '7ª Categoría', genderKey: 'male' },
-      { id: 'p-2', displayName: 'Juana Paz', clubName: null, categoryName: null, genderKey: null }
+      { id: 'p-2', displayName: 'Juana Paz', clubName: null, categoryName: null, genderKey: null },
+      { id: 'p-3', displayName: 'José Ruiz', clubName: null, categoryName: null, genderKey: 'male', alreadyRegistered: true, maskedEmail: 'j•••@gmail.com' }
     ];
 
     it('reads GET …/players?q= anonymously with the trimmed query and resolves its items', async () => {

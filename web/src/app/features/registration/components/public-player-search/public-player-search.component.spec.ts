@@ -138,6 +138,34 @@ describe('PublicPlayerSearchComponent', () => {
     expect(host.chosen).toEqual([juana]);
   }));
 
+  it('shows players already registered in the tournament as read-only and skips them with the keyboard (polish S2)', fakeAsync(() => {
+    host.search.and.resolveTo([{ ...juan, alreadyRegistered: true }, juana, { ...jose, alreadyRegistered: true }]);
+    type('jua');
+    settle();
+
+    const registered = options()[0];
+    expect(registered.getAttribute('aria-disabled')).toBe('true');
+    expect(registered.getAttribute('data-registered')).toBe('true');
+    expect(registered.querySelector('.pps__tag--registered')?.textContent).toContain('Ya inscripto en este torneo');
+    expect(registered.querySelector('.pps__club')).toBeNull();
+    expect(options()[1].getAttribute('aria-disabled')).toBeNull();
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id);
+
+    key('ArrowDown');
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id);
+    key('End');
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id);
+    registered.dispatchEvent(new Event('mouseenter'));
+    fixture.detectChanges();
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id);
+
+    registered.click();
+    options()[2].click();
+    expect(host.chosen).toEqual([]);
+    key('Enter');
+    expect(host.chosen).toEqual([juana]);
+  }));
+
   it('shows the empty result with the manual entry', fakeAsync(() => {
     host.search.and.resolveTo([]);
     type('zzz');

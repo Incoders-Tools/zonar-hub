@@ -1,0 +1,95 @@
+<div #host class="ztp" [class.ztp--open]="expanded()" (focusout)="onFocusOut($event, host)">
+  <label class="ztp__label" [attr.for]="inputId()">{{ labelKey() | t }}</label>
+
+  <div class="ztp__field">
+    <mat-icon class="ztp__icon" aria-hidden="true">search</mat-icon>
+    <input #field
+           class="ztp__input"
+           type="text"
+           role="combobox"
+           autocomplete="off"
+           spellcheck="false"
+           aria-autocomplete="list"
+           data-field="tournament-search"
+           [id]="inputId()"
+           [value]="displayValue()"
+           [disabled]="loading()"
+           [placeholder]="(selectedTournament() ? 'tournamentPicker.placeholderChange' : 'tournamentPicker.placeholder') | t"
+           [attr.aria-expanded]="expanded()"
+           [attr.aria-controls]="listboxId()"
+           [attr.aria-activedescendant]="activeDescendant()"
+           [attr.aria-describedby]="statusRegionId()"
+           (input)="onInput($event)"
+           (keydown)="onKeydown($event)"
+           (focus)="onFocus()" />
+    @if (loading()) {
+      <span class="ztp__spinner" role="status" [attr.aria-label]="'common.loading' | t"></span>
+    } @else {
+      <mat-icon class="ztp__chevron" aria-hidden="true">{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+    }
+  </div>
+
+  <div class="ztp__panel" [hidden]="!expanded()">
+    <div class="ztp__chips" role="group" [attr.aria-label]="'tournamentPicker.statusFilter' | t">
+      @for (filter of filters; track filter) {
+        <button
+          type="button"
+          class="ztp__chip"
+          [class.ztp__chip--active]="statusFilter() === filter"
+          [attr.data-filter]="filter"
+          [attr.aria-pressed]="statusFilter() === filter"
+          (click)="setStatusFilter(filter)">
+          <span>{{ 'tournamentPicker.filter.' + filter | t }}</span>
+          <span class="ztp__chip-count" data-field="count">{{ statusCounts()[filter] }}</span>
+        </button>
+      }
+    </div>
+
+    <ul class="ztp__listbox" role="listbox" [id]="listboxId()" [attr.aria-label]="labelKey() | t">
+      @for (option of options(); track option.tournament.id; let i = $index) {
+        <li class="ztp__option"
+            role="option"
+            [id]="optionId(i)"
+            [attr.data-tournament]="option.tournament.id"
+            [class.ztp__option--active]="i === activeIndex()"
+            [class.ztp__option--selected]="option.tournament.id === value()"
+            [attr.aria-selected]="i === activeIndex()"
+            (mousedown)="keepFocus($event)"
+            (mouseenter)="hover(i)"
+            (click)="choose(option.tournament)">
+          <span class="ztp__sport" aria-hidden="true">
+            @if (option.sport; as sport) {
+              <app-sport-icon [icon]="sport.icon" [source]="sport.iconSource" [size]="22" />
+            } @else {
+              <mat-icon>emoji_events</mat-icon>
+            }
+          </span>
+          <span class="ztp__body">
+            <span class="ztp__name">{{ option.tournament.name }}</span>
+            <span class="ztp__meta">
+              <span data-field="dates">{{ option.tournament.startDate | formatDate }} — {{ option.tournament.endDate | formatDate }}</span>
+              @if (option.sport?.name || option.tournament.sportName; as sportName) {
+                <span class="ztp__fact">{{ sportName }}</span>
+              }
+              @if (registrationsText(option.tournament.id); as registrations) {
+                <span class="ztp__fact" data-field="registrations">{{ registrations }}</span>
+              }
+            </span>
+          </span>
+          <span class="ztp__status" [attr.data-status]="option.status">
+            <app-status-badge [status]="badges[option.status]" [label]="'tournamentPicker.status.' + option.status" />
+          </span>
+          @if (option.tournament.id === value()) {
+            <mat-icon class="ztp__check" data-field="selected" [attr.aria-label]="'tournamentPicker.current' | t">check</mat-icon>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (options().length === 0) {
+      <p class="ztp__empty" data-state="no-match">{{ 'tournamentPicker.noMatch' | t }}</p>
+    }
+  </div>
+
+  <span class="ztp__sr-status" role="status" [id]="statusRegionId()">{{ resultsText() }}</span>
+</div>

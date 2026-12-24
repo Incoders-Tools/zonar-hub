@@ -24,6 +24,7 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 | `serverSide` | `boolean` | `false` | Opt-in de paginación server controlada. `items` es la página actual y se renderiza tal cual en tabla y cards (sin segundo slice). También fuerza modo inicial `table` si no hay preferencia guardada. |
 | `page` | `number` | `1` | Página actual (1-based) en modo `serverSide`; se pasa a data-table y al pager de cards. |
 | `totalCount` | `number \| null` | `null` | Total de items en todas las páginas en modo `serverSide`; si es `null` usa `items.length`. |
+| `sortState` | `DataTableSort \| null \| undefined` | `undefined` | Orden que el host aplica a `items`; se pasa a `app-data-table`, que lo muestra en los encabezados (`aria-sort`, flecha). Las cards muestran `items` en el orden recibido. |
 | `cardInlineActions` | `number` | `2` | Cantidad de acciones no destructivas que cada card muestra como botón con ícono y texto; el resto va al menú "más acciones". |
 
 ### Outputs

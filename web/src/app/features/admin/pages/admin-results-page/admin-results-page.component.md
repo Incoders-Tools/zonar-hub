@@ -21,7 +21,7 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 
 - `DrawPlannerService` (provided by the page, same service as the draw page): `load` (tournament + stored draw), `loadCourts` (courts of the dialog, cached), `saveMatchResult` (`PUT /api/admin/tournaments/{id}/draw/matches/{matchId}/result`; the stored draw becomes the re-resolved response, so the list refreshes itself).
 - `MatchResultDialogComponent` (`../admin-draw-planner-page/match-result-dialog/`): the result dialog, reused unchanged.
-- `DrawMatchCardComponent` with `resultEntry` (`shared/components/tournament-bracket/draw-match-card/`) and `buildDrawView` (`draw-view.model.ts`): match cards with names, scores and the "Cargar / Editar resultado" affordance.
+- `DrawMatchListComponent` with `resultEntry` and `showCount` (`shared/components/tournament-bracket/draw-match-list/`, S1): the same list renderer as the list mode of the shared bracket, with the match cards (names, scores and the "Cargar / Editar resultado" affordance) and the match count of each round; `buildDrawView` (`draw-view.model.ts`) prepares the matches.
 - `results-page.rules.ts` (pure, spec `results-page.rules.spec.ts`): default tournament, round groups, status and participant filters, counts.
 - `matchResultAvailability` (`core/services/match-result-rules.ts`): a match with a pending participant or a bye cannot take a result.
 - `TournamentService` (picker list), `PublicTournamentLinkService` (`tabUrl(slug, 'bracket')`), `NotificationService`, `I18nService`.

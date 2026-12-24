@@ -1,4 +1,5 @@
 using ZonarHub.Domain.Common;
+using ZonarHub.Domain.Registrations;
 
 namespace ZonarHub.Application.Features.PublicRegistrations;
 
@@ -29,4 +30,17 @@ public static class PublicRegistrationErrors
     /// form cannot probe stored players.
     /// </summary>
     public static readonly Error ParticipantUnavailable = Error.Conflict("public_registrations.participant_unavailable", "public_registrations.errors.participant_unavailable");
+
+    /// <summary>
+    /// The availability of a submission is malformed or breaks its rules (the public form's
+    /// <see cref="RegistrationErrors.InvalidAvailability"/>).
+    /// </summary>
+    public static readonly Error InvalidAvailability = Error.Validation("public_registrations.invalid_availability", "public_registrations.errors.invalid_availability");
+
+    /// <summary>
+    /// The chosen contact player (<c>playerId</c> of the code request, <c>contactPlayerId</c> of the submission) cannot
+    /// receive the code: not an active, approved player of the tournament's organization, without an email, or (on submit)
+    /// not one of the chosen participants. The stored email is never returned.
+    /// </summary>
+    public static readonly Error ContactPlayerUnavailable = Error.Conflict("public_registrations.contact_player_unavailable", "public_registrations.errors.contact_player_unavailable");
 }

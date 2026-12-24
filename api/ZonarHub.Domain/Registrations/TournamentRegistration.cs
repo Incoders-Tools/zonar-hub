@@ -33,6 +33,9 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
     /// <summary>Participants ordered by slot number.</summary>
     public IReadOnlyList<RegistrationParticipant> Participants { get; private set; } = [];
 
+    /// <summary>When the participants can (or cannot) play; null when not given.</summary>
+    public RegistrationAvailability? Availability { get; private set; }
+
     /// <summary>Incremented by every write; the expected value of the next one (optimistic concurrency).</summary>
     public int Revision { get; private set; }
 
@@ -57,7 +60,8 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
         int? seedRank = null,
-        bool requiresGenderReview = false) => new(id)
+        bool requiresGenderReview = false,
+        RegistrationAvailability? availability = null) => new(id)
     {
         TournamentId = tournamentId,
         OrganizationId = organizationId,
@@ -70,6 +74,7 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         RequiresGenderReview = requiresGenderReview,
         SeedRank = seedRank,
         Participants = participants.OrderBy(p => p.SlotNumber).ToList(),
+        Availability = availability,
         Revision = revision,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = updatedAtUtc,

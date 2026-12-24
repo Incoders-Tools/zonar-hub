@@ -133,7 +133,7 @@ internal static class DemoDataSeeder
     }
 
     /// <summary>The system administrator from the bootstrap setting when it is one, else the oldest active one.</summary>
-    private static async Task<Guid?> FindActorAsync(
+    internal static async Task<Guid?> FindActorAsync(
         ZonarHubDbContext context,
         IConfiguration configuration,
         CancellationToken cancellationToken)
@@ -150,7 +150,7 @@ internal static class DemoDataSeeder
     }
 
     /// <summary>The application use cases over the relational store, outside the web host.</summary>
-    private static ServiceProvider BuildServices(IConfiguration configuration, Guid actorId)
+    internal static ServiceProvider BuildServices(IConfiguration configuration, Guid actorId)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -164,7 +164,12 @@ internal static class DemoDataSeeder
         return services.BuildServiceProvider();
     }
 
-    private static async Task<string> SeedAsync(
+    /// <summary>
+    /// Creates the roster's players, then its registrations (each moved to its target status) and the seed ranks of the
+    /// first confirmed ones; returns the summary of what was written. A refused player throws, a refused registration is
+    /// reported and the others go on.
+    /// </summary>
+    internal static async Task<string> SeedAsync(
         ServiceProvider services,
         Guid tournamentId,
         Guid organizationId,
@@ -224,8 +229,9 @@ internal static class DemoDataSeeder
             new CreateTournamentRegistrationCommand(tournamentId, new CreateRegistrationBody(
                 participants,
                 RegistrationApiNames.Name(status),
-                roster.Players[entry.PlayerIndexes[0]].Email,
-                Notes,
+                // The first participant with an email is the contact; a registration whose players have none has no contact.
+                entry.PlayerIndexes.Select(index => roster.Players[index].Email).FirstOrDefault(email => email is not null),
+                entry.Notes ?? Notes,
                 PublicNameConsent: true)),
             cancellationToken);
 
@@ -281,7 +287,7 @@ internal static class DemoDataSeeder
     }
 
     /// <summary>Sends one command in its own scope, as one request of the backoffice would.</summary>
-    private static async Task<TResponse> SendAsync<TResponse>(
+    internal static async Task<TResponse> SendAsync<TResponse>(
         ServiceProvider services,
         IRequest<TResponse> command,
         CancellationToken cancellationToken)

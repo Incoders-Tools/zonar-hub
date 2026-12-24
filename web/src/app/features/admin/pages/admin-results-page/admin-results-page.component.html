@@ -100,21 +100,14 @@
           }
         </app-empty-state>
       } @else {
-        <div class="results-admin__rounds">
-          @for (group of visibleGroups(); track group.key) {
-            <section class="results-admin__round" [attr.aria-labelledby]="'results-admin-round-' + group.key" [attr.data-round]="group.key">
-              <h3 class="results-admin__round-title" [id]="'results-admin-round-' + group.key">
-                {{ group.title }}
-                <span class="results-admin__round-count">{{ group.matches.length }}</span>
-              </h3>
-              <ul class="results-admin__matches">
-                @for (match of group.matches; track match.id) {
-                  <li><app-draw-match-card [match]="match" [resultEntry]="true" (activated)="openResult(match.source)" /></li>
-                }
-              </ul>
-            </section>
-          }
-        </div>
+        <!-- Same list renderer as the list mode of the shared bracket (S1) -->
+        <app-draw-match-list
+          class="results-admin__rounds"
+          idPrefix="results-admin-round"
+          [groups]="visibleGroups()"
+          [resultEntry]="true"
+          [showCount]="true"
+          (matchActivated)="openResult($event.match.source)" />
       }
     }
   }
