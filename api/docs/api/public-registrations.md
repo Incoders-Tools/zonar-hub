@@ -3,6 +3,7 @@
 Anonymous registration of a pair on the public tournament page, verified by an emailed code (S2, S4; D2, D3, D4 of `zonar-hub/odd/tasks/registrations.md`).
 The player search, the players pending approval and the tournament's category tolerance come from S2 and S4 of `zonar-hub/odd/tasks/registration-experience.md` (migration `AddCategoryToleranceAndPlayerApproval`).
 The availability, the registered and masked players of the search and the contact email of a chosen player come from S2, S4 and S5 of `zonar-hub/odd/tasks/registration-and-admin-polish.md` (migration `AddRegistrationAvailability`).
+The team search and the team registrations come from S2 to S4 of `zonar-hub/odd/tasks/teams.md` (migration `AddTeams`, see [admin-teams.md](admin-teams.md)).
 Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`, `ZonarHub.Application/Features/PublicRegistrations/`. The slot rules are shared with the backoffice (`ZonarHub.Application/Features/TournamentRegistrations/TournamentEligibilitySlots.cs`, see [admin-registrations.md](admin-registrations.md)).
 
 ## Endpoints
@@ -13,6 +14,7 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 | `POST /api/public/tournaments/{slug}/registration/code` | `202` `{ expiresInSeconds, resendAfterSeconds }` | `public-registration-code` |
 | `POST /api/public/tournaments/{slug}/registration` | `201` `{ reference, status, payment }` | `anonymous-auth` |
 | `GET /api/public/tournaments/{slug}/players?q=` | `200` `{ items }` | `public-player-search` |
+| `GET /api/public/tournaments/{slug}/teams?q=` | `200` `{ items }` | `public-player-search` |
 | `GET /api/public/tournaments/{slug}/confirmed-pairs` | `200` `{ items }` | global |
 
 - No authentication. The group is opened explicitly with `AllowAnonymous`.
@@ -36,9 +38,13 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
   "slots": [{ "slotNumber": 1, "label": null, "required": true, "genderId": "…", "categoryId": "…", "minAge": null, "maxAge": null }],
   "categoryTolerance": 0,
   "consentTextKey": "public_registrations.consent.public_name",
-  "availabilityRequested": true
+  "availabilityRequested": true,
+  "teamMinMembers": null,
+  "teamMaxMembers": null
 }
 ```
+
+- **Team size.** `teamMinMembers` and `teamMaxMembers` are the team size of a teams tournament (null when a bound does not restrict, always null for other modalities); see [Teams](#teams).
 
 - **Availability.** `availabilityRequested` is always `true` for now: the form asks when the participants can (or cannot) play and sends it as the submission's [`availability`](#availability). It is reserved to become a per-tournament setting.
 
@@ -79,6 +85,42 @@ Code: `ZonarHub.ApiService/Endpoints/Public/MapPublicRegistrationsEndpoints.cs`,
 - `400 registrations.contact_email_required` or `registrations.invalid_contact_email`. `409 public_registrations.closed` outside the window or while the organizer keeps the registrations closed.
 - The email uses the template `public_registrations.verification_code` (variables `code`, `expires_minutes`, `tournament_name`). Without a stored template it falls back to a built-in Spanish message.
 - The `public-registration-code` policy allows `Security:PublicRegistrationCodePermitLimit` requests (default 10) per caller every `Security:WindowSeconds` (default 60). Beyond that the response is `429` without a body.
+
+## Teams
+
+A tournament of the `teams` modality registers a team instead of participants (S2 of teams: a delegate searches or creates the team).
+
+### Team search
+
+`GET …/teams?q=<text>` finds the teams the delegate may register:
+
+```json
+{ "items": [ { "id": "…", "name": "Los Halcones", "memberCount": 7, "alreadyRegistered": false } ] }
+```
+
+- Only active, approved teams (`status: active`) of the tournament's organization and sport. Teams pending approval, rejected or inactive teams and teams of other sports or organizations are never returned.
+- Each item carries only `id`, `name`, `memberCount` and `alreadyRegistered` (the team holds a `pending`, `confirmed` or `waitlisted` registration in this tournament). Never its members, captain, notes or organization.
+- `q` and the limits are those of the [player search](#player-search): at least 3 characters once trimmed (`400 public_registrations.search_too_short`), matched against the name ignoring case and accents, at most 8 teams ordered by name, `404 public_tournaments.not_found` first, `Cache-Control: no-store`, and the same `public-player-search` rate limit.
+
+### Submit a team
+
+The submission carries `team` instead of `participants` (which is then ignored):
+
+```json
+{ "contactEmail": "delegado@club.test", "code": "123456", "team": { "teamId": "…" }, "publicNameConsent": true }
+```
+
+```json
+{ "contactEmail": "delegado@club.test", "code": "123456", "team": { "name": "Los Cóndores", "members": [ { "playerId": "…" }, { "firstName": "Bea", "lastName": "Paz", "email": "bea@club.test" } ] } }
+```
+
+- A teams tournament without `team` is `400 registrations.team_required`; any other tournament with `team` is `400 registrations.team_not_allowed`.
+- **Chosen team.** `team.teamId` must be an active, approved team of the organization and the tournament's sport, else `404 registrations.team_not_found`. Its members, in the team's order, are registered as stored (a member may still be pending approval; a rejected or inactive one is `409 public_registrations.participant_unavailable`).
+- **New team.** `team.name` and `team.members` create a team with `status: pending_approval` and the members in the given order (`slotNumber` is ignored). Each member is a [chosen player](#submit) (`playerId`) or a typed participant, which becomes a player pending approval exactly as in a pair registration. `400 teams.name_required`, `teams.name_too_long` or `teams.too_many_members` (over 50), and `409 teams.name_taken` when the organization already has a team of the sport with that name (any case). The organizer approves or rejects the team in the backoffice; confirming the registration approves it and its pending members.
+- The member count must be within `teamMinMembers`..`teamMaxMembers`, else `400 registrations.team_size_out_of_range`.
+- `409 registrations.team_already_registered` when the chosen team already has a `pending`, `confirmed` or `waitlisted` registration in the tournament. `409 registrations.member_already_registered` when a member of the chosen team, or a member chosen by `playerId`, is in another active registration of the tournament (S3: never two teams of one tournament); a typed member that matches such a player keeps the single `participant_unavailable` (L9).
+- **Contact.** `contactPlayerId` may be any member (of the chosen team, or chosen by `playerId`) whose stored email received the code; see [Contact email from a chosen player](#contact-email-from-a-chosen-player).
+- These checks run with the input checks, before the code is consumed, so a refused submission writes nothing and the code stays usable. After the code is consumed, the new players are written, then the new team, then the registration with its team.
 
 ## Contact email from a chosen player
 

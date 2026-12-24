@@ -104,6 +104,12 @@ public sealed class ZonarHubDbContext(DbContextOptions<ZonarHubDbContext> option
     /// <summary><c>tournament_eligibility_profile_slots</c>.</summary>
     public DbSet<EligibilityProfileSlotRow> EligibilityProfileSlots => Set<EligibilityProfileSlotRow>();
 
+    /// <summary><c>teams</c>.</summary>
+    public DbSet<TeamRow> Teams => Set<TeamRow>();
+
+    /// <summary><c>team_members</c>.</summary>
+    public DbSet<TeamMemberRow> TeamMembers => Set<TeamMemberRow>();
+
     /// <summary><c>tournament_registrations</c>.</summary>
     public DbSet<TournamentRegistrationRow> TournamentRegistrations => Set<TournamentRegistrationRow>();
 

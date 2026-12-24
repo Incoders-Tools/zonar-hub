@@ -23,6 +23,7 @@ internal sealed class TournamentRegistrationConfiguration : IEntityTypeConfigura
         builder.Property(x => x.SeedRank).HasColumnName("seed_rank");
         builder.Property(x => x.RequiresGenderReview).HasColumnName("requires_gender_review");
         builder.Property(x => x.Availability).HasColumnName("availability").HasJsonDocumentConversion();
+        builder.Property(x => x.TeamId).HasColumnName("team_id");
         builder.Property(x => x.IsActive).HasColumnName("is_active");
         builder.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
@@ -36,8 +37,13 @@ internal sealed class TournamentRegistrationConfiguration : IEntityTypeConfigura
             .HasForeignKey(x => x.OrganizationId)
             .HasConstraintName("fk_tournament_registrations_organization")
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<TeamRow>().WithMany()
+            .HasForeignKey(x => x.TeamId)
+            .HasConstraintName("fk_tournament_registrations_team")
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(x => new { x.TournamentId, x.Status }, "ix_tournament_registrations_tournament_status");
         builder.HasIndex(x => new { x.OrganizationId, x.IsActive }, "ix_tournament_registrations_organization");
+        builder.HasIndex(x => x.TeamId, "ix_tournament_registrations_team");
     }
 }

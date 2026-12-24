@@ -4,6 +4,7 @@ using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Registrations;
+using ZonarHub.Domain.Teams;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 
@@ -30,6 +31,9 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrati
 /// <see cref="RegistrationErrors.ConcurrentModification"/>. The unique index on (<c>active_tournament_id</c>,
 /// <c>player_id</c>) still guards one active registration per player and tournament for any writer; an engine that
 /// reports that index instead of a serialization failure gives <see cref="RegistrationErrors.PlayerAlreadyRegistered"/>.
+/// One active registration per team and tournament (<see cref="RegistrationErrors.TeamAlreadyRegistered"/>) is decided the
+/// same way, inside the serializable create. Each registration of a team carries the team's current name, member count and
+/// status (<see cref="RegisteredTeam"/>).
 /// </remarks>
 internal sealed class TournamentRegistrationRepository(
     ZonarHubDbContext context,
@@ -81,6 +85,24 @@ internal sealed class TournamentRegistrationRepository(
         return await ToDetailsAsync(rows, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TournamentRegistrationDetails>> ListByTeamAsync(
+        Guid organizationId,
+        TeamId teamId,
+        IReadOnlyCollection<RegistrationStatus> statuses,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(statuses);
+        if (statuses.Count == 0)
+            return [];
+
+        var wires = statuses.Distinct().Select(s => s.ToWireName()).ToList();
+        var rows = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => r.OrganizationId == organizationId && r.TeamId == teamId.Value && wires.Contains(r.Status))
+            .OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+        return await ToDetailsAsync(rows, cancellationToken);
+    }
+
     public async Task<TournamentRegistrationDetails?> GetAsync(
         Guid tournamentId,
         TournamentRegistrationId id,
@@ -114,6 +136,11 @@ internal sealed class TournamentRegistrationRepository(
             if (ownPlayers != playerIds.Count)
                 throw new PersistenceConflictException(RegistrationErrors.PlayerNotFound);
 
+            if (request.TeamId is { } team
+                && await context.TournamentRegistrations.AsNoTracking()
+                    .AnyAsync(r => r.TournamentId == tournamentId && r.TeamId == team.Value && r.IsActive, cancellationToken))
+                throw new PersistenceConflictException(RegistrationErrors.TeamAlreadyRegistered);
+
             if (await context.TournamentRegistrationParticipants.AsNoTracking()
                     .AnyAsync(p => p.ActiveTournamentId == tournamentId && playerIds.Contains(p.PlayerId), cancellationToken))
                 throw new PersistenceConflictException(RegistrationErrors.PlayerAlreadyRegistered);
@@ -140,6 +167,7 @@ internal sealed class TournamentRegistrationRepository(
                 PublicNameConsent = request.PublicNameConsent,
                 RequiresGenderReview = request.RequiresGenderReview,
                 Availability = RegistrationAvailabilityDocuments.ToDocument(request.Availability),
+                TeamId = request.TeamId?.Value,
                 IsActive = RegistrationRules.IsActive(admitted.Value),
                 Revision = 0,
                 CreatedAtUtc = nowUtc,
@@ -392,11 +420,35 @@ internal sealed class TournamentRegistrationRepository(
                     })
                 .ToListAsync(cancellationToken))
             .ToLookup(p => p.RegistrationId, p => p.Summary);
+        var teams = await TeamsAsync(rows, cancellationToken);
 
-        return rows.Select(row => ToDetails(row, participants[row.Id].OrderBy(p => p.SlotNumber).ToList())).ToList();
+        return rows.Select(row => ToDetails(
+                row,
+                participants[row.Id].OrderBy(p => p.SlotNumber).ToList(),
+                row.TeamId is { } team ? teams.GetValueOrDefault(team) : null))
+            .ToList();
     }
 
-    private static TournamentRegistrationDetails ToDetails(TournamentRegistrationRow row, List<RegisteredParticipant> participants) => new(
+    /// <summary>The current summary of every team the registrations reference, by id; a deleted team is missing.</summary>
+    private async Task<Dictionary<Guid, RegisteredTeam>> TeamsAsync(List<TournamentRegistrationRow> rows, CancellationToken cancellationToken)
+    {
+        var ids = rows.Where(r => r.TeamId is not null).Select(r => r.TeamId!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        var teams = await context.Teams.AsNoTracking()
+            .Where(t => ids.Contains(t.Id))
+            .Select(t => new { t.Id, t.Name, t.Status, Members = context.TeamMembers.Count(m => m.TeamId == t.Id) })
+            .ToListAsync(cancellationToken);
+        return teams.ToDictionary(
+            t => t.Id,
+            t => new RegisteredTeam(new TeamId(t.Id), t.Name, t.Members, TeamWireNames.Parse(t.Status)));
+    }
+
+    private static TournamentRegistrationDetails ToDetails(
+        TournamentRegistrationRow row,
+        List<RegisteredParticipant> participants,
+        RegisteredTeam? team) => new(
         TournamentRegistration.Reconstitute(
             new TournamentRegistrationId(row.Id),
             new TournamentId(row.TournamentId),
@@ -413,8 +465,10 @@ internal sealed class TournamentRegistrationRepository(
             Utc(row.UpdatedAtUtc),
             row.SeedRank,
             row.RequiresGenderReview,
-            RegistrationAvailabilityDocuments.ToDomain(row.Availability)),
-        participants);
+            RegistrationAvailabilityDocuments.ToDomain(row.Availability),
+            row.TeamId is { } teamId ? new TeamId(teamId) : null),
+        participants,
+        team);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 

@@ -57,9 +57,29 @@ public static class RegistrationErrors
     /// <summary>Two registrations would share a seed rank, or one registration is listed twice.</summary>
     public static readonly Error SeedDuplicate = Error.Validation("registrations.seed_duplicate", "registrations.errors.seed_duplicate");
 
+    // Teams (S1, S3, S4 of teams).
+    /// <summary>A teams tournament registers a team: the request has no <c>teamId</c>.</summary>
+    public static readonly Error TeamRequired = Error.Validation("registrations.team_required", "registrations.errors.team_required");
+
+    /// <summary>A tournament of another modality registers players: the request has a team.</summary>
+    public static readonly Error TeamNotAllowed = Error.Validation("registrations.team_not_allowed", "registrations.errors.team_not_allowed");
+
+    /// <summary>The team is not an active team of the tournament's organization and sport that may register (not rejected).</summary>
+    public static readonly Error TeamNotFound = Error.NotFound("registrations.team_not_found", "registrations.errors.team_not_found");
+
+    /// <summary>The team's member count is outside the tournament's <c>teamMinMembers</c>..<c>teamMaxMembers</c>.</summary>
+    public static readonly Error TeamSizeOutOfRange = Error.Validation("registrations.team_size_out_of_range", "registrations.errors.team_size_out_of_range");
+
+    /// <summary>A member of the team is already in another pending, confirmed or waitlisted registration of the tournament (S3).</summary>
+    public static readonly Error MemberAlreadyRegistered = Error.Conflict("registrations.member_already_registered", "registrations.errors.member_already_registered");
+
+    /// <summary>The team already has a pending, confirmed or waitlisted registration in the tournament.</summary>
+    public static readonly Error TeamAlreadyRegistered = Error.Conflict("registrations.team_already_registered", "registrations.errors.team_already_registered");
+
     private static readonly IReadOnlyDictionary<string, Error> StoreRefusals = new[]
     {
         CapacityReached, PlayerAlreadyRegistered, ConcurrentModification, InvalidTransition, TournamentNotFound, PlayerNotFound,
+        TeamAlreadyRegistered,
     }.ToDictionary(error => error.Code, StringComparer.Ordinal);
 
     /// <summary>The error of a store refusal message; null for any other text.</summary>

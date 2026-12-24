@@ -40,7 +40,8 @@ public sealed class RegistrationAvailabilityMigrationTests(PostgreSqlFixture fix
             Assert.Null(stored.Availability);
             Assert.Equal(("pending", 4), (stored.Status, stored.Revision));
             Assert.Empty(await after.Database.GetPendingMigrationsAsync());
-            Assert.Equal(PreviousMigration, after.Database.GetMigrations().SkipLast(1).Last());
+            var migrations = after.Database.GetMigrations().ToList();
+            Assert.Equal("20261224172106_AddRegistrationAvailability", migrations[migrations.IndexOf(PreviousMigration) + 1]);
 
             stored.Availability = new RegistrationAvailabilityDocument
             {
