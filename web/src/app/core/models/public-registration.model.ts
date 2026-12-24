@@ -165,4 +165,6 @@ export interface PublicConfirmedPair {
   displayName: string | null;
   members: string[];
   labelKey: string | null;
+  /** Team name of a team registration (public, regardless of the members' name consent); null otherwise. */
+  teamName?: string | null;
 }

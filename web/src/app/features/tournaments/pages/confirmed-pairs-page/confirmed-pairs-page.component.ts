@@ -53,13 +53,15 @@ export interface ConfirmedPairView {
   position: number;
   names: string[];
   anonymous: boolean;
+  /** Team name of a team registration, shown above its members. */
+  teamName: string | null;
 }
 
 /**
  * Public confirmed pairs of a tournament, resolved by its share slug (`/tournaments/:slug/confirmed-pairs`), with the
  * floodlit hero of the public tournament pages (results polish S1). Names appear only for pairs that gave public name
  * consent; the others show the translated anonymised label. A teams tournament reads "Equipos confirmados" (teams S1);
- * the public payload carries the member names, not the team name, so a team row lists its members.
+ * a team row shows the team name (always public) and, below it, the member names when they gave consent.
  */
 @Component({
   selector: 'app-confirmed-pairs-page',
@@ -100,7 +102,8 @@ export class ConfirmedPairsPageComponent implements OnInit {
   readonly pairViews = computed<ConfirmedPairView[]>(() => this.pairs().map(pair => ({
     position: pair.position,
     names: this.pairNames(pair),
-    anonymous: pair.members.length === 0 && !pair.displayName
+    anonymous: pair.members.length === 0 && !pair.displayName,
+    teamName: pair.teamName?.trim() || null
   })));
   readonly hasAnonymous = computed(() => this.pairViews().some(pair => pair.anonymous));
 

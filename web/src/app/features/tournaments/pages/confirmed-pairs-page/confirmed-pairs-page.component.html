@@ -78,7 +78,18 @@
             @for (pair of pairViews(); track pair.position) {
               <li class="pair-row" [class.pair-row--anonymous]="pair.anonymous">
                 <span class="pair-row__position" aria-hidden="true">{{ pair.position }}</span>
-                @if (pair.anonymous) {
+                @if (pair.teamName) {
+                  <span class="pair-row__players pair-row__players--team">
+                    <span class="pair-row__team">{{ pair.teamName }}</span>
+                    @if (!pair.anonymous) {
+                      <span class="pair-row__members">
+                        @for (name of pair.names; track $index) {
+                          <span class="pair-row__name">{{ name }}</span>
+                        }
+                      </span>
+                    }
+                  </span>
+                } @else if (pair.anonymous) {
                   <span class="pair-row__players">
                     <mat-icon class="pair-row__private-icon" aria-hidden="true">visibility_off</mat-icon>
                     <span class="pair-row__name">{{ pair.names[0] }}</span>

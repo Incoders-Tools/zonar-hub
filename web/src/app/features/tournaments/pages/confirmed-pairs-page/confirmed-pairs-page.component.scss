@@ -399,3 +399,22 @@
     transition: none;
   }
 }
+
+// Team rows (teams S1): the team name leads, the consenting members follow in a quieter line
+.pair-row__players--team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-2xs, 2px);
+}
+
+.pair-row__team {
+  font-weight: 700;
+}
+
+.pair-row__members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zh-space-xs, 4px) var(--zh-space-sm, 8px);
+  opacity: 0.8;
+  font-size: 0.9em;
+}

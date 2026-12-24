@@ -149,6 +149,19 @@ describe('ConfirmedPairsPageComponent', () => {
       expect(rows[1].querySelector('.pair-row__name')?.textContent?.trim()).toBe(es('confirmedPairs.teams.anonymous'));
     });
 
+    it('names each team by its team name, members only with consent', async () => {
+      await respond({ items: [
+        { position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null, teamName: 'Los Halcones' },
+        { position: 2, displayName: null, members: [], labelKey: 'public_registrations.confirmed_pairs.anonymous', teamName: 'Las Águilas' }
+      ] }, teams());
+
+      const rows = Array.from(element.querySelectorAll('li.pair-row'));
+      expect(rows[0].querySelector('.pair-row__team')?.textContent?.trim()).toBe('Los Halcones');
+      expect(Array.from(rows[0].querySelectorAll('.pair-row__name')).map(n => n.textContent?.trim())).toEqual(['Ana Gil', 'Bea Paz']);
+      expect(rows[1].querySelector('.pair-row__team')?.textContent?.trim()).toBe('Las Águilas');
+      expect(rows[1].querySelector('.pair-row__name')).toBeNull();
+    });
+
     it('uses the singular team count and the teams empty state', async () => {
       await respond({ items: [] }, teams());
 
