@@ -22,6 +22,9 @@ export interface TournamentFilters {
   isActive?: string;
 }
 
+/** Save refusals whose own translation explains the problem better than the generic toast. */
+const TRANSLATED_SAVE_ERRORS = new Set(['tournaments.errors.forbidden', 'tournaments.errors.invalid_team_size']);
+
 @Injectable()
 export class TournamentsFacadeService {
   private readonly repository = inject(ApiTournamentAdminRepository);
@@ -449,8 +452,8 @@ export class TournamentsFacadeService {
     } catch (error) {
       const message = (error as Error).message;
       this.errorState.set(message);
-      // The tenant refusal has a translated key; any other failure keeps the generic toast.
-      this.notification.error(message === 'tournaments.errors.forbidden' ? message : 'toast.error');
+      // Refusals with a translated key (the tenant, the team size of teams S4) say why; any other failure keeps the generic toast.
+      this.notification.error(TRANSLATED_SAVE_ERRORS.has(message) ? message : 'toast.error');
       return false;
     } finally {
       this.savingState.set(false);

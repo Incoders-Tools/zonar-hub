@@ -6,7 +6,13 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { PublicRegistrationInfo, PublicTournament, localizedPublicName, publicRegistrationClosedKey } from '../../../../core/models';
+import {
+  PublicRegistrationInfo,
+  PublicTournament,
+  isPublicTeamTournament,
+  localizedPublicName,
+  publicRegistrationClosedKey
+} from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import {
   PUBLIC_TOURNAMENTS_ROUTE,
@@ -144,6 +150,8 @@ export class TournamentDetailPageComponent implements OnInit {
     const modality = this.tournament()?.modality;
     return modality ? (localizedPublicName(modality, this.i18n.locale()) ?? modality.key) : null;
   });
+  /** A teams tournament names its places, fee and confirmed list after teams (teams S1). */
+  readonly isTeamTournament = computed(() => isPublicTeamTournament(this.tournament()));
   readonly heroImage = computed(() => this.tournament()?.coverImageUrl || this.tournament()?.imageUrl || null);
 
   ngOnInit(): void {

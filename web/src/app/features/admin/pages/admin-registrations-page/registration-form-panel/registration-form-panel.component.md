@@ -10,6 +10,25 @@ Inline panel of the admin registrations page that creates a registration for the
 - The API checks the same rules again and decides the final status: `pending` becomes `waitlisted` when the places are taken; `confirmed` needs a free place (`registrations.errors.capacity_reached` otherwise).
 - A player may hold one active registration (`pending`, `confirmed`, `waitlisted`) per tournament (D1).
 
+## Teams tournaments (teams S1, S3, S4)
+
+A tournament whose modality is teams (`registrationUnitOf` = `team`) registers one team instead of players in slots;
+the eligibility slots and their rules are not read.
+
+- Search (`#registration-team-search`, at least 2 characters, debounced): `RegistrationFacadeService.searchTeams(sportId,
+  term)` over `GET .../teams?sportId=&search=` (the API leaves rejected teams out). Loading, empty
+  (`data-state="team-no-results"`) and error (`data-state="team-search-error"`) states.
+- Each result shows the name, member count and the pending badge; a team the API would refuse is disabled with its
+  reason (`registrations.team.state.*`, `data-state` on the option), checked in the API order:
+  `alreadyRegistered` (it holds a pending, confirmed or waitlisted registration of the tournament,
+  `team_already_registered`), `inactive`, `sizeOutOfRange` (member count outside `teamMinMembers`–`teamMaxMembers`,
+  `team_size_out_of_range`), `memberAlreadyRegistered` (a member is a participant of another active registration,
+  `member_already_registered`).
+- Hints: the size range of the tournament (`registrations.team.sizeHint.range|min|max`, none without bounds) and the
+  one-team-per-tournament membership rule (S3). A pending team explains that confirming the registration approves it.
+- The chosen team shows as a selected row with "Cambiar equipo". The create body is `participants: []` plus `teamId`;
+  other tournaments never send `teamId`. Every contract refusal has a `registrations.errors.*` translation.
+
 ## Tournament details
 
 The details card lists the tournament, its complex ("Complexes" with every name when it is held in several), dates, category, gender, modality and the maximum (labelled by modality: players, pairs or teams). The names come from `TournamentService`, which resolves them from the catalogs (`TournamentDisplayNamesService`; the API returns ids only). A detail the tournament does not set shows `registrations.form.notDefined` instead of an empty value. Rows carry `data-field="tournament-*"`.
@@ -79,7 +98,8 @@ Only semantic `--zh-*` tokens in the SCSS.
 
 ## Tests
 
-`registration-form-panel.component.spec.ts`: tournament details (complex, several complexes, category, gender, modality, max label by modality, "not set"), tournament slots without a profile, active and inactive profiles, rules error, save disabled until every slot holds an eligible player, gender mismatch, `mixed` gender, unavailable players, confirmed refused while full, create body in slot order, refused create keeps the panel open, invalid email, cancel; availability editor on the tournament days (not given by default), availability sent with the create, invalid window keeps save disabled.
+`registration-form-panel.component.spec.ts`: teams tournament (team search instead of slots, size hints, disabled states
+with reasons, empty and failed searches, create with `teamId`, change team; a pairs create sends no `teamId`); tournament details (complex, several complexes, category, gender, modality, max label by modality, "not set"), tournament slots without a profile, active and inactive profiles, rules error, save disabled until every slot holds an eligible player, gender mismatch, `mixed` gender, unavailable players, confirmed refused while full, create body in slot order, refused create keeps the panel open, invalid email, cancel; availability editor on the tournament days (not given by default), availability sent with the create, invalid window keeps save disabled.
 
 ## Reuse guidance
 

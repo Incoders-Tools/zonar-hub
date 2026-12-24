@@ -41,7 +41,7 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             .ToListAsync();
 
         Assert.Equal(modelTables, databaseTables.Order(StringComparer.Ordinal));
-        Assert.Equal(33, databaseTables.Count);
+        Assert.Equal(35, databaseTables.Count);
         Assert.DoesNotContain("registrations", databaseTables);
     }
 
@@ -64,6 +64,7 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
     [InlineData("ux_tournament_registration_participants_active_player")]
     [InlineData("ux_tournament_registration_participants_player")]
     [InlineData("sports_key_key")]
+    [InlineData("ux_teams_organization_sport_name")]
     public async Task Migrate_KeepsTheUniqueIndexNamesTheApiMapsConflictsBy(string indexName)
     {
         await using var context = await CreateContextAsync();
@@ -77,6 +78,8 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
 
     [Theory]
     [InlineData("fk_tournaments_eligibility_profile", "tournaments", "RESTRICT")]
+    [InlineData("fk_tournament_registrations_team", "tournament_registrations", "SET NULL")]
+    [InlineData("fk_team_members_team", "team_members", "CASCADE")]
     [InlineData("fk_tournament_registration_participants_registration", "tournament_registration_participants", "CASCADE")]
     [InlineData("fk_user_org_permissions_tool", "user_organization_permissions", "CASCADE")]
     [InlineData("fk_users_tenant", "users", "SET NULL")]

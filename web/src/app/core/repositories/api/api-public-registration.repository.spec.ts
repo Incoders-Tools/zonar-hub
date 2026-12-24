@@ -241,6 +241,89 @@ describe('ApiPublicRegistrationRepository', () => {
     });
   });
 
+  describe('searchTeams (teams S2)', () => {
+    const items = [
+      { id: 't-1', name: 'Los Pumas', memberCount: 12, alreadyRegistered: false },
+      { id: 't-2', name: 'Pumitas', memberCount: 9, alreadyRegistered: true }
+    ];
+
+    it('reads GET …/teams?q= anonymously with the trimmed query and resolves its items', async () => {
+      const result = repository.searchTeams('open-norte-abc123', '  pum ');
+
+      const request = http.expectOne(r => r.url === `${base}/teams`);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.params.get('q')).toBe('pum');
+      expectAnonymous(request);
+      request.flush({ items });
+
+      expect(await result).toEqual(items);
+    });
+
+    const cases: [string, number, string][] = [
+      ['public_registrations.search_too_short', 400, PUBLIC_REGISTRATION_ERRORS.searchTooShort],
+      ['public_tournaments.not_found', 404, PUBLIC_REGISTRATION_ERRORS.notFound]
+    ];
+    for (const [code, status, key] of cases) {
+      it(`rejects ${status} ${code} with ${key}`, async () => {
+        const result = repository.searchTeams('open-norte-abc123', 'pumas');
+        http.expectOne(r => r.url === `${base}/teams`).flush(...problem(code, status));
+
+        expect(await rejection(result)).toBe(key);
+      });
+    }
+
+    it('rejects a 429 of the anonymous rate limit with the too-many-requests key', async () => {
+      const result = repository.searchTeams('open-norte-abc123', 'pumas');
+      http.expectOne(r => r.url === `${base}/teams`).flush(null, { status: 429, statusText: 'Too Many Requests' });
+
+      expect(await rejection(result)).toBe(PUBLIC_REGISTRATION_ERRORS.tooManyRequests);
+    });
+  });
+
+  describe('submit for a teams tournament (teams S2)', () => {
+    it('posts team { teamId } for a circuit team, with no participants', async () => {
+      const submission = buildPublicRegistrationSubmission({ participants: [], team: { teamId: 't-1' } });
+      const result = repository.submit('open-norte-abc123', submission);
+
+      const request = http.expectOne(`${base}/registration`);
+      expect(request.request.body.team).toEqual({ teamId: 't-1' });
+      expect(request.request.body.participants).toEqual([]);
+      request.flush({ reference: 'reg-3', status: 'pending', payment: { status: 'notRequired', amount: null } });
+
+      expect((await result).reference).toBe('reg-3');
+    });
+
+    it('posts team { name, members } with chosen players by id and typed members with their data', async () => {
+      const typed = buildPublicRegistrationSubmission().participants[1];
+      const team = { name: 'Los Pumas', members: [{ playerId: 'p-1' }, typed] };
+      const result = repository.submit('open-norte-abc123', buildPublicRegistrationSubmission({ participants: [], team }));
+
+      const request = http.expectOne(`${base}/registration`);
+      expect(request.request.body.team).toEqual(team);
+      request.flush({ reference: 'reg-4', status: 'pending', payment: { status: 'notRequired', amount: null } });
+
+      expect((await result).status).toBe('pending');
+    });
+
+    const refusals: [string, number, string][] = [
+      ['registrations.team_required', 400, 'registration.public.team.errors.team_required'],
+      ['registrations.team_size_out_of_range', 400, 'registration.public.team.errors.team_size_out_of_range'],
+      ['registrations.member_already_registered', 409, 'registration.public.team.errors.member_already_registered'],
+      ['registrations.team_already_registered', 409, 'registration.public.team.errors.team_already_registered'],
+      ['teams.name_taken', 409, 'registration.public.team.errors.name_taken'],
+      ['teams.invalid_member', 400, 'registration.public.team.errors.invalid_member']
+    ];
+    for (const [code, status, key] of refusals) {
+      it(`rejects ${status} ${code} with the translated ${key}`, async () => {
+        const result = repository.submit('open-norte-abc123', buildPublicRegistrationSubmission({ participants: [], team: { teamId: 't-1' } }));
+        http.expectOne(`${base}/registration`).flush(...problem(code, status));
+
+        expect(await rejection(result)).toBe(key);
+        expect(ES_TRANSLATIONS[key]).withContext(key).toBeTruthy();
+      });
+    }
+  });
+
   describe('getConfirmedPairs', () => {
     it('reads GET …/confirmed-pairs anonymously and resolves its items', async () => {
       const items = [

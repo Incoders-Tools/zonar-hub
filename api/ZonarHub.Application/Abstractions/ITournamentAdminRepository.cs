@@ -38,6 +38,8 @@ public interface ITournamentAdminRepository
 /// Levels a player's category may differ from the required one in the D3 eligibility check (0 to
 /// <see cref="ZonarHub.Domain.Registrations.RegistrationEligibility.MaxCategoryTolerance"/>).
 /// </param>
+/// <param name="TeamMinMembers">Fewest members of a registered team (teams modality only; null does not restrict).</param>
+/// <param name="TeamMaxMembers">Most members of a registered team (teams modality only; null does not restrict).</param>
 public sealed record TournamentAdminDto(
     Guid Id,
     Guid OrganizationId,
@@ -73,7 +75,9 @@ public sealed record TournamentAdminDto(
     string? PublicSlug = null,
     bool RegistrationsClosed = false,
     DateTime? RegistrationsClosedAtUtc = null,
-    int CategoryTolerance = 0);
+    int CategoryTolerance = 0,
+    int? TeamMinMembers = null,
+    int? TeamMaxMembers = null);
 
 /// <summary>
 /// Raised by <see cref="ITournamentAdminRepository"/> when a save hits the unique public slug index, so the

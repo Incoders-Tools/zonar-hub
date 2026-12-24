@@ -48,7 +48,7 @@
           }
           @if (feeText(); as fee) {
             <div class="rw-facts__item">
-              <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ 'publicTournaments.field.registrationFee' | t }}</dt>
+              <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ (team() ? 'publicTournaments.field.registrationFeePerTeam' : 'publicTournaments.field.registrationFee') | t }}</dt>
               <dd>{{ fee }}</dd>
             </div>
           }
@@ -66,17 +66,30 @@
       <!-- The line-up: who this registration carries, filled in as the visitor chooses or types players -->
       <aside class="rw-lineup" aria-labelledby="rw-lineup-title">
         <h2 id="rw-lineup-title" class="rw-lineup__title">{{ 'registration.public.lineup.title' | t }}</h2>
-        <ol class="rw-lineup__list">
-          @for (member of lineup(); track member.slotNumber) {
-            <li class="rw-lineup__member" [class.rw-lineup__member--filled]="member.name !== ''">
-              <span class="rw-lineup__number" aria-hidden="true">{{ member.slotNumber }}</span>
-              <span class="rw-lineup__body">
-                <span class="rw-lineup__label">{{ member.label }}</span>
-                <span class="rw-lineup__name">{{ member.name || ('registration.public.lineup.empty' | t) }}</span>
-              </span>
-            </li>
-          }
-        </ol>
+        @if (team(); as team) {
+          <div class="rw-lineup__member rw-lineup__team" [class.rw-lineup__member--filled]="team.name !== ''">
+            <span class="rw-lineup__number" aria-hidden="true"><mat-icon>groups</mat-icon></span>
+            <span class="rw-lineup__body">
+              <span class="rw-lineup__label">{{ 'registration.public.team.title' | t }}</span>
+              <span class="rw-lineup__name">{{ team.name || ('registration.public.lineup.empty' | t) }}</span>
+              @if (team.memberCountText) {
+                <span class="rw-lineup__label rw-lineup__count">{{ team.memberCountText }}</span>
+              }
+            </span>
+          </div>
+        } @else {
+          <ol class="rw-lineup__list">
+            @for (member of lineup(); track member.slotNumber) {
+              <li class="rw-lineup__member" [class.rw-lineup__member--filled]="member.name !== ''">
+                <span class="rw-lineup__number" aria-hidden="true">{{ member.slotNumber }}</span>
+                <span class="rw-lineup__body">
+                  <span class="rw-lineup__label">{{ member.label }}</span>
+                  <span class="rw-lineup__name">{{ member.name || ('registration.public.lineup.empty' | t) }}</span>
+                </span>
+              </li>
+            }
+          </ol>
+        }
       </aside>
     </div>
 

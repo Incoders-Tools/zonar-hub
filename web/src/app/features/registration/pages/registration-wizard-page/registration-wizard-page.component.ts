@@ -38,7 +38,7 @@ import { NormalizeLowercaseDirective } from '../../../../shared/directives/norma
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { PublicPlayerMatch, PublicRegistrationSlot, ParticipantAvailability } from '../../../../core/models';
+import { PublicPlayerMatch, PublicRegistrationSlot, PublicTeamMatch, ParticipantAvailability } from '../../../../core/models';
 import { publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
 import {
   PublicPlayerSearchComponent,
@@ -46,9 +46,15 @@ import {
   playerInitials
 } from '../../components/public-player-search/public-player-search.component';
 import {
+  PublicTeamSearchComponent,
+  PublicTeamSearchFn,
+  teamMemberCountText
+} from '../../components/public-team-search/public-team-search.component';
+import {
   RegistrationHeroComponent,
   RegistrationLineupMember,
-  RegistrationStep
+  RegistrationStep,
+  RegistrationTeamSummary
 } from '../../components/registration-hero/registration-hero.component';
 import {
   RegistrationAvailabilityComponent,
@@ -62,6 +68,7 @@ import {
   candidateTarget,
   contactTargetKey
 } from './wizard-facade.service';
+import { TeamMode, TeamStepState, teamCounterText } from './team-step.state';
 
 /** Field limits of the API player contract (`PlayerBody`) and the contact email. */
 const NAME_MAX = 100;
@@ -82,6 +89,9 @@ const STEP_LABELS: Record<WizardStep, string> = {
   verification: 'registration.step.verification',
   result: 'registration.step.confirmation'
 };
+
+/** A teams tournament names its first step after the team (teams S2). */
+const TEAM_STEP_LABEL = 'registration.step.team';
 
 /** Up to this many gender or category choices show as large cards; more use the shared select. */
 export const CARD_CHOICE_LIMIT = 4;
@@ -137,6 +147,7 @@ const namesTogether: ValidatorFn = (group: AbstractControl): ValidationErrors | 
     RegistrationAvailabilityComponent,
     RegistrationDisputeNoticeComponent,
     PublicPlayerSearchComponent,
+    PublicTeamSearchComponent,
     NormalizeNameDirective,
     NormalizeLowercaseDirective,
     TranslatePipe,
@@ -168,6 +179,44 @@ export class RegistrationWizardPageComponent implements OnInit {
   readonly showTutorial = signal(false);
   /** The search the player boxes use, bound to this tournament. */
   readonly searchPlayers: PublicPlayerSearchFn = query => this.facade.searchPlayers(query);
+  readonly searchTeams: PublicTeamSearchFn = query => this.facade.searchTeams(query);
+
+  /** The "Equipo" step of a teams tournament (teams S2): a circuit team, or a new one with its members. */
+  readonly team = new TeamStepState(() => this.facade.teamSize());
+  readonly teamModeOptions = computed<ZhOptionCard[]>(() => [
+    {
+      value: 'search',
+      label: this.i18n.translate('registration.public.team.modeSearch'),
+      description: this.i18n.translate('registration.public.team.modeSearchHint'),
+      icon: 'travel_explore',
+      iconSource: 'material'
+    },
+    {
+      value: 'create',
+      label: this.i18n.translate('registration.public.team.modeCreate'),
+      description: this.i18n.translate('registration.public.team.modeCreateHint'),
+      icon: 'group_add',
+      iconSource: 'material'
+    }
+  ]);
+  readonly teamPrecheck = computed(() => this.facade.validateTeam(this.team.draft()));
+  readonly teamCounterText = computed(() =>
+    teamCounterText(this.team.members().length, this.facade.teamSize(), key => this.i18n.translate(key)));
+  /** Gender and category choices of a typed member: every player gender and category. */
+  readonly memberGenderOptions = computed<ZhSelectOption[]>(() =>
+    this.facade.playerGenders().map(g => ({ value: g.id, label: g.name })));
+  readonly memberCategoryOptions = computed<ZhSelectOption[]>(() =>
+    this.facade.categories().map(c => ({ value: c.id, label: c.name })));
+  /** The team summary of the hero: the chosen or typed name and its member count; null outside a teams tournament. */
+  readonly teamSummary = computed<RegistrationTeamSummary | null>(() => {
+    if (!this.facade.isTeamTournament()) return null;
+    const draft = this.team.draft();
+    if (draft?.kind === 'existing') {
+      return { name: draft.team.name, memberCountText: this.memberCountText(draft.team) };
+    }
+    if (draft?.kind === 'new') return { name: draft.name.trim(), memberCountText: this.teamCounterText() };
+    return { name: '', memberCountText: null };
+  });
 
   readonly participants = new FormArray<SlotForm>([]);
   /** Typed values and interaction state of the slot forms, refreshed on every form event. */
@@ -205,7 +254,9 @@ export class RegistrationWizardPageComponent implements OnInit {
   readonly contactChoice = signal('');
   /** Address typed under "use another email", kept while a participant card is chosen. */
   private otherEmail = '';
-  readonly contactCandidates = computed(() => this.facade.contactCandidates(this.drafts()));
+  readonly contactCandidates = computed(() => this.facade.isTeamTournament()
+    ? this.facade.teamContactCandidates(this.team.draft())
+    : this.facade.contactCandidates(this.drafts()));
   /** A chosen player's card names the player and shows the masked email only; the API resolves the address (L3). */
   readonly contactOptions = computed<ZhOptionCard[]>(() => [
     ...this.contactCandidates().map((c): ZhOptionCard => c.kind === 'player'
@@ -255,8 +306,9 @@ export class RegistrationWizardPageComponent implements OnInit {
     const ids = this.stepIds();
     const current = ids.indexOf(this.currentStep());
     const done = this.currentStep() === 'result';
+    const team = this.facade.isTeamTournament();
     return ids.map((id, index) => ({
-      labelKey: STEP_LABELS[id],
+      labelKey: team && id === 'participants' ? TEAM_STEP_LABEL : STEP_LABELS[id],
       state: index < current || done ? 'done' : index === current ? 'current' : 'upcoming'
     }));
   });
@@ -274,7 +326,9 @@ export class RegistrationWizardPageComponent implements OnInit {
       default: return !slot.required;
     }
   }));
-  readonly canContinue = computed(() => this.slotsComplete() && this.precheck().valid);
+  readonly canContinue = computed(() => this.facade.isTeamTournament()
+    ? this.teamPrecheck().valid
+    : this.slotsComplete() && this.precheck().valid);
   readonly canSendCode = computed(() =>
     this.contactTarget() !== null && this.facade.resendIn() === 0 && !this.facade.codeSending() && !this.facade.submitting());
   /** The code only works for the target it was sent to. */
@@ -454,7 +508,8 @@ export class RegistrationWizardPageComponent implements OnInit {
     if (!this.canContinue()) {
       this.attempted.set(true);
       this.participants.markAllAsTouched();
-      this.focusLater('.rw-player--invalid');
+      this.team.name.markAsTouched();
+      this.focusLater(this.facade.isTeamTournament() ? '.rw-team .rw-player--invalid' : '.rw-player--invalid');
       return;
     }
     this.goTo(this.facade.availabilityRequested() ? 'availability' : 'verification');
@@ -484,12 +539,97 @@ export class RegistrationWizardPageComponent implements OnInit {
     const target = this.contactTarget();
     if (!this.canSubmit() || !target) return;
     const availability = this.facade.availabilityRequested() ? this.availability() : null;
-    await this.facade.submit(target, this.code(), this.drafts(), this.consent.value, availability);
+    if (this.facade.isTeamTournament()) {
+      await this.facade.submitTeam(target, this.code(), this.team.draft(), this.consent.value, availability);
+    } else {
+      await this.facade.submit(target, this.code(), this.drafts(), this.consent.value, availability);
+    }
     if (this.facade.result()) {
       this.goTo('result');
     } else {
       this.fallBackFromRefusedPlayer();
     }
+  }
+
+  // ---- Team step (teams S2) ----
+
+  chooseTeamMode(value: ZhOptionCardsValue): void {
+    const mode = typeof value === 'string' ? value : '';
+    if (mode === 'create' && this.team.mode() !== 'create') {
+      this.team.createTeam();
+      this.focusLater('#team-name');
+    } else if (mode === 'search' && this.team.mode() === 'create') {
+      this.team.searchTeam();
+      this.focusLater('#team-search');
+    }
+  }
+
+  /** The team mode cards: "search" covers the search and the chosen team. */
+  teamModeValue(mode: TeamMode): string {
+    return mode === 'create' ? 'create' : 'search';
+  }
+
+  chooseTeam(team: PublicTeamMatch): void {
+    this.team.chooseTeam(team);
+    this.focusLater('.rw-team .rw-chosen__change');
+  }
+
+  changeTeam(): void {
+    this.team.searchTeam();
+    this.focusLater('#team-search');
+  }
+
+  /** "Crear equipo nuevo" from the empty team search. */
+  createTeam(): void {
+    this.team.createTeam();
+    this.focusLater('#team-name');
+  }
+
+  addMember(player: PublicPlayerMatch): void {
+    this.team.addChosen(player);
+    this.focusLater(this.team.full() ? '.rw-team__counter' : '#team-member-search');
+  }
+
+  openMemberManual(): void {
+    this.team.openManual();
+    this.focusLater('#team-member-firstName');
+  }
+
+  closeMemberManual(): void {
+    this.team.closeManual();
+    this.focusLater('#team-member-search');
+  }
+
+  addTypedMember(): void {
+    if (this.team.addTyped()) {
+      this.focusLater(this.team.full() ? '.rw-team__counter' : '#team-member-search');
+    } else {
+      this.focusLater('.rw-team__adder [aria-invalid="true"]');
+    }
+  }
+
+  removeMember(slotNumber: number): void {
+    this.team.removeMember(slotNumber);
+    this.focusLater(this.team.adder() === 'manual' ? '#team-member-firstName' : '#team-member-search');
+  }
+
+  memberName(member: ParticipantDraft): string {
+    return member.chosen?.displayName ?? `${member.firstName.trim()} ${member.lastName.trim()}`.trim();
+  }
+
+  memberCountText(team: PublicTeamMatch): string {
+    return teamMemberCountText(team.memberCount, key => this.i18n.translate(key));
+  }
+
+  /** Team problems show after a "Siguiente" press, or once the new team's name was touched. */
+  teamErrors(): string[] {
+    const errors = this.teamPrecheck().errors;
+    if (this.attempted()) return errors;
+    return this.team.name.touched ? errors.filter(e => e.startsWith('registration.public.team.errors.name')) : [];
+  }
+
+  memberErrors(slotNumber: number): string[] {
+    return this.teamPrecheck().memberErrors[slotNumber] ?? [];
   }
 
   private goTo(step: WizardStep): void {

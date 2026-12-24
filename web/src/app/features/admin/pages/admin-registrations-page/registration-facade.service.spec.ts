@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { RegistrationFacadeService } from './registration-facade.service';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
 import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
-import { Player } from '../../../../core/models';
+import { ApiTeamRepository } from '../../../../core/repositories/api/api-team.repository';
+import { Player, Team } from '../../../../core/models';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { buildCapacity, buildRegistration } from '../../../../core/models/tournament-registration.testing';
@@ -14,6 +15,7 @@ describe('RegistrationFacadeService', () => {
   let repo: jasmine.SpyObj<ApiRegistrationRepository>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let playerRepo: jasmine.SpyObj<ApiPlayerRepository>;
+  let teamRepo: jasmine.SpyObj<ApiTeamRepository>;
   const pendingPlayer = { id: 'p-2', firstName: 'Bea', lastName: 'Paz', status: 'pending_approval' } as Player;
 
   const pending = buildRegistration();
@@ -29,11 +31,13 @@ describe('RegistrationFacadeService', () => {
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'warning', 'info']);
     playerRepo = jasmine.createSpyObj<ApiPlayerRepository>('ApiPlayerRepository', ['getPage']);
     playerRepo.getPage.and.resolveTo({ items: [], page: 1, pageSize: 200, totalCount: 0 });
+    teamRepo = jasmine.createSpyObj<ApiTeamRepository>('ApiTeamRepository', ['getPage', 'getById']);
     TestBed.configureTestingModule({
       providers: [
         RegistrationFacadeService,
         { provide: ApiRegistrationRepository, useValue: repo },
         { provide: ApiPlayerRepository, useValue: playerRepo },
+        { provide: ApiTeamRepository, useValue: teamRepo },
         { provide: NotificationService, useValue: notifications },
         { provide: I18nService, useValue: { translate: (key: string) => `t:${key}` } }
       ]
@@ -55,6 +59,40 @@ describe('RegistrationFacadeService', () => {
     expect(facade.capacity()).toEqual(openCapacity);
     expect(facade.loading()).toBeFalse();
     expect(facade.error()).toBeNull();
+  });
+
+  describe('teams (teams S1)', () => {
+    const team = { id: 'tm-1', name: 'Los Tigres', members: [{ playerId: 'p-1', displayName: 'Ana Gil', isCaptain: true }] } as Team;
+
+    it('searches teams of the tournament sport through the teams API', async () => {
+      teamRepo.getPage.and.resolveTo({ items: [team], page: 1, pageSize: 20, totalCount: 1 });
+      expect(await facade.searchTeams('s-fut', ' tig ')).toEqual([team]);
+      expect(teamRepo.getPage).toHaveBeenCalledOnceWith({ page: 1, pageSize: 20, sportId: 's-fut', search: 'tig' });
+    });
+
+    it('reads the members of a registered team for the detail, unknown when the read fails', async () => {
+      teamRepo.getById.and.resolveTo(team);
+      const loading = facade.loadTeamDetail('tm-1');
+      expect(facade.teamDetail()).toEqual({ teamId: 'tm-1', loading: true, members: null });
+      await loading;
+      expect(facade.teamDetail()).toEqual({ teamId: 'tm-1', loading: false, members: team.members });
+
+      teamRepo.getById.and.rejectWith(new Error('common.networkUnavailable'));
+      await facade.loadTeamDetail('tm-1');
+      expect(facade.teamDetail()).toEqual({ teamId: 'tm-1', loading: false, members: null });
+      facade.clearTeamDetail();
+      expect(facade.teamDetail()).toBeNull();
+    });
+
+    it('finds registrations by the team name', async () => {
+      repo.list.and.resolveTo({
+        items: [pending, buildRegistration({ id: 'r-t', participants: [], team: { id: 'tm-1', name: 'Los Tigres', memberCount: 7, status: 'active' } })],
+        capacity: openCapacity
+      });
+      await facade.selectTournament('t-1');
+      await facade.applyFilters({ search: 'TIGRES' });
+      expect(facade.filteredRegistrations().map(r => r.id)).toEqual(['r-t']);
+    });
   });
 
   describe('pending players (registration-experience S2)', () => {

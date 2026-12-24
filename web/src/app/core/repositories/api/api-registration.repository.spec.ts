@@ -57,7 +57,7 @@ describe('ApiRegistrationRepository', () => {
           { slotNumber: 1, playerId: 'p-1', firstName: 'Ana', lastName: 'Gil', displayName: 'Ana Gil', club: 'Norte' },
           { slotNumber: 2, playerId: 'p-2', firstName: 'Bea', lastName: 'Paz', displayName: 'Bea Paz', club: null }
         ],
-        revision: 3, seedRank: null, requiresGenderReview: false, availability: null,
+        revision: 3, seedRank: null, requiresGenderReview: false, availability: null, team: null,
         createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
       });
     });
@@ -77,6 +77,15 @@ describe('ApiRegistrationRepository', () => {
 
       const list = await result;
       expect(list.items.map(item => item.availability)).toEqual([availability as never, null, null, null]);
+    });
+
+    it('maps the team of a registration, null when absent (teams contract)', async () => {
+      const team = { id: 'tm-1', name: 'Los Tigres', memberCount: 7, status: 'active' as const };
+      const result = repository.list('t-1');
+      http.expectOne(baseUrl).flush({ items: [{ ...registrationDto, team }, registrationDto], capacity: capacityDto });
+      const { items } = await result;
+      expect(items[0].team).toEqual(team);
+      expect(items[1].team).toBeNull();
     });
 
     it('maps the gender review flag of a registration held for the organizer, false when absent (S4)', async () => {
@@ -177,6 +186,27 @@ describe('ApiRegistrationRepository', () => {
       const { body, ...options } = problem(400, 'registrations.invalid_availability');
       http.expectOne(baseUrl).flush(body, options);
       await expectAsync(result).toBeRejectedWithError('registrations.errors.invalid_availability');
+    });
+
+    it('posts the team of a teams tournament with no participants (teams contract "Team registrations")', async () => {
+      const result = repository.create('t-1', { participants: [], teamId: 'tm-1', status: 'pending', publicNameConsent: false });
+      const request = http.expectOne(baseUrl);
+      expect(request.request.body).toEqual({
+        participants: [], teamId: 'tm-1', status: 'pending', contactEmail: null, notes: null, publicNameConsent: false
+      });
+      const team = { id: 'tm-1', name: 'Los Tigres', memberCount: 7, status: 'pending_approval' as const };
+      request.flush({ ...registrationDto, participants: [], team });
+      expect((await result).team).toEqual(team);
+    });
+
+    it('maps every team registration refusal to its translation key', async () => {
+      for (const code of ['team_required', 'team_not_allowed', 'team_not_found', 'team_size_out_of_range',
+        'member_already_registered', 'team_already_registered']) {
+        const result = repository.create('t-1', { participants: [], teamId: 'tm-1', status: 'pending', publicNameConsent: false });
+        const { body, ...options } = problem(code.endsWith('registered') ? 409 : 400, `registrations.${code}`);
+        http.expectOne(baseUrl).flush(body, options);
+        await expectAsync(result).toBeRejectedWithError(`registrations.errors.${code}`);
+      }
     });
 
     it('maps D3 and capacity refusals to registrations.errors keys', async () => {

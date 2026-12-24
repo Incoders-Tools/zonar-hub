@@ -66,6 +66,21 @@ describe('RegistrationHeroComponent', () => {
     expect(members[1].textContent).toContain(es('registration.public.lineup.empty'));
   });
 
+  it('shows the team and its member count instead of the slot players for a teams tournament (teams S2)', () => {
+    set({ team: { name: 'Los Pumas', memberCountText: '12 integrantes' } });
+
+    expect(element.querySelector('.rw-lineup__list')).toBeNull();
+    expect(element.querySelector('.rw-lineup__team')?.classList).toContain('rw-lineup__member--filled');
+    expect(text('.rw-lineup__team')).toContain(es('registration.public.team.title'));
+    expect(text('.rw-lineup__team .rw-lineup__name')).toBe('Los Pumas');
+    expect(text('.rw-lineup__count')).toBe('12 integrantes');
+    expect(text('.rw-facts')).toContain(es('publicTournaments.field.registrationFeePerTeam'));
+
+    set({ team: { name: '', memberCountText: null } });
+    expect(text('.rw-lineup__team .rw-lineup__name')).toBe(es('registration.public.lineup.empty'));
+    expect(element.querySelector('.rw-lineup__count')).toBeNull();
+  });
+
   it('marks the current step with aria-current and announces it politely', () => {
     const steps = element.querySelectorAll('.rw-steps li');
     expect(element.querySelector('.rw-steps')?.getAttribute('aria-label')).toBe(es('registration.public.steps.label'));

@@ -171,6 +171,98 @@
     font-size: var(--zh-font-size-sm);
     color: var(--zh-text-primary);
   }
+
+  // ── Team of a teams tournament ──
+  &__team {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+  }
+
+  &__team-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__team-option,
+  &__team-selected {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-xs) var(--zh-space-sm);
+    width: 100%;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-default);
+    color: var(--zh-text-primary);
+    font: inherit;
+    text-align: start;
+  }
+
+  &__team-option {
+    cursor: pointer;
+    transition:
+      border-color var(--zh-transition-fast),
+      background var(--zh-transition-fast);
+
+    &:hover:not(:disabled) {
+      border-color: var(--zh-primary);
+      background: var(--zh-surface-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      background: var(--zh-surface-subtle);
+      color: var(--zh-text-secondary);
+    }
+  }
+
+  &__team-selected {
+    border-color: var(--zh-primary);
+    background: var(--zh-surface-selected);
+  }
+
+  &__team-name {
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+  }
+
+  &__team-meta,
+  &__team-reason {
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-text-secondary);
+  }
+
+  &__team-reason {
+    flex-basis: 100%;
+  }
+
+  &__team-change {
+    margin-inline-start: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--zh-text-link);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+  }
 }
 
 @keyframes registration-spin {

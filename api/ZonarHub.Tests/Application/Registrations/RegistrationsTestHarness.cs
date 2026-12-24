@@ -2,16 +2,21 @@ using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Common.Pagination;
 using ZonarHub.Application.Common.Text;
+using ZonarHub.Application.Features.AdminTournaments.Create;
 using ZonarHub.Application.Features.AdminTournaments.GetById;
 using ZonarHub.Application.Features.AdminTournaments.Update;
 using ZonarHub.Application.Features.EligibilityProfiles;
 using ZonarHub.Application.Features.Players;
+using ZonarHub.Application.Features.Teams;
 using ZonarHub.Application.Features.TournamentRegistrations;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Registrations;
+using ZonarHub.Domain.Sports;
+using ZonarHub.Domain.Teams;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Domain.Users;
+using ZonarHub.Infrastructure.Persistence.InMemory;
 using ZonarHub.Tests.Application.AdminTournaments;
 using ZonarHub.Tests.Application.PublicTournaments;
 
@@ -34,15 +39,25 @@ internal sealed class RegistrationsTestHarness
     public static readonly Guid Sixth = Guid.Parse("b1000000-0000-0000-0000-000000000006");
     public static readonly Guid SingleModality = Guid.Parse("550e8400-e29b-41d4-a716-446655440001");
     public static readonly Guid DoublesModality = Guid.Parse("550e8400-e29b-41d4-a716-446655440002");
+    public static readonly Guid TeamsModality = Guid.Parse("550e8400-e29b-41d4-a716-446655440003");
+    public static readonly Guid Futbol = Guid.Parse("293aabec-31db-4f5a-9e22-8eb218f4d11a");
+    public static readonly Guid Rugby = Guid.Parse("725d42b7-2298-4f55-acf4-4ab99f910fd2");
 
     public RegistrationsTestHarness()
     {
         Tournaments = new AdminTournamentsListTestHarness(Now);
         Players = new InMemoryPlayerRepository();
+        Teams = new InMemoryTeamRepository();
         Profiles = new InMemoryEligibilityProfileRepository(Tournaments.Tournaments);
-        Registrations = new InMemoryTournamentRegistrationRepository(Players, Tournaments.Tournaments, Now);
+        Registrations = new InMemoryTournamentRegistrationRepository(Players, Tournaments.Tournaments, Now, Teams);
+        OrganizationSports = new InMemoryOrganizationSportRepository(new InMemoryOrganizationSportStore());
         Categories.Items.AddRange([Category(Third, 3), Category(Fourth, 4), Category(Sixth, 6)]);
-        Modalities.Items.AddRange([new(SingleModality, "Individual", "Single", "Individual", "single", 1, true), new(DoublesModality, "Parejas", "Doubles", "Duplas", "doubles", 2, true)]);
+        Modalities.Items.AddRange(
+        [
+            new(SingleModality, "Individual", "Single", "Individual", "single", 1, true),
+            new(DoublesModality, "Parejas", "Doubles", "Duplas", "doubles", 2, true),
+            new(TeamsModality, "Equipos", "Teams", "Equipes", "teams", 3, true),
+        ]);
 
         var u = Tournaments.Users;
         SearchPlayers = new SearchPlayersHandler(u.CurrentUser, u.Users, u.Organizations, Players);
@@ -61,23 +76,33 @@ internal sealed class RegistrationsTestHarness
         ListRegistrations = new ListTournamentRegistrationsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         GetRegistration = new GetTournamentRegistrationHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         CreateRegistration = new CreateTournamentRegistrationHandler(
-            u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, Profiles, Modalities, Genders, Categories, u.Clock);
-        Transition = new TransitionTournamentRegistrationHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, u.Clock);
+            u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, Teams, Profiles, Modalities, Genders, Categories, u.Clock);
+        Transition = new TransitionTournamentRegistrationHandler(
+            u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations, Players, Teams, u.Clock);
         Payment = new SetTournamentRegistrationPaymentHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         SetAvailability = new SetTournamentRegistrationAvailabilityHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         DrawParticipants = new ListRegistrationDrawParticipantsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
         SetClosed = new SetTournamentRegistrationsClosedHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, u.Clock);
         SetSeeds = new SetTournamentRegistrationSeedsHandler(u.CurrentUser, u.Users, u.Organizations, Tournaments.Tournaments, Registrations);
+        SearchTeams = new SearchTeamsHandler(u.CurrentUser, u.Users, u.Organizations, Teams, Players);
+        GetTeam = new GetTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams, Players);
+        CreateTeam = new CreateTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams, Players, OrganizationSports, Categories, u.Clock);
+        UpdateTeam = new UpdateTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams, Players, OrganizationSports, Categories, u.Clock);
+        DeleteTeam = new DeleteTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams);
+        ApproveTeam = new ApproveTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams, u.Clock);
+        RejectTeam = new RejectTeamHandler(u.CurrentUser, u.Users, u.Organizations, Teams, Registrations, u.Clock);
         Sender = new HandlerSender(this);
     }
 
     public AdminTournamentsListTestHarness Tournaments { get; }
     public InMemoryPlayerRepository Players { get; }
+    public InMemoryTeamRepository Teams { get; }
+    public InMemoryOrganizationSportRepository OrganizationSports { get; }
     public InMemoryEligibilityProfileRepository Profiles { get; }
     public InMemoryTournamentRegistrationRepository Registrations { get; }
     public FakeGenderRepository Genders => Tournaments.Genders;
     public FakeCategoryRepository Categories { get; } = new();
-    public InMemoryModalityRepository Modalities { get; } = new();
+    public InMemoryModalityRepository Modalities => Tournaments.Modalities;
     public SearchPlayersHandler SearchPlayers { get; }
     public GetPlayerHandler GetPlayer { get; }
     public CreatePlayerHandler CreatePlayer { get; }
@@ -100,6 +125,13 @@ internal sealed class RegistrationsTestHarness
     public ListRegistrationDrawParticipantsHandler DrawParticipants { get; }
     public SetTournamentRegistrationsClosedHandler SetClosed { get; }
     public SetTournamentRegistrationSeedsHandler SetSeeds { get; }
+    public SearchTeamsHandler SearchTeams { get; }
+    public GetTeamHandler GetTeam { get; }
+    public CreateTeamHandler CreateTeam { get; }
+    public UpdateTeamHandler UpdateTeam { get; }
+    public DeleteTeamHandler DeleteTeam { get; }
+    public ApproveTeamHandler ApproveTeam { get; }
+    public RejectTeamHandler RejectTeam { get; }
     public ISender Sender { get; }
 
     /// <summary>An organization of the caller's own tenant (admin caller).</summary>
@@ -167,6 +199,62 @@ internal sealed class RegistrationsTestHarness
         return player;
     }
 
+    /// <summary>A teams tournament of <paramref name="organizationId"/> for <paramref name="sportId"/> (default <see cref="Futbol"/>).</summary>
+    public async Task<TournamentAdminDto> TeamsTournamentAsync(
+        Guid organizationId,
+        int? minMembers = null,
+        int? maxMembers = null,
+        Guid? sportId = null,
+        int? maxPairs = null)
+    {
+        var seeded = await TournamentAsync(organizationId, maxPairs, TeamsModality);
+        return await Tournaments.Tournaments.UpdateAsync(seeded with
+        {
+            SportId = sportId ?? Futbol,
+            TeamMinMembers = minMembers,
+            TeamMaxMembers = maxMembers,
+        });
+    }
+
+    /// <summary>Enables <paramref name="sportIds"/> for the organization, as the organization sports endpoint does.</summary>
+    public Task EnableSportsAsync(Guid organizationId, params Guid[] sportIds) =>
+        OrganizationSports.SetEnabledSportsAsync(new OrganizationId(organizationId), sportIds.Select(id => new SportId(id)).ToList());
+
+    /// <summary>A team of <paramref name="organizationId"/> (seeded, not a request write); default sport <see cref="Futbol"/>.</summary>
+    public Team SeedTeam(
+        Guid organizationId,
+        string name,
+        IReadOnlyList<Player> members,
+        TeamStatus status = TeamStatus.Active,
+        Guid? sportId = null,
+        Player? captain = null,
+        bool isActive = true)
+    {
+        var team = Team.Reconstitute(
+            TeamId.New(),
+            new OrganizationId(organizationId),
+            new TeamDetails(name, new SportId(sportId ?? Futbol), null, null, null, members.Select(m => m.Id).ToList(), captain?.Id),
+            isActive,
+            status,
+            status == TeamStatus.PendingApproval ? Now.AddDays(-1) : null,
+            Now,
+            Now);
+        Teams.Seed(team);
+        return team;
+    }
+
+    /// <summary><paramref name="count"/> new active players of <paramref name="organizationId"/> named <paramref name="prefix"/> 1..n.</summary>
+    public IReadOnlyList<Player> SeedPlayers(Guid organizationId, string prefix, int count, PlayerStatus status = PlayerStatus.Active) =>
+        Enumerable.Range(1, count).Select(n => SeedPlayer(organizationId, prefix, $"{n:00}", status: status)).ToList();
+
+    /// <summary>The team registered at <paramref name="status"/> with its members as participants (seeded, not a request write).</summary>
+    public TournamentRegistrationDetails SeedTeamRegistration(
+        TournamentAdminDto tournament,
+        RegistrationStatus status,
+        Team team,
+        bool publicNameConsent = false) =>
+        Registrations.Seed(tournament, status, team.Members.Select(id => Players.Find(id)!).ToList(), teamId: team.Id, publicNameConsent: publicNameConsent);
+
     /// <summary>Two players of <paramref name="organizationId"/> registered at <paramref name="status"/> (seeded, not a request write).</summary>
     public TournamentRegistrationDetails SeedRegistration(
         TournamentAdminDto tournament,
@@ -220,6 +308,14 @@ internal sealed class RegistrationsTestHarness
                 ListRegistrationDrawParticipantsQuery query => await h.DrawParticipants.Handle(query, cancellationToken),
                 SetTournamentRegistrationsClosedCommand command => await h.SetClosed.Handle(command, cancellationToken),
                 SetTournamentRegistrationSeedsCommand command => await h.SetSeeds.Handle(command, cancellationToken),
+                SearchTeamsQuery query => await h.SearchTeams.Handle(query, cancellationToken),
+                GetTeamQuery query => await h.GetTeam.Handle(query, cancellationToken),
+                CreateTeamCommand command => await h.CreateTeam.Handle(command, cancellationToken),
+                UpdateTeamCommand command => await h.UpdateTeam.Handle(command, cancellationToken),
+                DeleteTeamCommand command => await h.DeleteTeam.Handle(command, cancellationToken),
+                ApproveTeamCommand command => await h.ApproveTeam.Handle(command, cancellationToken),
+                RejectTeamCommand command => await h.RejectTeam.Handle(command, cancellationToken),
+                CreateTournamentCommand command => await h.Tournaments.Create.Handle(command, cancellationToken),
                 _ => throw new NotSupportedException(request.GetType().Name),
             };
             return (TResponse)result;
@@ -238,6 +334,122 @@ internal sealed class RegistrationsTestHarness
         public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
+}
+
+/// <summary>
+/// Teams by id with the store's unique name (any case) per organization and sport, and its delete restriction (a team with
+/// an active registration is in use). <see cref="Writes"/> lists accepted writes only.
+/// </summary>
+internal sealed class InMemoryTeamRepository : ITeamRepository
+{
+    private readonly Dictionary<TeamId, Team> _teams = [];
+
+    public List<string> Writes { get; } = [];
+
+    /// <summary>Whether a team is referenced by an active registration; set by the registration store.</summary>
+    public Func<TeamId, bool> HasActiveRegistration { get; set; } = _ => false;
+
+    public void Seed(Team team) => _teams[team.Id] = team;
+
+    public Team? Find(TeamId id) => _teams.GetValueOrDefault(id);
+
+    public IReadOnlyList<Team> All => _teams.Values.ToList();
+
+    public Task<Team?> GetByIdAsync(OrganizationId organizationId, TeamId id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_teams.TryGetValue(id, out var team) && team.OrganizationId == organizationId ? Copy(team) : null);
+
+    public Task<PageResult<Team>> SearchAsync(TeamSearch search, CancellationToken cancellationToken = default)
+    {
+        var paging = new PageRequest(search.Page, search.PageSize).Normalize();
+        var text = search.Text?.Trim();
+        var matches = _teams.Values
+            .Where(t => t.OrganizationId == search.OrganizationId)
+            .Where(t => search.SportId is null || t.SportId == search.SportId)
+            .Where(t => search.Statuses is null || search.Statuses.Contains(t.Status))
+            .Where(t => string.IsNullOrEmpty(text) || t.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id.Value)
+            .ToList();
+        return Task.FromResult(new PageResult<Team>(
+            matches.Skip(paging.Skip).Take(paging.PageSize).Select(Copy).ToList(), paging.Page, paging.PageSize, matches.Count));
+    }
+
+    public Task<IReadOnlyList<Team>> SearchApprovedAsync(
+        OrganizationId organizationId,
+        SportId sportId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var needle = TextFolding.Fold(text) ?? string.Empty;
+        return Task.FromResult<IReadOnlyList<Team>>(_teams.Values
+            .Where(t => t.OrganizationId == organizationId && t.SportId == sportId && t.IsActive && t.Status == TeamStatus.Active)
+            .Where(t => TextFolding.Fold(t.Name)?.Contains(needle, StringComparison.Ordinal) == true)
+            .OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id.Value)
+            .Take(limit)
+            .Select(Copy)
+            .ToList());
+    }
+
+    public Task<Team?> FindByNameAsync(OrganizationId organizationId, SportId sportId, string name, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_teams.Values.SingleOrDefault(t => t.OrganizationId == organizationId && t.SportId == sportId
+            && Team.NormalizeName(t.Name) == Team.NormalizeName(name)) is { } team ? Copy(team) : null);
+
+    public Task AddAsync(Team team, CancellationToken cancellationToken = default)
+    {
+        CheckUnique(team);
+        Writes.Add($"add:{team.Id}");
+        _teams[team.Id] = Copy(team);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Writes the editable columns and the members; the stored status and pending time are kept, as the store does.</summary>
+    public Task UpdateAsync(Team team, CancellationToken cancellationToken = default)
+    {
+        if (!_teams.TryGetValue(team.Id, out var stored) || stored.OrganizationId != team.OrganizationId)
+            throw new PersistenceConflictException(TeamErrors.NotFound);
+
+        CheckUnique(team);
+        Writes.Add($"update:{team.Id}");
+        _teams[team.Id] = Team.Reconstitute(
+            team.Id, team.OrganizationId, Details(team), team.IsActive, stored.Status, stored.PendingSinceUtc, team.CreatedAtUtc, team.UpdatedAtUtc);
+        return Task.CompletedTask;
+    }
+
+    public Task SetStatusAsync(Team team, CancellationToken cancellationToken = default)
+    {
+        if (!_teams.TryGetValue(team.Id, out var stored) || stored.OrganizationId != team.OrganizationId)
+            throw new PersistenceConflictException(TeamErrors.NotFound);
+
+        Writes.Add($"status:{team.Id}");
+        _teams[team.Id] = Team.Reconstitute(
+            stored.Id, stored.OrganizationId, Details(stored), stored.IsActive, team.Status, team.PendingSinceUtc, stored.CreatedAtUtc, team.UpdatedAtUtc);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> DeleteAsync(OrganizationId organizationId, TeamId id, CancellationToken cancellationToken = default)
+    {
+        if (!_teams.TryGetValue(id, out var stored) || stored.OrganizationId != organizationId)
+            return Task.FromResult(false);
+        if (HasActiveRegistration(id))
+            throw new PersistenceConflictException(TeamErrors.InUse);
+
+        Writes.Add($"delete:{id}");
+        _teams.Remove(id);
+        return Task.FromResult(true);
+    }
+
+    private void CheckUnique(Team team)
+    {
+        if (_teams.Values.Any(t => t.OrganizationId == team.OrganizationId && t.SportId == team.SportId && t.Id != team.Id
+                && Team.NormalizeName(t.Name) == Team.NormalizeName(team.Name)))
+            throw new PersistenceConflictException(TeamErrors.NameTaken);
+    }
+
+    private static TeamDetails Details(Team t) => new(t.Name, t.SportId, t.CategoryId, t.LogoUrl, t.Notes, t.Members.ToList(), t.CaptainPlayerId);
+
+    /// <summary>A detached copy, as a store read returns: changing it does not change the stored row.</summary>
+    private static Team Copy(Team t) =>
+        Team.Reconstitute(t.Id, t.OrganizationId, Details(t), t.IsActive, t.Status, t.PendingSinceUtc, t.CreatedAtUtc, t.UpdatedAtUtc);
 }
 
 /// <summary>Modalities by id, as the catalog repository answers them.</summary>
@@ -466,12 +678,26 @@ internal sealed class InMemoryEligibilityProfileRepository(RecordingTournamentAd
 /// revision. <see cref="BeforeNextWrite"/> commits a concurrent change between the caller's read and its write.
 /// <see cref="Writes"/> lists accepted writes, <see cref="RejectedWrites"/> the refused ones.
 /// </summary>
-internal sealed class InMemoryTournamentRegistrationRepository(
-    InMemoryPlayerRepository players,
-    RecordingTournamentAdminRepository tournaments,
-    DateTime nowUtc) : ITournamentRegistrationRepository
+internal sealed class InMemoryTournamentRegistrationRepository : ITournamentRegistrationRepository
 {
     private readonly List<TournamentRegistration> _rows = [];
+    private readonly InMemoryPlayerRepository players;
+    private readonly RecordingTournamentAdminRepository tournaments;
+    private readonly DateTime nowUtc;
+    private readonly InMemoryTeamRepository teams;
+
+    public InMemoryTournamentRegistrationRepository(
+        InMemoryPlayerRepository players,
+        RecordingTournamentAdminRepository tournaments,
+        DateTime nowUtc,
+        InMemoryTeamRepository teams)
+    {
+        this.players = players;
+        this.tournaments = tournaments;
+        this.nowUtc = nowUtc;
+        this.teams = teams;
+        teams.HasActiveRegistration = id => _rows.Any(r => r.TeamId == id && r.IsActive);
+    }
 
     public List<string> Writes { get; } = [];
 
@@ -486,12 +712,19 @@ internal sealed class InMemoryTournamentRegistrationRepository(
 
     public TournamentRegistration? Find(Guid id) => _rows.SingleOrDefault(r => r.Id.Value == id);
 
-    public TournamentRegistrationDetails Seed(TournamentAdminDto tournament, RegistrationStatus status, IReadOnlyList<Player> members, int? seedRank = null)
+    public TournamentRegistrationDetails Seed(
+        TournamentAdminDto tournament,
+        RegistrationStatus status,
+        IReadOnlyList<Player> members,
+        int? seedRank = null,
+        TeamId? teamId = null,
+        bool publicNameConsent = false)
     {
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), new TournamentId(tournament.Id), new OrganizationId(tournament.OrganizationId),
-            status, RegistrationSource.Admin, RegistrationPaymentStatus.NotRequired, null, null, false,
-            members.Select((p, i) => new RegistrationParticipant(i + 1, p.Id)).ToList(), 0, nowUtc.AddMinutes(_rows.Count), nowUtc, seedRank);
+            status, RegistrationSource.Admin, RegistrationPaymentStatus.NotRequired, null, null, publicNameConsent,
+            members.Select((p, i) => new RegistrationParticipant(i + 1, p.Id)).ToList(), 0, nowUtc.AddMinutes(_rows.Count), nowUtc, seedRank,
+            teamId: teamId);
         _rows.Add(registration);
         return Details(registration);
     }
@@ -528,6 +761,17 @@ internal sealed class InMemoryTournamentRegistrationRepository(
             .Select(Details)
             .ToList());
 
+    public Task<IReadOnlyList<TournamentRegistrationDetails>> ListByTeamAsync(
+        Guid organizationId,
+        TeamId teamId,
+        IReadOnlyCollection<RegistrationStatus> statuses,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TournamentRegistrationDetails>>(_rows
+            .Where(r => r.OrganizationId.Value == organizationId && statuses.Contains(r.Status) && r.TeamId == teamId)
+            .OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id.Value)
+            .Select(Details)
+            .ToList());
+
     public Task<TournamentRegistrationDetails?> GetAsync(Guid tournamentId, TournamentRegistrationId id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_rows.SingleOrDefault(r => r.Id == id && r.TournamentId.Value == tournamentId) is { } r ? Details(r) : null);
 
@@ -540,6 +784,8 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var organization = new OrganizationId(tournament!.OrganizationId);
         if (request.Participants.Any(p => players.Find(p.PlayerId) is not { } player || player.OrganizationId != organization))
             Reject("create", RegistrationErrors.PlayerNotFound);
+        if (request.TeamId is { } team && _rows.Any(r => r.TournamentId == request.TournamentId && r.IsActive && r.TeamId == team))
+            Reject("create", RegistrationErrors.TeamAlreadyRegistered);
         if (request.Participants.Any(p => _rows.Any(r => r.TournamentId == request.TournamentId && r.IsActive
                 && r.Participants.Any(q => q.PlayerId == p.PlayerId))))
             Reject("create", RegistrationErrors.PlayerAlreadyRegistered);
@@ -551,7 +797,7 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), request.TournamentId, organization, admitted.Value, request.Source, request.PaymentStatus,
             request.ContactEmail, request.Notes, request.PublicNameConsent, request.Participants, 0, nowUtc.AddMinutes(_rows.Count), nowUtc,
-            requiresGenderReview: request.RequiresGenderReview, availability: request.Availability);
+            requiresGenderReview: request.RequiresGenderReview, availability: request.Availability, teamId: request.TeamId);
         _rows.Add(registration);
         CreatedRequests.Add(request);
         Writes.Add("create");
@@ -649,7 +895,7 @@ internal sealed class InMemoryTournamentRegistrationRepository(
         var updated = TournamentRegistration.Reconstitute(
             r.Id, r.TournamentId, r.OrganizationId, status, r.Source, payment, r.ContactEmail, r.Notes, r.PublicNameConsent,
             r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc, seedRank,
-            requiresGenderReview: r.RequiresGenderReview && status != RegistrationStatus.Confirmed, availability: availability);
+            requiresGenderReview: r.RequiresGenderReview && status != RegistrationStatus.Confirmed, availability: availability, teamId: r.TeamId);
         _rows[_rows.IndexOf(r)] = updated;
         return updated;
     }
@@ -661,5 +907,6 @@ internal sealed class InMemoryTournamentRegistrationRepository(
             var player = players.Find(p.PlayerId)!;
             return new RegisteredParticipant(
                 p.SlotNumber, p.PlayerId, player.FirstName, player.LastName, player.Club, player.GenderId, player.CategoryId, player.BirthDate);
-        }).ToList());
+        }).ToList(),
+        r.TeamId is { } id && teams.Find(id) is { } team ? new RegisteredTeam(team.Id, team.Name, team.Members.Count, team.Status) : null);
 }

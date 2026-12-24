@@ -1,4 +1,5 @@
 using ZonarHub.Domain.Common;
+using ZonarHub.Domain.Teams;
 
 namespace ZonarHub.Domain.Registrations;
 
@@ -40,7 +41,7 @@ public static class RegistrationEligibility
 
     /// <summary>
     /// Slots of a tournament without profile: <c>single</c> one required slot, <c>teams</c> up to
-    /// <see cref="RegistrationParticipant.MaxSlotNumber"/> optional slots, any other modality (doubles, none or unknown) two
+    /// <see cref="Team.MaxMembers"/> optional slots (one per team member), any other modality (doubles, none or unknown) two
     /// required slots; each with the tournament's gender and category and no age limits.
     /// </summary>
     public static IReadOnlyList<EligibilitySlot> TournamentSlots(string? modalityKey, Guid? genderId, Guid? categoryId)
@@ -48,7 +49,7 @@ public static class RegistrationEligibility
         var (count, required) = modalityKey switch
         {
             "single" => (1, true),
-            "teams" => (RegistrationParticipant.MaxSlotNumber, false),
+            Team.ModalityKey => (Team.MaxMembers, false),
             _ => (2, true),
         };
         return Enumerable.Range(1, count)

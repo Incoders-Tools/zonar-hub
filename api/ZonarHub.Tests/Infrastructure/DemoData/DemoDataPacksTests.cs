@@ -47,6 +47,13 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         "6 spare player(s) for the tournament from DemoData:TournamentSlug.";
     private const string MultisportAlreadySeeded =
         "Demo data pack 'multisport': the organization of the tournament from DemoData:TournamentSlug already has it; nothing changed.";
+    private const string TeamsConverted =
+        "Demo data pack 'teams': " +
+        "Demo Fútbol 5 Libre: member limits set to 5 to 10, 6 registration(s) converted to teams: 3 confirmed (3 seeded), 2 pending, 1 waitlisted; " +
+        "Demo Rugby Seven: member limits set to 7 to 12, 4 registration(s) converted to teams: 2 confirmed (2 seeded), 1 pending, 1 waitlisted.";
+    private const string TeamsAlreadyConverted =
+        "Demo data pack 'teams': nothing changed in the demo team tournaments.";
+    private const string DemoTeamNotes = "Demo: equipo de ejemplo";
 
     [Fact]
     public async Task Run_WithTheMultisportPack_SeedsItOnce_AfterTheTournamentSeeding()
@@ -123,12 +130,37 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         Assert.Equal(new Dictionary<string, int> { ["confirmed"] = 3, ["pending"] = 2, ["waitlisted"] = 1 }, Statuses(byKey["demo-multisport-futbol"]));
         Assert.Equal(new Dictionary<string, int> { ["confirmed"] = 2, ["pending"] = 1, ["waitlisted"] = 1 }, Statuses(byKey["demo-multisport-rugby"]));
 
-        // Each team is one registration whose players fill its slots, named in the notes.
+        // Each team is a real demo team of the sport, made of the registration's players with the first one captain, and
+        // registered by its id; its name is also in the registration's notes.
         var futbolTeams = registrations.Where(r => r.TournamentId == byKey["demo-multisport-futbol"]).ToList();
         Assert.All(futbolTeams, r => Assert.Equal(6, participants.Count(p => p.RegistrationId == r.Id)));
         Assert.Contains(futbolTeams, r => r.Notes == "Demo: equipo Los Halcones");
         Assert.All(registrations.Where(r => r.TournamentId == byKey["demo-multisport-rugby"]),
             r => Assert.Equal(7, participants.Count(p => p.RegistrationId == r.Id)));
+        var teams = await context.Teams.AsNoTracking().ToListAsync();
+        var teamMembers = await context.TeamMembers.AsNoTracking().ToListAsync();
+        Assert.Equal(
+            ["Atlético Barrio", "Club Scrum", "Deportivo Esquina", "La Pelota Cansada", "Los Halcones", "Los Tackles", "Los Toros", "Pumitas del Sur", "Real Potrero", "Unidos FC"],
+            teams.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.All(teams, t => Assert.Equal((organization, "active", true, DemoTeamNotes), (t.OrganizationId, t.Status, t.IsActive, t.Notes)));
+        var teamRegistrations = registrations
+            .Where(r => r.TournamentId == byKey["demo-multisport-futbol"] || r.TournamentId == byKey["demo-multisport-rugby"])
+            .ToList();
+        Assert.Equal(10, teamRegistrations.Select(r => r.TeamId).Distinct().Count());
+        foreach (var registration in teamRegistrations)
+        {
+            var team = teams.Single(t => t.Id == registration.TeamId);
+            Assert.Equal($"Demo: equipo {team.Name}", registration.Notes);
+            Assert.Equal(tournaments.Single(t => t.Id == registration.TournamentId).SportId, team.SportId);
+            var slots = participants.Where(p => p.RegistrationId == registration.Id).OrderBy(p => p.SlotNumber).Select(p => p.PlayerId).ToList();
+            Assert.Equal(slots, teamMembers.Where(m => m.TeamId == team.Id).OrderBy(m => m.Position).Select(m => m.PlayerId));
+            Assert.Equal(slots[0], team.CaptainPlayerId);
+        }
+
+        Assert.All(registrations.Except(teamRegistrations), r => Assert.Null(r.TeamId));
+        Assert.Equal(
+            new (int?, int?)[] { (5, 10), (null, null), (7, 12), (null, null) },
+            tournaments.Select(t => (t.TeamMinMembers, t.TeamMaxMembers)));
         // The contact is the first player with an email; only the tenis player without one leaves a registration without contact.
         Assert.Single(registrations, r => r.ContactEmail is null);
 
@@ -291,6 +323,199 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         Assert.Equal(5, await check.Tournaments.CountAsync());
         Assert.Equal(1, await check.Players.CountAsync());
         Assert.Equal(5, await check.OrganizationSports.CountAsync());
+    }
+
+    [Fact]
+    public async Task Run_WithTheTeamsPack_TurnsTheOldTeamRegistrationsIntoTeams_KeepingStatusesAndSeeds_Once()
+    {
+        // "Los Halcones" was created by a run that stopped halfway: the pack reuses it.
+        var db = await LegacyMultisportAsync("Los Halcones");
+        var legacy = await LegacyRegistrationsAsync(db);
+        Guid halcones;
+        await using (var before = PostgreSqlFixture.CreateContext(db))
+            halcones = await before.Teams.Where(t => t.Name == "Los Halcones").Select(t => t.Id).SingleAsync();
+        Assert.Equal(10, legacy.Count);
+        Assert.Equal(5, legacy.Values.Count(l => l.SeedRank is not null));
+
+        var first = await RunAsync(Configuration(db, Slug, "teams"));
+        var second = await RunAsync(Configuration(db, Slug, " Teams "));
+
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsConverted), ""), first);
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsAlreadyConverted), ""), second);
+
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        var tournaments = await context.Tournaments.AsNoTracking().Where(t => t.ModalityId == Teams).OrderBy(t => t.Key).ToListAsync();
+        Assert.Equal(new (int?, int?)[] { (5, 10), (7, 12) }, tournaments.Select(t => (t.TeamMinMembers, t.TeamMaxMembers)));
+        var tournamentIds = tournaments.Select(t => t.Id).ToList();
+        var registrations = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => tournamentIds.Contains(r.TournamentId))
+            .OrderBy(r => r.CreatedAtUtc)
+            .ToListAsync();
+        var participants = await context.TournamentRegistrationParticipants.AsNoTracking().ToListAsync();
+        var teams = await context.Teams.AsNoTracking().ToListAsync();
+        var members = await context.TeamMembers.AsNoTracking().ToListAsync();
+        List<Guid> Slots(Guid registrationId) =>
+            participants.Where(p => p.RegistrationId == registrationId).OrderBy(p => p.SlotNumber).Select(p => p.PlayerId).ToList();
+
+        // The old registrations are cancelled, without seed; the second run wrote nothing more.
+        Assert.Equal(20, registrations.Count);
+        var cancelled = registrations.Where(r => r.TeamId is null).ToList();
+        Assert.Equal(legacy.Values.Select(l => l.Id).Order(), cancelled.Select(r => r.Id).Order());
+        Assert.All(cancelled, r => Assert.Equal(("cancelled", (int?)null), (r.Status, r.SeedRank)));
+
+        // Each team has the old registration's players (first one captain) and its registration keeps the old status, seed,
+        // contact, notes and name consent, in the same order.
+        Assert.Equal(10, teams.Count);
+        Assert.Contains(teams, t => t.Id == halcones);
+        var converted = registrations.Where(r => r.TeamId is not null).ToList();
+        Assert.Equal(legacy.OrderBy(l => l.Value.Order).Select(l => l.Key), converted.Select(r => teams.Single(t => t.Id == r.TeamId).Name));
+        foreach (var registration in converted)
+        {
+            var team = teams.Single(t => t.Id == registration.TeamId);
+            var old = legacy[team.Name];
+            Assert.Equal(
+                (old.TournamentId, old.Status, old.SeedRank, old.ContactEmail, old.Notes, old.PublicNameConsent),
+                (registration.TournamentId, registration.Status, registration.SeedRank, registration.ContactEmail, registration.Notes, registration.PublicNameConsent));
+            Assert.Equal(old.Players, Slots(registration.Id));
+            Assert.Equal(old.Players, members.Where(m => m.TeamId == team.Id).OrderBy(m => m.Position).Select(m => m.PlayerId));
+            Assert.Equal((old.Players[0], DemoTeamNotes, "active"), (team.CaptainPlayerId!.Value, team.Notes, team.Status));
+        }
+    }
+
+    [Fact]
+    public async Task Run_WithTheMultisportAndTeamsPacks_OnAFreshOrganization_LeavesTheTeamsPackNothingToDo()
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+
+        var result = await RunAsync(Configuration(db, Slug, "multisport, teams"));
+
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelSeeded, MultisportSeeded, TeamsAlreadyConverted), ""), result);
+    }
+
+    [Fact]
+    public async Task Run_WithTheTeamsPack_AndNoMultisportTournaments_WritesNothing()
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+
+        var result = await RunAsync(Configuration(db, Slug, "teams"));
+
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelSeeded,
+                "Demo data pack 'teams': the organization has no team tournament of the 'multisport' pack; nothing changed."), ""),
+            result);
+        await AssertOnlyThePadelTournamentAsync(db);
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        Assert.False(await context.Teams.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Run_WithTheTeamsPack_ReportsEachRegistrationItCannotConvert_WithoutFailingTheMigration()
+    {
+        var db = await LegacyMultisportAsync("Los Halcones");
+        var legacy = await LegacyRegistrationsAsync(db);
+        await using (var context = PostgreSqlFixture.CreateContext(db))
+        {
+            // A real team already has the name; a registration names no team; a member can no longer be registered; the
+            // organizer set rugby limits its 7-player teams do not meet.
+            await context.Teams.Where(t => t.Name == "Los Halcones").ExecuteUpdateAsync(t => t.SetProperty(x => x.Notes, "Equipo real"));
+            await context.TournamentRegistrations.Where(r => r.Id == legacy["Real Potrero"].Id)
+                .ExecuteUpdateAsync(r => r.SetProperty(x => x.Notes, "Demo: inscripción de ejemplo"));
+            var inactive = legacy["Unidos FC"].Players[1];
+            await context.Players.Where(p => p.Id == inactive).ExecuteUpdateAsync(p => p.SetProperty(x => x.IsActive, false));
+            await context.Tournaments.Where(t => t.Key == "demo-multisport-rugby")
+                .ExecuteUpdateAsync(t => t.SetProperty(x => x.TeamMinMembers, (int?)8).SetProperty(x => x.TeamMaxMembers, (int?)12));
+        }
+
+        var first = await RunAsync(Configuration(db, Slug, "teams"));
+        var second = await RunAsync(Configuration(db, Slug, "teams"));
+
+        var rugbyErrors = legacy.Values.Where(l => l.Players.Count == 7).OrderBy(l => l.Order).Select(l =>
+            $"Demo data pack 'teams': the {l.Status} registration {l.Id} was left as it is: its 7 player(s) are outside the member limits.");
+        string[] futbolErrors =
+        [
+            "Demo data pack 'teams': the team 'Los Halcones' was refused (teams.name_taken); its registration was left as it is.",
+            $"Demo data pack 'teams': the confirmed registration {legacy["Real Potrero"].Id} was left as it is: its notes name no team.",
+            "Demo data pack 'teams': the team 'Unidos FC' was not registered (registrations.player_not_found); its former registration is cancelled.",
+        ];
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded,
+                "Demo data pack 'teams': " +
+                "Demo Fútbol 5 Libre: member limits set to 5 to 10, 3 registration(s) converted to teams: 1 confirmed (1 seeded), 1 pending, 1 waitlisted; 3 not converted; " +
+                "Demo Rugby Seven: member limits kept at 8 to 12, 0 registration(s) converted to teams: 0 confirmed (0 seeded), 0 pending, 0 waitlisted; 4 not converted."),
+                Lines([.. futbolErrors, .. rugbyErrors])),
+            first);
+        // A later run meets the same refusals for what is left and converts nothing again.
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsAlreadyConverted), Lines([futbolErrors[0], futbolErrors[1], .. rugbyErrors])),
+            second);
+
+        await using var check = PostgreSqlFixture.CreateContext(db);
+        var ids = legacy.Values.Select(l => l.Id).ToList();
+        var statuses = await check.TournamentRegistrations.AsNoTracking().Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Status);
+        Assert.All(new[] { "Los Halcones", "Real Potrero", "Los Toros", "Club Scrum", "Pumitas del Sur", "Los Tackles" },
+            name => Assert.Equal(legacy[name].Status, statuses[legacy[name].Id]));
+        Assert.All(new[] { "Atlético Barrio", "Deportivo Esquina", "La Pelota Cansada", "Unidos FC" },
+            name => Assert.Equal("cancelled", statuses[legacy[name].Id]));
+        var registered = await check.TournamentRegistrations.AsNoTracking().Where(r => r.TeamId != null)
+            .Join(check.Teams, r => r.TeamId, t => t.Id, (r, t) => new { t.Name, r.Status, r.SeedRank })
+            .ToListAsync();
+        Assert.Equal(
+            [("Atlético Barrio", "confirmed", legacy["Atlético Barrio"].SeedRank), ("Deportivo Esquina", "pending", null), ("La Pelota Cansada", "waitlisted", null)],
+            registered.OrderBy(r => r.Name, StringComparer.Ordinal).Select(r => (r.Name, r.Status, r.SeedRank)));
+    }
+
+    /// <summary>A registration of the old multisport pack, by team name, as the teams pack finds it.</summary>
+    /// <param name="Order">Its position in registration order across both tournaments.</param>
+    private sealed record LegacyRegistration(
+        Guid Id,
+        Guid TournamentId,
+        string Status,
+        int? SeedRank,
+        string? ContactEmail,
+        string? Notes,
+        bool PublicNameConsent,
+        IReadOnlyList<Guid> Players,
+        int Order);
+
+    /// <summary>
+    /// What production has: the multisport pack as it ran before the API had teams. Its futbol and rugby registrations
+    /// carry their players and the team name in the notes, without a team, and the tournaments have no member limits. The
+    /// teams named in <paramref name="keptTeams"/> stay, as a run of the teams pack that stopped halfway leaves them.
+    /// </summary>
+    private async Task<string> LegacyMultisportAsync(params string[] keptTeams)
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+        Assert.Equal(0, (await RunAsync(Configuration(db, Slug, "multisport"))).ExitCode);
+
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        await context.TournamentRegistrations.Where(r => r.TeamId != null).ExecuteUpdateAsync(r => r.SetProperty(x => x.TeamId, (Guid?)null));
+        var removed = context.Teams.Where(t => !keptTeams.Contains(t.Name)).Select(t => t.Id);
+        await context.TeamMembers.Where(m => removed.Contains(m.TeamId)).ExecuteDeleteAsync();
+        await context.Teams.Where(t => !keptTeams.Contains(t.Name)).ExecuteDeleteAsync();
+        await context.Tournaments.Where(t => t.ModalityId == Teams).ExecuteUpdateAsync(t => t
+            .SetProperty(x => x.TeamMinMembers, (int?)null)
+            .SetProperty(x => x.TeamMaxMembers, (int?)null));
+        return db;
+    }
+
+    /// <summary>The registrations of the teams tournaments, by the team name in their notes.</summary>
+    private static async Task<Dictionary<string, LegacyRegistration>> LegacyRegistrationsAsync(string db)
+    {
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        var tournamentIds = await context.Tournaments.Where(t => t.ModalityId == Teams).Select(t => t.Id).ToListAsync();
+        var rows = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => tournamentIds.Contains(r.TournamentId))
+            .OrderBy(r => r.CreatedAtUtc)
+            .ToListAsync();
+        var participants = await context.TournamentRegistrationParticipants.AsNoTracking().ToListAsync();
+        return rows.Select((r, index) => new LegacyRegistration(
+                r.Id, r.TournamentId, r.Status, r.SeedRank, r.ContactEmail, r.Notes, r.PublicNameConsent,
+                participants.Where(p => p.RegistrationId == r.Id).OrderBy(p => p.SlotNumber).Select(p => p.PlayerId).ToList(),
+                index))
+            .ToDictionary(r => r.Notes!["Demo: equipo ".Length..]);
     }
 
     private async Task<string> MigratedWithAdminAsync()

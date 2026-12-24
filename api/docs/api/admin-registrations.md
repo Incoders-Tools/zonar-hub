@@ -2,7 +2,7 @@
 
 Backoffice side of the registrations feature (S3, S4; D2, D3, D5 of `zonar-hub/odd/tasks/registrations.md`).
 Code: `ZonarHub.ApiService/Endpoints/Admin/Circuit/{Players,EligibilityProfiles,Tournaments}/`, `ZonarHub.Application/Features/{Players,EligibilityProfiles,TournamentRegistrations}/`, `ZonarHub.Domain/Registrations/RegistrationEligibility.cs`.
-Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`; the category tolerance and the players pending approval (S2, S4 of `zonar-hub/odd/tasks/registration-experience.md`) those of migration `AddCategoryToleranceAndPlayerApproval`; the registration availability (S5 of `zonar-hub/odd/tasks/registration-and-admin-polish.md`) the column of migration `AddRegistrationAvailability`.
+Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`; the category tolerance and the players pending approval (S2, S4 of `zonar-hub/odd/tasks/registration-experience.md`) those of migration `AddCategoryToleranceAndPlayerApproval`; the registration availability (S5 of `zonar-hub/odd/tasks/registration-and-admin-polish.md`) the column of migration `AddRegistrationAvailability`; the team registrations (S1 to S4 of `zonar-hub/odd/tasks/teams.md`, see [admin-teams.md](admin-teams.md)) the columns of migration `AddTeams`.
 
 ## Genders
 
@@ -95,11 +95,23 @@ A participant typed on the public registration form who is not an existing playe
 - Enum values are camelCase. `status` is one of `pending`, `confirmed`, `rejected`, `waitlisted`, `cancelled`. `source` is `public` or `admin`. `paymentStatus` is one of `notRequired`, `pending`, `paid`, `refunded`, `failed`.
 - `capacity` always counts every registration of the tournament, even when `status` filters the items.
 - **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent, availability? }` ([availability](#availability) is checked after the other input, before the players). Every player must be an active player of the tournament's organization that is not rejected (`404 registrations.player_not_found`); a player pending approval may be registered, and a registration stored as `confirmed` approves it. The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
-- **Status changes (D2).** A confirmation approves the registration's players pending approval. `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
+- **Team.** Every registration carries `team`: `{ id, name, memberCount, status }` of the registered team as it is now, or `null` for a registration of players. See [Team registrations](#team-registrations).
+- **Status changes (D2).** A confirmation approves the registration's players pending approval (and, for a team registration, the team and its members pending approval). `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
 - **Payment (D5).** The body `{ paymentStatus, revision? }` accepts `paid` (from `pending` or `failed`) or `refunded` (from `paid`), in any registration status. Any other value is `400 registrations.invalid_payment_status`. Any other origin is `409 registrations.invalid_payment_transition`.
 - **Seed rank.** Every registration carries `seedRank`: its seed for the draw (1 is the top seed), or `null` when unseeded. Only confirmed registrations have one; a move out of `confirmed` (for example a cancellation) clears it, and a newly confirmed registration starts unseeded.
 - **Gender review.** Every registration carries `requiresGenderReview`; see [Gender review](#gender-review).
 - **Revisions.** Status and payment requests accept an optional `revision`. When it is no longer current, the request fails with `409 registrations.concurrent_modification` and writes nothing. A change committed by someone else between the read and the write fails the same way.
+
+### Team registrations
+
+A tournament of the `teams` modality registers teams (S1, S3, S4 of teams); any other tournament keeps registering players.
+
+- **Create.** The body carries `teamId` (required: `400 registrations.team_required`). Any other tournament refuses it (`400 registrations.team_not_allowed`). The team's members, in the team's order, become the participants in slots 1..n; `participants` is ignored.
+- The team must be an active team of the tournament's organization and sport that is not rejected, else `404 registrations.team_not_found`. Its member count must be within the tournament's [team size](admin-teams.md#tournament-team-size), else `400 registrations.team_size_out_of_range`.
+- The members then follow the rules of any participant (active players of the organization that are not rejected, D3 eligibility). A teams tournament without a profile has one optional slot per member, up to 50; a profile's slots still apply when one is assigned.
+- One active registration per team and tournament: `409 registrations.team_already_registered`. A player may belong to several teams but never to two teams registered in the same tournament (S3): a member already in another `pending`, `confirmed` or `waitlisted` registration of the tournament is `409 registrations.member_already_registered`.
+- A team still `pending_approval` keeps its registration `pending`, even when `confirmed` is requested. Confirming the registration approves the team and its members pending approval.
+- Rejecting a team cancels its `pending` and `waitlisted` registrations (see [admin-teams.md](admin-teams.md)). Later changes to the team's members do not change the participants of registrations already made.
 
 ### Availability
 
@@ -159,7 +171,7 @@ The rules come from the slots of the tournament's active eligibility profile. Wi
 | --- | --- |
 | `single` | 1 required slot |
 | `doubles`, none or unknown | 2 required slots |
-| `teams` | up to 16 optional slots |
+| `teams` | up to 50 optional slots, one per team member |
 
 Without a profile, each slot carries the tournament's gender and category and has no age limits. The checks run in this order:
 
@@ -190,4 +202,4 @@ The draw participants are the confirmed registrations in creation order, in the 
 
 `seedRank` is the registration's seed rank (see [Seeds](#seeds)), `null` when unseeded.
 
-`members` are the player names in slot order. `separationKey` is the club that all members share, otherwise the first member's club. Both cases resolve to the first member's club, which is `null` when that member has no club.
+`members` are the player names in slot order. `displayName` is the team's name for a [team registration](#team-registrations), otherwise the members joined with ` / `. `separationKey` is the club that all members share, otherwise the first member's club. Both cases resolve to the first member's club, which is `null` when that member has no club.

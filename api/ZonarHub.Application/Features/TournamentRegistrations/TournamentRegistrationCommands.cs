@@ -1,6 +1,7 @@
 using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.Players;
+using ZonarHub.Application.Features.Teams;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
@@ -29,7 +30,8 @@ public sealed record SetTournamentRegistrationPaymentCommand(
 /// writing, <see cref="RegistrationErrors.ConcurrentModification"/> when <c>ExpectedRevision</c> is stale and the D2
 /// check (<see cref="RegistrationErrors.InvalidTransition"/>, <see cref="RegistrationErrors.CapacityReached"/>). The write
 /// expects the revision that was read, so a change committed meanwhile is refused by the store with the same errors. A
-/// confirmation then approves the registration's players pending approval (<see cref="PendingPlayerApprovals"/>).
+/// confirmation then approves the registration's players pending approval (<see cref="PendingPlayerApprovals"/>) and, for a
+/// team registration, the team and its members pending approval (<see cref="PendingTeamApprovals"/>).
 /// </remarks>
 public sealed class TransitionTournamentRegistrationHandler
     : IRequestHandler<TransitionTournamentRegistrationCommand, Result<TournamentRegistrationResponse>>
@@ -37,6 +39,7 @@ public sealed class TransitionTournamentRegistrationHandler
     private readonly TournamentDrawScope _scope;
     private readonly ITournamentRegistrationRepository _registrations;
     private readonly IPlayerRepository _players;
+    private readonly ITeamRepository _teams;
     private readonly IClock _clock;
 
     public TransitionTournamentRegistrationHandler(
@@ -46,11 +49,13 @@ public sealed class TransitionTournamentRegistrationHandler
         ITournamentAdminRepository tournaments,
         ITournamentRegistrationRepository registrations,
         IPlayerRepository players,
+        ITeamRepository teams,
         IClock clock)
     {
         _scope = new TournamentDrawScope(currentUser, users, organizations, tournaments);
         _registrations = registrations;
         _players = players;
+        _teams = teams;
         _clock = clock;
     }
 
@@ -84,6 +89,14 @@ public sealed class TransitionTournamentRegistrationHandler
             var stored = written.Value.Registration;
             await PendingPlayerApprovals.ApproveAsync(
                 _players, stored.OrganizationId, stored.Participants.Select(p => p.PlayerId).ToList(), _clock.UtcNow, cancellationToken);
+            if (stored.TeamId is { } teamId)
+            {
+                await PendingTeamApprovals.ApproveAsync(_teams, _players, stored.OrganizationId, teamId, _clock.UtcNow, cancellationToken);
+
+                // The team summary changed with the approval.
+                var reread = await _registrations.GetAsync(request.TournamentId, stored.Id, cancellationToken);
+                return Result.Success(TournamentRegistrationMapper.ToResponse(reread ?? written.Value));
+            }
         }
 
         return Result.Success(TournamentRegistrationMapper.ToResponse(written.Value));

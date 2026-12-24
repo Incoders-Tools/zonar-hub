@@ -13,6 +13,7 @@ public sealed class CreateTournamentHandler
     private readonly TournamentOrganizationAccess _access;
     private readonly ITournamentAdminRepository _tournaments;
     private readonly IGenderRepository _genders;
+    private readonly ITournamentModalityRepository _modalities;
     private readonly IClock _clock;
 
     public CreateTournamentHandler(
@@ -21,11 +22,13 @@ public sealed class CreateTournamentHandler
         IOrganizationRepository organizations,
         ITournamentAdminRepository tournaments,
         IGenderRepository genders,
+        ITournamentModalityRepository modalities,
         IClock clock)
     {
         _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _tournaments = tournaments;
         _genders = genders;
+        _modalities = modalities;
         _clock = clock;
     }
 
@@ -71,6 +74,13 @@ public sealed class CreateTournamentHandler
             return Result.Failure<TournamentResponse>(gender.Error);
         }
 
+        var teamSize = await TeamsModality.TeamSizeAsync(
+            _modalities, request.ModalityId, request.TeamMinMembers, request.TeamMaxMembers, cancellationToken);
+        if (teamSize.IsFailure)
+        {
+            return Result.Failure<TournamentResponse>(teamSize.Error);
+        }
+
         var nowUtc = _clock.UtcNow;
         var dto = new TournamentAdminDto(
             Guid.NewGuid(),
@@ -104,7 +114,9 @@ public sealed class CreateTournamentHandler
             nowUtc,
             nowUtc,
             request.IsPublic,
-            CategoryTolerance: tolerance);
+            CategoryTolerance: tolerance,
+            TeamMinMembers: teamSize.Value.Min,
+            TeamMaxMembers: teamSize.Value.Max);
 
         var inserted = await TournamentPublicSlugGeneration.SaveAsync(
             dto,

@@ -7,11 +7,19 @@ namespace ZonarHub.Infrastructure.DemoData;
 /// <param name="Target">Confirmed, pending, waitlisted or cancelled.</param>
 /// <param name="ForGenderReview">The pair whose first player has the <c>unspecified</c> gender.</param>
 /// <param name="Notes">The registration's notes; null takes <see cref="DemoDataSeeder.Notes"/>.</param>
+/// <param name="Team">
+/// For a teams tournament: the team made of the participants (the first one captain), created before the registration
+/// registers it.
+/// </param>
 internal sealed record DemoEntry(
     RegistrationStatus Target,
     bool ForGenderReview,
     IReadOnlyList<int> PlayerIndexes,
-    string? Notes = null);
+    string? Notes = null,
+    DemoTeam? Team = null);
+
+/// <summary>A demo team to create from a registration's participants.</summary>
+internal sealed record DemoTeam(string Name, Guid SportId);
 
 /// <summary>The first-name list of a demo player.</summary>
 internal enum DemoNames

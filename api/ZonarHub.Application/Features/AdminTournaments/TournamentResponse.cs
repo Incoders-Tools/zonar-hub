@@ -9,6 +9,8 @@ namespace ZonarHub.Application.Features.AdminTournaments;
 /// <param name="CategoryTolerance">
 /// Levels a player's category may differ from the tournament's (or a profile slot's) category: 0 (default) to 3.
 /// </param>
+/// <param name="TeamMinMembers">Teams tournaments only: fewest members of a registered team (1 to 50); null does not restrict.</param>
+/// <param name="TeamMaxMembers">Teams tournaments only: most members of a registered team (1 to 50); null does not restrict.</param>
 public sealed record TournamentResponse(
     Guid Id,
     Guid OrganizationId,
@@ -44,6 +46,8 @@ public sealed record TournamentResponse(
     string? PublicSlug,
     bool RegistrationsClosed,
     DateTime? RegistrationsClosedAtUtc,
-    int CategoryTolerance);
+    int CategoryTolerance,
+    int? TeamMinMembers = null,
+    int? TeamMaxMembers = null);
 
 public sealed record TournamentListResponse(IReadOnlyList<TournamentResponse> Items);

@@ -79,4 +79,10 @@ public sealed class TournamentRow
 
     /// <summary>Levels a player's category may differ from the required one (0 to 3).</summary>
     public int CategoryTolerance { get; set; }
+
+    /// <summary>Teams tournaments: fewest members of a registered team (1 to 50); null does not restrict.</summary>
+    public int? TeamMinMembers { get; set; }
+
+    /// <summary>Teams tournaments: most members of a registered team (1 to 50); null does not restrict.</summary>
+    public int? TeamMaxMembers { get; set; }
 }

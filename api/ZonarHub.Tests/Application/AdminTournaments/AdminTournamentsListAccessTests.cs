@@ -143,14 +143,17 @@ internal sealed class AdminTournamentsListTestHarness
         Genders = FakeGenderRepository.Seeded(nowUtc);
         List = new GetTournamentsHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
         GetById = new GetTournamentByIdHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
-        Create = new CreateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Users.Clock);
-        Update = new UpdateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Users.Clock);
+        Create = new CreateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Modalities, Users.Clock);
+        Update = new UpdateTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments, Genders, Modalities, Users.Clock);
         Delete = new DeleteTournamentHandler(Users.CurrentUser, Users.Users, Users.Organizations, Tournaments);
     }
 
     public AdminUsersTestHarness Users { get; }
     public RecordingTournamentAdminRepository Tournaments { get; }
     public FakeGenderRepository Genders { get; }
+
+    /// <summary>The modality catalog; empty unless a test adds modalities (a tournament without one is not a teams tournament).</summary>
+    public ZonarHub.Tests.Application.Registrations.InMemoryModalityRepository Modalities { get; } = new();
     public GetTournamentsHandler List { get; }
     public GetTournamentByIdHandler GetById { get; }
     public CreateTournamentHandler Create { get; }

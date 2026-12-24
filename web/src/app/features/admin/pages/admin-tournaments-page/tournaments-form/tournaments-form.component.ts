@@ -1,5 +1,5 @@
 import { Component, inject, input, output, signal, computed, OnInit, OnChanges, SimpleChanges, DestroyRef, effect, untracked } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, ValidationErrors, Validators, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatInputModule } from '@angular/material/input';
@@ -10,7 +10,15 @@ import { AsyncButtonComponent } from '../../../../../shared/components/async-but
 import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
-import { Tournament, genderAppliesToTournaments, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
+import {
+  TEAM_SIZE_MAX,
+  TEAM_SIZE_MIN,
+  Tournament,
+  genderAppliesToTournaments,
+  teamSizeIssue,
+  tournamentRuleDescription,
+  tournamentRuleLabel
+} from '../../../../../core/models';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { DateFormatService } from '../../../../../core/services/date-format.service';
@@ -25,6 +33,11 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
 
 /** Values of the category tolerance select; the API accepts integers 0–3. */
 const CATEGORY_TOLERANCES = [0, 1, 2, 3] as const;
+
+/** Empty input or a number: what a number input gives the form control. */
+function toSize(value: unknown): number | null {
+  return value == null || value === '' ? null : Number(value);
+}
 
 @Component({
   selector: 'app-tournaments-form',
@@ -176,6 +189,37 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
     }
   });
 
+  /** The selected modality registers teams: the team size fields show (teams S4). */
+  readonly isTeamsModality = computed(() => {
+    const modalityId = this._selectedModalityId();
+    const sportId = this._selectedSportId();
+    if (!modalityId || !sportId) return false;
+    return this.facade.getModalitiesForSport(sportId).find(m => m.id === modalityId)?.key === 'teams';
+  });
+
+  readonly teamSizeMin = TEAM_SIZE_MIN;
+  readonly teamSizeMax = TEAM_SIZE_MAX;
+
+  /**
+   * Client mirror of `tournaments.invalid_team_size`: both bounds optional, integers 1–50, min ≤ max. Checked only
+   * while the modality is teams; the hidden fields of any other modality never block the save.
+   */
+  private readonly teamSizeValidator = (group: AbstractControl): ValidationErrors | null => {
+    if (!this.isTeamsModality()) return null;
+    const issue = teamSizeIssue(toSize(group.get('teamMinMembers')?.value), toSize(group.get('teamMaxMembers')?.value));
+    return issue ? { teamSize: issue } : null;
+  };
+
+  /**
+   * Translation key of the team size issue once a size was edited (or a save was tried): it also explains why the save
+   * button is disabled.
+   */
+  teamSizeErrorKey(): string {
+    const edited = this.submitted || !!this.form.get('teamMinMembers')?.dirty || !!this.form.get('teamMaxMembers')?.dirty;
+    const issue = edited ? this.form.errors?.['teamSize'] : null;
+    return issue === 'order' ? 'admin.tournaments.error.teamSizeOrder' : issue ? 'admin.tournaments.error.teamSizeRange' : '';
+  }
+
   // Courts selection
   readonly selectedCourtIds = signal<Set<string>>(new Set());
 
@@ -274,6 +318,8 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       categoryId: [''],
       categoryTolerance: ['0', [Validators.required, Validators.pattern(/^[0-3]$/)]],
       maxPairs: ['', [Validators.min(2)]],
+      teamMinMembers: [''],
+      teamMaxMembers: [''],
       isActive: [true],
       isPublic: [false],
       registrationStartDate: [{ value: '', disabled: true }],
@@ -290,7 +336,8 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
     }, {
       validators: [
         dateRangeValidator('startDate', 'endDate'),
-        dateRangeValidator('registrationStartDate', 'registrationEndDate')
+        dateRangeValidator('registrationStartDate', 'registrationEndDate'),
+        this.teamSizeValidator
       ]
     });
 
@@ -394,6 +441,8 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
         categoryId: tournament.categoryId || '',
         categoryTolerance: String(tournament.categoryTolerance ?? 0),
         maxPairs: tournament.maxPairs,
+        teamMinMembers: tournament.teamMinMembers ?? '',
+        teamMaxMembers: tournament.teamMaxMembers ?? '',
         isActive: tournament.isActive ?? true,
         isPublic: tournament.isPublic ?? false,
         registrationStartDate: tournament.registrationStartDate || '',
@@ -462,6 +511,8 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
 
   async onSave(): Promise<void> {
     this.submitted = true;
+    // The team size rule depends on the modality, which may have changed without a form event
+    this.form.updateValueAndValidity();
 
     const complexIds = this.selectedComplexIds();
     if (!this.form.valid || !complexIds.length) {
@@ -510,6 +561,9 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       statusLabel: status.labelKey,
       statusId: status.key,
       maxPairs: formValue.maxPairs ? Number(formValue.maxPairs) : null,
+      // The API refuses a team size for any other modality (teams S4)
+      teamMinMembers: this.isTeamsModality() ? toSize(formValue.teamMinMembers) : null,
+      teamMaxMembers: this.isTeamsModality() ? toSize(formValue.teamMaxMembers) : null,
       registrationFeePerPair: formValue.registrationFeePerPair ? Number(formValue.registrationFeePerPair) : undefined,
       prizeMoney: formValue.prizeMoney ? Number(formValue.prizeMoney) : undefined,
       pointsToAward: formValue.pointsToAward ? Number(formValue.pointsToAward) : undefined,

@@ -27,9 +27,10 @@ internal sealed class PublicRegistrationsTestHarness
         Info = new GetPublicRegistrationInfoHandler(Showcase, tournaments, R.Registrations, R.Profiles, R.Modalities, Clock);
         SendCode = new SendPublicRegistrationCodeHandler(Showcase, tournaments, Cache, R.Players, Email, Templates, Clock);
         Submit = new SubmitPublicRegistrationHandler(
-            Showcase, tournaments, R.Registrations, R.Players, R.Profiles, R.Modalities, R.Genders, R.Categories, Cache, Clock);
+            Showcase, tournaments, R.Registrations, R.Players, R.Teams, R.Profiles, R.Modalities, R.Genders, R.Categories, Cache, Clock);
         ConfirmedPairs = new GetPublicConfirmedPairsHandler(Showcase, tournaments, R.Registrations);
         SearchPlayers = new SearchPublicPlayersHandler(Showcase, tournaments, R.Players, R.Registrations, R.Genders, R.Categories);
+        SearchTeams = new SearchPublicTeamsHandler(Showcase, tournaments, R.Teams, R.Registrations);
         Sender = new HandlerSender(this);
     }
 
@@ -44,6 +45,7 @@ internal sealed class PublicRegistrationsTestHarness
     public SubmitPublicRegistrationHandler Submit { get; }
     public GetPublicConfirmedPairsHandler ConfirmedPairs { get; }
     public SearchPublicPlayersHandler SearchPlayers { get; }
+    public SearchPublicTeamsHandler SearchTeams { get; }
     public ISender Sender { get; }
 
     public Guid Organization { get; } = Guid.NewGuid();
@@ -77,6 +79,27 @@ internal sealed class PublicRegistrationsTestHarness
         if (isPublic)
             Showcase.Items.Add(PublicTournamentsTestHarness.Record(slug, id: tournament.Id));
         return tournament;
+    }
+
+    /// <summary>
+    /// A teams tournament (sport <see cref="RegistrationsTestHarness.Futbol"/>) of <see cref="Organization"/>, open from
+    /// <see cref="Opens"/> to <see cref="Closes"/>, listed in the showcase under <paramref name="slug"/>.
+    /// </summary>
+    public async Task<TournamentAdminDto> TeamsTournamentAsync(
+        string slug = Slug,
+        int? minMembers = null,
+        int? maxMembers = null,
+        int? maxPairs = null,
+        bool isPublic = true)
+    {
+        var seeded = await TournamentAsync(slug, isPublic, maxPairs);
+        return await R.Tournaments.Tournaments.UpdateAsync(seeded with
+        {
+            ModalityId = RegistrationsTestHarness.TeamsModality,
+            SportId = RegistrationsTestHarness.Futbol,
+            TeamMinMembers = minMembers,
+            TeamMaxMembers = maxMembers,
+        });
     }
 
     public Player SeedPlayer(
@@ -118,6 +141,7 @@ internal sealed class PublicRegistrationsTestHarness
     /// <summary>Snapshot of every store the public flow may write, to prove a refused request wrote nothing.</summary>
     public string StoreSnapshot() => string.Join('|',
         string.Join(',', R.Players.Writes),
+        string.Join(',', R.Teams.Writes),
         string.Join(',', R.Registrations.Writes),
         string.Join(',', R.Registrations.RejectedWrites),
         string.Join(',', Cache.Entries.OrderBy(e => e.Key).Select(e => $"{e.Key}={e.Value}")),
@@ -134,6 +158,7 @@ internal sealed class PublicRegistrationsTestHarness
                 SubmitPublicRegistrationCommand command => await h.Submit.Handle(command, cancellationToken),
                 GetPublicConfirmedPairsQuery query => await h.ConfirmedPairs.Handle(query, cancellationToken),
                 SearchPublicPlayersQuery query => await h.SearchPlayers.Handle(query, cancellationToken),
+                SearchPublicTeamsQuery query => await h.SearchTeams.Handle(query, cancellationToken),
                 _ => throw new NotSupportedException(request.GetType().Name),
             };
             return (TResponse)result;

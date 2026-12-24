@@ -11,15 +11,7 @@
           [titleKey]="'admin.teams.help.title'"
           [sections]="helpSections">
         </app-help-button>
-        @if (hasSelection()) {
-          <app-async-button
-            variant="danger"
-            [loading]="facade.deleting()"
-            (clicked)="openBulkDelete()">
-            {{ 'admin.bulkDelete' | t }}
-          </app-async-button>
-        }
-        <app-async-button variant="primary" (clicked)="openCreate()">
+        <app-async-button variant="primary" data-action="create" (clicked)="openCreate()">
           {{ 'admin.teams.action.create' | t }}
         </app-async-button>
       </div>
@@ -53,55 +45,92 @@
     </div>
   }
 
+  <!-- Review-state segments; the API leaves rejected teams out of "Todos" -->
+  <div class="teams-page__segments" role="group" [attr.aria-label]="'admin.teams.statusFilter.label' | t">
+    @for (status of statusFilters; track status) {
+      <button
+        type="button"
+        class="teams-page__segment"
+        [class.teams-page__segment--active]="facade.statusFilter() === status"
+        [attr.data-status]="status"
+        [attr.aria-pressed]="facade.statusFilter() === status"
+        (click)="selectStatus(status)">
+        <span>{{ 'admin.teams.statusFilter.' + status | t }}</span>
+        @if (status === 'pending_approval' && facade.pendingCount() !== null) {
+          <span class="teams-page__segment-count" data-field="pending-count">{{ facade.pendingCount() }}</span>
+        }
+      </button>
+    }
+  </div>
+  @if (facade.statusFilter() === 'pending_approval') {
+    <p class="teams-page__review-hint" data-hint="pending">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      {{ 'admin.teams.review.hint' | t }}
+    </p>
+  }
+
   <!-- Filter Panel -->
   <app-filter-panel
     [fields]="filterFields()"
-    [sortFields]="sortFields"
-    [defaultSortRules]="defaultSortRules"
     [collapsible]="true"
     [defaultCollapsed]="true"
     (filtersApplied)="onFiltersApplied($event)"
-    (filtersCleared)="onFiltersCleared()"
-    (sortRulesChanged)="onSortRulesChanged($event)">
+    (filtersCleared)="onFiltersCleared()">
   </app-filter-panel>
 
-  <!-- Collection (table + cards toggle) -->
+  @if (facade.error(); as errorKey) {
+    <p class="teams-page__load-error" role="alert">{{ errorKey | t }}</p>
+  }
+
+  <!-- Collection (table + cards toggle), one server page at a time -->
   <zh-collection-view
     viewKey="admin-teams"
     [items]="tableData()"
     [columns]="columns"
     [loading]="facade.loading()"
     [error]="!!facade.error()"
-    [selectable]="true"
-    [paginated]="true"
-    [pageSize]="25"
+    [serverSide]="true"
+    [page]="facade.page()"
+    [pageSize]="facade.pageSize"
+    [totalCount]="facade.totalCount()"
     [rowActions]="teamRowActions"
+    [rowActionsFilter]="teamRowActionsFilter"
     emptyMessageKey="admin.teams.emptyState"
-    (selectionChanged)="onSelectionChanged($event)"
+    (pageChange)="onPageChange($event)"
     (rowAction)="onRowActionClicked($event)"
     (retried)="facade.load()">
     <ng-template #cardTpl let-row>
       <zh-list-card
         [title]="row.name"
-        [eyebrow]="row.sportName"
         [status]="row.statusLabel | t"
         [statusVariant]="row.statusVariant">
+        <span zhListCardEyebrow class="teams-page__card-sport" data-field="sport">
+          @if (row.sportIcon) {
+            <app-sport-icon [icon]="row.sportIcon" [source]="row.sportIconSource" [size]="16" [alt]="row.sportName"></app-sport-icon>
+          }
+          {{ row.sportName }}
+        </span>
+        <zh-list-card-fact icon="groups" [label]="'admin.teams.column.players' | t" data-field="members">{{ row.memberCount }}</zh-list-card-fact>
+        @if (row.captainName) {
+          <zh-list-card-fact icon="person" [label]="'admin.teams.column.captain' | t" data-field="captain">{{ row.captainName }}</zh-list-card-fact>
+        }
         @if (row.categoryName) {
           <zh-list-card-fact icon="military_tech" [label]="'admin.teams.column.category' | t">{{ row.categoryName }}</zh-list-card-fact>
         }
-        @if (row.captainName) {
-          <zh-list-card-fact icon="person" [label]="'admin.teams.column.captain' | t">{{ row.captainName }}</zh-list-card-fact>
+        @if (row.pendingSince) {
+          <zh-list-card-fact icon="hourglass_top" [label]="'admin.teams.column.pendingSince' | t">{{ row.pendingSince | formatDate }}</zh-list-card-fact>
         }
-        <zh-list-card-fact icon="groups" [label]="'admin.teams.column.players' | t">{{ row.playerCount }}</zh-list-card-fact>
       </zh-list-card>
     </ng-template>
   </zh-collection-view>
 
-  <!-- Delete Confirm Dialog -->
-  @if (showDeleteDialog()) {
+  <!-- Delete Confirm Dialog: a team with active registrations is refused -->
+  @if (deletingRow()) {
     <app-confirm-dialog
+      data-dialog="delete"
       titleKey="admin.teams.deleteConfirm.title"
       messageKey="admin.teams.deleteConfirm.message"
+      warningKey="admin.teams.deleteConfirm.warning"
       confirmLabelKey="common.delete"
       cancelLabelKey="common.cancel"
       [dangerous]="true"
@@ -111,17 +140,18 @@
     </app-confirm-dialog>
   }
 
-  <!-- Bulk Delete Confirm Dialog -->
-  @if (showBulkDeleteDialog()) {
+  <!-- Approve or reject a pending team; reject cancels its pending registrations -->
+  @if (reviewRequest(); as request) {
     <app-confirm-dialog
-      titleKey="admin.teams.bulkDeleteConfirm.title"
-      messageKey="admin.teams.bulkDeleteConfirm.message"
-      confirmLabelKey="common.delete"
-      cancelLabelKey="common.cancel"
-      [dangerous]="true"
-      [loading]="facade.deleting()"
-      (confirmed)="executeBulkDelete()"
-      (cancelled)="cancelBulkDelete()">
+      data-dialog="review"
+      [titleKey]="'admin.teams.confirm.' + request.decision + 'Title'"
+      [messageKey]="'admin.teams.confirm.' + request.decision + 'Message'"
+      [warningKey]="'admin.teams.confirm.' + request.decision + 'Warning'"
+      [confirmLabelKey]="'admin.teams.action.' + request.decision"
+      [confirmVariant]="request.decision === 'reject' ? 'danger' : 'primary'"
+      [loading]="facade.reviewing()"
+      (confirmed)="executeReview()"
+      (cancelled)="cancelReview()">
     </app-confirm-dialog>
   }
 </div>

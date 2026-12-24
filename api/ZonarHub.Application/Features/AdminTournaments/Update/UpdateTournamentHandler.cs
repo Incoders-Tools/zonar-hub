@@ -13,6 +13,7 @@ public sealed class UpdateTournamentHandler
     private readonly TournamentOrganizationAccess _access;
     private readonly ITournamentAdminRepository _tournaments;
     private readonly IGenderRepository _genders;
+    private readonly ITournamentModalityRepository _modalities;
     private readonly IClock _clock;
 
     public UpdateTournamentHandler(
@@ -21,11 +22,13 @@ public sealed class UpdateTournamentHandler
         IOrganizationRepository organizations,
         ITournamentAdminRepository tournaments,
         IGenderRepository genders,
+        ITournamentModalityRepository modalities,
         IClock clock)
     {
         _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _tournaments = tournaments;
         _genders = genders;
+        _modalities = modalities;
         _clock = clock;
     }
 
@@ -72,6 +75,13 @@ public sealed class UpdateTournamentHandler
             return Result.Failure<TournamentResponse>(gender.Error);
         }
 
+        var teamSize = await TeamsModality.TeamSizeAsync(
+            _modalities, request.ModalityId, request.TeamMinMembers, request.TeamMaxMembers, cancellationToken);
+        if (teamSize.IsFailure)
+        {
+            return Result.Failure<TournamentResponse>(teamSize.Error);
+        }
+
         var dto = current with
         {
             Name = name,
@@ -102,6 +112,8 @@ public sealed class UpdateTournamentHandler
             SelectedCourtIds = request.SelectedCourtIds ?? [],
             IsPublic = request.IsPublic,
             CategoryTolerance = tolerance,
+            TeamMinMembers = teamSize.Value.Min,
+            TeamMaxMembers = teamSize.Value.Max,
             UpdatedAtUtc = _clock.UtcNow
         };
 
