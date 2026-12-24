@@ -6,7 +6,10 @@ import { Category, Gender } from '../models/catalog.model';
 import { SportParticipantConfig, ParticipantValidationResult } from '../models/sport-config.model';
 import { ParticipantAvailabilityState } from '../models/registration.model';
 
-/** Levels a player's category may differ from the required one (API `RegistrationEligibility.CategoryTolerance`). */
+/**
+ * Levels a player's category may differ from the required one when the caller does not pass the tournament's own
+ * tolerance (`categoryTolerance`, 0–3, default 0 on the API since registration-experience S4).
+ */
 export const ELIGIBILITY_CATEGORY_TOLERANCE = 1;
 
 /** Gender key that admits any player (API `CatalogReferences.MixedGenderKey`). */
@@ -36,13 +39,16 @@ export interface EligibilityValidationOptions {
   genders?: Gender[];
   /** Fallback rules when there is no profile or the profile is inactive. Without them such slots do not restrict. */
   tournament?: TournamentEligibilityRules;
+  /** The tournament's category tolerance; `ELIGIBILITY_CATEGORY_TOLERANCE` when omitted. */
+  categoryTolerance?: number;
 }
 
 /**
  * Client mirror of the API D3 rules (`ZonarHub.Domain/Registrations/RegistrationEligibility.cs`), the single client
  * source of truth for participant eligibility. Per slot, in this order: a gender rule needs the same gender (the
  * `mixed` gender admits anyone; an `unspecified` player is admitted with `genderReview`, the API keeps such a
- * registration Pending for the organizer); a category rule needs a known category at most one level away; an age rule needs a
+ * registration Pending for the organizer); a category rule needs a known category within the tournament's tolerance
+ * (`categoryToleranceLevels` of the config, or `categoryTolerance` of the options); an age rule needs a
  * birth date whose whole years today (UTC) fall within the limits. Missing player data never proves eligibility: it
  * fails the rule that needs it (L8), with an extra `validation.eligibility.missing*` key so the UI can ask to complete
  * the player record. An inactive profile is ignored and the tournament's own rules apply (L8).
@@ -50,14 +56,16 @@ export interface EligibilityValidationOptions {
 @Injectable({ providedIn: 'root' })
 export class EligibilityValidationService {
 
+  /** Checks one player against one slot with the tournament tolerance of `config.categoryToleranceLevels`. */
   validateParticipantForSlot(
     player: Player,
     slot: TournamentEligibilitySlot | null,
-    _config: SportParticipantConfig,
+    config: SportParticipantConfig,
     categories: Category[],
     genders: Gender[] = []
   ): ParticipantValidationResult {
-    return this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders));
+    return this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders),
+      config.categoryToleranceLevels ?? ELIGIBILITY_CATEGORY_TOLERANCE);
   }
 
   validateAllParticipants(
@@ -73,8 +81,9 @@ export class EligibilityValidationService {
       : options.tournament ? this.tournamentSlots(options.tournament)
       : [];
 
-    const results = participants.map(p =>
-      this.checkPlayer(p.player, slots.find(s => s.slotNumber === p.slotNumber) ?? null, levels, genderIds, p.slotNumber));
+    const tolerance = options.categoryTolerance ?? ELIGIBILITY_CATEGORY_TOLERANCE;
+    const results = participants.map(p => this.checkPlayer(
+      p.player, slots.find(s => s.slotNumber === p.slotNumber) ?? null, levels, genderIds, tolerance, p.slotNumber));
 
     const playerIds = participants.map(p => p.player.id);
     const duplicateIds = playerIds.filter((id, i) => playerIds.indexOf(id) !== i);
@@ -121,7 +130,8 @@ export class EligibilityValidationService {
     );
     if (isRegistered) return 'alreadyRegistered';
 
-    const result = this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders));
+    const result = this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders),
+      ELIGIBILITY_CATEGORY_TOLERANCE);
     if (result.errors.includes('validation.eligibility.genderMismatch')) return 'incompatibleGender';
     if (result.errors.includes('validation.eligibility.categoryOutOfRange')) return 'incompatibleCategory';
     if (result.errors.includes('validation.eligibility.ageOutOfRange')) return 'incompatibleAge';
@@ -141,6 +151,7 @@ export class EligibilityValidationService {
     slot: TournamentEligibilitySlot | null,
     levels: Map<string, number>,
     genderIds: GenderRuleIds,
+    tolerance: number,
     slotNumber = slot?.slotNumber ?? 0
   ): ParticipantValidationResult {
     const errors: string[] = [];
@@ -159,7 +170,7 @@ export class EligibilityValidationService {
       const playerLevel = player.categoryId ? levels.get(player.categoryId) : undefined;
       const requiredLevel = levels.get(slot.categoryId);
       if (playerLevel === undefined || requiredLevel === undefined
-        || !this.isCategoryWithinTolerance(playerLevel, requiredLevel, ELIGIBILITY_CATEGORY_TOLERANCE)) {
+        || !this.isCategoryWithinTolerance(playerLevel, requiredLevel, tolerance)) {
         errors.push('validation.eligibility.categoryOutOfRange');
         if (!player.categoryId) errors.push('validation.eligibility.missingCategory');
       }

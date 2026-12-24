@@ -1,0 +1,89 @@
+<div class="pps" [class.pps--open]="expanded()">
+  <div class="pps__field">
+    <mat-icon class="pps__icon" aria-hidden="true">search</mat-icon>
+    <input #field
+           class="pps__input"
+           type="text"
+           role="combobox"
+           autocomplete="off"
+           spellcheck="false"
+           aria-autocomplete="list"
+           [id]="inputId()"
+           [value]="query()"
+           [disabled]="disabled()"
+           [placeholder]="'registration.public.player.searchPlaceholder' | t"
+           [attr.aria-expanded]="expanded()"
+           [attr.aria-controls]="listboxId()"
+           [attr.aria-activedescendant]="activeDescendant()"
+           [attr.aria-describedby]="hintId() + ' ' + statusId()"
+           (input)="onInput($event)"
+           (keydown)="onKeydown($event)"
+           (focus)="onFocus()"
+           (blur)="onBlur()" />
+    @if (state().kind === 'loading') {
+      <span class="pps__spinner" aria-hidden="true"></span>
+    }
+  </div>
+
+  <ul class="pps__listbox" role="listbox" [id]="listboxId()" [hidden]="!expanded()"
+      [attr.aria-label]="'registration.public.player.searchLabel' | t">
+    @for (player of items(); track player.id; let i = $index) {
+      <li class="pps__option"
+          role="option"
+          [id]="optionId(i)"
+          [class.pps__option--active]="i === activeIndex()"
+          [class.pps__option--excluded]="isExcluded(player)"
+          [attr.aria-selected]="i === activeIndex()"
+          [attr.aria-disabled]="isExcluded(player) ? 'true' : null"
+          (mousedown)="keepFocus($event)"
+          (mouseenter)="hover(i)"
+          (click)="choose(player)">
+        <span class="pps__avatar" aria-hidden="true">{{ initials(player.displayName) }}</span>
+        <span class="pps__body">
+          <span class="pps__name">{{ player.displayName }}</span>
+          @if (player.clubName || player.categoryName || isExcluded(player)) {
+            <span class="pps__meta">
+              @if (isExcluded(player)) {
+                <span class="pps__tag pps__tag--muted">{{ 'registration.public.player.alreadyChosen' | t }}</span>
+              } @else {
+                @if (player.clubName) { <span class="pps__club">{{ player.clubName }}</span> }
+                @if (player.categoryName) { <span class="pps__tag">{{ player.categoryName }}</span> }
+              }
+            </span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+
+  <p class="pps__hint" [id]="hintId()">
+    @if (state().kind === 'short') {
+      {{ 'registration.public.player.minChars' | t }}
+    } @else {
+      {{ 'registration.public.player.searchHint' | t }}
+    }
+  </p>
+
+  <!-- One polite live region tells the outcome; the visible empty and error states below repeat it with actions -->
+  <span class="pps__status" role="status" [id]="statusId()">{{ statusText() }}</span>
+
+  @switch (state().kind) {
+    @case ('results') {
+      @if (items().length === 0) {
+        <div class="pps__empty" data-state="empty">
+          <p>{{ statusText() }}</p>
+          <button class="pps__action" type="button" (click)="manualRequested.emit()">
+            {{ 'registration.public.player.manual' | t }}
+          </button>
+        </div>
+      }
+    }
+    @case ('error') {
+      @let error = state();
+      <div class="pps__error" role="alert" data-state="error">
+        <p>{{ (error.kind === 'error' ? error.errorKey : 'common.unexpectedError') | t }}</p>
+        <button class="pps__action" type="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+      </div>
+    }
+  }
+</div>
