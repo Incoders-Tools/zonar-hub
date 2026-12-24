@@ -25,6 +25,7 @@ internal sealed class CatalogReferences(IGenderRepository genders, ICategoryRepo
             genderRows.Where(g => g.Key == MixedGenderKey).Select(g => g.Id).ToHashSet(),
             genderRows.Where(g => g.Key == UnspecifiedGenderKey).Select(g => g.Id).ToHashSet(),
             genderRows.Where(g => g.AppliesToPlayers).Select(g => g.Id).ToHashSet(),
+            genderRows.Where(g => g.AppliesToTournaments).Select(g => g.Id).ToHashSet(),
             categoryRows.ToDictionary(c => c.Id, c => c.Level));
     }
 }
@@ -35,6 +36,7 @@ internal sealed record CatalogSnapshot(
     IReadOnlySet<Guid> MixedGenderIds,
     IReadOnlySet<Guid> UnspecifiedGenderIds,
     IReadOnlySet<Guid> PlayerGenderIds,
+    IReadOnlySet<Guid> TournamentGenderIds,
     IReadOnlyDictionary<Guid, int> CategoryLevels)
 {
     /// <summary>True when no gender is given or the gender exists.</summary>
@@ -42,6 +44,9 @@ internal sealed record CatalogSnapshot(
 
     /// <summary>True when no gender is given or the gender applies to players.</summary>
     public bool AllowsPlayerGender(Guid? id) => id is not { } value || PlayerGenderIds.Contains(value);
+
+    /// <summary>True when no gender is given or the gender applies to tournaments (eligibility slots are tournament rules).</summary>
+    public bool AllowsTournamentGender(Guid? id) => id is not { } value || TournamentGenderIds.Contains(value);
 
     /// <summary>True when no category is given or the category exists.</summary>
     public bool HasCategory(Guid? id) => id is not { } value || CategoryLevels.ContainsKey(value);

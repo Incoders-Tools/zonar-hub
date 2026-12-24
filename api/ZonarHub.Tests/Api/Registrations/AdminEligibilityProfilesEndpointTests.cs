@@ -57,6 +57,7 @@ public class AdminEligibilityProfilesEndpointTests
     [InlineData("slots", 400, "eligibility_profiles.slots_required")]
     [InlineData("ages", 400, "eligibility_profiles.invalid_age_range")]
     [InlineData("gender", 400, "eligibility_profiles.unknown_gender")]
+    [InlineData("player-only-gender", 400, "eligibility_profiles.gender_not_allowed")]
     [InlineData("category", 400, "eligibility_profiles.unknown_category")]
     [InlineData("taken", 409, "eligibility_profiles.name_taken")]
     public async Task Create_Refused_WritesNothing(string scenario, int status, string code)
@@ -70,6 +71,8 @@ public class AdminEligibilityProfilesEndpointTests
             "slots" => Body() with { Slots = [] },
             "ages" => Body() with { Slots = [new EligibilitySlotBody(1, null, null, 40, 30, null)] },
             "gender" => Body() with { Slots = [new EligibilitySlotBody(1, Guid.NewGuid(), null, null, null, null)] },
+            // "Sin definir" is a player gender only: a slot is a tournament rule and cannot require it
+            "player-only-gender" => Body() with { Slots = [new EligibilitySlotBody(1, ZonarHub.Tests.Application.PublicTournaments.FakeGenderRepository.Unspecified, null, null, null, null)] },
             "category" => Body() with { Slots = [new EligibilitySlotBody(1, null, Guid.NewGuid(), null, null, null)] },
             _ => Body(),
         };
