@@ -1,0 +1,64 @@
+<div class="api-key-dialog__overlay" (click)="dismiss()">
+  <div class="api-key-dialog__panel" role="dialog" aria-modal="true"
+    [attr.aria-label]="(created() ? 'adminIntegrations.secret.title' : 'adminIntegrations.create.title') | t"
+    (click)="$event.stopPropagation()" (keydown.escape)="dismiss()">
+    @if (created(); as key) {
+      <!-- One-time display of the full key -->
+      <h2 class="api-key-dialog__title">{{ 'adminIntegrations.secret.title' | t }}</h2>
+      <p class="api-key-dialog__warning" role="alert" data-hint="secret-once">
+        <mat-icon aria-hidden="true">warning</mat-icon>{{ 'adminIntegrations.secret.warning' | t }}
+      </p>
+      <p class="api-key-dialog__meta">
+        <strong>{{ key.name }}</strong> · <code>{{ key.prefix }}</code>
+      </p>
+      <label class="api-key-dialog__label" [for]="idPrefix + '-secret'">{{ 'adminIntegrations.secret.label' | t }}</label>
+      <div class="api-key-dialog__secret">
+        <input class="api-key-dialog__secret-input" data-field="secret" type="text" readonly spellcheck="false"
+          [id]="idPrefix + '-secret'" [value]="key.key" (focus)="selectKey($event)" />
+        <app-async-button data-action="copy-secret" variant="secondary" (clicked)="copy()">
+          <mat-icon aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+          {{ (copied() ? 'adminIntegrations.secret.copiedShort' : 'adminIntegrations.secret.copy') | t }}
+        </app-async-button>
+      </div>
+      <p class="api-key-dialog__hint">{{ 'adminIntegrations.secret.usage' | t }}</p>
+      <zh-form-actions>
+        <app-async-button data-action="secret-done" (clicked)="close()">{{ 'adminIntegrations.secret.done' | t }}</app-async-button>
+      </zh-form-actions>
+    } @else {
+      <app-form-shell titleKey="adminIntegrations.create.title" descriptionKey="adminIntegrations.create.description">
+        <form class="api-key-dialog__form" [formGroup]="form" (ngSubmit)="submit()">
+          <div class="api-key-dialog__field">
+            <label class="api-key-dialog__label" [for]="idPrefix + '-name'">{{ 'adminIntegrations.create.name' | t }} *</label>
+            <input class="api-key-dialog__input" data-field="name" type="text" autocomplete="off" formControlName="name"
+              [id]="idPrefix + '-name'" [maxlength]="nameMaxLength"
+              [placeholder]="'adminIntegrations.create.namePlaceholder' | t"
+              [attr.aria-invalid]="nameInvalid()" />
+            <app-field-hint [text]="'adminIntegrations.create.nameHint' | t" [label]="'adminIntegrations.create.name' | t" />
+            @if (nameInvalid()) {
+              <span class="api-key-dialog__error" data-error="name">{{ 'adminIntegrations.create.nameRequired' | t }}</span>
+            }
+          </div>
+          <fieldset class="api-key-dialog__fieldset">
+            <legend class="api-key-dialog__label" [id]="idPrefix + '-scopes'">{{ 'adminIntegrations.create.scopes' | t }} *</legend>
+            <zh-option-cards data-field="scopes" formControlName="scopes" mode="multiple" [columns]="2"
+              [options]="scopeOptions()" [ariaLabelledby]="idPrefix + '-scopes'" [invalid]="scopesInvalid()" />
+            @if (scopesInvalid()) {
+              <span class="api-key-dialog__error" data-error="scopes">{{ 'adminIntegrations.create.scopesRequired' | t }}</span>
+            }
+          </fieldset>
+          @if (errorKey(); as error) {
+            <p class="api-key-dialog__error" role="alert" data-state="create-error">{{ error | t }}</p>
+          }
+        </form>
+        <zh-form-actions formActions>
+          <app-async-button data-action="cancel-create" variant="outline" [disabled]="saving()" (clicked)="close()">
+            {{ 'common.cancel' | t }}
+          </app-async-button>
+          <app-async-button data-action="submit-create" [loading]="saving()" [disabled]="!canSubmit()" (clicked)="submit()">
+            {{ 'adminIntegrations.create.submit' | t }}
+          </app-async-button>
+        </zh-form-actions>
+      </app-form-shell>
+    }
+  </div>
+</div>

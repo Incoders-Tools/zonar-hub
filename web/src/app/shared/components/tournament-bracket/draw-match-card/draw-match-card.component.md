@@ -2,7 +2,7 @@
 
 ## Purpose
 
-One match of a draw: two pair rows with seed, names (surnames uppercase, one per line), per-set games right-aligned, winner check, `BYE` rows and translated placeholders for pending slots, plus a status / court line once a result exists. Internal building block of `app-tournament-bracket`; not used on its own elsewhere.
+One match of a draw: two pair rows with seed, names (surnames uppercase, one per line), per-set games right-aligned, winner check, `BYE` rows and translated placeholders for pending slots, plus a status / court line once a result exists. Building block of `app-tournament-bracket`; the admin results screen (`admin-results-page`) also renders it, with views built by `buildDrawView`.
 
 ## Inputs
 
@@ -10,6 +10,7 @@ One match of a draw: two pair rows with seed, names (surnames uppercase, one per
 |---|---|---|---|
 | `match` | `DrawMatchView` | required | Prepared by `buildDrawView` (all text already translated). |
 | `activatable` | `boolean` | `true` | Renders a `button`; bye matches always render as `article`. |
+| `resultEntry` | `boolean` | `false` | Admin result entry (S2): adds the entry line and state. `enter` (both participants known, status `scheduled`): "Cargar resultado", accent border (`match-card--awaiting-result`). `edit` (a non-scheduled result): "Editar resultado". `waiting` (a side is still a placeholder): "Esperando rivales", no hover lift, `cursor: help`. Byes get nothing. |
 
 ## Outputs
 
@@ -23,15 +24,15 @@ One match of a draw: two pair rows with seed, names (surnames uppercase, one per
 
 ## States
 
-Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court).
+Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court); with `resultEntry`, the entry states above (`data-entry` on the button).
 
 ## Accessibility notes
 
-The card's `aria-label` carries round, match number, both pairs, status, score and winner. The winner icon is `aria-hidden` and paired with visually hidden "Winner" text. Focus ring through the shared `focus-ring` mixin.
+The card's `aria-label` carries round, match number, both pairs, status, score and winner; with `resultEntry` it ends with the entry action (". Cargar resultado"), and the visible entry line is `aria-hidden` so it is not read twice. A waiting card stays a button, so keyboard users get the same explanation as a click. The winner icon is `aria-hidden` and paired with visually hidden "Winner" text. Focus ring through the shared `focus-ring` mixin; hover and focus share the entry highlight; transitions are off under `prefers-reduced-motion`.
 
 ## i18n notes
 
-Labels arrive translated in `DrawMatchView`; the only key used directly is `bracket.match.winner`.
+Labels arrive translated in `DrawMatchView`; the keys used directly are `bracket.match.winner` and, for result entry, `bracket.match.enterResult`, `bracket.match.editResult` and `bracket.match.awaitingParticipants`.
 
 ## Theming notes
 
