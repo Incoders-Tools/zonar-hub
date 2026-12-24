@@ -12,6 +12,8 @@ interface GenderApiDto {
   key: string;
   isActive: boolean;
   sortOrder: number;
+  appliesToPlayers?: boolean;
+  appliesToTournaments?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -111,6 +113,8 @@ export class ApiGenderRepository implements GenderRepository {
       key: dto.key,
       isActive: dto.isActive,
       sortOrder: dto.sortOrder,
+      appliesToPlayers: dto.appliesToPlayers ?? true,
+      appliesToTournaments: dto.appliesToTournaments ?? true,
       createdAt: dto.createdAt,
       updatedAt: dto.updatedAt
     };

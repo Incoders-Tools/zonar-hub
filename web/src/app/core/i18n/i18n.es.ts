@@ -593,6 +593,12 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'confirmedPairs.pending': 'Pendiente',
   'confirmedPairs.emptyState': 'Aún no hay parejas confirmadas',
   'confirmedPairs.empty': 'Aún no hay parejas confirmadas',
+  'confirmedPairs.emptyHint': 'Cuando el organizador confirme una inscripción, la pareja aparece en esta lista.',
+  'confirmedPairs.listLabel': 'Parejas en orden de inscripción',
+  'confirmedPairs.count.one': '{count} pareja confirmada',
+  'confirmedPairs.count.other': '{count} parejas confirmadas',
+  'confirmedPairs.capacity': 'Cupo de {max} parejas',
+  'confirmedPairs.privacyNote': 'Solo mostramos los nombres de las parejas que aceptaron publicarlos.',
 
   // ---- Draw ----
   'draw.title': 'Cuadro del torneo',
@@ -3345,6 +3351,10 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'registration.public.verification.description': 'Te enviamos un código de 6 dígitos al email de contacto. Vence a los 15 minutos y sirve una sola vez.',
   'registration.public.contactEmail': 'Email de contacto',
   'registration.public.contactEmailHint': 'Recibe el código y el organizador lo usa para contactarte. No se publica.',
+  'registration.public.contactEmailOther': 'Usar otro email',
+  'registration.public.contactEmailOtherHint': 'Escribí una dirección distinta',
+  'registration.public.contactEmailOtherLabel': 'Otro email',
+  'registration.public.genderReviewNotice': 'El género de este jugador está sin definir: el organizador revisará la inscripción antes de confirmarla.',
   'registration.public.codeSentTo': 'Enviamos el código a {email}.',
   'registration.public.resendIn': 'Podés pedir otro código en {seconds} s.',
   'registration.public.emailChanged': 'Cambiaste el email: pedí un código nuevo para esta dirección.',

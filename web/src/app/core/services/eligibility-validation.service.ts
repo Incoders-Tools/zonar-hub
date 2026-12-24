@@ -12,6 +12,15 @@ export const ELIGIBILITY_CATEGORY_TOLERANCE = 1;
 /** Gender key that admits any player (API `CatalogReferences.MixedGenderKey`). */
 export const MIXED_GENDER_KEY = 'mixed';
 
+/** Gender key of a player who did not define it: female and male slots admit it for organizer review. */
+export const UNSPECIFIED_GENDER_KEY = 'unspecified';
+
+/** Catalog ids the gender rule treats specially. */
+interface GenderRuleIds {
+  mixed: Set<string>;
+  unspecified: Set<string>;
+}
+
 /** Optional slots of a `teams` tournament without profile (API `RegistrationParticipant.MaxSlotNumber`). */
 const TEAM_SLOT_COUNT = 16;
 
@@ -32,7 +41,8 @@ export interface EligibilityValidationOptions {
 /**
  * Client mirror of the API D3 rules (`ZonarHub.Domain/Registrations/RegistrationEligibility.cs`), the single client
  * source of truth for participant eligibility. Per slot, in this order: a gender rule needs the same gender (the
- * `mixed` gender admits anyone); a category rule needs a known category at most one level away; an age rule needs a
+ * `mixed` gender admits anyone; an `unspecified` player is admitted with `genderReview`, the API keeps such a
+ * registration Pending for the organizer); a category rule needs a known category at most one level away; an age rule needs a
  * birth date whose whole years today (UTC) fall within the limits. Missing player data never proves eligibility: it
  * fails the rule that needs it (L8), with an extra `validation.eligibility.missing*` key so the UI can ask to complete
  * the player record. An inactive profile is ignored and the tournament's own rules apply (L8).
@@ -47,7 +57,7 @@ export class EligibilityValidationService {
     categories: Category[],
     genders: Gender[] = []
   ): ParticipantValidationResult {
-    return this.checkPlayer(player, slot, this.levels(categories), this.mixedGenderIds(genders));
+    return this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders));
   }
 
   validateAllParticipants(
@@ -58,13 +68,13 @@ export class EligibilityValidationService {
     options: EligibilityValidationOptions = {}
   ): ParticipantValidationResult[] {
     const levels = this.levels(categories);
-    const mixed = this.mixedGenderIds(options.genders ?? []);
+    const genderIds = this.genderRuleIds(options.genders ?? []);
     const slots = profile?.isActive ? this.profileSlots(profile)
       : options.tournament ? this.tournamentSlots(options.tournament)
       : [];
 
     const results = participants.map(p =>
-      this.checkPlayer(p.player, slots.find(s => s.slotNumber === p.slotNumber) ?? null, levels, mixed, p.slotNumber));
+      this.checkPlayer(p.player, slots.find(s => s.slotNumber === p.slotNumber) ?? null, levels, genderIds, p.slotNumber));
 
     const playerIds = participants.map(p => p.player.id);
     const duplicateIds = playerIds.filter((id, i) => playerIds.indexOf(id) !== i);
@@ -111,7 +121,7 @@ export class EligibilityValidationService {
     );
     if (isRegistered) return 'alreadyRegistered';
 
-    const result = this.checkPlayer(player, slot, this.levels(categories), this.mixedGenderIds(genders));
+    const result = this.checkPlayer(player, slot, this.levels(categories), this.genderRuleIds(genders));
     if (result.errors.includes('validation.eligibility.genderMismatch')) return 'incompatibleGender';
     if (result.errors.includes('validation.eligibility.categoryOutOfRange')) return 'incompatibleCategory';
     if (result.errors.includes('validation.eligibility.ageOutOfRange')) return 'incompatibleAge';
@@ -130,14 +140,19 @@ export class EligibilityValidationService {
     player: Player,
     slot: TournamentEligibilitySlot | null,
     levels: Map<string, number>,
-    mixedGenderIds: Set<string>,
+    genderIds: GenderRuleIds,
     slotNumber = slot?.slotNumber ?? 0
   ): ParticipantValidationResult {
     const errors: string[] = [];
+    let genderReview = false;
 
-    if (slot?.genderId && !mixedGenderIds.has(slot.genderId) && player.genderId !== slot.genderId) {
-      errors.push('validation.eligibility.genderMismatch');
-      if (!player.genderId) errors.push('validation.eligibility.missingGender');
+    if (slot?.genderId && !genderIds.mixed.has(slot.genderId) && player.genderId !== slot.genderId) {
+      if (player.genderId && genderIds.unspecified.has(player.genderId)) {
+        genderReview = true;
+      } else {
+        errors.push('validation.eligibility.genderMismatch');
+        if (!player.genderId) errors.push('validation.eligibility.missingGender');
+      }
     }
 
     if (slot?.categoryId) {
@@ -158,7 +173,7 @@ export class EligibilityValidationService {
       }
     }
 
-    return { slotNumber, playerId: player.id, valid: errors.length === 0, errors };
+    return { slotNumber, playerId: player.id, valid: errors.length === 0, errors, genderReview };
   }
 
   private profileSlots(profile: TournamentEligibilityProfile): TournamentEligibilitySlot[] {
@@ -184,8 +199,9 @@ export class EligibilityValidationService {
     return new Map(categories.map(c => [c.id, c.level]));
   }
 
-  private mixedGenderIds(genders: Gender[]): Set<string> {
-    return new Set(genders.filter(g => g.key === MIXED_GENDER_KEY).map(g => g.id));
+  private genderRuleIds(genders: Gender[]): GenderRuleIds {
+    const ids = (key: string) => new Set(genders.filter(g => g.key === key).map(g => g.id));
+    return { mixed: ids(MIXED_GENDER_KEY), unspecified: ids(UNSPECIFIED_GENDER_KEY) };
   }
 }
 

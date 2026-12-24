@@ -16,6 +16,10 @@ export interface Gender {
   key: string;
   isActive: boolean;
   sortOrder: number;
+  /** Players may pick it (API gender scopes); a catalog without scopes applies everywhere. */
+  appliesToPlayers?: boolean;
+  /** Tournaments may pick it (API gender scopes); a catalog without scopes applies everywhere. */
+  appliesToTournaments?: boolean;
   createdAt: string;
   updatedAt: string;
 }
