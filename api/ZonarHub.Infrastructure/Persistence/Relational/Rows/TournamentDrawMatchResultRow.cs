@@ -30,4 +30,19 @@ public sealed class TournamentDrawMatchResultRow
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }
+
+    /// <summary>Channel the result came from (<c>admin</c>, <c>whatsapp</c>, <c>api</c>, <c>audio</c>, <c>other</c>); null before T2.</summary>
+    public string? OriginChannel { get; set; }
+
+    /// <summary>Admin user who recorded the result.</summary>
+    public Guid? OriginUserId { get; set; }
+
+    /// <summary>API key that recorded the result.</summary>
+    public Guid? OriginApiKeyId { get; set; }
+
+    /// <summary>External reference sent by the integration.</summary>
+    public string? OriginReference { get; set; }
+
+    /// <summary>Who reported the result to the integration.</summary>
+    public string? OriginReportedBy { get; set; }
 }

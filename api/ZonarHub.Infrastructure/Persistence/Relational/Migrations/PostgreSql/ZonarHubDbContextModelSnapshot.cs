@@ -772,6 +772,118 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.HasAnnotation("ZonarHub:DataClass", "Audit");
                 });
 
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.IntegrationIdempotencyRecordRow", b =>
+                {
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("api_key_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseJson")
+                        .HasColumnType("text")
+                        .HasColumnName("response_json");
+
+                    b.Property<int?>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("ApiKeyId", "IdempotencyKey")
+                        .HasName("pk_integration_idempotency_records");
+
+                    b.HasIndex(new[] { "ExpiresAtUtc" }, "ix_integration_idempotency_records_expires_at");
+
+                    b.ToTable("integration_idempotency_records", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationApiKeyRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActiveNameNormalized")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("active_name_normalized");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTime?>("LastUsedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at_utc");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("prefix");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<string>("Scopes")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("scopes");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organization_api_keys");
+
+                    b.HasIndex(new[] { "OrganizationId", "ActiveNameNormalized" }, "ux_organization_api_keys_organization_active_name")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Prefix" }, "ux_organization_api_keys_prefix")
+                        .IsUnique();
+
+                    b.ToTable("organization_api_keys", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1899,6 +2011,29 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at_utc");
 
+                    b.Property<Guid?>("OriginApiKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_api_key_id");
+
+                    b.Property<string>("OriginChannel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origin_channel");
+
+                    b.Property<string>("OriginReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("origin_reference");
+
+                    b.Property<string>("OriginReportedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("origin_reported_by");
+
+                    b.Property<Guid?>("OriginUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_user_id");
+
                     b.Property<DateTime?>("ScheduledAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at_utc");
@@ -2927,6 +3062,26 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("impersonation_audit_session_id_fkey");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.IntegrationIdempotencyRecordRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationApiKeyRow", null)
+                        .WithMany()
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_idempotency_records_api_key");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationApiKeyRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationRow", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_api_keys_organization");
                 });
 
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationSportRow", b =>

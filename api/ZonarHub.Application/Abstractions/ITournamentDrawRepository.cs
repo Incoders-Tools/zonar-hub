@@ -60,7 +60,10 @@ public interface ITournamentDrawRepository
     /// </exception>
     Task DeleteDraftAsync(TournamentDrawVersion expected, CancellationToken cancellationToken = default);
 
-    /// <summary>Inserts or replaces the result of one match of the draw at <paramref name="expected"/>.</summary>
+    /// <summary>
+    /// Inserts or replaces the result of one match of the draw at <paramref name="expected"/> with its
+    /// <paramref name="origin"/> (who recorded it and through which channel); a replaced result gets the new origin.
+    /// </summary>
     /// <exception cref="TournamentDrawConcurrencyException">
     /// <see cref="TournamentDrawWriteConflict.ConcurrentModification"/> when the draw is not at <paramref name="expected"/>
     /// or no longer exists.
@@ -69,6 +72,7 @@ public interface ITournamentDrawRepository
         TournamentDrawVersion expected,
         MatchResult result,
         Guid? courtId,
+        MatchResultOrigin? origin = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -129,8 +133,58 @@ public sealed record TournamentDrawRecord(
 /// <summary>A stored draw with its results.</summary>
 public sealed record TournamentDrawSnapshot(TournamentDrawRecord Draw, IReadOnlyList<TournamentDrawMatchResult> Results);
 
-/// <summary>A stored match result. <paramref name="CourtId"/> is null when none was set or it was not read.</summary>
-public sealed record TournamentDrawMatchResult(MatchResult Result, Guid? CourtId, DateTime UpdatedAtUtc);
+/// <summary>
+/// A stored match result. <paramref name="CourtId"/> is null when none was set or it was not read;
+/// <paramref name="Origin"/> is null when none was stored (results recorded before T2) or it was not read (public draw).
+/// </summary>
+public sealed record TournamentDrawMatchResult(
+    MatchResult Result,
+    Guid? CourtId,
+    DateTime UpdatedAtUtc,
+    MatchResultOrigin? Origin = null);
+
+/// <summary>
+/// Who recorded a match result and how (T2): an admin user through the back office, or an organization API key through
+/// the integration API with the channel the result came from.
+/// </summary>
+/// <param name="Channel">One of <see cref="MatchResultChannels"/>.</param>
+/// <param name="UserId">Admin user who recorded it (channel <c>admin</c>).</param>
+/// <param name="ApiKeyId">API key that recorded it (integration channels).</param>
+/// <param name="Reference">External reference sent by the integration, e.g. a message id (at most 200 characters).</param>
+/// <param name="ReportedBy">Who reported the result to the integration, e.g. a name or phone (at most 200 characters).</param>
+public sealed record MatchResultOrigin(
+    string Channel,
+    Guid? UserId = null,
+    Guid? ApiKeyId = null,
+    string? Reference = null,
+    string? ReportedBy = null)
+{
+    /// <summary>A result recorded in the back office by <paramref name="userId"/>.</summary>
+    public static MatchResultOrigin Admin(Guid? userId) => new(MatchResultChannels.Admin, userId);
+}
+
+/// <summary>Channels a match result can come from.</summary>
+public static class MatchResultChannels
+{
+    /// <summary>The admin draw endpoint.</summary>
+    public const string Admin = "admin";
+
+    /// <summary>A WhatsApp bot through the integration API.</summary>
+    public const string WhatsApp = "whatsapp";
+
+    /// <summary>A direct integration API call.</summary>
+    public const string Api = "api";
+
+    /// <summary>An audio transcription through the integration API.</summary>
+    public const string Audio = "audio";
+
+    /// <summary>Any other integration source.</summary>
+    public const string Other = "other";
+
+    /// <summary>The channels the integration API accepts (every channel except <see cref="Admin"/>).</summary>
+    public static readonly IReadOnlySet<string> Integration =
+        new HashSet<string>(StringComparer.Ordinal) { WhatsApp, Api, Audio, Other };
+}
 
 /// <summary>A result as stored by <see cref="ITournamentDrawRepository.UpsertResultAsync"/> and the draw's new revision.</summary>
 public sealed record RecordedTournamentDrawResult(TournamentDrawMatchResult Result, int Revision);

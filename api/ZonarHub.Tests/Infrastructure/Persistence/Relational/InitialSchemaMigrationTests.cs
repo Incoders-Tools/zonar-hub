@@ -41,7 +41,7 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             .ToListAsync();
 
         Assert.Equal(modelTables, databaseTables.Order(StringComparer.Ordinal));
-        Assert.Equal(31, databaseTables.Count);
+        Assert.Equal(33, databaseTables.Count);
         Assert.DoesNotContain("registrations", databaseTables);
     }
 

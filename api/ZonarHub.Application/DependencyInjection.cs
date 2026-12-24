@@ -3,6 +3,7 @@ using FluentValidation;
 using ZonarHub.Application.Common;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminPermissions;
+using ZonarHub.Application.Features.ApiKeys;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ZonarHub.Application;
@@ -27,6 +28,7 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         services.AddScoped<IUserPermissionService, UserPermissionService>();
+        services.AddScoped<ApiKeyAuthenticator>();
 
         return services;
     }

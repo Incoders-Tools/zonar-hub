@@ -46,7 +46,9 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. `seed_rank` (null when unseeded) is set only on confirmed registrations and cleared by the API when one leaves the confirmed status. `requires_gender_review` is set by the API when an `unspecified` player joins a `female` or `male` slot and cleared on confirmation. |
 | `tournament_registration_participants` | Tenant | API | no | `active_tournament_id` is the tournament while the registration is active, otherwise null. |
 | `tournament_draws` | Tenant | API | no | `options`, `request` and `structure` are JSON stored as text; `revision` is a concurrency token. |
-| `tournament_draw_match_results` | Tenant | API | no | `sets` is JSON stored as text. |
+| `tournament_draw_match_results` | Tenant | API | no | `sets` is JSON stored as text. `origin_channel` (`admin`, `whatsapp`, `api`, `audio`, `other`), `origin_user_id` (admin), `origin_api_key_id` (integration), `origin_reference` and `origin_reported_by` record who recorded the current result; they are audit references without foreign keys and null for results recorded before the integration API. |
+| `organization_api_keys` | Tenant | API | no | Integration API keys. Holds only `secret_hash` (lowercase hexadecimal SHA-256 of the full key), never the key. `prefix` is the public part, unique. `active_name_normalized` (lowercase name while active, null once revoked) is unique per organization. `scopes` is space-separated. `last_used_at_utc` is written at most once per minute. |
+| `integration_idempotency_records` | Tenant | API | no | One row per API key and `Idempotency-Key` of an integration write: `request_hash` and, once completed, `status_code` and `response_json`. Kept 24 hours (`expires_at_utc`); expired rows of a key are deleted on its next reservation. |
 | `impersonation_sessions` | Audit | API | no | |
 | `impersonation_audit` | Audit | API | no | Append-only. |
 

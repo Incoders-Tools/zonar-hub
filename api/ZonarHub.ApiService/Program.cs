@@ -1,6 +1,3 @@
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using ZonarHub.ApiService.Endpoints.Admin.Onboarding;
 using ZonarHub.ApiService.Endpoints.Admin.Dashboard;
 using ZonarHub.ApiService.Endpoints.Admin.Catalog.Categories;
@@ -24,12 +21,12 @@ using ZonarHub.ApiService.Endpoints.Admin.Circuit.Tournaments;
 using ZonarHub.ApiService.Configuration;
 using ZonarHub.ApiService.Endpoints.Auth;
 using ZonarHub.ApiService.Endpoints.Common;
+using ZonarHub.ApiService.Endpoints.Integrations;
 using ZonarHub.ApiService.Endpoints.Public;
 using ZonarHub.ApiService.Security;
 using ZonarHub.ApiService.Endpoints.SystemSettings;
 using ZonarHub.ApiService.Endpoints.UserPreferences;
 using ZonarHub.Application;
-using ZonarHub.Infrastructure.Auth;
 using ZonarHub.Infrastructure.DependencyInjection;
 using ZonarHub.Infrastructure.Persistence.Relational;
 
@@ -54,34 +51,8 @@ builder.Services.AddOpenApi();
 var corsOrigins = CorsConfiguration.ResolveAllowedOrigins(builder.Configuration);
 builder.Services.AddConfiguredCors(corsOrigins);
 
-var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
-var jwtSecret = jwtSection["Secret"] ?? string.Empty;
-
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(opts =>
-    {
-        opts.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSection["Issuer"] ?? "ZonarHub",
-            ValidAudience = jwtSection["Audience"] ?? "ZonarHub",
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-
-builder.Services.AddAuthorization(opts =>
-{
-    opts.AddPolicy("AdminOrAbove", policy =>
-        policy.RequireClaim(System.Security.Claims.ClaimTypes.Role, "admin", "system_admin"));
-
-    opts.AddPolicy("SystemAdminOnly", policy =>
-        policy.RequireClaim(System.Security.Claims.ClaimTypes.Role, "system_admin"));
-});
+// Bearer token (default scheme) for every endpoint, API key scheme only for /api/integrations/v1.
+builder.Services.AddApiAuthentication(builder.Configuration);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -137,6 +108,8 @@ app.MapAdminDashboardEndpoints();
 app.MapCatalogGendersEndpoints();
 app.MapCatalogCategoriesEndpoints();
 app.MapImpersonationEndpoints();
+app.MapOrganizationApiKeysEndpoints();
+app.MapIntegrationsV1Endpoints();
 
 app.MapDefaultEndpoints();
 
