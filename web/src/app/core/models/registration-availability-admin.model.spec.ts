@@ -1,6 +1,6 @@
 import {
   REGISTRATION_AVAILABILITY_MAX_WINDOWS,
-  RegistrationAvailability,
+  ParticipantAvailability,
   availabilityCompactText,
   availabilityWeekday,
   hasRegistrationAvailabilityIssues,
@@ -10,7 +10,7 @@ import {
 } from './registration-availability.model';
 
 const tournament = { startDate: '2030-12-06', endDate: '2030-12-08' };
-const available = (...windows: RegistrationAvailability['windows']): RegistrationAvailability => ({ kind: 'available', windows });
+const available = (...windows: ParticipantAvailability['windows']): ParticipantAvailability => ({ kind: 'available', windows });
 const short: Record<string, string> = { sun: 'Dom', mon: 'Lun', tue: 'Mar', wed: 'Mié', thu: 'Jue', fri: 'Vie', sat: 'Sáb' };
 
 describe('registration availability rules (contract "Availability")', () => {

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { I18nService } from '../../../core/i18n/i18n.service';
-import { RegistrationAvailability } from '../../../core/models/registration-availability.model';
+import { ParticipantAvailability } from '../../../core/models/registration-availability.model';
 import { chooseZhSelectOption, zhSelectOptions, zhSelectTrigger } from '../zh-select/zh-select.testing';
 import { AvailabilityEditorComponent } from './availability-editor.component';
 
@@ -13,7 +13,7 @@ import { AvailabilityEditorComponent } from './availability-editor.component';
   template: `<zh-availability-editor inputId="av" [formControl]="control" [startDate]="start()" [endDate]="end()" />`
 })
 class HostComponent {
-  readonly control = new FormControl<RegistrationAvailability | null>(null);
+  readonly control = new FormControl<ParticipantAvailability | null>(null);
   readonly start = signal<string | null>('2030-12-06');
   readonly end = signal<string | null>('2030-12-08');
 }

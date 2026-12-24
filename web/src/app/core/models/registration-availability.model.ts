@@ -82,21 +82,9 @@ export function sortAvailabilityWindows(windows: readonly AvailabilityWindow[]):
  * and the admin registration DTOs; null means "not given".
  */
 
-export type RegistrationAvailabilityKind = 'available' | 'unavailable';
-
-export interface RegistrationAvailabilityWindow {
-  /** Tournament day, `YYYY-MM-DD`. */
-  date: string;
-  /** `HH:mm`, before `end`. */
-  start: string;
-  /** `HH:mm`, after `start`. */
-  end: string;
-}
-
-export interface RegistrationAvailability {
-  kind: RegistrationAvailabilityKind;
-  windows: RegistrationAvailabilityWindow[];
-}
+/** Same shapes as the public wizard's types, under the names the registrations workspace uses. */
+export type RegistrationAvailabilityKind = AvailabilityKind;
+export type RegistrationAvailabilityWindow = AvailabilityWindow;
 
 /** The API refuses more windows than this (`registrations.invalid_availability`). */
 export const REGISTRATION_AVAILABILITY_MAX_WINDOWS = 20;
@@ -123,7 +111,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
  * on the same date. Windows that touch (one ends when the next starts) do not overlap.
  */
 export function registrationAvailabilityIssues(
-  availability: RegistrationAvailability | null,
+  availability: ParticipantAvailability | null,
   tournament: { startDate?: string | null; endDate?: string | null }
 ): RegistrationAvailabilityIssues {
   const issues: RegistrationAvailabilityIssues = { windows: {}, tooMany: false };
@@ -216,7 +204,7 @@ export function registrationTournamentDays(startDate: string | null | undefined,
 }
 
 /** Normalizes an API value: anything without a known kind is "not given". */
-export function toRegistrationAvailability(value: unknown): RegistrationAvailability | null {
+export function toRegistrationAvailability(value: unknown): ParticipantAvailability | null {
   if (!value || typeof value !== 'object') return null;
   const { kind, windows } = value as { kind?: unknown; windows?: unknown };
   if (kind !== 'available' && kind !== 'unavailable') return null;

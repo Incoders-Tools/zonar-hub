@@ -6,7 +6,7 @@ Admin editor of a registration's availability (S5 of `odd/tasks/registration-and
 
 ## Value
 
-Reactive Forms control (`formControlName` / `[formControl]`). Value: `RegistrationAvailability` (`{ kind: 'available' | 'unavailable', windows: [{ date, start, end }] }`) or `null` when "Sin indicar" is chosen or no window was added.
+Reactive Forms control (`formControlName` / `[formControl]`). Value: `ParticipantAvailability` (`{ kind: 'available' | 'unavailable', windows: [{ date, start, end }] }`) or `null` when "Sin indicar" is chosen or no window was added.
 
 ## Inputs
 

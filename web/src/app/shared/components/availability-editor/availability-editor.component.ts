@@ -19,7 +19,7 @@ import { ZhSelectComponent, ZhSelectOption } from '../zh-select/zh-select.compon
 import { I18nService } from '../../../core/i18n/i18n.service';
 import {
   REGISTRATION_AVAILABILITY_MAX_WINDOWS,
-  RegistrationAvailability,
+  ParticipantAvailability,
   RegistrationAvailabilityIssues,
   RegistrationAvailabilityKind,
   availabilityWeekday,
@@ -45,7 +45,7 @@ let nextId = 0;
  * Admin editor of a registration's availability (S5 of `odd/tasks/registration-and-admin-polish.md`, contract
  * "Availability"): not given, the windows the participants can play, or the ones they cannot. Each window is a
  * tournament day with a start and an end time. Reactive Forms control (`formControlName`) whose value is a
- * `RegistrationAvailability` or null ("not given", also when no window was added), with a validator that mirrors the
+ * `ParticipantAvailability` or null ("not given", also when no window was added), with a validator that mirrors the
  * API rules (`registrationAvailabilityIssues`) and returns `{ availability: issues }`.
  */
 @Component({
@@ -78,7 +78,7 @@ export class AvailabilityEditorComponent implements ControlValueAccessor, Valida
 
   /** Value of the form as signals, for the template and the validator. */
   readonly kind = signal<AvailabilityEditorKind>('none');
-  readonly value = signal<RegistrationAvailability | null>(null);
+  readonly value = signal<ParticipantAvailability | null>(null);
   /** The person left or changed a window: its issue is shown. */
   readonly touched = signal(false);
 
@@ -103,7 +103,7 @@ export class AvailabilityEditorComponent implements ControlValueAccessor, Valida
   readonly canAdd = computed(() => this.days().length > 0 && this.windowCount() < REGISTRATION_AVAILABILITY_MAX_WINDOWS);
 
   private readonly windowCount = signal(0);
-  private onChange: (value: RegistrationAvailability | null) => void = () => undefined;
+  private onChange: (value: ParticipantAvailability | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
 
@@ -151,7 +151,7 @@ export class AvailabilityEditorComponent implements ControlValueAccessor, Valida
 
   // ---- ControlValueAccessor ----
 
-  writeValue(value: RegistrationAvailability | null | undefined): void {
+  writeValue(value: ParticipantAvailability | null | undefined): void {
     this.windows.clear({ emitEvent: false });
     (value?.windows ?? []).forEach(window => this.windows.push(windowGroup(window), { emitEvent: false }));
     this.form.controls.kind.setValue(value?.kind ?? 'none', { emitEvent: false });
@@ -159,7 +159,7 @@ export class AvailabilityEditorComponent implements ControlValueAccessor, Valida
     this.sync();
   }
 
-  registerOnChange(fn: (value: RegistrationAvailability | null) => void): void {
+  registerOnChange(fn: (value: ParticipantAvailability | null) => void): void {
     this.onChange = fn;
   }
 

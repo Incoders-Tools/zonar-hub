@@ -10,7 +10,7 @@ import { CollapsibleSectionComponent } from '../../../../../shared/components/co
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
 import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
 import { AvailabilityEditorComponent } from '../../../../../shared/components/availability-editor/availability-editor.component';
-import { RegistrationAvailability } from '../../../../../core/models/registration-availability.model';
+import { ParticipantAvailability } from '../../../../../core/models/registration-availability.model';
 import { FormatDatePipe } from '../../../../../shared/pipes/format-date.pipe';
 import { RegistrationStrategyService } from '../../../../../core/services/registration-strategy.service';
 import { EligibilityValidationService, TournamentEligibilityRules } from '../../../../../core/services/eligibility-validation.service';
@@ -89,7 +89,7 @@ export class RegistrationFormPanelComponent implements OnInit {
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(NOTES_MAX_LENGTH)] }),
     publicNameConsent: new FormControl(false, { nonNullable: true }),
     /** When the participants can or cannot play (S5); the editor validates it against the tournament dates. */
-    availability: new FormControl<RegistrationAvailability | null>(null)
+    availability: new FormControl<ParticipantAvailability | null>(null)
   });
 
   // State

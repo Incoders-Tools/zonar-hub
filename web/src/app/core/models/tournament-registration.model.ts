@@ -5,7 +5,7 @@
  */
 
 import { Tournament } from './tournament.model';
-import { RegistrationAvailability } from './registration-availability.model';
+import { ParticipantAvailability } from './registration-availability.model';
 
 export type TournamentRegistrationStatus = 'pending' | 'confirmed' | 'rejected' | 'waitlisted' | 'cancelled';
 export type TournamentRegistrationSource = 'public' | 'admin';
@@ -51,7 +51,7 @@ export interface TournamentRegistration {
    */
   requiresGenderReview: boolean;
   /** When the participants can (or cannot) play; null when not given (contract "Availability"). */
-  availability: RegistrationAvailability | null;
+  availability: ParticipantAvailability | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -136,7 +136,7 @@ export interface TournamentRegistrationCreate {
   notes?: string | null;
   publicNameConsent: boolean;
   /** Optional; the API checks the windows against the tournament dates (`registrations.invalid_availability`). */
-  availability?: RegistrationAvailability | null;
+  availability?: ParticipantAvailability | null;
 }
 
 /** D2: the status changes the API accepts from each status; final statuses accept none. */

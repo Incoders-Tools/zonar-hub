@@ -49,7 +49,7 @@ import {
   registrationWindowStatus
 } from '../../../../core/models';
 import {
-  RegistrationAvailability,
+  ParticipantAvailability,
   RegistrationAvailabilityWindow,
   availabilityCompactText,
   availabilityWeekday,
@@ -617,7 +617,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   // ---- Availability (S5) ----
 
   /** "Disponibles: Vie 18–23, Sáb 9–13", "No pueden: Dom", or "Sin indicar" without availability. */
-  availabilityText(availability: RegistrationAvailability | null): string {
+  availabilityText(availability: ParticipantAvailability | null): string {
     if (!availability || availability.windows.length === 0) return this.i18n.translate('registrations.availability.none');
     const days = availabilityCompactText(availability.windows, day => this.i18n.translate(`availability.weekday.short.${day}`));
     return `${this.i18n.translate(`registrations.availability.${availability.kind}`)}: ${days}`;
@@ -630,7 +630,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     return `${day} · ${hours}`;
   }
 
-  sortedWindows(availability: RegistrationAvailability): RegistrationAvailabilityWindow[] {
+  sortedWindows(availability: ParticipantAvailability): RegistrationAvailabilityWindow[] {
     return [...availability.windows].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
   }
 
