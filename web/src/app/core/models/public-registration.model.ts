@@ -3,7 +3,8 @@ import { RegistrationPaymentStatus } from './tournament-registration.model';
 /**
  * Anonymous registration of a pair on the public tournament page (S2, S4; D2, D3, D4 of `odd/tasks/registrations.md`),
  * shaped like `/api/public/tournaments/{slug}/registration` (`docs/api/public-registrations.md` in the API repository).
- * Public responses carry no player or organization ids, emails, phones, documents or birth dates.
+ * Public responses carry no organization ids, emails, phones, documents or birth dates; only the player search returns
+ * player ids, so a visitor can register a stored player without seeing their private data.
  */
 
 /** Registration window (D2): both days included, today in UTC; a missing date does not restrict its side. */
@@ -49,8 +50,12 @@ export interface PublicRegistrationCodeSent {
   resendAfterSeconds: number;
 }
 
-/** A typed participant: the public form never searches stored players (L9). Optional fields are null when empty. */
-export interface PublicRegistrationParticipant {
+/**
+ * A participant typed by the visitor (a player not found in the search, or who never played). Optional fields are
+ * null when empty. When it matches no stored player, the API creates one pending the organizer's approval with this
+ * data (`odd/tasks/registration-experience.md`, S2).
+ */
+export interface PublicRegistrationTypedParticipant {
   slotNumber: number;
   firstName: string;
   lastName: string;
@@ -62,6 +67,29 @@ export interface PublicRegistrationParticipant {
   categoryId: string | null;
   club: string | null;
 }
+
+/** A participant chosen from the public player search: only its id travels; the API reads the stored record. */
+export interface PublicRegistrationChosenParticipant {
+  slotNumber: number;
+  playerId: string;
+}
+
+export type PublicRegistrationParticipant = PublicRegistrationTypedParticipant | PublicRegistrationChosenParticipant;
+
+/**
+ * One result of `GET /api/public/tournaments/{slug}/players?q=` (S2): an active, approved player of the tournament's
+ * organization. Public data only: never email, phone, document or birth date.
+ */
+export interface PublicPlayerMatch {
+  id: string;
+  displayName: string;
+  clubName: string | null;
+  categoryName: string | null;
+  genderKey: string | null;
+}
+
+/** Characters the player search needs after trimming (API `public_registrations.search_too_short` below it). */
+export const PUBLIC_PLAYER_SEARCH_MIN_LENGTH = 3;
 
 export interface PublicRegistrationSubmission {
   contactEmail: string;

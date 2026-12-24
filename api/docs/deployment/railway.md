@@ -53,7 +53,8 @@ The API container starts with `deploy/start.sh`, which runs in this order:
 When the migration fails, it exits with `1` and the container stops with that code before the API starts. Every
 container start runs the migration, including restarts; with nothing pending it applies 0 migrations and goes on.
 After the migrations succeed, the same command creates the first system administrator; see
-[System administrator](#system-administrator).
+[System administrator](#system-administrator). Then, only when `DemoData__TournamentSlug` is set, it seeds demo data;
+see [Demo data](#demo-data).
 
 The `api` service has the healthcheck path `/alive`. Railway sends traffic to a new deployment only after `/alive`
 answers `200`, so a failed migration fails that deployment and the previous one keeps serving.
@@ -99,6 +100,7 @@ Values live only in Railway. This page lists names, never values.
 | `Email__Resend__ApiKey` | A Resend API key with sending access only, dedicated to zonar-hub. The owner sets it directly in Railway; it never goes in chat or Git. |
 | `Bootstrap__SystemAdmin__Email` | The email of the first system administrator; see [System administrator](#system-administrator). |
 | `Bootstrap__SystemAdmin__Password` | That administrator's initial password, at least 8 characters. Generated straight into Railway; it never goes in chat or Git. |
+| `DemoData__TournamentSlug` | Optional, development only. The public slug of the tournament that receives demo players and registrations; see [Demo data](#demo-data). |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
 the error names the setting, never its value.
@@ -123,6 +125,38 @@ The `--migrate` step creates the first system administrator from `Bootstrap__Sys
 
 To read the password, the owner opens the `api` service in the Railway dashboard, goes to **Variables** and reveals
 `Bootstrap__SystemAdmin__Password`, then signs in with the email and that password.
+
+### Demo data
+
+> **Warning:** never set `DemoData__TournamentSlug` on an environment with real users or real tournaments. The demo
+> players and registrations are ordinary rows: the public page, the draw and the counters show them like real ones.
+
+When `DemoData__TournamentSlug` holds a tournament's public slug, the `--migrate` step seeds that tournament after the
+system administrator bootstrap (`ZonarHub.Infrastructure/DemoData/DemoDataSeeder.cs`). It creates, in the tournament's
+organization:
+
+- 28 active players with Argentine names whose last name ends with `(Demo)`, emails `demo+1@zonarhub.test` to
+  `demo+28@zonarhub.test`, fake documents (`90000001`, ...) and phones (`+54 9 11 5555-0001`, ...), adult birth dates
+  and clubs from a short list. Registered players take the tournament's gender and category (a mixed tournament gets a
+  man and a woman per pair, one without a category gets categories in rotation); one has the gender `Sin definir`; two
+  are spares with a neighbouring category and no registration. Each registration needs its own players, because a
+  player holds one active registration per tournament.
+- 13 registrations with the note `Demo: inscripción de ejemplo`: 6 confirmed (seed ranks 1 to 4 on the first four), 3
+  pending, 2 waitlisted, 1 cancelled, and 1 pending pair with the `Sin definir` player, flagged for gender review when
+  the tournament has a gender.
+
+The registrations go through the same use cases as the backoffice, acting as an existing active system administrator
+(the one from `Bootstrap__SystemAdmin__Email`, else the oldest), so capacity, eligibility, payment status and revisions
+follow the normal rules. When the places run out, a confirmation is requested as pending instead, and the store may
+waitlist it. A registration the rules refuse is reported in the deploy log by its error code, and the rest go on. The
+log ends with one line that counts the players and the registrations by status.
+
+- Without the variable, nothing happens.
+- Idempotency: when the organization already has a player with a `demo+N@zonarhub.test` email, nothing changes, so
+  every later container start is a no-op. A run that stopped halfway is not repeated either.
+- An unknown slug, a missing system administrator or a database error is reported in the deploy log by setting name,
+  and the deploy still succeeds.
+- To stop seeding, remove the variable. The demo data stays; delete it from the backoffice if needed.
 
 ### `web`
 

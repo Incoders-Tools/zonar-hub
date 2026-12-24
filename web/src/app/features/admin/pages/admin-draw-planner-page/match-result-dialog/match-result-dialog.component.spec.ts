@@ -4,6 +4,7 @@ import { MatchResultDialogComponent } from './match-result-dialog.component';
 import { DrawCourt, DrawMatch, TournamentDraw, TournamentDrawMatchResultRequest } from '../../../../../core/models';
 import { DrawCourtsStatus } from '../../../../../core/services/draw-planner.service';
 import { OTHER_COURT } from '../../../../../core/services/match-result-rules';
+import { chooseZhSelectOption, zhSelectOptions, zhSelectTrigger } from '../../../../../shared/components/zh-select/zh-select.testing';
 import {
   buildEightPairKnockoutDraw,
   buildKnockoutDraw,
@@ -54,21 +55,17 @@ describe('MatchResultDialogComponent', () => {
     fixture.detectChanges();
   }
 
-  function courtSelect(): HTMLSelectElement {
-    const select = element.querySelector<HTMLSelectElement>('#match-result-court-choice');
-    if (!select) throw new Error('court select not rendered');
-    return select;
+  /** The court zh-select trigger; its `value` is the selected court id. */
+  function courtSelect(): HTMLButtonElement {
+    return zhSelectTrigger(element, '#match-result-court-choice');
   }
 
   function chooseCourt(value: string): void {
-    const select = courtSelect();
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    chooseZhSelectOption(fixture, courtSelect(), value);
   }
 
   function courtOptions(): string[] {
-    return Array.from(courtSelect().options).map(option => option.textContent?.trim() ?? '');
+    return zhSelectOptions(fixture, courtSelect()).map(option => option.label);
   }
 
   function text(selector: string): string {

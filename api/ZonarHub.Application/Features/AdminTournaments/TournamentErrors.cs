@@ -28,6 +28,11 @@ public static class AdminTournamentErrors
         "tournaments.invalid_date_range",
         "tournaments.errors.invalid_date_range");
 
+    /// <summary>A category tolerance outside 0 to <see cref="ZonarHub.Domain.Registrations.RegistrationEligibility.MaxCategoryTolerance"/>.</summary>
+    public static readonly Error InvalidCategoryTolerance = Error.Validation(
+        "tournaments.invalid_category_tolerance",
+        "tournaments.errors.invalid_category_tolerance");
+
     /// <summary>The gender exists but does not apply to tournaments (the seeded <c>unspecified</c>).</summary>
     public static readonly Error GenderNotAllowed = Error.Validation(
         "tournaments.gender_not_allowed",

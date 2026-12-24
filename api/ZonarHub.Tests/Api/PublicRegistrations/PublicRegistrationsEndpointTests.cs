@@ -31,7 +31,7 @@ public class PublicRegistrationsEndpointTests
 {
     private const string Contact = "contact@club.test";
 
-    public static TheoryData<string> Operations => new() { "info", "code", "submit", "confirmedPairs" };
+    public static TheoryData<string> Operations => new() { "info", "code", "submit", "confirmedPairs", "players" };
 
     // ---------- Visibility ----------
 
@@ -60,7 +60,7 @@ public class PublicRegistrationsEndpointTests
     public async Task Info_OpenTournament_ReturnsWindowPlacesFeeSlotsAndConsentKey()
     {
         var h = new PublicRegistrationsTestHarness();
-        var tournament = await h.TournamentAsync(maxPairs: 3, fee: 20000m, genderId: Female, categoryId: Fourth);
+        var tournament = await h.TournamentAsync(maxPairs: 3, fee: 20000m, genderId: Female, categoryId: Fourth, categoryTolerance: 2);
         h.R.SeedRegistration(tournament, RegistrationStatus.Confirmed);
         h.R.SeedRegistration(tournament, RegistrationStatus.Pending);
         h.R.SeedRegistration(tournament, RegistrationStatus.Waitlisted);
@@ -76,7 +76,7 @@ public class PublicRegistrationsEndpointTests
         Assert.Equal(
             [new PublicRegistrationSlotResponse(1, null, true, Female, Fourth, null, null), new PublicRegistrationSlotResponse(2, null, true, Female, Fourth, null, null)],
             info.Slots);
-        Assert.Equal(RegistrationEligibility.CategoryTolerance, info.CategoryTolerance);
+        Assert.Equal(2, info.CategoryTolerance);
         Assert.Equal("public_registrations.consent.public_name", info.ConsentTextKey);
         Assert.Equal("public, max-age=15", context.Response.Headers.CacheControl.ToString());
     }
@@ -611,7 +611,7 @@ public class PublicRegistrationsEndpointTests
     public async Task Submit_Eligibility_AppliesTheTournamentsRules_AndMissingDataFails(bool restrict, string? data, string? code)
     {
         var h = new PublicRegistrationsTestHarness();
-        await h.TournamentAsync(genderId: restrict ? Female : null, categoryId: restrict ? Fourth : null);
+        await h.TournamentAsync(genderId: restrict ? Female : null, categoryId: restrict ? Fourth : null, categoryTolerance: 1);
         var first = data switch
         {
             "Male" => Participant(1, "Ana", "Gil", "ana@club.test") with { GenderId = Male, CategoryId = Fourth },
@@ -791,7 +791,7 @@ public class PublicRegistrationsEndpointTests
 
         const string Prefix = "/api/public/tournaments/{slug}";
         Assert.Equal(
-            [$"GET {Prefix}/confirmed-pairs", $"GET {Prefix}/registration", $"POST {Prefix}/registration", $"POST {Prefix}/registration/code"],
+            [$"GET {Prefix}/confirmed-pairs", $"GET {Prefix}/players", $"GET {Prefix}/registration", $"POST {Prefix}/registration", $"POST {Prefix}/registration/code"],
             endpoints.Select(e => $"{e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single()} {e.RoutePattern.RawText}").Order(StringComparer.Ordinal));
         foreach (var endpoint in endpoints)
         {
@@ -806,6 +806,7 @@ public class PublicRegistrationsEndpointTests
             .Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
         Assert.Equal(ApiRateLimitPolicies.PublicRegistrationCode, Policy($"POST {Prefix}/registration/code"));
         Assert.Equal(ApiRateLimitPolicies.AnonymousAuth, Policy($"POST {Prefix}/registration"));
+        Assert.Equal(ApiRateLimitPolicies.PublicPlayerSearch, Policy($"GET {Prefix}/players"));
         Assert.Null(Policy($"GET {Prefix}/registration"));
     }
 
@@ -848,6 +849,7 @@ public class PublicRegistrationsEndpointTests
         "info" => Endpoints.GetInfoAsync(slug, new DefaultHttpContext(), h.Sender, CancellationToken.None),
         "code" => Endpoints.SendCodeAsync(slug, new PublicRegistrationCodeBody(Contact), h.Sender, CancellationToken.None),
         "submit" => Endpoints.SubmitAsync(slug, new PublicRegistrationBody(Contact, code, [Participant(1, "Ana", "Gil"), Participant(2, "Bea", "Paz")]), h.Sender, CancellationToken.None),
+        "players" => Endpoints.SearchPlayersAsync(slug, "Ana", new DefaultHttpContext(), h.Sender, CancellationToken.None),
         _ => Endpoints.GetConfirmedPairsAsync(slug, new DefaultHttpContext(), h.Sender, CancellationToken.None),
     };
 }

@@ -16,7 +16,7 @@ namespace ZonarHub.Tests.Api.Registrations;
 /// </summary>
 public class AdminPlayersEndpointTests
 {
-    public static TheoryData<string> Operations => new() { "list", "get", "create", "update" };
+    public static TheoryData<string> Operations => new() { "list", "get", "create", "update", "approve", "reject" };
 
     [Theory]
     [MemberData(nameof(Operations))]
@@ -45,11 +45,11 @@ public class AdminPlayersEndpointTests
         h.SeedPlayer(org, "Carla", "Gilardi", isActive: false);
         h.SeedPlayer(Guid.NewGuid(), "Ana", "Gil");
 
-        var all = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, null, null, null, null, h.Sender, CancellationToken.None));
-        var gil = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "gil", null, null, null, h.Sender, CancellationToken.None));
-        var active = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "GIL", true, null, null, h.Sender, CancellationToken.None));
-        var byEmail = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "club.test", null, null, null, h.Sender, CancellationToken.None));
-        var paged = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, null, null, 2, 2, h.Sender, CancellationToken.None));
+        var all = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, null, null, null, null, null, h.Sender, CancellationToken.None));
+        var gil = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "gil", null, null, null, null, h.Sender, CancellationToken.None));
+        var active = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "GIL", true, null, null, null, h.Sender, CancellationToken.None));
+        var byEmail = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, "club.test", null, null, null, null, h.Sender, CancellationToken.None));
+        var paged = Page(await AdminPlayersEndpointsExtensions.ListAsync(org, null, null, null, 2, 2, h.Sender, CancellationToken.None));
 
         Assert.Equal(["Gil", "Gilardi", "Paz"], all.Items.Select(p => p.LastName));
         Assert.Equal(3, all.TotalCount);
@@ -74,6 +74,7 @@ public class AdminPlayersEndpointTests
         Assert.Equal($"/api/admin/organizations/{org}/players/{player.Id}", created.Location);
         Assert.Equal(("Ana", "Gil", "Ana Gil", "ana@club.test", "Norte"), (player.FirstName, player.LastName, player.DisplayName, player.Email, player.Club));
         Assert.Equal((org, Female, Fourth, true), (player.OrganizationId, player.GenderId, player.CategoryId, player.IsActive));
+        Assert.Equal(("active", (DateTime?)null), (player.Status, player.PendingSince));
         Assert.Equal(new DateOnly(1990, 5, 1), player.BirthDate);
         Assert.Equal((Now, Now), (player.CreatedAt, player.UpdatedAt));
         Assert.Equal("Ana", h.Players.Find(new PlayerId(player.Id))!.FirstName);
@@ -205,9 +206,11 @@ public class AdminPlayersEndpointTests
 
     private static Task<IResult> InvokeAsync(string operation, RegistrationsTestHarness h, Guid org, Guid playerId) => operation switch
     {
-        "list" => AdminPlayersEndpointsExtensions.ListAsync(org, null, null, null, null, h.Sender, CancellationToken.None),
+        "list" => AdminPlayersEndpointsExtensions.ListAsync(org, null, null, null, null, null, h.Sender, CancellationToken.None),
         "get" => AdminPlayersEndpointsExtensions.GetAsync(org, playerId, h.Sender, CancellationToken.None),
         "create" => AdminPlayersEndpointsExtensions.CreateAsync(org, Body(), h.Sender, CancellationToken.None),
+        "approve" => AdminPlayersEndpointsExtensions.ApproveAsync(org, playerId, h.Sender, CancellationToken.None),
+        "reject" => AdminPlayersEndpointsExtensions.RejectAsync(org, playerId, h.Sender, CancellationToken.None),
         _ => AdminPlayersEndpointsExtensions.UpdateAsync(org, playerId, Body() with { LastName = "Changed" }, h.Sender, CancellationToken.None),
     };
 

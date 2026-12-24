@@ -203,6 +203,75 @@
     margin: 0;
   }
 
+  // Review-state segments: the same pill segments as the registrations list
+  &__segments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-xs);
+    margin: 0 0 var(--zh-space-md);
+  }
+
+  &__segment {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    border: 1px solid var(--zh-border-default);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-default);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      color var(--zh-transition-fast),
+      background var(--zh-transition-fast),
+      border-color var(--zh-transition-fast);
+
+    &:hover {
+      color: var(--zh-text-primary);
+      background: var(--zh-surface-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 2px;
+    }
+
+    &--active {
+      border-color: var(--zh-primary);
+      background: var(--zh-surface-selected);
+      color: var(--zh-primary);
+    }
+  }
+
+  &__segment-count {
+    min-width: 1.5rem;
+    padding: 0 var(--zh-space-xs);
+    border-radius: var(--zh-radius-full);
+    background: color-mix(in srgb, var(--zh-warning) 18%, transparent);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-xs);
+    text-align: center;
+  }
+
+  &__review-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--zh-space-xs);
+    margin: 0 0 var(--zh-space-md);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+
+    mat-icon {
+      flex-shrink: 0;
+      color: var(--zh-info);
+      font-size: 1.125rem;
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+
   &__load-error {
     color: var(--zh-danger);
     font-size: var(--zh-font-size-sm);

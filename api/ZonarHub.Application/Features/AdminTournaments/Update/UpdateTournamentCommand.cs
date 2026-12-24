@@ -3,6 +3,7 @@ using ZonarHub.Domain.Common;
 
 namespace ZonarHub.Application.Features.AdminTournaments.Update;
 
+/// <param name="CategoryTolerance">0 to 3; null keeps the stored tolerance.</param>
 public sealed record UpdateTournamentCommand(
     Guid Id,
     string Name,
@@ -31,5 +32,6 @@ public sealed record UpdateTournamentCommand(
     string? Observations,
     bool IsActive,
     IReadOnlyList<Guid> SelectedCourtIds,
-    bool IsPublic = false)
+    bool IsPublic = false,
+    int? CategoryTolerance = null)
     : IRequest<Result<TournamentResponse>>;

@@ -1,4 +1,4 @@
-import { Player } from '../models/player.model';
+import { Player, PlayerStatus } from '../models/player.model';
 
 export interface PlayerSearchFilters {
   genderId?: string;
@@ -14,6 +14,8 @@ export interface PlayerPageQuery {
   /** Contains match on first name, last name, email or document, case-insensitive. */
   search?: string;
   isActive?: boolean;
+  /** Review state; unset lets the API apply its default (every player except `rejected`). */
+  status?: PlayerStatus;
 }
 
 export interface PlayerPage {
@@ -37,5 +39,13 @@ export interface PlayerRepository {
   update(id: string, player: Partial<PlayerWrite>): Promise<Player>;
   /** Players are never deleted (their registrations keep them): this deactivates or reactivates one. */
   setActive(id: string, isActive: boolean): Promise<Player>;
+  /** A pending player becomes an active one with the data it carries. */
+  approve(id: string): Promise<void>;
+  /** A pending player becomes rejected; the API cancels its pending registrations. */
+  reject(id: string): Promise<void>;
+  /** A pending player becomes an active one with the data it carries. */
+  approve(id: string): Promise<void>;
+  /** A pending player becomes rejected; the API cancels its pending registrations. */
+  reject(id: string): Promise<void>;
   getByHabitualPartner(playerId: string): Promise<Player | undefined>;
 }

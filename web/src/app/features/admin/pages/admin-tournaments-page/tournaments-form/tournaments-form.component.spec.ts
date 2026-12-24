@@ -7,6 +7,7 @@ import { NotificationService } from '../../../../../core/services/notification.s
 import { Tournament, TournamentRule } from '../../../../../core/models';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { provideEagerTranslations } from '../../../../../core/i18n/i18n.testing';
+import { zhSelectOptions, zhSelectTrigger } from '../../../../../shared/components/zh-select/zh-select.testing';
 
 const baseTournament: Tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -201,6 +202,55 @@ describe('TournamentsFormComponent public visibility', () => {
     });
   });
 
+  describe('category tolerance (registration-experience S4)', () => {
+    const toleranceField = () => host().querySelector<HTMLElement>('.tournaments-form__category-tolerance')!;
+
+    it('offers 0 to 3 next to the category, starts a new tournament at 0 and explains the rule', async () => {
+      await render(null);
+      const component = fixture.componentInstance;
+      const i18n = TestBed.inject(I18nService);
+
+      expect(component.form.get('categoryTolerance')!.value).toBe('0');
+      expect(component.categoryToleranceOptions().map(o => o.value)).toEqual(['0', '1', '2', '3']);
+      expect(component.categoryToleranceOptions()[0].label).toBe(i18n.translate('admin.tournaments.form.categoryTolerance.option0'));
+      expect(component.categoryToleranceOptions().every(o => !o.label.includes('admin.tournaments'))).toBeTrue();
+      expect(toleranceField()).toBeTruthy();
+      expect(toleranceField().textContent).toContain(i18n.translate('admin.tournaments.form.categoryTolerance'));
+      expect(toleranceField().querySelector('app-field-hint')!.textContent)
+        .toContain(i18n.translate('admin.tournaments.form.categoryTolerance.hint'));
+      // Right after the category select
+      const category = host().querySelector('zh-select[formcontrolname="categoryId"]')!;
+      expect(category.nextElementSibling).toBe(toleranceField());
+    });
+
+    it('shows the stored tolerance of an edited tournament and saves it as a number', async () => {
+      await render({ ...baseTournament, categoryTolerance: 2 });
+      const control = fixture.componentInstance.form.get('categoryTolerance')!;
+      expect(control.value).toBe('2');
+
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 2 }));
+
+      control.setValue('1');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 1 }));
+    });
+
+    it('reads a tournament without tolerance as 0 and saves 0', async () => {
+      await render({ ...baseTournament });
+      expect(fixture.componentInstance.form.get('categoryTolerance')!.value).toBe('0');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 0 }));
+    });
+
+    it('refuses a value outside 0–3 and sends nothing', async () => {
+      await render({ ...baseTournament });
+      fixture.componentInstance.form.get('categoryTolerance')!.setValue('4');
+      await submit();
+      expect(facade.saveTournament).not.toHaveBeenCalled();
+    });
+  });
+
   describe('eligibility profile picker (R2b, L8)', () => {
     it('lists the organization profiles, marks inactive ones and explains the inactive fallback', async () => {
       await render(null);
@@ -305,15 +355,14 @@ describe('TournamentsFormComponent public visibility', () => {
       { id: 'g-u', name: 'Sin definir', key: 'unspecified', appliesToPlayers: true, appliesToTournaments: false }
     ];
     const configure = (stub: ReturnType<typeof createFacadeStub>) => stub.genders.set(scoped as never);
-    const genderSelectOptions = () => Array.from(host().querySelectorAll('zh-select'))
-      .find(select => select.textContent!.includes('Género'))!
-      .querySelectorAll('option');
+    const genderSelectOptions = () => zhSelectOptions(fixture, zhSelectTrigger(
+      Array.from(host().querySelectorAll('zh-select')).find(select => select.textContent!.includes('Género'))!, 'button'));
 
     it('offers only the genders that apply to tournaments: "Mixto" yes, "Sin definir" no', async () => {
       await render(null, configure);
 
       expect(fixture.componentInstance.genderOptions().map(o => o.label)).toEqual(['Damas', 'Mixto']);
-      expect(Array.from(genderSelectOptions()).map(o => o.textContent!.trim()).slice(1)).toEqual(['Damas', 'Mixto']);
+      expect(genderSelectOptions().map(o => o.label).slice(1)).toEqual(['Damas', 'Mixto']);
     });
 
     it('still shows the stored gender of an edited tournament that no longer applies to tournaments', async () => {
@@ -365,7 +414,7 @@ describe('TournamentsFormComponent public visibility', () => {
       await renderWide(1100);
       for (const width of [1100, 820]) {
         await resize(width);
-        const controls = topsByRow('select, input[type="text"], input[type="number"]').filter(row => row.length > 1);
+        const controls = topsByRow('select, .zh-select__trigger, input[type="text"], input[type="number"]').filter(row => row.length > 1);
         expect(controls.length).withContext(`${width}px`).toBeGreaterThan(0);
         controls.forEach(row => row.forEach(top => expect(top).withContext(`${width}px controls`).toBeCloseTo(row[0], 0)));
         const hints = topsByRow('app-field-hint').filter(row => row.length > 1);
@@ -378,10 +427,10 @@ describe('TournamentsFormComponent public visibility', () => {
       await renderWide(1100);
       const grid = host().querySelector('.tournaments-form__grid')!;
       const controls = Array.from(grid.children).flatMap(cell =>
-        Array.from(cell.querySelectorAll<HTMLElement>('select, input[type="text"], input[type="number"]'))
+        Array.from(cell.querySelectorAll<HTMLElement>('select, .zh-select__trigger, input[type="text"], input[type="number"]'))
           .filter(control => !control.closest('app-date-input'))
           .map(control => ({ control, cell: cell as HTMLElement })));
-      const selects = controls.filter(({ control }) => control.tagName === 'SELECT');
+      const selects = controls.filter(({ control }) => control.tagName === 'SELECT' || control.matches('.zh-select__trigger'));
       const inputs = controls.filter(({ control }) => control.tagName === 'INPUT');
       expect(selects.length).toBeGreaterThan(2);
       expect(inputs.map(({ control }) => control.getAttribute('formcontrolname'))).toEqual(['name', 'maxPairs']);

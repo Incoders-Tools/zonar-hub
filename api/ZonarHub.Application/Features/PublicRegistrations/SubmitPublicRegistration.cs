@@ -19,22 +19,27 @@ public sealed record SubmitPublicRegistrationCommand(string Slug, PublicRegistra
 /// <list type="number">
 /// <item>showcase tournament; open window (<see cref="PublicRegistrationErrors.Closed"/>); its slots
 /// (<see cref="TournamentEligibilitySlots"/>);</item>
-/// <item>contact email; participants (<see cref="RegistrationErrors.ParticipantsRequired"/>), each valid as a new
+/// <item>contact email; participants (<see cref="RegistrationErrors.ParticipantsRequired"/>), each typed one valid as a new
 /// <see cref="Player"/> with catalog references (<c>players.*</c>), no email or document repeated
-/// (<see cref="RegistrationErrors.DuplicatePlayer"/>);</item>
+/// (<see cref="RegistrationErrors.DuplicatePlayer"/>); a participant with a <c>playerId</c> (chosen from the player search)
+/// skips these checks and its typed fields are ignored;</item>
 /// <item>the code of the contact email for this tournament (<see cref="PublicRegistrationErrors.InvalidCode"/>);</item>
-/// <item>the typed slots: the <see cref="RegistrationRequest"/> rules, then every filled slot exists and every required
-/// slot is filled (<see cref="RegistrationErrors.InvalidSlot"/>, <see cref="RegistrationErrors.RequiredSlotMissing"/>);</item>
-/// <item>each participant is the organization's player with its email, else with its document, else a new player. The
-/// lookups and the tournament's registrations are read on every request, matched or not;</item>
-/// <item>D3 eligibility of the new players' typed data, with its specific errors; missing data fails the rule that needs
-/// it (L8);</item>
-/// <item>the matched players (L9): any refusal that depends on a stored player (email and document of two players, a
-/// deactivated player, one player in two slots, a player in another active registration of the tournament, or its stored
-/// data failing D3) is the single <see cref="PublicRegistrationErrors.ParticipantUnavailable"/>, whatever the cause.</item>
+/// <item>the typed slots: the <see cref="RegistrationRequest"/> rules (the same chosen player twice is
+/// <see cref="RegistrationErrors.DuplicatePlayer"/>), then every filled slot exists and every required slot is filled
+/// (<see cref="RegistrationErrors.InvalidSlot"/>, <see cref="RegistrationErrors.RequiredSlotMissing"/>);</item>
+/// <item>each chosen participant is the organization's player with that id; each typed one is the organization's player with
+/// its email, else with its document, else a new player. The lookups and the tournament's registrations are read on every
+/// request, matched or not;</item>
+/// <item>D3 eligibility of the new players' typed data with the tournament's category tolerance, with its specific errors;
+/// missing data fails the rule that needs it (L8);</item>
+/// <item>the stored players (L9): any refusal that depends on a stored player (email and document of two players, a
+/// deactivated or rejected player, a chosen id that is not an active, approved player of the organization, one player in two
+/// slots, a player in another active registration of the tournament, or its stored data failing D3) is the single
+/// <see cref="PublicRegistrationErrors.ParticipantUnavailable"/>, whatever the cause. A typed participant may match a player
+/// still pending approval.</item>
 /// </list>
-/// A matched player is reused as stored and never written from the public form (L9). Then the code is consumed, new
-/// players are added and the registration created as <c>pending</c> (the store makes it <c>waitlisted</c> when confirmed
+/// A stored player is reused as stored and never written from the public form (L9). Then the code is consumed, new players
+/// are added pending the organizer's approval (<see cref="Player.CreatePendingApproval"/>) and the registration created as <c>pending</c> (the store makes it <c>waitlisted</c> when confirmed
 /// plus pending reach the places), flagged for the organizer's gender review when a participant (typed or stored) with the
 /// <c>unspecified</c> gender fills a female or male slot (<see cref="RegistrationEligibility.RequiresGenderReview"/>). A refusal of the store after the code was consumed returns its error; players written
 /// before it remain (they are valid records).
@@ -104,39 +109,41 @@ public sealed class SubmitPublicRegistrationHandler
 
         var eligibility = catalog.ToEligibilityCatalog();
         var today = DateOnly.FromDateTime(now);
-        var shape = Request(tournament, email.Value, body.PublicNameConsent, typed.Value.Select(t => (t.SlotNumber, t.Player.Id)));
+        var tolerance = tournament.CategoryTolerance;
+        var shape = Request(tournament, email.Value, body.PublicNameConsent, typed.Value.Select(t => (t.SlotNumber, t.Chosen ?? t.Typed!.Id)));
         if (shape.IsFailure)
             return Failure(shape.Error);
 
         var unrestricted = slots.Value.Select(s => s with { GenderId = null, CategoryId = null, MinAge = null, MaxAge = null }).ToList();
-        var filled = RegistrationEligibility.Check(unrestricted, typed.Value.Select(t => Candidate(t.SlotNumber, t.Player)).ToList(), eligibility, today);
+        var filled = RegistrationEligibility.Check(
+            unrestricted, typed.Value.Select(t => new EligibilityCandidate(t.SlotNumber, null, null, null)).ToList(), eligibility, today, tolerance);
         if (filled.IsFailure)
             return Failure(filled.Error);
 
         var matches = await MatchAsync(organization, typed.Value, cancellationToken);
         var registered = await _registrations.ListByTournamentAsync(tournament.Id, null, cancellationToken);
 
-        var fresh = CheckSlots(slots.Value, matches.Where(m => m.Existing is null).Select(m => Candidate(m.SlotNumber, m.Typed)), eligibility, today);
+        var fresh = CheckSlots(slots.Value, matches.Where(m => m.IsNew).Select(m => Candidate(m.SlotNumber, m.Typed!)), eligibility, today, tolerance);
         if (fresh.IsFailure)
             return Failure(fresh.Error);
 
-        if (!MatchedCanRegister(matches, registered, slots.Value, eligibility, today))
+        if (!StoredCanRegister(matches, registered, slots.Value, eligibility, today, tolerance))
             return Failure(PublicRegistrationErrors.ParticipantUnavailable);
 
         // The shape passed and every player is distinct; this only guards the domain invariants.
-        var built = Request(tournament, email.Value, body.PublicNameConsent, matches.Select(m => (m.SlotNumber, (m.Existing ?? m.Typed).Id)));
+        var built = Request(tournament, email.Value, body.PublicNameConsent, matches.Select(m => (m.SlotNumber, m.Registering.Id)));
         if (built.IsFailure)
             return Failure(built.Error);
 
-        var registering = matches.Select(m => Candidate(m.SlotNumber, m.Existing ?? m.Typed)).ToList();
+        var registering = matches.Select(m => Candidate(m.SlotNumber, m.Registering)).ToList();
         var registration = RegistrationEligibility.RequiresGenderReview(slots.Value, registering, eligibility)
             ? built.Value.ForGenderReview()
             : built.Value;
 
         await _codes.ConsumeAsync(tournament.Id, email.Value, cancellationToken);
-        foreach (var match in matches.Where(m => m.Existing is null).OrderBy(m => m.SlotNumber))
+        foreach (var match in matches.Where(m => m.IsNew).OrderBy(m => m.SlotNumber))
         {
-            var written = await PersistenceWrites.TryAsync(() => _players.AddAsync(match.Typed, cancellationToken));
+            var written = await PersistenceWrites.TryAsync(() => _players.AddAsync(match.Typed!, cancellationToken));
             if (written.IsFailure)
                 return Failure(written.Error);
         }
@@ -154,43 +161,51 @@ public sealed class SubmitPublicRegistrationHandler
                 stored.PaymentStatus == RegistrationPaymentStatus.NotRequired ? null : tournament.RegistrationFeePerPair)));
     }
 
-    /// <summary>Each participant validated as a new player of the organization; no email or document twice.</summary>
-    private static Result<IReadOnlyList<(int SlotNumber, Player Player)>> Typed(
+    /// <summary>
+    /// Each participant either chosen by id, or validated as a new player of the organization pending approval; no typed
+    /// email or document twice.
+    /// </summary>
+    private static Result<IReadOnlyList<PublicEntry>> Typed(
         IReadOnlyList<PublicParticipantBody>? participants,
         OrganizationId organization,
         CatalogSnapshot catalog,
         DateTime now)
     {
         if (participants is null || participants.Count == 0 || participants.Any(p => p is null))
-            return Result.Failure<IReadOnlyList<(int, Player)>>(RegistrationErrors.ParticipantsRequired);
+            return Result.Failure<IReadOnlyList<PublicEntry>>(RegistrationErrors.ParticipantsRequired);
 
-        var typed = new List<(int, Player)>();
+        var entries = new List<PublicEntry>();
         foreach (var p in participants)
         {
-            if (!catalog.HasGender(p.GenderId))
-                return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.UnknownGender);
-            if (!catalog.AllowsPlayerGender(p.GenderId))
-                return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.GenderNotAllowed);
-            if (!catalog.HasCategory(p.CategoryId))
-                return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.UnknownCategory);
+            if (p.PlayerId is { } chosen)
+            {
+                entries.Add(new PublicEntry(p.SlotNumber, null, new PlayerId(chosen)));
+                continue;
+            }
 
-            var player = Player.Create(
+            if (!catalog.HasGender(p.GenderId))
+                return Result.Failure<IReadOnlyList<PublicEntry>>(PlayerErrors.UnknownGender);
+            if (!catalog.AllowsPlayerGender(p.GenderId))
+                return Result.Failure<IReadOnlyList<PublicEntry>>(PlayerErrors.GenderNotAllowed);
+            if (!catalog.HasCategory(p.CategoryId))
+                return Result.Failure<IReadOnlyList<PublicEntry>>(PlayerErrors.UnknownCategory);
+
+            var player = Player.CreatePendingApproval(
                 PlayerId.New(),
                 organization,
-                null,
                 new PlayerDetails(p.FirstName!, p.LastName!, p.Email, p.Phone, p.DocumentId, p.BirthDate, p.GenderId, p.CategoryId, p.Club),
                 now);
             if (player.IsFailure)
-                return Result.Failure<IReadOnlyList<(int, Player)>>(player.Error);
+                return Result.Failure<IReadOnlyList<PublicEntry>>(player.Error);
 
-            typed.Add((p.SlotNumber, player.Value));
+            entries.Add(new PublicEntry(p.SlotNumber, player.Value, null));
         }
 
-        var players = typed.Select(t => t.Item2).ToList();
+        var players = entries.Select(e => e.Typed).OfType<Player>().ToList();
         if (Repeats(players.Select(p => p.Email)) || Repeats(players.Select(p => p.DocumentId)))
-            return Result.Failure<IReadOnlyList<(int, Player)>>(RegistrationErrors.DuplicatePlayer);
+            return Result.Failure<IReadOnlyList<PublicEntry>>(RegistrationErrors.DuplicatePlayer);
 
-        return Result.Success<IReadOnlyList<(int, Player)>>(typed);
+        return Result.Success<IReadOnlyList<PublicEntry>>(entries);
 
         static bool Repeats(IEnumerable<string?> values)
         {
@@ -199,46 +214,62 @@ public sealed class SubmitPublicRegistrationHandler
         }
     }
 
-    /// <summary>The organization's players with each participant's email and with its document; both lookups always run.</summary>
+    /// <summary>
+    /// The organization's player with each chosen id, and with each typed participant's email and with its document; every
+    /// lookup always runs.
+    /// </summary>
     private async Task<IReadOnlyList<ParticipantMatch>> MatchAsync(
         OrganizationId organization,
-        IReadOnlyList<(int SlotNumber, Player Player)> typed,
+        IReadOnlyList<PublicEntry> entries,
         CancellationToken cancellationToken)
     {
         var matches = new List<ParticipantMatch>();
-        foreach (var (slot, input) in typed)
+        foreach (var entry in entries)
         {
+            if (entry.Chosen is { } chosen)
+            {
+                var stored = await _players.GetByIdAsync(organization, chosen, cancellationToken);
+                matches.Add(new ParticipantMatch(entry.SlotNumber, null, null, null, true, stored));
+                continue;
+            }
+
+            var input = entry.Typed!;
             var byEmail = input.Email is { } email ? await _players.FindByEmailAsync(organization, email, cancellationToken) : null;
             var byDocument = input.DocumentId is { } document ? await _players.FindByDocumentAsync(organization, document, cancellationToken) : null;
-            matches.Add(new ParticipantMatch(slot, input, byEmail, byDocument));
+            matches.Add(new ParticipantMatch(entry.SlotNumber, input, byEmail, byDocument, false, null));
         }
 
         return matches;
     }
 
     /// <summary>
-    /// True when every matched player may join as stored: one player per participant, active, in no other active
-    /// registration of the tournament and eligible with its stored data. The caller never learns which rule failed (L9).
+    /// True when every stored player may join as stored: a chosen id is an active, approved player of the organization, a
+    /// typed match is one active player that is not rejected; one player per participant, in no other active registration of
+    /// the tournament and eligible with its stored data. The caller never learns which rule failed (L9).
     /// </summary>
-    private static bool MatchedCanRegister(
+    private static bool StoredCanRegister(
         IReadOnlyList<ParticipantMatch> matches,
         IReadOnlyList<TournamentRegistrationDetails> registered,
         IReadOnlyList<EligibilitySlot> slots,
         EligibilityCatalog eligibility,
-        DateOnly today)
+        DateOnly today,
+        int tolerance)
     {
-        var matched = matches.Where(m => m.Existing is not null).ToList();
-        if (matched.Any(m => m.IsConflict || !m.Existing!.IsActive))
+        var stored = matches.Where(m => !m.IsNew).ToList();
+        if (stored.Any(m => m.Existing is null || m.IsConflict || !m.Existing.IsActive))
             return false;
 
-        var ids = matched.Select(m => m.Existing!.Id).ToList();
+        if (stored.Any(m => m.IsChosen ? m.Existing!.Status != PlayerStatus.Active : m.Existing!.Status == PlayerStatus.Rejected))
+            return false;
+
+        var ids = stored.Select(m => m.Existing!.Id).ToList();
         if (ids.Distinct().Count() != ids.Count)
             return false;
 
         if (registered.Any(d => d.Registration.IsActive && d.Registration.Participants.Any(p => ids.Contains(p.PlayerId))))
             return false;
 
-        return CheckSlots(slots, matched.Select(m => Candidate(m.SlotNumber, m.Existing!)), eligibility, today).IsSuccess;
+        return CheckSlots(slots, stored.Select(m => Candidate(m.SlotNumber, m.Existing!)), eligibility, today, tolerance).IsSuccess;
     }
 
     /// <summary>D3 rules of only the given participants' slots (the filled and required slots are checked beforehand).</summary>
@@ -246,11 +277,12 @@ public sealed class SubmitPublicRegistrationHandler
         IReadOnlyList<EligibilitySlot> slots,
         IEnumerable<EligibilityCandidate> candidates,
         EligibilityCatalog eligibility,
-        DateOnly today)
+        DateOnly today,
+        int tolerance)
     {
         var subset = candidates.ToList();
         var numbers = subset.Select(c => c.SlotNumber).ToHashSet();
-        return RegistrationEligibility.Check(slots.Where(s => numbers.Contains(s.SlotNumber)).ToList(), subset, eligibility, today);
+        return RegistrationEligibility.Check(slots.Where(s => numbers.Contains(s.SlotNumber)).ToList(), subset, eligibility, today, tolerance);
     }
 
     private static EligibilityCandidate Candidate(int slotNumber, Player player) =>
@@ -273,11 +305,23 @@ public sealed class SubmitPublicRegistrationHandler
 
     private static Result<PublicRegistrationSubmittedResponse> Failure(Error error) => Result.Failure<PublicRegistrationSubmittedResponse>(error);
 
-    /// <summary>A typed participant and the organization's players with its email and with its document.</summary>
-    private sealed record ParticipantMatch(int SlotNumber, Player Typed, Player? ByEmail, Player? ByDocument)
+    /// <summary>A participant of the body: a new player built from the typed data, or the id chosen from the player search.</summary>
+    private sealed record PublicEntry(int SlotNumber, Player? Typed, PlayerId? Chosen);
+
+    /// <summary>
+    /// A participant and its stored player: the organization's player with the chosen id (<paramref name="IsChosen"/>), or
+    /// the organization's players with the typed email and with the typed document.
+    /// </summary>
+    private sealed record ParticipantMatch(int SlotNumber, Player? Typed, Player? ByEmail, Player? ByDocument, bool IsChosen, Player? ChosenPlayer)
     {
-        /// <summary>The stored player this participant is; null for a new player.</summary>
-        public Player? Existing => ByEmail ?? ByDocument;
+        /// <summary>The stored player this participant is; null for a new player or a chosen id the organization lacks.</summary>
+        public Player? Existing => IsChosen ? ChosenPlayer : ByEmail ?? ByDocument;
+
+        /// <summary>A typed participant that matches no stored player: it becomes a new player.</summary>
+        public bool IsNew => !IsChosen && Existing is null;
+
+        /// <summary>The player the registration takes: the stored one, else the new one.</summary>
+        public Player Registering => Existing ?? Typed!;
 
         /// <summary>The email and the document belong to two different players.</summary>
         public bool IsConflict => ByEmail is not null && ByDocument is not null && ByEmail.Id != ByDocument.Id;

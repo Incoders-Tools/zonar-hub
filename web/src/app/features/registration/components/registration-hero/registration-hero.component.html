@@ -1,0 +1,97 @@
+@let t = tournament();
+<!-- The floodlit court of the tournament page, its facts, who is being registered so far, and the steps -->
+<header class="rw-hero">
+  <app-public-court-backdrop />
+
+  <div class="rw-hero__inner">
+    <div class="rw-hero__top">
+      <a class="rw-pill" [routerLink]="tournamentPath()">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>
+        {{ 'registration.public.backToTournament' | t }}
+      </a>
+      <button class="rw-pill rw__tutorial-btn" type="button" (click)="tutorialRequested.emit()">
+        <mat-icon aria-hidden="true">play_circle</mat-icon>
+        {{ 'registration.tutorial.open' | t }}
+      </button>
+    </div>
+
+    <div class="rw-hero__grid">
+      <div class="rw-hero__main">
+        <h1 class="rw-hero__title">
+          <span class="rw__tournament-name">{{ t.name }}</span>
+          <span class="rw-hero__page">{{ 'registration.title' | t }}</span>
+        </h1>
+
+        <h2 class="rw-sr-only">{{ 'publicTournaments.detail.factsLabel' | t }}</h2>
+        <dl class="rw-facts">
+          <div class="rw-facts__item">
+            <dt><mat-icon aria-hidden="true">event</mat-icon>{{ 'tournaments.dates' | t }}</dt>
+            <dd>{{ t.startDate | formatDate }}@if (t.endDate && t.endDate !== t.startDate) { — {{ t.endDate | formatDate }}}</dd>
+          </div>
+          @if (t.complex; as complex) {
+            <div class="rw-facts__item">
+              <dt><mat-icon aria-hidden="true">location_on</mat-icon>{{ 'tournaments.complex' | t }}</dt>
+              <dd>{{ complex.name }}</dd>
+            </div>
+          }
+          @if (t.category; as category) {
+            <div class="rw-facts__item">
+              <dt><mat-icon aria-hidden="true">workspace_premium</mat-icon>{{ 'tournaments.category' | t }}</dt>
+              <dd>{{ category.name }}</dd>
+            </div>
+          }
+          @if (t.gender; as gender) {
+            <div class="rw-facts__item">
+              <dt><mat-icon aria-hidden="true">wc</mat-icon>{{ 'tournaments.gender' | t }}</dt>
+              <dd>{{ gender.name }}</dd>
+            </div>
+          }
+          @if (feeText(); as fee) {
+            <div class="rw-facts__item">
+              <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ 'publicTournaments.field.registrationFee' | t }}</dt>
+              <dd>{{ fee }}</dd>
+            </div>
+          }
+        </dl>
+
+        <div class="rw__capacity" role="status">
+          @if (waitlistOnly()) {
+            <span class="rw__capacity-item rw__capacity-item--warning">{{ 'registration.public.waitlistOnly' | t }}</span>
+          } @else if (placesLeftText(); as placesLeft) {
+            <span class="rw__capacity-item">{{ placesLeft }}</span>
+          }
+        </div>
+      </div>
+
+      <!-- The line-up: who this registration carries, filled in as the visitor chooses or types players -->
+      <aside class="rw-lineup" aria-labelledby="rw-lineup-title">
+        <h2 id="rw-lineup-title" class="rw-lineup__title">{{ 'registration.public.lineup.title' | t }}</h2>
+        <ol class="rw-lineup__list">
+          @for (member of lineup(); track member.slotNumber) {
+            <li class="rw-lineup__member" [class.rw-lineup__member--filled]="member.name !== ''">
+              <span class="rw-lineup__number" aria-hidden="true">{{ member.slotNumber }}</span>
+              <span class="rw-lineup__body">
+                <span class="rw-lineup__label">{{ member.label }}</span>
+                <span class="rw-lineup__name">{{ member.name || ('registration.public.lineup.empty' | t) }}</span>
+              </span>
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+
+    <!-- The steps are a real sequence, so they are numbered; the current one carries aria-current -->
+    <ol class="rw-steps" [attr.aria-label]="'registration.public.steps.label' | t">
+      @for (step of steps(); track step.labelKey; let i = $index) {
+        <li [class]="'rw-steps__step rw-steps__step--' + step.state"
+            [attr.aria-current]="step.state === 'current' ? 'step' : null">
+          <span class="rw-steps__marker" aria-hidden="true">
+            @if (step.state === 'done') { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+          </span>
+          <span class="rw-steps__label">{{ step.labelKey | t }}</span>
+        </li>
+      }
+    </ol>
+    <p class="rw-sr-only" aria-live="polite">{{ stepText() }}</p>
+  </div>
+</header>

@@ -21,6 +21,12 @@ public static class PlayerErrors
     /// <summary>The gender exists but does not apply to players (the seeded <c>mixed</c>).</summary>
     public static readonly Error GenderNotAllowed = Error.Validation("players.gender_not_allowed", "players.errors.gender_not_allowed");
     public static readonly Error UnknownCategory = Error.Validation("players.unknown_category", "players.errors.unknown_category");
+    /// <summary>A player status filter outside <c>active</c>, <c>pending_approval</c> and <c>rejected</c>.</summary>
+    public static readonly Error InvalidStatus = Error.Validation("players.invalid_status", "players.errors.invalid_status");
+
+    /// <summary>The player's status does not allow the change (an approved player cannot be rejected).</summary>
+    public static readonly Error InvalidStatusTransition = Error.Conflict("players.invalid_status_transition", "players.errors.invalid_status_transition");
+
     public static readonly Error EmailTaken = Error.Conflict("players.email_taken", "players.errors.email_taken");
     public static readonly Error DocumentTaken = Error.Conflict("players.document_taken", "players.errors.document_taken");
     public static readonly Error UserTaken = Error.Conflict("players.user_taken", "players.errors.user_taken");

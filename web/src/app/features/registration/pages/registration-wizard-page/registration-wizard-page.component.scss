@@ -1,20 +1,58 @@
-// ── Registration Wizard — Layout ──
+@use '../../../../../styles/mixins';
+
+// Registration wizard (registration-experience S3): the hero (`app-registration-hero`) on top, then one roomy sheet per
+// step. Mobile first.
+
+// One easing for every motion the visitor triggers on this page.
+$ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+// Tablet and desktop share the roomier field and card layouts.
+@mixin from-tablet {
+  @media (min-width: 600px) { @content; }
+}
 
 .rw {
-  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-lg);
+  max-width: 1040px;
   margin: 0 auto;
-  padding: var(--zh-space-xl) var(--zh-space-md);
+  padding: var(--zh-space-md) var(--zh-space-sm) var(--zh-space-2xl);
+  color: var(--zh-text-primary);
+
+  @include mixins.desktop {
+    gap: var(--zh-space-xl);
+    padding: var(--zh-space-lg) var(--zh-space-md) var(--zh-space-3xl);
+  }
 
   &__state {
+    @include mixins.card;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    max-width: 560px;
+    margin: var(--zh-space-xl) auto 0;
+    padding: var(--zh-space-2xl) var(--zh-space-lg);
     text-align: center;
-    padding: var(--zh-space-2xl) var(--zh-space-md);
     color: var(--zh-text-secondary);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__state-icon {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+    color: var(--zh-text-muted);
   }
 
   &__state-title {
+    margin: 0;
     font-size: var(--zh-font-size-xl);
-    font-weight: 700;
-    margin: 0 0 var(--zh-space-sm);
+    font-weight: 800;
     color: var(--zh-text-primary);
   }
 
@@ -23,243 +61,289 @@
   }
 
   &__state-link {
-    display: inline-block;
-    margin-top: var(--zh-space-md);
+    margin-top: var(--zh-space-sm);
     color: var(--zh-text-link);
-    font-weight: 600;
-  }
-
-  &__header {
-    text-align: center;
-    margin-bottom: var(--zh-space-xl);
-  }
-
-  &__badge {
-    display: inline-block;
-    padding: var(--zh-space-xs) var(--zh-space-md);
-    background: var(--zh-primary);
-    color: var(--zh-on-primary);
-    border-radius: var(--zh-radius-full);
-    font-size: var(--zh-font-size-xs);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: var(--zh-space-sm);
-  }
-
-  &__title {
-    font-size: var(--zh-font-size-2xl);
-    font-weight: 800;
-    margin: 0 0 var(--zh-space-xs);
-  }
-
-  &__tournament-name {
-    font-size: var(--zh-font-size-lg);
-    font-weight: 600;
-    margin: 0 0 var(--zh-space-xs);
-    color: var(--zh-text-primary);
-  }
-
-  &__tournament-meta {
-    font-size: var(--zh-font-size-sm);
-    color: var(--zh-text-secondary);
-    margin: 0;
-  }
-
-  &__capacity {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--zh-space-sm);
-    margin-top: var(--zh-space-md);
-  }
-
-  &__capacity-item {
-    padding: var(--zh-space-xs) var(--zh-space-md);
-    border-radius: var(--zh-radius-full);
-    background: var(--zh-surface-muted);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-
-    &--warning {
-      background: var(--zh-status-warning-bg);
-      color: var(--zh-status-warning-text);
-    }
-  }
-
-  &__tutorial-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--zh-space-xs);
-    margin-top: var(--zh-space-md);
-    padding: var(--zh-space-xs) var(--zh-space-md);
-    border: 1px solid var(--zh-primary);
-    border-radius: var(--zh-radius-full);
-    background: transparent;
-    color: var(--zh-primary);
-    font-size: var(--zh-font-size-sm);
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background var(--zh-transition-fast),
-      color var(--zh-transition-fast);
-
-    &:hover {
-      background: var(--zh-primary);
-      color: var(--zh-on-primary);
-    }
   }
 
   &__participants {
     display: flex;
     flex-direction: column;
-    gap: var(--zh-space-lg);
+    gap: var(--zh-space-md);
   }
 }
 
-// ── Card (step container) ──
+// ---- Step sheet ----
 
-.rw-card {
-  background: var(--zh-surface-card);
-  border: 1px solid var(--zh-border-subtle);
-  border-radius: var(--zh-radius-lg);
-  overflow: hidden;
-  box-shadow: var(--zh-elevation-sm);
+.rw-sheet {
+  @include mixins.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-lg);
+  inline-size: 100%;
+  max-inline-size: 820px;
+  margin-inline: auto;
+  padding: var(--zh-space-lg) var(--zh-space-md);
+  box-sizing: border-box;
 
-  &__header {
-    padding: var(--zh-space-lg) var(--zh-space-xl);
-    border-bottom: 1px solid var(--zh-border-subtle);
+  @include mixins.desktop {
+    padding: var(--zh-space-xl) var(--zh-space-2xl);
+  }
 
-    h2 {
-      margin: 0 0 var(--zh-space-xs);
-      font-size: var(--zh-font-size-xl);
-      font-weight: 700;
+  &__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--zh-font-size-2xl);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+
+    &:focus {
+      outline: none;
     }
   }
 
   &__desc {
-    color: var(--zh-text-secondary);
-    font-size: var(--zh-font-size-sm);
+    max-inline-size: 62ch;
     margin: 0;
+    color: var(--zh-text-secondary);
+    line-height: 1.5;
   }
 
   &__hint {
+    margin: 0;
     color: var(--zh-text-muted);
-    font-size: var(--zh-font-size-xs);
-    margin: var(--zh-space-xs) 0 0;
+    font-size: var(--zh-font-size-sm);
+    line-height: 1.45;
   }
 
-  &__body {
-    padding: var(--zh-space-xl);
-  }
-
-  &__footer {
+  &__foot {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--zh-space-md);
-    padding: var(--zh-space-lg) var(--zh-space-xl);
-    border-top: 1px solid var(--zh-border-subtle);
-    background: var(--zh-surface-muted);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--zh-space-sm);
+    padding-block-start: var(--zh-space-md);
+    border-block-start: 1px solid var(--zh-border-subtle);
+
+    @include mixins.desktop {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    &--split {
+      flex-direction: column-reverse;
+
+      @include mixins.desktop {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+    }
+
+    app-async-button {
+      @include mixins.mobile {
+        display: block;
+
+        ::ng-deep button {
+          inline-size: 100%;
+        }
+      }
+    }
   }
 
   &__action {
     display: flex;
-    align-items: center;
-    gap: var(--zh-space-md);
-    text-align: right;
-  }
-}
+    flex-direction: column;
+    gap: var(--zh-space-sm);
 
-// ── Buttons ──
-
-.rw-btn {
-  padding: var(--zh-space-sm) var(--zh-space-xl);
-  border: none;
-  border-radius: var(--zh-radius-md);
-  font-weight: 600;
-  font-size: var(--zh-font-size-sm);
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.2s;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--zh-space-xs);
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  &--ghost {
-    background: transparent;
-    color: var(--zh-text-secondary);
-
-    &:hover:not(:disabled) {
-      color: var(--zh-text-primary);
-      background: var(--zh-surface-hover);
+    @include mixins.desktop {
+      flex-direction: row;
+      align-items: center;
+      text-align: end;
     }
   }
 
-  &--primary {
-    background: var(--zh-primary);
-    color: var(--zh-on-primary);
+  &__alert {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    color: var(--zh-error);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    line-height: 1.45;
 
-    &:hover {
-      background: var(--zh-primary-hover);
+    mat-icon {
+      flex: none;
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
     }
   }
 }
 
-// ── Participant slots ──
+// Each step slides in when it opens: the one motion of the page, an answer to "Siguiente" or "Volver".
+.rw-step {
+  animation: rw-step-in 320ms $ease-out both;
+}
 
-.rw-slot {
-  margin: 0;
-  padding: var(--zh-space-lg);
+@keyframes rw-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+// ---- Player cards ----
+
+.rw-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+  padding: var(--zh-space-md);
   border: 1px solid var(--zh-border-subtle);
-  border-radius: var(--zh-radius-md);
+  border-radius: var(--zh-radius-lg);
+  background: var(--zh-surface-card);
+  transition: border-color var(--zh-transition-normal), box-shadow var(--zh-transition-normal);
+
+  @include mixins.desktop {
+    padding: var(--zh-space-lg);
+  }
+
+  &--chosen {
+    border-color: color-mix(in srgb, var(--zh-primary) 40%, var(--zh-border-subtle));
+  }
+
+  &--invalid {
+    border-color: var(--zh-error);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--zh-error) 14%, transparent);
+  }
+
+  &__head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--zh-space-sm);
+    row-gap: var(--zh-space-xs);
+  }
+
+  // The slot number in the hero's dark ink with a ball-coloured figure: the same marker as the line-up.
+  &__number {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-public-hero-base);
+    color: var(--zh-public-ball);
+    font-size: var(--zh-font-size-lg);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
 
   &__title {
-    padding: 0 var(--zh-space-xs);
-    font-weight: 700;
-    color: var(--zh-text-primary);
-  }
-
-  &__optional {
-    font-weight: 400;
-    color: var(--zh-text-muted);
+    margin: 0;
+    font-size: var(--zh-font-size-lg);
+    font-weight: 800;
   }
 
   &__rules {
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: var(--zh-space-xs);
-    margin-bottom: var(--zh-space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mixins.desktop {
+      grid-column: 2;
+    }
+  }
+
+  &__note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-info-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    line-height: 1.45;
+
+    mat-icon {
+      flex: none;
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      color: var(--zh-info);
+    }
+  }
+
+  &__manual {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-xs) var(--zh-space-sm);
+    margin: 0;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__switch {
+    align-self: flex-start;
+  }
+
+  &__missing {
+    margin: 0;
+  }
+}
+
+.rw-slot {
+  &__optional {
+    margin-inline-start: var(--zh-space-xs);
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 500;
   }
 
   &__rule {
-    padding: 2px var(--zh-space-sm);
-    border-radius: var(--zh-radius-sm);
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border-radius: var(--zh-radius-full);
     background: var(--zh-primary-soft);
     color: var(--zh-text-primary);
     font-size: var(--zh-font-size-xs);
+    font-weight: 600;
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--zh-space-md);
+
+    @include from-tablet {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   &__errors {
-    margin: var(--zh-space-md) 0 0;
-    padding-left: var(--zh-space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+    margin: 0;
+    padding-inline-start: var(--zh-space-lg);
   }
 
-  // Neutral review notice (S4): informative, not an error, so it uses the info surface and not the error colour.
+  // Neutral review notice: informative, not an error, so it uses the info surface and not the error colour.
   &__notice {
-    margin: var(--zh-space-md) 0 0;
+    margin: 0;
     padding: var(--zh-space-sm) var(--zh-space-md);
     border-inline-start: 3px solid var(--zh-info);
     border-radius: var(--zh-radius-sm);
@@ -270,7 +354,212 @@
   }
 }
 
-// ── Contact email (S8) ──
+// A circuit player chosen from the search: a compact card that answers the choice with a short settle.
+.rw-chosen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--zh-space-sm) var(--zh-space-md);
+  padding: var(--zh-space-md);
+  border-radius: var(--zh-radius-lg);
+  background: var(--zh-primary-soft);
+  animation: rw-chosen-in 260ms $ease-out both;
+
+  @include from-tablet {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  &__avatar {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 48px;
+    block-size: 48px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-hero-base);
+    color: var(--zh-public-ball);
+    font-size: var(--zh-font-size-md);
+    font-weight: 800;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+    min-inline-size: 0;
+  }
+
+  &__name {
+    font-size: var(--zh-font-size-lg);
+    font-weight: 800;
+    @include mixins.truncate;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-xs) var(--zh-space-sm);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-2xs);
+    color: var(--zh-primary);
+    font-weight: 700;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  &__tag {
+    padding: 0 var(--zh-space-sm);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-card);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 600;
+    line-height: 1.7;
+  }
+
+  &__change {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: var(--zh-space-xs) var(--zh-space-lg);
+    border: 1px solid var(--zh-border-default);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-card);
+    color: var(--zh-text-primary);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    font-weight: 700;
+    cursor: pointer;
+
+    @include from-tablet {
+      grid-column: auto;
+    }
+
+    &:hover {
+      border-color: var(--zh-border-strong);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+}
+
+@keyframes rw-chosen-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+// ---- Fields ----
+
+.rw-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-xs);
+  min-inline-size: 0;
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+
+  &__label {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+  }
+
+  &__input {
+    @include mixins.form-control;
+
+    &[aria-invalid='true'] {
+      border-color: var(--zh-error);
+    }
+  }
+
+  &__hint {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__error {
+    color: var(--zh-error);
+    font-size: var(--zh-font-size-sm);
+  }
+}
+
+// Gender and category as large tap targets when there are few choices.
+.rw-choice {
+  --zh-option-cards-min: 140px;
+}
+
+.rw-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zh-space-xs);
+  padding: var(--zh-space-xs) 0;
+  border: none;
+  background: none;
+  color: var(--zh-text-link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+    border-radius: var(--zh-radius-sm);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.rw-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: var(--zh-space-sm) var(--zh-space-xl);
+  border-radius: var(--zh-radius-full);
+  background: var(--zh-primary);
+  color: var(--zh-on-primary);
+  font-weight: 800;
+  text-decoration: none;
+  transition: background var(--zh-transition-fast);
+
+  &:hover {
+    background: var(--zh-primary-hover);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+// ---- Contact email (S8) ----
 
 .rw-contact__cards {
   // Email addresses need more room than the default 200 px cards.
@@ -279,66 +568,48 @@
   margin-block-end: var(--zh-space-xs);
 }
 
-// ── Fields ──
-
-.rw-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zh-space-xs);
-
-  &__label {
-    font-weight: 600;
-    font-size: var(--zh-font-size-sm);
-    color: var(--zh-text-secondary);
-  }
-
-  &__input {
-    width: 100%;
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border: 1px solid var(--zh-border-default);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-input);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    font-family: inherit;
-
-    &:focus {
-      outline: none;
-      border-color: var(--zh-border-focus);
-      box-shadow: 0 0 0 3px var(--zh-primary-alpha-20);
-    }
-  }
-
-  &__hint {
-    font-size: var(--zh-font-size-xs);
-    color: var(--zh-text-muted);
-  }
-
-  &__error {
-    font-size: var(--zh-font-size-xs);
-    color: var(--zh-error);
-  }
-}
-
-// ── Verification step ──
+// ---- Verification step ----
 
 .rw-verification {
   display: flex;
   flex-direction: column;
-  gap: var(--zh-space-md);
+  gap: var(--zh-space-lg);
 
-  &__countdown,
-  &__sent {
+  &__send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-md);
+  }
+
+  &__countdown {
     margin: 0;
-    font-size: var(--zh-font-size-sm);
     color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__sent {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-success-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+
+    mat-icon {
+      flex: none;
+      color: var(--zh-success);
+    }
   }
 
   &__code-error,
   &__email-changed,
   &__submit-error {
     margin: 0;
-    font-size: var(--zh-font-size-sm);
   }
 
   &__code {
@@ -346,72 +617,121 @@
     flex-direction: column;
     align-items: center;
     gap: var(--zh-space-sm);
+    padding: var(--zh-space-lg) var(--zh-space-md);
+    border-radius: var(--zh-radius-lg);
+    background: var(--zh-surface-muted);
   }
 
   &__consent-row {
     display: flex;
     align-items: flex-start;
     gap: var(--zh-space-sm);
-    cursor: pointer;
-    font-size: var(--zh-font-size-sm);
+    padding: var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
     color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    line-height: 1.5;
+    cursor: pointer;
   }
 
   &__checkbox {
-    margin-top: 2px;
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
     accent-color: var(--zh-primary);
   }
 }
 
-// ── Result ──
+// ---- Result ----
 
 .rw-result {
-  &__reference,
-  &__payment {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--zh-space-sm);
-    margin: 0;
-  }
+  align-items: center;
+  text-align: center;
 
-  &__label {
-    font-weight: 600;
-    color: var(--zh-text-secondary);
-  }
+  &__seal {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 72px;
+    block-size: 72px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-ball);
+    color: var(--zh-public-ball-ink);
+    box-shadow: 0 12px 32px -12px var(--zh-public-ball);
+    animation: rw-seal-in 420ms $ease-out 120ms both;
 
-  &__code {
-    padding: 2px var(--zh-space-sm);
-    border-radius: var(--zh-radius-sm);
-    background: var(--zh-surface-muted);
-    font-size: var(--zh-font-size-md);
-    word-break: break-all;
+    mat-icon {
+      font-size: 40px;
+      width: 40px;
+      height: 40px;
+    }
   }
 
   &__status {
-    margin: var(--zh-space-lg) 0;
-    padding: var(--zh-space-md);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-subtle);
-    color: var(--zh-text-primary);
+    max-inline-size: 56ch;
+    margin: 0;
+    color: var(--zh-text-secondary);
+    line-height: 1.5;
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--zh-space-sm);
+    inline-size: 100%;
+    margin: 0;
+
+    @include mixins.desktop {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      gap: var(--zh-space-xs);
+      padding: var(--zh-space-md);
+      border-radius: var(--zh-radius-md);
+      background: var(--zh-surface-muted);
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  &__label {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+  }
+
+  &__code {
+    font-size: var(--zh-font-size-md);
+    font-weight: 700;
+    word-break: break-all;
+  }
+
+  .rw-sheet__foot {
+    inline-size: 100%;
   }
 }
 
-// ── Responsive ──
+@keyframes rw-seal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
 
-@media (max-width: 600px) {
-  .rw-slot__grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (prefers-reduced-motion: reduce) {
+  .rw-step,
+  .rw-chosen,
+  .rw-result__seal {
+    animation: none;
   }
 
-  .rw-card__footer,
-  .rw-card__action {
-    flex-direction: column-reverse;
-    gap: var(--zh-space-sm);
-
-    .rw-btn,
-    app-async-button {
-      width: 100%;
-    }
+  .rw-player {
+    transition: none;
   }
 }

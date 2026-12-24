@@ -3,7 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { AdminPlayersPageComponent, PlayerRow } from './admin-players-page.component';
-import { PlayerFacadeService } from './player-facade.service';
+import { PlayerFacadeService, PlayerStatusFilter } from './player-facade.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { Player } from '../../../../core/models';
@@ -16,7 +16,8 @@ const player = (overrides: Partial<Player> = {}): Player => ({
 
 const row = (overrides: Partial<PlayerRow> = {}): PlayerRow => ({
   id: 'p1', name: 'Ana Gil', email: 'ana@club.test', documentId: '301', categoryName: 'Cuarta', genderLabel: 'Femenino',
-  club: 'Norte', birthDate: '1990-05-20', isActive: true, statusLabel: 'admin.players.status.active', statusVariant: 'active',
+  club: 'Norte', birthDate: '1990-05-20', isActive: true, reviewStatus: 'active', pendingSince: '',
+  statusLabel: 'admin.players.status.active', statusVariant: 'active',
   ...overrides
 });
 
@@ -28,13 +29,17 @@ describe('AdminPlayersPageComponent', () => {
   const loading = signal(false);
   const error = signal<string | null>(null);
   const organizationChanged = signal(0);
+  const statusFilter = signal<PlayerStatusFilter>('all');
+  const pendingCount = signal<number | null>(null);
 
   beforeEach(async () => {
     players.set([player(), player({ id: 'p2', firstName: 'Bea', isActive: false })]);
     loading.set(false);
     error.set(null);
+    statusFilter.set('all');
+    pendingCount.set(null);
     facadeSpy = jasmine.createSpyObj('PlayerFacadeService', [
-      'load', 'goToPage', 'applyFilters', 'clearFilters', 'save', 'setActive'
+      'load', 'goToPage', 'applyFilters', 'clearFilters', 'save', 'setActive', 'selectStatus', 'review'
     ], {
       players,
       page: signal(1),
@@ -44,11 +49,15 @@ describe('AdminPlayersPageComponent', () => {
       error,
       saving: signal(false),
       updatingStatus: signal(false),
+      reviewing: signal(false),
+      statusFilter,
+      pendingCount,
       filters: signal({}),
       categories: signal([]),
       genders: signal([])
     });
     facadeSpy.setActive.and.resolveTo(true);
+    facadeSpy.review.and.resolveTo(true);
 
     await TestBed.configureTestingModule({
       imports: [AdminPlayersPageComponent],
@@ -161,6 +170,104 @@ describe('AdminPlayersPageComponent', () => {
     expect(component.editingPlayer()?.id).toBe('p1');
     component.closeFormPanel();
     expect(component.editingPlayer()).toBeNull();
+  });
+
+  describe('pending players (registration-experience S2)', () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+    const i18n = () => TestBed.inject(I18nService);
+    const pendingPlayer = player({ id: 'p3', firstName: 'Caro', status: 'pending_approval', pendingSince: '2026-12-20T09:00:00Z' });
+
+    it('marks pending players with their own pill and the date they arrived', () => {
+      players.set([player(), pendingPlayer, player({ id: 'p4', status: 'rejected' })]);
+      const rows = component.tableData();
+      expect(rows.map(r => [r.reviewStatus, r.statusLabel, r.statusVariant])).toEqual([
+        ['active', 'admin.players.status.active', 'active'],
+        ['pending_approval', 'admin.players.review.pending', 'warning'],
+        ['rejected', 'admin.players.review.rejected', 'danger']
+      ]);
+      expect(rows.map(r => r.pendingSince)).toEqual(['', '2026-12-20T09:00:00Z', '']);
+      expect(component.columns.some(c => c.key === 'pendingSince' && c.renderType === 'date')).toBeTrue();
+    });
+
+    it('offers edit, approve and reject for a pending player and only edit for a rejected one', () => {
+      expect(component.playerRowActionsFilter(row({ reviewStatus: 'pending_approval' })).map(a => a.action))
+        .toEqual(['edit', 'approve', 'reject']);
+      expect(component.playerRowActionsFilter(row({ reviewStatus: 'rejected' })).map(a => a.action)).toEqual(['edit']);
+      expect(component.playerRowActionsFilter(row()).map(a => a.action)).toEqual(['edit', 'deactivate']);
+    });
+
+    it('renders the four status segments with the pending total and selects one', () => {
+      pendingCount.set(4);
+      fixture.detectChanges();
+      const segments = Array.from(host().querySelectorAll<HTMLButtonElement>('.players-page__segment'));
+      expect(segments.map(s => s.dataset['status'])).toEqual(['active', 'pending_approval', 'rejected', 'all']);
+      expect(segments.map(s => s.querySelector('span')!.textContent!.trim())).toEqual([
+        i18n().translate('admin.players.statusFilter.active'), i18n().translate('admin.players.statusFilter.pending_approval'),
+        i18n().translate('admin.players.statusFilter.rejected'), i18n().translate('admin.players.statusFilter.all')
+      ]);
+      expect(segments[3].getAttribute('aria-pressed')).toBe('true');
+      expect(segments[1].querySelector('[data-field="pending-count"]')!.textContent!.trim()).toBe('4');
+
+      component.onSelectionChanged([row()]);
+      segments[1].click();
+      expect(facadeSpy.selectStatus).toHaveBeenCalledOnceWith('pending_approval');
+      expect(component.selectedPlayers()).toEqual([]);
+    });
+
+    it('explains the review only on the pending segment', () => {
+      expect(host().querySelector('[data-hint="pending"]')).toBeNull();
+      statusFilter.set('pending_approval');
+      fixture.detectChanges();
+      expect(host().querySelector('[data-hint="pending"]')!.textContent).toContain(i18n().translate('admin.players.review.hint'));
+    });
+
+    it('approves only after confirmation and closes the dialog', async () => {
+      component.onRowActionClicked({ action: 'approve', row: row({ id: 'p3', reviewStatus: 'pending_approval' }) });
+      fixture.detectChanges();
+      const dialog = host().querySelector('app-confirm-dialog[data-dialog="review"]')!;
+      expect(dialog.textContent).toContain(i18n().translate('admin.players.confirm.approveMessage'));
+      expect(facadeSpy.review).not.toHaveBeenCalled();
+
+      await component.executeReview();
+      expect(facadeSpy.review).toHaveBeenCalledOnceWith('p3', 'approve');
+      expect(component.reviewRequest()).toBeNull();
+    });
+
+    it('warns that rejecting cancels the pending registrations and keeps the dialog when it fails', async () => {
+      facadeSpy.review.and.resolveTo(false);
+      component.onRowActionClicked({ action: 'reject', row: row({ id: 'p3', reviewStatus: 'pending_approval' }) });
+      fixture.detectChanges();
+      const dialog = host().querySelector('app-confirm-dialog[data-dialog="review"]')!;
+      expect(dialog.textContent).toContain(i18n().translate('admin.players.confirm.rejectWarning'));
+
+      await component.executeReview();
+      expect(facadeSpy.review).toHaveBeenCalledOnceWith('p3', 'reject');
+      expect(component.reviewRequest()).not.toBeNull();
+    });
+
+    it('does not review when the confirmation is cancelled', () => {
+      component.onRowActionClicked({ action: 'reject', row: row({ reviewStatus: 'pending_approval' }) });
+      component.cancelReview();
+      expect(component.reviewRequest()).toBeNull();
+      expect(facadeSpy.review).not.toHaveBeenCalled();
+    });
+
+    it('edits a pending player with the existing form before approving it', () => {
+      players.set([pendingPlayer]);
+      component.onRowActionClicked({ action: 'edit', row: row({ id: 'p3', reviewStatus: 'pending_approval' }) });
+      expect(component.showFormPanel()).toBeTrue();
+      expect(component.editingPlayer()?.id).toBe('p3');
+    });
+
+    it('leaves pending players out of the bulk deactivation', async () => {
+      component.onSelectionChanged([row({ id: 'p3', reviewStatus: 'pending_approval' })]);
+      expect(component.hasActiveSelection()).toBeFalse();
+
+      component.onSelectionChanged([row(), row({ id: 'p3', reviewStatus: 'pending_approval' })]);
+      component.openBulkDeactivate();
+      await component.executeBulkDeactivate();
+      expect(facadeSpy.setActive).toHaveBeenCalledOnceWith(['p1'], false);
+    });
   });
 
   describe('importer tab', () => {

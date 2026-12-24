@@ -22,14 +22,21 @@ public sealed record EligibilityCatalog(
 /// </summary>
 /// <remarks>
 /// Every filled slot must exist in the rules and every required slot must be filled. Per slot, in slot order: a gender
-/// rule needs the same gender, or a review gender (<see cref="RequiresGenderReview"/>); a category rule needs a player category at most <see cref="CategoryTolerance"/> level away;
+/// rule needs the same gender, or a review gender (<see cref="RequiresGenderReview"/>); a category rule needs a player category at most the
+/// tournament's category tolerance levels away (also for a profile slot);
 /// an age rule needs a birth date whose whole years on <c>today</c> fall in the range. Missing player data never proves
 /// eligibility, so it fails the rule it is needed for.
 /// </remarks>
 public static class RegistrationEligibility
 {
-    /// <summary>Levels a player's category may differ from the required one (the existing frontend default).</summary>
-    public const int CategoryTolerance = 1;
+    /// <summary>Category tolerance of a tournament that does not set one: the player's category must be the required one.</summary>
+    public const int DefaultCategoryTolerance = 0;
+
+    /// <summary>Highest category tolerance a tournament may set.</summary>
+    public const int MaxCategoryTolerance = 3;
+
+    /// <summary>True for a tournament category tolerance from <see cref="DefaultCategoryTolerance"/> to <see cref="MaxCategoryTolerance"/>.</summary>
+    public static bool IsValidCategoryTolerance(int tolerance) => tolerance is >= 0 and <= MaxCategoryTolerance;
 
     /// <summary>
     /// Slots of a tournament without profile: <c>single</c> one required slot, <c>teams</c> up to
@@ -54,11 +61,13 @@ public static class RegistrationEligibility
     /// <see cref="RegistrationErrors.RequiredSlotMissing"/>, then per slot <see cref="RegistrationErrors.GenderMismatch"/>,
     /// <see cref="RegistrationErrors.CategoryOutOfRange"/> or <see cref="RegistrationErrors.AgeOutOfRange"/>.
     /// </summary>
+    /// <param name="categoryTolerance">The tournament's tolerance: levels a player's category may differ from a slot's.</param>
     public static Result Check(
         IReadOnlyList<EligibilitySlot> slots,
         IReadOnlyList<EligibilityCandidate> candidates,
         EligibilityCatalog catalog,
-        DateOnly today)
+        DateOnly today,
+        int categoryTolerance)
     {
         var rules = slots.ToDictionary(slot => slot.SlotNumber);
         if (candidates.Any(candidate => !rules.ContainsKey(candidate.SlotNumber)))
@@ -74,7 +83,7 @@ public static class RegistrationEligibility
             if (IsGendered(slot, catalog) && candidate.GenderId != slot.GenderId && !IsReviewGender(candidate, catalog))
                 return Result.Failure(RegistrationErrors.GenderMismatch);
 
-            if (slot.CategoryId is { } category && !IsWithinTolerance(candidate.CategoryId, category, catalog))
+            if (slot.CategoryId is { } category && !IsWithinTolerance(candidate.CategoryId, category, catalog, categoryTolerance))
                 return Result.Failure(RegistrationErrors.CategoryOutOfRange);
 
             if ((slot.MinAge is not null || slot.MaxAge is not null) && !IsAgeInRange(candidate.BirthDate, slot, today))
@@ -114,11 +123,11 @@ public static class RegistrationEligibility
     private static bool IsReviewGender(EligibilityCandidate candidate, EligibilityCatalog catalog) =>
         candidate.GenderId is { } gender && catalog.ReviewGenderIds.Contains(gender);
 
-    private static bool IsWithinTolerance(Guid? playerCategory, Guid requiredCategory, EligibilityCatalog catalog) =>
+    private static bool IsWithinTolerance(Guid? playerCategory, Guid requiredCategory, EligibilityCatalog catalog, int tolerance) =>
         playerCategory is { } category
         && catalog.CategoryLevels.TryGetValue(category, out var playerLevel)
         && catalog.CategoryLevels.TryGetValue(requiredCategory, out var requiredLevel)
-        && Math.Abs(playerLevel - requiredLevel) <= CategoryTolerance;
+        && Math.Abs(playerLevel - requiredLevel) <= tolerance;
 
     private static bool IsAgeInRange(DateOnly? birthDate, EligibilitySlot slot, DateOnly today)
     {

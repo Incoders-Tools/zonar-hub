@@ -330,6 +330,121 @@ public sealed class PlayerRepositoryTests(PostgreSqlFixture fixture)
         Assert.Equal("First1", (await context.Players.AsNoTracking().SingleAsync(p => p.Id == row.Id)).FirstName);
     }
 
+    [Fact]
+    public async Task Add_PendingPlayer_StoresItsStatusAndPendingTime_AndUpdateKeepsThem()
+    {
+        var db = await fixture.DatabaseForAsync(GetType());
+        var organization = await OrganizationAsync(db);
+        var org = new OrganizationId(organization.Id);
+        await using var context = Context(db);
+        var pending = Player.CreatePendingApproval(
+            new PlayerId(Guid.NewGuid()), org, new PlayerDetails("Eva", "Sol", null, null, null, null, null, null, null), Created).Value;
+        await Repository(context).AddAsync(pending);
+
+        var stored = (await Repository(context).GetByIdAsync(org, pending.Id))!;
+        await Repository(context).UpdateAsync(Player.Reconstitute(
+            pending.Id, org, null, new PlayerDetails("Evita", "Sol", null, null, null, null, null, null, null), true, Created, Updated));
+        var updated = (await Repository(context).GetByIdAsync(org, pending.Id))!;
+
+        Assert.Equal((PlayerStatus.PendingApproval, (DateTime?)Created), (stored.Status, stored.PendingSinceUtc));
+        Assert.Equal(DateTimeKind.Utc, stored.PendingSinceUtc!.Value.Kind);
+        Assert.Equal(("Evita", PlayerStatus.PendingApproval, (DateTime?)Created), (updated.FirstName, updated.Status, updated.PendingSinceUtc));
+        Assert.Equal("pending_approval", (await context.Players.AsNoTracking().SingleAsync(p => p.Id == pending.Id.Value)).Status);
+    }
+
+    [Fact]
+    public async Task SetStatus_WritesOnlyTheStatusPendingTimeAndUpdateTime()
+    {
+        var db = await fixture.DatabaseForAsync(GetType());
+        var organization = await OrganizationAsync(db);
+        var other = await OrganizationAsync(db);
+        var org = new OrganizationId(organization.Id);
+        await using var context = Context(db);
+        var pending = Player.CreatePendingApproval(
+            new PlayerId(Guid.NewGuid()), org, new PlayerDetails("Eva", "Sol", null, null, null, null, null, null, null), Created).Value;
+        await Repository(context).AddAsync(pending);
+        var approved = (await Repository(context).GetByIdAsync(org, pending.Id))!;
+        approved.Approve(Updated);
+        var otherDetails = new PlayerDetails("Other", "Name", null, null, null, null, null, null, null);
+
+        await Repository(context).SetStatusAsync(approved);
+        var foreign = await Assert.ThrowsAsync<PersistenceConflictException>(() => Repository(context).SetStatusAsync(
+            Player.Reconstitute(pending.Id, new OrganizationId(other.Id), null, otherDetails, true, Created, Updated, PlayerStatus.Rejected)));
+
+        var stored = (await Repository(context).GetByIdAsync(org, pending.Id))!;
+        Assert.Equal((PlayerStatus.Active, (DateTime?)null, Updated, "Eva", true), (stored.Status, stored.PendingSinceUtc, stored.UpdatedAtUtc, stored.FirstName, stored.IsActive));
+        Assert.Same(PlayerErrors.NotFound, foreign.Error);
+    }
+
+    [Fact]
+    public async Task Search_StatusFilter_KeepsOnlyThoseStatuses()
+    {
+        var db = await fixture.DatabaseForAsync(GetType());
+        var organization = await OrganizationAsync(db);
+        var rows = new[]
+        {
+            Named(organization.Id, "Ana", "Activa", null, null, true),
+            Named(organization.Id, "Bea", "Pendiente", null, null, true, "pending_approval"),
+            Named(organization.Id, "Eva", "Rechazada", null, null, true, "rejected"),
+        };
+        await SeedAsync(db, rows);
+        await using var context = Context(db);
+        var org = new OrganizationId(organization.Id);
+
+        var open = await Repository(context).SearchAsync(new PlayerSearch(org, null, null, 1, 20, [PlayerStatus.Active, PlayerStatus.PendingApproval]));
+        var all = await Repository(context).SearchAsync(new PlayerSearch(org, null, null, 1, 20));
+
+        Assert.Equal(["Activa", "Pendiente"], open.Items.Select(p => p.LastName));
+        Assert.Equal([PlayerStatus.Active, PlayerStatus.PendingApproval], open.Items.Select(p => p.Status));
+        Assert.Equal(3, all.TotalCount);
+    }
+
+    [Fact]
+    public async Task SearchApproved_IsAccentAndCaseInsensitive_OnActiveApprovedPlayersOfTheOrganization_Limited()
+    {
+        var db = await fixture.DatabaseForAsync(GetType());
+        var organization = await OrganizationAsync(db);
+        var other = await OrganizationAsync(db);
+        var rows = new[]
+        {
+            Named(organization.Id, "José", "Pérez", "jose@example.test", "30111222", true),
+            Named(organization.Id, "Jose", "Alonso", null, null, true),
+            Named(organization.Id, "Josefina", "Zapata", null, null, true),
+            Named(organization.Id, "José", "Inactivo", null, null, false),
+            Named(organization.Id, "José", "Pendiente", null, null, true, "pending_approval"),
+            Named(organization.Id, "José", "Rechazado", null, null, true, "rejected"),
+            Named(other.Id, "José", "Ajeno", null, null, true),
+        };
+        await SeedAsync(db, rows);
+        await using var context = Context(db);
+        var org = new OrganizationId(organization.Id);
+
+        var all = await Repository(context).SearchApprovedAsync(org, "JOSE", 8);
+        var limited = await Repository(context).SearchApprovedAsync(org, "josé", 2);
+        var display = await Repository(context).SearchApprovedAsync(org, "se pere", 8);
+
+        Assert.Equal(["Alonso", "Pérez", "Zapata"], all.Select(p => p.LastName));
+        Assert.Equal(["Alonso", "Pérez"], limited.Select(p => p.LastName));
+        Assert.Equal(["Pérez"], display.Select(p => p.LastName));
+        Assert.Empty(await Repository(context).SearchApprovedAsync(org, "   ", 8));
+        Assert.All(all, p => Assert.Equal((null, null, null, (DateOnly?)null), (p.Email, p.Phone, p.DocumentId, p.BirthDate)));
+    }
+
+    [Fact]
+    public async Task Read_StoredStatusOutsideTheContract_IsRejected()
+    {
+        var db = await fixture.DatabaseForAsync(GetType());
+        var organization = await OrganizationAsync(db);
+        var row = Named(organization.Id, "Ana", "Gil", null, null, true, "approved");
+        await SeedAsync(db, row);
+        await using var context = Context(db);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Repository(context).GetByIdAsync(new OrganizationId(organization.Id), new PlayerId(row.Id)));
+
+        Assert.Equal("Unknown stored player status 'approved'.", error.Message);
+    }
+
     private static PlayerRepository Repository(ZonarHub.Infrastructure.Persistence.Relational.ZonarHubDbContext context) =>
         new(context, new NpgsqlDatabaseErrorClassifier());
 
@@ -342,7 +457,7 @@ public sealed class PlayerRepositoryTests(PostgreSqlFixture fixture)
         Created,
         Updated);
 
-    private static PlayerRow Named(Guid organizationId, string first, string last, string? email, string? document, bool isActive) => new()
+    private static PlayerRow Named(Guid organizationId, string first, string last, string? email, string? document, bool isActive, string status = "active") => new()
     {
         Id = Guid.NewGuid(),
         OrganizationId = organizationId,
@@ -351,6 +466,7 @@ public sealed class PlayerRepositoryTests(PostgreSqlFixture fixture)
         Email = email,
         DocumentId = document,
         IsActive = isActive,
+        Status = status,
         CreatedAtUtc = Created,
         UpdatedAtUtc = Created,
     };

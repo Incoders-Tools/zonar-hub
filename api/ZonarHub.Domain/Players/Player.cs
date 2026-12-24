@@ -6,7 +6,8 @@ namespace ZonarHub.Domain.Players;
 
 /// <summary>
 /// A player of one organization (S3): a record the organizer or a public registration creates, optionally linked to a
-/// user account. Email (lowercase) and document are unique per organization when present; the store enforces it.
+/// user account. Email (lowercase) and document are unique per organization when present; the store enforces it. A player
+/// typed on the public registration form waits for the organizer's approval (<see cref="PlayerStatus"/>).
 /// </summary>
 public sealed class Player : Entity<PlayerId>
 {
@@ -30,6 +31,13 @@ public sealed class Player : Entity<PlayerId>
     public Guid? CategoryId { get; private set; }
     public string? Club { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>The organizer's approval; changed only by <see cref="Approve"/> and <see cref="Reject"/>.</summary>
+    public PlayerStatus Status { get; private set; } = PlayerStatus.Active;
+
+    /// <summary>When the player started waiting for approval; null unless <see cref="PlayerStatus.PendingApproval"/>.</summary>
+    public DateTime? PendingSinceUtc { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
@@ -43,13 +51,17 @@ public sealed class Player : Entity<PlayerId>
         PlayerDetails details,
         bool isActive,
         DateTime createdAtUtc,
-        DateTime updatedAtUtc)
+        DateTime updatedAtUtc,
+        PlayerStatus status = PlayerStatus.Active,
+        DateTime? pendingSinceUtc = null)
     {
         var player = new Player(id)
         {
             OrganizationId = organizationId,
             UserId = userId,
             IsActive = isActive,
+            Status = status,
+            PendingSinceUtc = pendingSinceUtc,
             CreatedAtUtc = createdAtUtc,
             UpdatedAtUtc = updatedAtUtc,
         };
@@ -84,7 +96,48 @@ public sealed class Player : Entity<PlayerId>
         return Result.Success(player);
     }
 
-    /// <summary>Replaces the details, activity and user link; nothing changes when the details are invalid.</summary>
+    /// <summary>
+    /// A new active player without a user link waiting for the organizer's approval since <paramref name="nowUtc"/>, with the
+    /// rules of <see cref="Create"/>.
+    /// </summary>
+    public static Result<Player> CreatePendingApproval(PlayerId id, OrganizationId organizationId, PlayerDetails details, DateTime nowUtc)
+    {
+        var created = Create(id, organizationId, null, details, nowUtc);
+        if (created.IsFailure)
+            return created;
+
+        created.Value.Status = PlayerStatus.PendingApproval;
+        created.Value.PendingSinceUtc = nowUtc;
+        return created;
+    }
+
+    /// <summary>
+    /// Approves a pending or rejected player (clearing <see cref="PendingSinceUtc"/>); an approved player is left unchanged.
+    /// </summary>
+    public Result Approve(DateTime nowUtc)
+    {
+        if (Status != PlayerStatus.Active)
+            SetStatus(PlayerStatus.Active, nowUtc);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Rejects a pending player (clearing <see cref="PendingSinceUtc"/>); a rejected player is left unchanged and an approved
+    /// one is <see cref="PlayerErrors.InvalidStatusTransition"/>.
+    /// </summary>
+    public Result Reject(DateTime nowUtc)
+    {
+        if (Status == PlayerStatus.Active)
+            return Result.Failure(PlayerErrors.InvalidStatusTransition);
+
+        if (Status == PlayerStatus.PendingApproval)
+            SetStatus(PlayerStatus.Rejected, nowUtc);
+
+        return Result.Success();
+    }
+
+    /// <summary>Replaces the details, activity and user link; nothing changes when the details are invalid. The status is kept.</summary>
     public Result Update(PlayerDetails details, bool isActive, UserId? userId, DateTime nowUtc)
     {
         var normalized = Normalize(details, nowUtc);
@@ -151,6 +204,13 @@ public sealed class Player : Entity<PlayerId>
             DocumentId = document,
             Club = club,
         });
+    }
+
+    private void SetStatus(PlayerStatus status, DateTime nowUtc)
+    {
+        Status = status;
+        PendingSinceUtc = null;
+        UpdatedAtUtc = nowUtc;
     }
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

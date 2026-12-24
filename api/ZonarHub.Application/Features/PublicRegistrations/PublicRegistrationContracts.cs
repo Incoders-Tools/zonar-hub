@@ -21,11 +21,17 @@ public sealed record PublicRegistrationBody(
     bool PublicNameConsent = false);
 
 /// <summary>
-/// A participant as typed on the public form. A player of the organization with the same email (any case) or document
-/// is reused as stored, and none of this data is read or written for it (L9); otherwise a new player is created with this data.
+/// A participant of the public form: a player chosen from the player search (<paramref name="PlayerId"/>), or the data typed
+/// on the form. A typed player of the organization with the same email (any case) or document is reused as stored, and none
+/// of this data is read or written for it (L9); otherwise a new player pending the organizer's approval is created with this
+/// data.
 /// </summary>
 /// <param name="GenderId">Optional id of the <c>genders</c> catalog (<c>GET /api/catalog/genders</c>).</param>
 /// <param name="CategoryId">Optional id of the <c>categories</c> catalog (<c>GET /api/catalog/categories</c>).</param>
+/// <param name="PlayerId">
+/// The id of a player returned by <c>GET …/players</c>; when set, the typed fields are ignored and the stored player
+/// (active, approved, of the tournament's organization) registers as stored.
+/// </param>
 public sealed record PublicParticipantBody(
     int SlotNumber,
     string? FirstName,
@@ -36,7 +42,8 @@ public sealed record PublicParticipantBody(
     DateOnly? BirthDate = null,
     Guid? GenderId = null,
     Guid? CategoryId = null,
-    string? Club = null);
+    string? Club = null,
+    Guid? PlayerId = null);
 
 /// <summary>The registration was received.</summary>
 /// <param name="Reference">Public reference of the registration, to quote to the organizer.</param>
@@ -57,7 +64,7 @@ public sealed record PublicRegistrationPaymentResponse(string Status, decimal? A
 /// <param name="OpensOn">First day of the window; null when it does not restrict.</param>
 /// <param name="ClosesOn">Last day of the window; null when it does not restrict.</param>
 /// <param name="Slots">The slots every registration must fill, in slot order.</param>
-/// <param name="CategoryTolerance">Levels a player's category may differ from a slot's category.</param>
+/// <param name="CategoryTolerance">The tournament's tolerance: levels a player's category may differ from a slot's category (0 to 3).</param>
 /// <param name="ConsentTextKey">Translation key of the consent text for <c>publicNameConsent</c>.</param>
 public sealed record PublicRegistrationInfoResponse(
     string Slug,
@@ -108,6 +115,20 @@ public sealed record PublicConfirmedPairResponse(
     string? DisplayName,
     IReadOnlyList<string> Members,
     string? LabelKey);
+
+/// <summary>The players found by <c>GET /api/public/tournaments/{slug}/players</c>, at most <see cref="PublicPlayerSearch.MaxResults"/>.</summary>
+public sealed record PublicPlayerSearchResponse(IReadOnlyList<PublicPlayerResponse> Items);
+
+/// <summary>
+/// An active, approved player of the tournament's organization, as the public form may show it. Never an email, phone,
+/// document, birth date or organization id.
+/// </summary>
+/// <param name="Id">Player id, to send back as the participant's <c>playerId</c>.</param>
+/// <param name="DisplayName">First and last name separated by a space.</param>
+/// <param name="ClubName">The player's club; null when it has none.</param>
+/// <param name="CategoryName">Name of the player's category in the <c>categories</c> catalog; null when it has none.</param>
+/// <param name="GenderKey">Key of the player's gender in the <c>genders</c> catalog (<c>male</c>, <c>female</c>, <c>unspecified</c>); null when it has none.</param>
+public sealed record PublicPlayerResponse(Guid Id, string DisplayName, string? ClubName, string? CategoryName, string? GenderKey);
 
 /// <summary>Stable keys of the public registration texts.</summary>
 public static class PublicRegistrationKeys

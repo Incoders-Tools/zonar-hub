@@ -1,8 +1,9 @@
-import { Component, input, output, signal, computed, OnInit, OnDestroy, inject, forwardRef } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Component, input, signal, computed, inject, forwardRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { ZhSelectComponent, ZhSelectOption } from '../zh-select/zh-select.component';
 
 export interface CountryCode {
   iso: string;
@@ -39,7 +40,7 @@ export const COUNTRY_CODES: CountryCode[] = [
 @Component({
   selector: 'app-phone-input',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [ReactiveFormsModule, TranslatePipe, ZhSelectComponent],
   templateUrl: './phone-input.component.html',
   styleUrl: './phone-input.component.scss',
   providers: [
@@ -53,6 +54,15 @@ export const COUNTRY_CODES: CountryCode[] = [
 export class PhoneInputComponent implements ControlValueAccessor {
   private readonly i18n = inject(I18nService);
   readonly countries = COUNTRY_CODES;
+  /** The country list in the shared zh-select listbox: name, dial code at the end, "AR +54" in the closed control. */
+  readonly countryOptions: ZhSelectOption[] = COUNTRY_CODES.map(cc => ({
+    value: cc.dialCode,
+    label: cc.name,
+    meta: cc.dialCode,
+    selectedLabel: `${cc.iso} ${cc.dialCode}`
+  }));
+  /** Drives the country zh-select; `selectedCountry` stays the source of the value. */
+  readonly countryControl = new FormControl('+54', { nonNullable: true });
   readonly placeholder = input('phone.placeholder');
   readonly required = input(false);
   readonly showValidation = input(true);
@@ -78,6 +88,10 @@ export class PhoneInputComponent implements ControlValueAccessor {
     return `${this.selectedCountry()}${num}`;
   });
 
+  constructor() {
+    this.countryControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(dial => this.onCountryChange(dial));
+  }
+
   private onChange: (value: string) => void = () => {};
   onTouched: () => void = () => {
     this.touched.set(true);
@@ -85,13 +99,13 @@ export class PhoneInputComponent implements ControlValueAccessor {
 
   writeValue(value: string | null): void {
     if (!value) {
-      this.selectedCountry.set('+54');
+      this.setCountry('+54');
       this.phoneNumber.set('');
       return;
     }
     // Parse full phone into country code + number
     const match = this.parsePhone(value);
-    this.selectedCountry.set(match.dialCode);
+    this.setCountry(match.dialCode);
     this.phoneNumber.set(match.number);
   }
 
@@ -109,12 +123,23 @@ export class PhoneInputComponent implements ControlValueAccessor {
 
   setDisabledState(isDisabled: boolean): void {
     this.isDisabled.set(isDisabled);
+    if (isDisabled) {
+      this.countryControl.disable({ emitEvent: false });
+    } else {
+      this.countryControl.enable({ emitEvent: false });
+    }
   }
 
-  onCountryChange(event: Event): void {
-    const dial = (event.target as HTMLSelectElement).value;
+  onCountryChange(dial: string): void {
+    if (dial === this.selectedCountry()) return;
     this.selectedCountry.set(dial);
     this.emitValue();
+  }
+
+  /** Shows a country without emitting a change (values written by the form). */
+  private setCountry(dial: string): void {
+    this.selectedCountry.set(dial);
+    this.countryControl.setValue(dial, { emitEvent: false });
   }
 
   onNumberInput(event: Event): void {

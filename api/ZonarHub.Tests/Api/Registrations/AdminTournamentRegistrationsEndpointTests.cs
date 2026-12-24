@@ -158,19 +158,22 @@ public class AdminTournamentRegistrationsEndpointTests
     }
 
     [Theory]
-    [InlineData("male", null, true, null)]
-    [InlineData("female", null, false, "registrations.gender_mismatch")]
-    [InlineData("mixed", null, true, null)]
-    [InlineData(null, "third", true, null)]
-    [InlineData(null, "sixth", false, "registrations.category_out_of_range")]
-    public async Task Create_WithoutProfile_AppliesTheTournamentsGenderAndCategory(
-        string? tournamentGender, string? tournamentCategory, bool eligible, string? code)
+    [InlineData("male", null, 0, true, null)]
+    [InlineData("female", null, 0, false, "registrations.gender_mismatch")]
+    [InlineData("mixed", null, 0, true, null)]
+    [InlineData(null, "fourth", 0, true, null)]
+    [InlineData(null, "third", 0, false, "registrations.category_out_of_range")]
+    [InlineData(null, "third", 1, true, null)]
+    [InlineData(null, "sixth", 1, false, "registrations.category_out_of_range")]
+    [InlineData(null, "sixth", 2, true, null)]
+    public async Task Create_WithoutProfile_AppliesTheTournamentsGenderAndCategoryWithItsTolerance(
+        string? tournamentGender, string? tournamentCategory, int tolerance, bool eligible, string? code)
     {
         var h = new RegistrationsTestHarness();
         var org = await h.OwnOrganizationAsync();
         var gender = tournamentGender switch { "male" => Male, "female" => Female, "mixed" => Mixed, _ => (Guid?)null };
-        var category = tournamentCategory switch { "third" => Third, "sixth" => Sixth, _ => (Guid?)null };
-        var tournament = await h.TournamentAsync(org, genderId: gender, categoryId: category);
+        var category = tournamentCategory switch { "third" => Third, "fourth" => Fourth, "sixth" => Sixth, _ => (Guid?)null };
+        var tournament = await h.TournamentAsync(org, genderId: gender, categoryId: category, categoryTolerance: tolerance);
         var ana = h.SeedPlayer(org, "Ana", "Gil", gender: Male, category: Fourth);
         var bea = h.SeedPlayer(org, "Bea", "Paz", gender: Male, category: Fourth);
 
@@ -584,6 +587,8 @@ public class AdminTournamentRegistrationsEndpointTests
                 $"GET {Registrations}/{{registrationId:guid}}",
                 $"POST {Profiles}/",
                 $"POST {Players}/",
+                $"POST {Players}/{{id:guid}}/approve",
+                $"POST {Players}/{{id:guid}}/reject",
                 $"POST {Registrations}/",
                 $"POST {Registrations}/close",
                 $"POST {Registrations}/reopen",

@@ -1,0 +1,62 @@
+# Design system
+
+Tokens live in `src/styles/_tokens.scss` (defaults) and `src/styles/_themes.scss` (court-energy, clay-match,
+night-arena, set as `data-theme` on `<html>`). Shared SCSS mixins live in `src/styles/_mixins.scss`. Components consume
+tokens only; no color literals in feature styles.
+
+The public tournament pages set the visual direction: a dark floodlit hero, padel-ball accent (`--zh-public-*`), glass
+surfaces, rounded shapes and heavy display type. Forms carry the same character through rounded controls, a brand focus
+ring with a soft glow and a rounded popover listbox, without the hero's dark surface.
+
+## Form controls
+
+One look for every field, so fields side by side line up and every form feels like one product.
+
+| Piece | Where | Use |
+|---|---|---|
+| Select | `zh-select` (`shared/components/zh-select`) | Every single-choice select. Custom listbox in a CDK overlay: keyboard, type-ahead, search above 8 options, groups, check mark. |
+| Date | `app-date-input` | Dates in the user's format, stored as ISO. |
+| Phone | `app-phone-input` | Country code (a `zh-select`) + number. |
+| Native input / textarea | mixins `form-control`, `form-control-multiline` | Text, number, email, search fields in a component's SCSS. |
+| Unstyled native fields | `styles.scss` (`:where(...)` base) | Zero-specificity fallback for colors, border, radius and focus; any component rule wins. |
+| Native `<select>` not migrated yet | `styles.scss` | Same closed look; in Chromium 135+ `appearance: base-select` gives its open list the listbox look. Migrate to `zh-select` when the screen is touched. |
+
+### Tokens
+
+- Size: `--zh-control-height` (40px), `--zh-control-radius` (10px), `--zh-control-font-size`,
+  `--zh-control-padding-inline`.
+- Color: `--zh-control-bg`, `--zh-control-text`, `--zh-control-border` (≥3:1 on the control background),
+  `--zh-control-border-hover`, `--zh-control-border-focus`, `--zh-control-placeholder` (≥4.5:1),
+  `--zh-control-bg-disabled`, `--zh-control-text-disabled`, `--zh-control-invalid`.
+- Focus: `--zh-control-focus-ring` and `--zh-control-invalid-ring` (3px glow of the brand or danger hue).
+- Text: `--zh-control-label-size`/`-weight`, `--zh-control-message-size`; mixins `form-label`, `form-message`,
+  `form-error`.
+- Popover: `--zh-popover-bg`, `--zh-popover-border`, `--zh-popover-radius`, `--zh-popover-shadow`, `--zh-z-popover`.
+
+Contrast measured per theme on the control background (WCAG AA):
+
+| Theme | Border | Placeholder | Focus (brand) |
+|---|---|---|---|
+| court-energy | `#83998a` 3.05:1 | `#617a60` 4.71:1 | `#1b6b3a` 6.54:1 |
+| clay-match | `#a08671` 3.42:1 | `#856e5c` 4.79:1 | `#a0522d` 5.62:1 |
+| night-arena | `#73719f` 3.58:1 | `#9290b8` 5.38:1 | `#818cf8` 5.49:1 |
+
+### States
+
+Rest, hover (stronger border), focus (brand border + glow), filled, disabled (muted background and text), invalid
+(`aria-invalid="true"` or the component error class: danger border, danger glow on focus, error text below with
+`role="alert"`). The label sits above the control, the hint or the error below it, never both.
+
+### Motion
+
+`--zh-motion-duration-instant|fast|base|slow` (90/150/200/320ms) and `--zh-motion-ease-standard|decelerate|accelerate`.
+Motion answers an action: control hover/focus transitions (`control-transition` mixin), the listbox entering and
+leaving, the chevron turning, the check mark appearing. Nothing moves on its own. Under
+`prefers-reduced-motion: reduce` the durations collapse to 1ms (tokens) and the listbox animation is removed.
+
+### Rules
+
+- New selects use `zh-select`; do not add native `<select>` or ad-hoc dropdowns.
+- Style native fields with the mixins, not with local borders, radii or focus outlines.
+- Overlays that must float above dialogs use the CDK overlay container (`--zh-z-popover`), not a local `z-index`.
+- Specs of screens with `zh-select` use `shared/components/zh-select/zh-select.testing.ts`.

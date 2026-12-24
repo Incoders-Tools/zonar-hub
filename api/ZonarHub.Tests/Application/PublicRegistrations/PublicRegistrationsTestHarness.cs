@@ -29,6 +29,7 @@ internal sealed class PublicRegistrationsTestHarness
         Submit = new SubmitPublicRegistrationHandler(
             Showcase, tournaments, R.Registrations, R.Players, R.Profiles, R.Modalities, R.Genders, R.Categories, Cache, Clock);
         ConfirmedPairs = new GetPublicConfirmedPairsHandler(Showcase, tournaments, R.Registrations);
+        SearchPlayers = new SearchPublicPlayersHandler(Showcase, tournaments, R.Players, R.Genders, R.Categories);
         Sender = new HandlerSender(this);
     }
 
@@ -42,6 +43,7 @@ internal sealed class PublicRegistrationsTestHarness
     public SendPublicRegistrationCodeHandler SendCode { get; }
     public SubmitPublicRegistrationHandler Submit { get; }
     public GetPublicConfirmedPairsHandler ConfirmedPairs { get; }
+    public SearchPublicPlayersHandler SearchPlayers { get; }
     public ISender Sender { get; }
 
     public Guid Organization { get; } = Guid.NewGuid();
@@ -59,9 +61,12 @@ internal sealed class PublicRegistrationsTestHarness
         Guid? categoryId = null,
         DateOnly? opens = null,
         DateOnly? closes = null,
-        bool window = true)
+        bool window = true,
+        int categoryTolerance = 0,
+        Guid? organization = null)
     {
-        var seeded = await R.TournamentAsync(Organization, maxPairs, genderId: genderId, categoryId: categoryId, fee: fee);
+        var seeded = await R.TournamentAsync(
+            organization ?? Organization, maxPairs, genderId: genderId, categoryId: categoryId, fee: fee, categoryTolerance: categoryTolerance);
         var tournament = await R.Tournaments.Tournaments.UpdateAsync(seeded with
         {
             RegistrationStartDate = window ? opens ?? Opens : null,
@@ -85,7 +90,8 @@ internal sealed class PublicRegistrationsTestHarness
         Guid? category = null,
         string? club = null,
         bool isActive = true,
-        Guid? organization = null)
+        Guid? organization = null,
+        PlayerStatus status = PlayerStatus.Active)
     {
         var player = Player.Reconstitute(
             PlayerId.New(),
@@ -94,7 +100,9 @@ internal sealed class PublicRegistrationsTestHarness
             new PlayerDetails(firstName, lastName, email, phone, documentId, birthDate, gender, category, club),
             isActive,
             RegistrationsTestHarness.Now.AddDays(-30),
-            RegistrationsTestHarness.Now.AddDays(-30));
+            RegistrationsTestHarness.Now.AddDays(-30),
+            status,
+            status == PlayerStatus.PendingApproval ? RegistrationsTestHarness.Now.AddDays(-30) : null);
         R.Players.Seed(player);
         return player;
     }
@@ -125,6 +133,7 @@ internal sealed class PublicRegistrationsTestHarness
                 SendPublicRegistrationCodeCommand command => await h.SendCode.Handle(command, cancellationToken),
                 SubmitPublicRegistrationCommand command => await h.Submit.Handle(command, cancellationToken),
                 GetPublicConfirmedPairsQuery query => await h.ConfirmedPairs.Handle(query, cancellationToken),
+                SearchPublicPlayersQuery query => await h.SearchPlayers.Handle(query, cancellationToken),
                 _ => throw new NotSupportedException(request.GetType().Name),
             };
             return (TResponse)result;

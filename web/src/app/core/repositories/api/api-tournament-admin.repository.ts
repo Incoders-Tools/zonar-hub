@@ -21,6 +21,8 @@ interface TournamentApiDto {
   complexId: string | null;
   sportId: string;
   categoryId: string | null;
+  /** 0–3; older responses without it mean 0. */
+  categoryTolerance?: number | null;
   genderId: string | null;
   modalityId: string | null;
   tournamentTypeId: string | null;
@@ -63,6 +65,7 @@ interface TournamentWriteRequest {
   complexId?: string | null;
   sportId: string;
   categoryId?: string | null;
+  categoryTolerance: number;
   genderId?: string | null;
   modalityId?: string | null;
   tournamentTypeId?: string | null;
@@ -97,7 +100,8 @@ function tournamentErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
   if (code === TOURNAMENT_FORBIDDEN_CODE) return TOURNAMENT_FORBIDDEN_KEY;
   // A gender that applies only to players ("Sin definir") cannot be a tournament's gender
-  return code === 'tournaments.gender_not_allowed' ? 'tournaments.errors.gender_not_allowed' : code;
+  if (code === 'tournaments.gender_not_allowed') return 'tournaments.errors.gender_not_allowed';
+  return code === 'tournaments.invalid_category_tolerance' ? 'tournaments.errors.invalid_category_tolerance' : code;
 }
 
 /** Body of `GET`/`PUT /api/admin/tournaments/{tournamentId}/eligibility-profile` (R2b). */
@@ -236,6 +240,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       complexId: tournament.complexId || null,
       sportId: tournament.sportId ?? '',
       categoryId: tournament.categoryId || null,
+      categoryTolerance: tournament.categoryTolerance ?? 0,
       genderId: tournament.genderId || null,
       modalityId: tournament.modalityId || null,
       tournamentTypeId: tournament.tournamentTypeId || null,
@@ -271,6 +276,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       complexName: '',
       categoryId: dto.categoryId ?? '',
       categoryName: '',
+      categoryTolerance: dto.categoryTolerance ?? 0,
       genderId: dto.genderId ?? '',
       genderLabel: '',
       tournamentTypeId: dto.tournamentTypeId ?? '',

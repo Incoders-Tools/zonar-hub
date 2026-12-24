@@ -46,6 +46,7 @@ internal sealed class TournamentConfiguration : IEntityTypeConfiguration<Tournam
         builder.Property(x => x.EligibilityProfileId).HasColumnName("eligibility_profile_id");
         builder.Property(x => x.RegistrationsClosed).HasColumnName("registrations_closed");
         builder.Property(x => x.RegistrationsClosedAtUtc).HasColumnName("registrations_closed_at_utc");
+        builder.Property(x => x.CategoryTolerance).HasColumnName("category_tolerance");
 
         builder.HasOne<OrganizationRow>().WithMany()
             .HasForeignKey(x => x.OrganizationId)

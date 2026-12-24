@@ -60,6 +60,27 @@ internal sealed class TournamentRegistrationRepository(
         return await ToDetailsAsync(rows, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TournamentRegistrationDetails>> ListByPlayerAsync(
+        Guid organizationId,
+        PlayerId playerId,
+        IReadOnlyCollection<RegistrationStatus> statuses,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(statuses);
+        if (statuses.Count == 0)
+            return [];
+
+        var wires = statuses.Distinct().Select(s => s.ToWireName()).ToList();
+        var registrationIds = context.TournamentRegistrationParticipants.AsNoTracking()
+            .Where(p => p.PlayerId == playerId.Value)
+            .Select(p => p.RegistrationId);
+        var rows = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => r.OrganizationId == organizationId && wires.Contains(r.Status) && registrationIds.Contains(r.Id))
+            .OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+        return await ToDetailsAsync(rows, cancellationToken);
+    }
+
     public async Task<TournamentRegistrationDetails?> GetAsync(
         Guid tournamentId,
         TournamentRegistrationId id,

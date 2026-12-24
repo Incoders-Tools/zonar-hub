@@ -23,6 +23,9 @@ import { FieldHintComponent } from '../../../../../shared/components/field-hint/
 import { ZhOptionCard, ZhOptionCardsComponent, ZhOptionCardsValue } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { PublicTournamentLinkService } from '../../../../../core/services/public-tournament-link.service';
 
+/** Values of the category tolerance select; the API accepts integers 0–3. */
+const CATEGORY_TOLERANCES = [0, 1, 2, 3] as const;
+
 @Component({
   selector: 'app-tournaments-form',
   standalone: true,
@@ -117,6 +120,14 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
   readonly categoryOptions = computed(() =>
     this.facade.categories().map(c => ({ value: c.id, label: c.name }))
   );
+  /** Category tolerance of the tournament (registration-experience S4): 0 = only its category, up to ± 3. */
+  readonly categoryToleranceOptions = computed(() => {
+    this.i18n.locale(); // translated again when the language changes
+    return CATEGORY_TOLERANCES.map(value => ({
+      value: String(value),
+      label: this.i18n.translate(`admin.tournaments.form.categoryTolerance.option${value}`)
+    }));
+  });
   readonly ruleSetOptions = computed(() => {
     const locale = this.i18n.locale();
     return this.facade.ruleSets().filter(r => r.isActive).map(r => ({
@@ -261,6 +272,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       endDate: ['', [Validators.required]],
       genderId: ['', [Validators.required]],
       categoryId: [''],
+      categoryTolerance: ['0', [Validators.required, Validators.pattern(/^[0-3]$/)]],
       maxPairs: ['', [Validators.min(2)]],
       isActive: [true],
       isPublic: [false],
@@ -380,6 +392,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
         endDate: tournament.endDate,
         genderId: tournament.genderId || '',
         categoryId: tournament.categoryId || '',
+        categoryTolerance: String(tournament.categoryTolerance ?? 0),
         maxPairs: tournament.maxPairs,
         isActive: tournament.isActive ?? true,
         isPublic: tournament.isPublic ?? false,
@@ -421,6 +434,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       const nextOrder = this.facade.getNextSortOrder();
       this.form.patchValue({
         sortOrder: nextOrder,
+        categoryTolerance: '0',
         isActive: true,
         isPublic: false
       });
@@ -492,6 +506,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       ruleSetDescription: formValue.ruleSetId ? this.facade.getRuleSetDescription(formValue.ruleSetId) : undefined,
       genderLabel: this.facade.getGenderLabel(formValue.genderId),
       categoryName: this.facade.getCategoryName(formValue.categoryId),
+      categoryTolerance: Number(formValue.categoryTolerance) || 0,
       statusLabel: status.labelKey,
       statusId: status.key,
       maxPairs: formValue.maxPairs ? Number(formValue.maxPairs) : null,

@@ -1,6 +1,7 @@
 using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.EligibilityProfiles;
+using ZonarHub.Application.Features.Players;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
@@ -18,12 +19,14 @@ public sealed record CreateTournamentRegistrationCommand(Guid TournamentId, Crea
 /// <remarks>
 /// Order, nothing written before the store call: tenant rule; requested status (<see cref="RegistrationErrors.InvalidStatus"/>
 /// unless pending or confirmed); the <see cref="RegistrationRequest"/> rules; every player an active player of the
-/// organization (<see cref="RegistrationErrors.PlayerNotFound"/>); D3 eligibility (<see cref="RegistrationEligibility"/>)
-/// against the slots of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules). A
+/// organization that is not rejected (<see cref="RegistrationErrors.PlayerNotFound"/>; a player pending approval may be
+/// picked); D3 eligibility (<see cref="RegistrationEligibility"/>) with the tournament's category tolerance against the slots
+/// of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules). A
 /// player with the <c>unspecified</c> gender in a female or male slot passes D3 but holds the registration pending and
 /// flagged for review (<see cref="RegistrationRequest.ForGenderReview"/>), even when <c>confirmed</c> was requested. The store then decides the status
 /// (pending may become waitlisted) and refuses <see cref="RegistrationErrors.PlayerAlreadyRegistered"/> and
-/// <see cref="RegistrationErrors.CapacityReached"/>. The payment status starts pending when the tournament has a fee.
+/// <see cref="RegistrationErrors.CapacityReached"/>. The payment status starts pending when the tournament has a fee. A
+/// registration stored as confirmed approves its players pending approval (<see cref="PendingPlayerApprovals"/>).
 /// </remarks>
 public sealed class CreateTournamentRegistrationHandler
     : IRequestHandler<CreateTournamentRegistrationCommand, Result<TournamentRegistrationResponse>>
@@ -86,7 +89,7 @@ public sealed class CreateTournamentRegistrationHandler
         var registration = built.Value;
         var organization = new OrganizationId(tournament.OrganizationId);
         var players = (await _players.GetByIdsAsync(organization, registration.Participants.Select(p => p.PlayerId).ToList(), cancellationToken))
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && p.Status != PlayerStatus.Rejected)
             .ToDictionary(p => p.Id);
         if (registration.Participants.Any(p => !players.ContainsKey(p.PlayerId)))
             return Failure(RegistrationErrors.PlayerNotFound);
@@ -101,7 +104,8 @@ public sealed class CreateTournamentRegistrationHandler
             var player = players[p.PlayerId];
             return new EligibilityCandidate(p.SlotNumber, player.GenderId, player.CategoryId, player.BirthDate);
         }).ToList();
-        var eligible = RegistrationEligibility.Check(slots.Value, candidates, catalog, DateOnly.FromDateTime(_clock.UtcNow));
+        var eligible = RegistrationEligibility.Check(
+            slots.Value, candidates, catalog, DateOnly.FromDateTime(_clock.UtcNow), tournament.CategoryTolerance);
         if (eligible.IsFailure)
             return Failure(eligible.Error);
 
@@ -109,7 +113,13 @@ public sealed class CreateTournamentRegistrationHandler
             registration = registration.ForGenderReview();
 
         var created = await PersistenceWrites.TryAsync(() => _registrations.CreateAsync(registration, cancellationToken));
-        return created.IsFailure ? Failure(created.Error) : Result.Success(TournamentRegistrationMapper.ToResponse(created.Value));
+        if (created.IsFailure)
+            return Failure(created.Error);
+
+        if (created.Value.Registration.Status == RegistrationStatus.Confirmed)
+            await PendingPlayerApprovals.ApproveAsync(_players, organization, players.Keys, _clock.UtcNow, cancellationToken);
+
+        return Result.Success(TournamentRegistrationMapper.ToResponse(created.Value));
     }
 
     private static Result<TournamentRegistrationResponse> Failure(Error error) =>

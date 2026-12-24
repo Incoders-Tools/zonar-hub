@@ -1,19 +1,31 @@
 @use '../../../../styles/mixins';
 
+// Icons are masks painted with `background-color`, so they follow the theme tokens (no colored SVG)
+$chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.7 9.3a1 1 0 0 1 1.4 0L12 13.2l3.9-3.9a1 1 0 1 1 1.4 1.4l-4.6 4.6a1 1 0 0 1-1.4 0L6.7 10.7a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+$check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 16.2 5.3 12a1 1 0 1 0-1.4 1.4l4.9 4.9a1 1 0 0 0 1.4 0L20.1 8.4A1 1 0 1 0 18.7 7z'/%3E%3C/svg%3E");
+$search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4 4a1 1 0 0 1-1.4 1.4l-4-4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z'/%3E%3C/svg%3E");
+
+@mixin mask-icon($icon, $size) {
+  flex: none;
+  width: $size;
+  height: $size;
+  mask: $icon center / contain no-repeat;
+  -webkit-mask: $icon center / contain no-repeat;
+}
+
 .zh-select {
   display: flex;
   flex-direction: column;
   gap: var(--zh-space-xs);
   width: 100%;
+  min-width: 0;
 
   &__label {
-    font-size: var(--zh-font-size-sm);
-    font-weight: 600;
-    color: var(--zh-text-primary);
+    @include mixins.form-label;
   }
 
   &__required-marker {
-    color: var(--zh-status-error, var(--zh-danger, #d32f2f));
+    color: var(--zh-control-invalid);
     margin-left: 2px;
   }
 
@@ -21,18 +33,49 @@
     position: relative;
   }
 
-  // The shared form-control look, so a zh-select next to a native input has the same height, width, radius and type;
-  // the chevron is the theme-aware one of the global `select` style
-  &__input {
+  // The shared form-control look, so a zh-select next to a native input has the same height, width, radius and type
+  &__trigger {
     @include mixins.form-control;
-    @include mixins.form-control-select;
-    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    padding-inline-end: var(--zh-space-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &__value {
+    @include mixins.truncate;
+    flex: 1;
+    min-width: 0;
+
+    &--placeholder {
+      color: var(--zh-control-placeholder);
+    }
+  }
+
+  &__trigger:disabled &__value--placeholder {
+    color: var(--zh-control-text-disabled);
+  }
+
+  &__chevron {
+    @include mask-icon($chevron, 20px);
+    background-color: var(--zh-text-secondary);
+    transition: transform var(--zh-motion-duration-base) var(--zh-motion-ease-standard);
+  }
+
+  &--open &__trigger {
+    border-color: var(--zh-control-border-focus);
+    box-shadow: var(--zh-control-focus-ring);
+  }
+
+  &--open &__chevron {
+    transform: rotate(180deg);
+    background-color: var(--zh-control-border-focus);
   }
 
   &__description {
-    font-size: var(--zh-font-size-xs);
-    color: var(--zh-text-secondary);
-    font-style: italic;
+    @include mixins.form-message;
   }
 
   &__hint {
@@ -41,21 +84,209 @@
   }
 
   &__error {
-    font-size: var(--zh-font-size-xs);
-    color: var(--zh-status-error, var(--zh-danger, #d32f2f));
+    @include mixins.form-error;
   }
 
-  &--invalid {
-    .zh-select__input {
-      border-color: var(--zh-status-error, var(--zh-danger, #d32f2f));
+  &--invalid &__trigger {
+    @include mixins.form-control-invalid;
+  }
 
-      &:focus {
-        box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.15);
-      }
-    }
+  &--invalid.zh-select--open &__trigger {
+    box-shadow: var(--zh-control-invalid-ring);
   }
 
   &--disabled {
     cursor: not-allowed;
+  }
+
+  // ---- Listbox popover (rendered in the CDK overlay container) ----
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: min(480px, calc(100vw - 16px));
+    max-height: min(336px, calc(100vh - 32px));
+    padding: var(--zh-space-xs);
+    border: 1px solid var(--zh-popover-border);
+    border-radius: var(--zh-popover-radius);
+    background: var(--zh-popover-bg);
+    box-shadow: var(--zh-popover-shadow);
+    color: var(--zh-text-primary);
+    font-family: var(--zh-font-family);
+    transform-origin: top center;
+    animation: zh-select-enter var(--zh-motion-duration-base) var(--zh-motion-ease-decelerate) both;
+
+    &--above {
+      transform-origin: bottom center;
+      --zh-select-shift: 6px;
+    }
+
+    &--closing {
+      pointer-events: none;
+      animation: zh-select-leave var(--zh-motion-duration-fast) var(--zh-motion-ease-accelerate) both;
+    }
+  }
+
+  &__search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    margin-bottom: var(--zh-space-xs);
+  }
+
+  &__search-icon {
+    @include mask-icon($search, 18px);
+    position: absolute;
+    left: var(--zh-space-sm);
+    background-color: var(--zh-text-secondary);
+    pointer-events: none;
+  }
+
+  &__search-input {
+    @include mixins.form-control;
+    height: 36px;
+    padding-inline-start: calc(var(--zh-space-sm) + 26px);
+    border-color: var(--zh-border-subtle);
+    background-color: var(--zh-surface-muted);
+  }
+
+  &__listbox {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--zh-space-xs);
+  }
+
+  &__group + &__group {
+    margin-top: var(--zh-space-xs);
+    padding-top: var(--zh-space-xs);
+    border-top: 1px solid var(--zh-border-subtle);
+  }
+
+  &__group-label {
+    padding: var(--zh-space-sm) var(--zh-space-sm) var(--zh-space-xs);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--zh-text-secondary);
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    min-height: 38px;
+    padding: var(--zh-space-xs) var(--zh-space-sm) var(--zh-space-xs) var(--zh-space-md);
+    border-radius: var(--zh-radius-sm);
+    font-size: var(--zh-control-font-size);
+    line-height: 1.35;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--zh-motion-duration-instant) var(--zh-motion-ease-standard);
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+
+    &:hover:not(.zh-select__option--disabled),
+    &--active {
+      background: var(--zh-surface-hover);
+    }
+
+    // Keyboard position: a brand bar on the leading edge, so it reads apart from the hover tint
+    &--active {
+      box-shadow: inset 3px 0 0 var(--zh-control-border-focus);
+    }
+
+    &--selected {
+      background: var(--zh-surface-selected);
+
+      .zh-select__option-label {
+        font-weight: 600;
+      }
+
+      .zh-select__check {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    &--selected.zh-select__option--active,
+    &--selected:hover {
+      background: color-mix(in srgb, var(--zh-surface-selected), var(--zh-text-primary) 4%);
+    }
+
+    &--placeholder .zh-select__option-label {
+      color: var(--zh-text-secondary);
+    }
+
+    &--disabled {
+      color: var(--zh-text-muted);
+      cursor: not-allowed;
+    }
+  }
+
+  &__option-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__option-label {
+    overflow-wrap: anywhere;
+  }
+
+  &__option-description {
+    font-size: var(--zh-font-size-xs);
+    color: var(--zh-text-secondary);
+  }
+
+  &__option-meta {
+    flex: none;
+    font-size: var(--zh-font-size-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--zh-text-secondary);
+  }
+
+  &__check {
+    @include mask-icon($check, 18px);
+    background-color: var(--zh-control-border-focus);
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity var(--zh-motion-duration-fast) var(--zh-motion-ease-standard),
+      transform var(--zh-motion-duration-fast) var(--zh-motion-ease-decelerate);
+  }
+
+  &__empty {
+    padding: var(--zh-space-md) var(--zh-space-sm);
+    font-size: var(--zh-font-size-sm);
+    color: var(--zh-text-secondary);
+    text-align: center;
+  }
+}
+
+@keyframes zh-select-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--zh-select-shift, -6px))) scale(0.98);
+  }
+}
+
+@keyframes zh-select-leave {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--zh-select-shift, -6px) / 2)) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zh-select__panel,
+  .zh-select__panel--closing {
+    animation: none;
   }
 }

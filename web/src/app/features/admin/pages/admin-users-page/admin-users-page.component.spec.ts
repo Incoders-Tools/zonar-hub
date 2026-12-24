@@ -745,7 +745,8 @@ describe('AdminUsersPageComponent', () => {
       expect(inputLabel?.textContent?.trim()).toBe(i18n.translate('admin.users.permissions.sourceSearch.label'));
       expect(selectLabel?.textContent?.trim()).toBe(i18n.translate('admin.users.permissions.replicateFromUser'));
       expect(select.tagName).toBe('SELECT');
-      expect(host.querySelector('[role="combobox"]:not(input):not(select)')).toBeNull();
+      // The shared zh-select (the phone country code) is the only listbox combobox the form may hold
+      expect(host.querySelector('[role="combobox"]:not(input):not(select):not(.zh-select__trigger)')).toBeNull();
       expect(status.getAttribute('role')).toBe('status');
       expect(status.getAttribute('aria-live')).toBe('polite');
 

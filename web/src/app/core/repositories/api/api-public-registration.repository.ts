@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../../config/api-base-url.token';
 import { publicRequestContext } from '../../http/public-request.context';
 import {
   PublicConfirmedPair,
+  PublicPlayerMatch,
   PublicRegistrationCodeSent,
   PublicRegistrationInfo,
   PublicRegistrationResult,
@@ -22,7 +23,9 @@ export const PUBLIC_REGISTRATION_ERRORS = {
   tooManyRequests: 'public_registrations.errors.too_many_requests',
   participantUnavailable: 'public_registrations.errors.participant_unavailable',
   /** `public_tournaments.not_found`: unknown, non-public, inactive or cancelled slug. */
-  notFound: 'public_registrations.errors.not_found'
+  notFound: 'public_registrations.errors.not_found',
+  /** 400 of the player search below 3 characters. */
+  searchTooShort: 'public_registrations.errors.search_too_short'
 } as const;
 
 /**
@@ -31,7 +34,7 @@ export const PUBLIC_REGISTRATION_ERRORS = {
  */
 const DOCUMENTED_CODES = new Set([
   'public_registrations.closed', 'public_registrations.invalid_code', 'public_registrations.code_cooldown',
-  'public_registrations.participant_unavailable', 'eligibility_profiles.not_found',
+  'public_registrations.participant_unavailable', 'public_registrations.search_too_short', 'eligibility_profiles.not_found',
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
   'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'registrations.contact_email_required', 'registrations.invalid_contact_email', 'registrations.participants_required',
@@ -52,6 +55,10 @@ export function publicRegistrationErrorKey(error: unknown): string {
 
 interface ConfirmedPairsResponse {
   items: PublicConfirmedPair[];
+}
+
+interface PlayerSearchResponse {
+  items: PublicPlayerMatch[];
 }
 
 /**
@@ -92,6 +99,21 @@ export class ApiPublicRegistrationRepository implements PublicRegistrationReposi
     try {
       return await firstValueFrom(this.http.post<PublicRegistrationResult>(
         `${this.tournamentUrl(slug)}/registration`, submission, { context: publicRequestContext() }));
+    } catch (error) {
+      throw new Error(publicRegistrationErrorKey(error));
+    }
+  }
+
+  /**
+   * Active, approved players of the tournament's organization matching `query` (S2, at most 8). The caller sends at
+   * least 3 trimmed characters; the API refuses shorter queries with `search_too_short`.
+   */
+  async searchPlayers(slug: string, query: string): Promise<PublicPlayerMatch[]> {
+    try {
+      const response = await firstValueFrom(this.http.get<PlayerSearchResponse>(
+        `${this.tournamentUrl(slug)}/players`,
+        { params: { q: query.trim() }, context: publicRequestContext() }));
+      return response.items;
     } catch (error) {
       throw new Error(publicRegistrationErrorKey(error));
     }

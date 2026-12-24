@@ -1,0 +1,349 @@
+@use '../../../../../styles/mixins';
+
+// Hero of the registration wizard (registration-experience S3), in the style of the public tournament page.
+
+// Focus on the always-dark hero: a white ring, since the theme focus colour can match the hero hue.
+@mixin hero-focus {
+  outline: 2px solid var(--zh-public-hero-ink);
+  outline-offset: 3px;
+}
+
+
+:host {
+  display: block;
+}
+
+.rw__capacity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zh-space-sm);
+
+  &:empty {
+    display: none;
+  }
+
+  &-item {
+    padding: var(--zh-space-xs) var(--zh-space-md);
+    border: 1px solid var(--zh-public-glass-border);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-glass);
+    color: var(--zh-public-hero-ink);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+
+    &--warning {
+      color: var(--zh-public-warning-ink);
+    }
+  }
+}
+
+.rw-sr-only {
+  @include mixins.visually-hidden;
+}
+
+.rw-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--zh-radius-xl);
+  color: var(--zh-public-hero-ink);
+  box-shadow: var(--zh-elevation-hero);
+
+  &__inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-lg);
+    padding: var(--zh-space-md) var(--zh-space-md) var(--zh-space-lg);
+
+    @include mixins.desktop {
+      padding: var(--zh-space-lg) var(--zh-space-2xl) var(--zh-space-xl);
+    }
+  }
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--zh-space-sm);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--zh-space-lg);
+
+    @include mixins.desktop {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
+      align-items: start;
+      gap: var(--zh-space-xl);
+    }
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-md);
+    min-inline-size: 0;
+  }
+
+  // The tournament name carries the page; "Inscripción al torneo" sits under it as a quieter second line.
+  &__title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    margin: 0;
+  }
+
+  &__page {
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+}
+
+.rw__tournament-name {
+  font-size: clamp(1.75rem, 1rem + 3.4vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.rw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zh-space-xs);
+  padding: var(--zh-space-xs) var(--zh-space-md) var(--zh-space-xs) var(--zh-space-sm);
+  border: 1px solid var(--zh-public-glass-border);
+  border-radius: var(--zh-radius-full);
+  background: var(--zh-public-glass);
+  color: var(--zh-public-hero-ink-soft);
+  font: inherit;
+  font-size: var(--zh-font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--zh-transition-fast), border-color var(--zh-transition-fast);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    border-color: var(--zh-public-hero-ink-soft);
+    color: var(--zh-public-hero-ink);
+  }
+
+  &:focus-visible {
+    @include hero-focus;
+  }
+}
+
+// Facts strip: glass cells split by hairlines, as on the tournament page.
+.rw-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--zh-public-glass-border);
+  border-radius: var(--zh-radius-lg);
+  background: var(--zh-public-glass-strong);
+  backdrop-filter: blur(14px);
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+    min-inline-size: 0;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    box-shadow: -1px -1px 0 var(--zh-public-glass-border);
+
+    dt {
+      display: flex;
+      align-items: center;
+      gap: var(--zh-space-xs);
+      color: var(--zh-public-hero-ink-soft);
+      font-size: var(--zh-font-size-xs);
+      font-weight: 600;
+
+      mat-icon {
+        flex: none;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        color: var(--zh-public-ball);
+      }
+    }
+
+    dd {
+      margin: 0;
+      color: var(--zh-public-hero-ink);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+// The line-up: the players of this registration as they are filled in, like the names on a scoreboard.
+.rw-lineup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-sm);
+  padding: var(--zh-space-md) var(--zh-space-lg) var(--zh-space-lg);
+  border: 1px solid var(--zh-public-glass-border);
+  border-radius: var(--zh-radius-lg);
+  background: var(--zh-public-glass-strong);
+  backdrop-filter: blur(14px);
+
+  &__title {
+    margin: 0;
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 700;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__member {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    min-inline-size: 0;
+  }
+
+  &__number {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border: 1px dashed var(--zh-public-glass-border);
+    border-radius: var(--zh-radius-full);
+    color: var(--zh-public-hero-ink-soft);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    transition: background var(--zh-transition-normal), color var(--zh-transition-normal);
+  }
+
+  &__member--filled &__number {
+    border-style: solid;
+    border-color: transparent;
+    background: var(--zh-public-ball);
+    color: var(--zh-public-ball-ink);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  &__label {
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__name {
+    color: var(--zh-public-hero-ink-soft);
+    font-style: italic;
+    @include mixins.truncate;
+  }
+
+  &__member--filled &__name {
+    color: var(--zh-public-hero-ink);
+    font-style: normal;
+    font-weight: 700;
+  }
+}
+
+// Steps: three lights along the bottom of the hero; the current one is lit in the ball colour.
+.rw-steps {
+  display: flex;
+  gap: var(--zh-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__step {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    min-inline-size: 0;
+    padding-block-start: var(--zh-space-sm);
+    border-block-start: 3px solid var(--zh-public-glass-border);
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    transition: border-color var(--zh-transition-normal), color var(--zh-transition-normal);
+
+    &--current {
+      border-block-start-color: var(--zh-public-ball);
+      color: var(--zh-public-hero-ink);
+
+      // On narrow screens the current step takes the room its full name needs.
+      @include mixins.mobile {
+        flex-grow: 4;
+      }
+    }
+
+    &--done {
+      border-block-start-color: color-mix(in srgb, var(--zh-public-ball) 55%, transparent);
+    }
+  }
+
+  &__marker {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-glass);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 800;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  &__step--current &__marker {
+    background: var(--zh-public-ball);
+    color: var(--zh-public-ball-ink);
+  }
+
+  &__label {
+    @include mixins.truncate;
+
+    @include mixins.mobile {
+      // On narrow screens only the current step keeps its name.
+      .rw-steps__step:not(.rw-steps__step--current) & {
+        @include mixins.visually-hidden;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-steps__step,
+  .rw-lineup__number {
+    transition: none;
+  }
+}
