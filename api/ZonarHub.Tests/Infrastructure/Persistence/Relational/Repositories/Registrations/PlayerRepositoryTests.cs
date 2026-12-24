@@ -427,7 +427,9 @@ public sealed class PlayerRepositoryTests(PostgreSqlFixture fixture)
         Assert.Equal(["Alonso", "Pérez"], limited.Select(p => p.LastName));
         Assert.Equal(["Pérez"], display.Select(p => p.LastName));
         Assert.Empty(await Repository(context).SearchApprovedAsync(org, "   ", 8));
-        Assert.All(all, p => Assert.Equal((null, null, null, (DateOnly?)null), (p.Email, p.Phone, p.DocumentId, p.BirthDate)));
+        // The email is read only so the public search can mask it; phone, document and birth date are never read
+        Assert.Equal([null, "jose@example.test", null], all.Select(p => p.Email));
+        Assert.All(all, p => Assert.Equal((null, null, (DateOnly?)null), (p.Phone, p.DocumentId, p.BirthDate)));
     }
 
     [Fact]
