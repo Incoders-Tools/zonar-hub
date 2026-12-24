@@ -1,7 +1,7 @@
 import { Component, inject, signal, computed, OnDestroy, effect, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { MatIcon } from '@angular/material/icon';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
@@ -196,6 +196,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nService);
   private readonly publicLink = inject(PublicTournamentLinkService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   /** Formats the share-image date with the user's date format. */
   private readonly formatDate = new FormatDatePipe();
   /** UTC calendar day the API compares the registration window with. */
@@ -247,9 +248,12 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       if (!this.restorePending() || tournaments.length === 0) return;
       untracked(() => {
         this.restorePending.set(false);
+        // A link that names the tournament (e.g. from the dashboard) wins over the remembered one
+        const linked = this.route.snapshot.queryParamMap.get('tournamentId');
         const remembered = this.selectionMemory.remembered(REGISTRATIONS_SELECTION_SCOPE, this.activeOrg.activeOrganizationId());
-        if (remembered && !this.tournamentControl.value && tournaments.some(t => t.id === remembered)) {
-          this.tournamentControl.setValue(remembered);
+        const wanted = [linked, remembered].find(id => !!id && tournaments.some(t => t.id === id));
+        if (wanted && !this.tournamentControl.value) {
+          this.tournamentControl.setValue(wanted);
         }
       });
     });

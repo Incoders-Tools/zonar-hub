@@ -271,6 +271,32 @@ describe('AdminRegistrationsPageComponent', () => {
       expect(text('#admin-registrations-tournament-name')).toBe('Copa Verano');
     });
 
+    it('opens the tournament named in the tournamentId query parameter (dashboard links), over the remembered one', async () => {
+      localStorage.setItem(rememberedKey, 't-1');
+      tournaments.update(items => [...items, { ...items[0], id: 't-2', name: 'Copa Invierno' }]);
+      await TestBed.inject(Router).navigateByUrl('/?tournamentId=t-2');
+      fixture.destroy();
+      fixture = TestBed.createComponent(AdminRegistrationsPageComponent);
+      component = fixture.componentInstance;
+      element = fixture.nativeElement;
+      fixture.detectChanges();
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('t-2');
+    });
+
+    it('ignores a tournamentId query parameter of another organization', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?tournamentId=t-9');
+      fixture.destroy();
+      fixture = TestBed.createComponent(AdminRegistrationsPageComponent);
+      component = fixture.componentInstance;
+      element = fixture.nativeElement;
+      fixture.detectChanges();
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('');
+    });
+
     it('ignores a remembered tournament that is not of the organization', async () => {
       localStorage.setItem(rememberedKey, 't-9');
       fixture.destroy();
