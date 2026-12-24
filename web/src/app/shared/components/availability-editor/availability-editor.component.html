@@ -1,0 +1,86 @@
+<fieldset class="zae" [formGroup]="form">
+  <legend class="zae__legend" [id]="inputId() + '-legend'">{{ legendKey() | t }}</legend>
+
+  <zh-option-cards
+    class="zae__kinds"
+    mode="single"
+    variant="chip"
+    data-field="availability-kind"
+    formControlName="kind"
+    [options]="kindOptions()"
+    [ariaLabelledby]="inputId() + '-legend'" />
+
+  @if (kind() !== 'none') {
+    @if (days().length === 0) {
+      <p class="zae__hint" data-hint="no-dates">{{ 'availabilityEditor.noDates' | t }}</p>
+    } @else {
+      <p class="zae__hint">{{ ('availabilityEditor.hint.' + kind()) | t }}</p>
+
+      @if (windows.length > 0) {
+        <ul class="zae__windows" formArrayName="windows">
+          @for (row of windows.controls; track row; let i = $index) {
+            <li class="zae__window" [formGroupName]="i" [attr.data-window]="i" [class.zae__window--invalid]="!!issueKey(i)">
+              <zh-select
+                class="zae__day"
+                formControlName="date"
+                [inputId]="windowId(i, 'date')"
+                [label]="'availabilityEditor.day' | t"
+                [options]="dayOptions()"
+                [error]="!!issueKey(i)"
+                (focusout)="markTouched()" />
+              <div class="zae__time">
+                <label class="zae__time-label" [attr.for]="windowId(i, 'start')">{{ 'availabilityEditor.from' | t }}</label>
+                <input
+                  class="zae__time-input"
+                  type="time"
+                  step="900"
+                  formControlName="start"
+                  data-field="start"
+                  [id]="windowId(i, 'start')"
+                  [attr.aria-invalid]="issueKey(i) ? 'true' : null"
+                  [attr.aria-describedby]="issueKey(i) ? windowId(i, 'issue') : null"
+                  (blur)="markTouched()" />
+              </div>
+              <div class="zae__time">
+                <label class="zae__time-label" [attr.for]="windowId(i, 'end')">{{ 'availabilityEditor.to' | t }}</label>
+                <input
+                  class="zae__time-input"
+                  type="time"
+                  step="900"
+                  formControlName="end"
+                  data-field="end"
+                  [id]="windowId(i, 'end')"
+                  [attr.aria-invalid]="issueKey(i) ? 'true' : null"
+                  [attr.aria-describedby]="issueKey(i) ? windowId(i, 'issue') : null"
+                  (blur)="markTouched()" />
+              </div>
+              <button
+                type="button"
+                class="zae__remove"
+                data-action="remove-window"
+                [attr.aria-label]="'availabilityEditor.remove' | t"
+                (click)="removeWindow(i)">
+                <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              </button>
+              @if (issueKey(i); as issue) {
+                <span class="zae__issue" role="alert" [id]="windowId(i, 'issue')">{{ issue | t }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="zae__footer">
+        <button type="button" class="zae__add" data-action="add-window" [disabled]="!canAdd()" (click)="addWindow()">
+          <mat-icon aria-hidden="true">add</mat-icon>
+          <span>{{ 'availabilityEditor.add' | t }}</span>
+        </button>
+        @if (!canAdd()) {
+          <span class="zae__hint" data-hint="max-windows">{{ 'availabilityEditor.maxWindows' | t }}</span>
+        } @else if (windows.length === 0) {
+          <span class="zae__hint" data-hint="no-windows">{{ 'availabilityEditor.noWindows' | t }}</span>
+        }
+      </div>
+    }
+  }
+</fieldset>

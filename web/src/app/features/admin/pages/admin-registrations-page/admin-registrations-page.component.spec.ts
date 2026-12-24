@@ -20,6 +20,11 @@ import { buildCapacity, buildRegistration } from '../../../../core/models/tourna
 import { By } from '@angular/platform-browser';
 import { ChatbotBubbleComponent } from '../../../../shared/components/chatbot-bubble/chatbot-bubble.component';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
+import { SportService } from '../../../../core/services/sport.service';
+import { storageKey } from '../../../../core/services/admin-tournament-selection.service';
+import { REGISTRATIONS_SELECTION_SCOPE } from './admin-registrations-page.component';
+
+const rememberedKey = storageKey(REGISTRATIONS_SELECTION_SCOPE, 'org-1');
 
 const tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: 'c-4',
@@ -70,6 +75,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('zh.collection-view.mode.admin-registrations');
+    localStorage.removeItem(rememberedKey);
     repo = jasmine.createSpyObj<ApiRegistrationRepository>('ApiRegistrationRepository',
       ['list', 'getById', 'create', 'transition', 'setPayment', 'getDrawParticipants', 'close', 'reopen', 'saveSeeds']);
     repo.list.and.resolveTo({ items: [pending, waitlistedPaid, confirmedFree, rejected], capacity: buildCapacity() });
@@ -109,6 +115,7 @@ describe('AdminRegistrationsPageComponent', () => {
           }
         },
         { provide: ActiveOrganizationService, useValue: { organizationChanged, activeOrganizationId: signal('org-1') } },
+        { provide: SportService, useValue: { sports: signal([]), loadSports: jasmine.createSpy('loadSports').and.resolveTo() } },
         { provide: ApiTournamentAdminRepository, useValue: { getEligibilityProfileId: () => Promise.resolve(null) } },
         { provide: ApiEligibilityProfileRepository, useValue: { getById: () => Promise.resolve(undefined) } },
         { provide: ApiCategoryRepository, useValue: { getAll: () => Promise.resolve([]) } },
@@ -130,7 +137,26 @@ describe('AdminRegistrationsPageComponent', () => {
     await settle(fixture);
   });
 
-  afterEach(() => localStorage.removeItem('zh.collection-view.mode.admin-registrations'));
+  afterEach(() => {
+    localStorage.removeItem('zh.collection-view.mode.admin-registrations');
+    localStorage.removeItem(rememberedKey);
+  });
+
+  function pickerField(): HTMLInputElement {
+    return element.querySelector('zh-tournament-picker input[role="combobox"]') as HTMLInputElement;
+  }
+
+  function pickerOptionIds(): string[] {
+    pickerField().dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    return Array.from(element.querySelectorAll('zh-tournament-picker [role="option"]')).map(o => o.getAttribute('data-tournament') ?? '');
+  }
+
+  async function pickInPicker(id: string): Promise<void> {
+    pickerOptionIds();
+    (element.querySelector(`zh-tournament-picker [data-tournament="${id}"]`) as HTMLElement).click();
+    await settle(fixture);
+  }
 
   async function selectTournament(id = 't-1'): Promise<void> {
     component.tournamentControl.setValue(id);
@@ -199,17 +225,107 @@ describe('AdminRegistrationsPageComponent', () => {
     await settle(fixture);
   }
 
-  it('offers only the tournaments of the active organization and loads nothing until one is picked', () => {
-    expect(component.tournamentOptions().map(o => o.value)).toEqual(['t-1']);
-    expect(element.querySelector('[data-state="no-tournament"]')).not.toBeNull();
-    expect(element.querySelector('[data-section="tournament"]')).toBeNull();
-    expect(button('create')).toBeNull();
-    expect(repo.list).not.toHaveBeenCalled();
+  describe('tournament picker (S9, S10)', () => {
+    it('leads the page with the search picker of the active organization and loads nothing until one is picked', () => {
+      expect(element.querySelector('[data-section="picker"] zh-tournament-picker')).not.toBeNull();
+      expect(element.querySelector('.admin-registrations__header zh-tournament-picker')).toBeNull();
+      expect(element.querySelector('zh-select[data-field="tournament"]')).toBeNull();
+      expect(pickerOptionIds()).toEqual(['t-1']);
+      expect(text('[data-state="no-tournament"]')).toContain(i18n.translate('registrations.picker.chooseFirst'));
+      expect(element.querySelector('[data-section="tournament"]')).toBeNull();
+      expect(element.querySelector('[role="tablist"]')).toBeNull();
+      expect(button('create')).toBeNull();
+      expect(repo.list).not.toHaveBeenCalled();
+    });
+
+    it('shows the tournament header right under the picker and the tabs once a tournament is picked', async () => {
+      await pickInPicker('t-1');
+
+      expect(repo.list).toHaveBeenCalledOnceWith('t-1', undefined);
+      const sections = Array.from(element.querySelectorAll('.admin-registrations > *')).map(e => e.getAttribute('data-section') ?? e.tagName.toLowerCase());
+      expect(sections.slice(0, 4)).toEqual(['header', 'picker', 'tournament', 'nav']);
+      expect(pickerField().value).toBe('Copa Verano');
+      expect(element.querySelector('[data-state="no-tournament"]')).toBeNull();
+    });
+
+    it('shows the registration count of the picked tournament in the picker', async () => {
+      await pickInPicker('t-1');
+
+      pickerOptionIds();
+      expect(text('zh-tournament-picker [data-tournament="t-1"] [data-field="registrations"]'))
+        .toBe(i18n.translate('tournamentPicker.registrations.other').replace('{count}', '5'));
+    });
+
+    it('remembers the picked tournament and opens it again', async () => {
+      await pickInPicker('t-1');
+      expect(localStorage.getItem(rememberedKey)).toBe('t-1');
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(AdminRegistrationsPageComponent);
+      component = fixture.componentInstance;
+      element = fixture.nativeElement;
+      fixture.detectChanges();
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('t-1');
+      expect(text('#admin-registrations-tournament-name')).toBe('Copa Verano');
+    });
+
+    it('ignores a remembered tournament that is not of the organization', async () => {
+      localStorage.setItem(rememberedKey, 't-9');
+      fixture.destroy();
+      fixture = TestBed.createComponent(AdminRegistrationsPageComponent);
+      component = fixture.componentInstance;
+      element = fixture.nativeElement;
+      fixture.detectChanges();
+      await settle(fixture);
+
+      expect(component.tournamentControl.value).toBe('');
+      expect(element.querySelector('[data-state="no-tournament"]')).not.toBeNull();
+    });
+
+    it('explains that the organization has no tournaments instead of showing the picker', async () => {
+      tournaments.set([]);
+      await settle(fixture);
+
+      expect(element.querySelector('zh-tournament-picker')).toBeNull();
+      expect(element.querySelector('[data-state="no-tournaments"]')).not.toBeNull();
+    });
   });
 
-  it('keeps the list, seeds, importer and assistant tabs and no longer offers the mock tokens tab (S1)', () => {
-    const tabs = Array.from(element.querySelectorAll('[role="tab"]')).map(tab => tab.getAttribute('data-tab'));
-    expect(tabs).toEqual(['list', 'seeds', 'importer', 'agent']);
+  describe('tabs (S9)', () => {
+    it('keeps list, seeds and importer first and the assistant last and secondary; no tokens tab (S1)', async () => {
+      await selectTournament();
+
+      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+      expect(tabs.map(tab => tab.getAttribute('data-tab'))).toEqual(['list', 'seeds', 'importer', 'agent']);
+      expect(tabs[3].classList).toContain('admin-registrations__tab--secondary');
+      expect(tabs[3].textContent).toContain(i18n.translate('registrations.tabs.assistant'));
+      expect(text('[data-tab="list"] [data-field="tab-count"]')).toBe('4');
+      expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe('admin-registrations-tab-list');
+    });
+
+    it('moves between the tabs with the arrow keys, Home and End', async () => {
+      await selectTournament();
+      const tablist = element.querySelector('[role="tablist"]') as HTMLElement;
+      const press = (key: string) => {
+        tablist.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        fixture.detectChanges();
+      };
+
+      press('ArrowRight');
+      expect(component.activeTab()).toBe('seeds');
+      expect(document.activeElement?.getAttribute('data-tab')).toBe('seeds');
+      press('ArrowLeft');
+      press('ArrowLeft');
+      expect(component.activeTab()).toBe('agent');
+      press('Home');
+      expect(component.activeTab()).toBe('list');
+      press('End');
+      expect(component.activeTab()).toBe('agent');
+      expect(element.querySelector('[data-tab="agent"]')?.getAttribute('tabindex')).toBe('0');
+      expect(element.querySelector('[data-tab="list"]')?.getAttribute('tabindex')).toBe('-1');
+    });
   });
 
   describe('tournament header (S1)', () => {
@@ -527,12 +643,13 @@ describe('AdminRegistrationsPageComponent', () => {
       await selectTournament();
 
       expect(actionLabels('Ana Gil')).toEqual(labels(
-        'registrations.action.confirm', 'registrations.action.reject', 'registrations.action.waitlist',
-        'registrations.action.cancel', 'registrations.action.markPaid', 'share.label'));
+        'registrations.action.details', 'registrations.action.confirm', 'registrations.action.reject', 'registrations.action.waitlist',
+        'registrations.action.withdraw.pair', 'registrations.action.markPaid', 'share.label'));
       expect(actionLabels('Caro Ruiz')).toEqual(labels(
-        'registrations.action.confirm', 'registrations.action.cancel', 'registrations.action.markRefunded', 'share.label'));
-      expect(actionLabels('Dani Sosa')).toEqual(labels('registrations.action.cancel', 'share.label'));
-      expect(actionLabels('Eva Luna')).toEqual(labels('share.label'));
+        'registrations.action.details', 'registrations.action.confirm', 'registrations.action.withdraw.pair',
+        'registrations.action.markRefunded', 'share.label'));
+      expect(actionLabels('Dani Sosa')).toEqual(labels('registrations.action.details', 'registrations.action.withdraw.pair', 'share.label'));
+      expect(actionLabels('Eva Luna')).toEqual(labels('registrations.action.details', 'share.label'));
     });
 
     it('confirms at once with the revision that was read', async () => {
@@ -580,14 +697,66 @@ describe('AdminRegistrationsPageComponent', () => {
       expect(element.querySelector('app-confirm-dialog')).toBeNull();
     });
 
-    it('cancels a confirmed registration only after the confirm-dialog', async () => {
+    it('withdraws a confirmed pair only after a confirm-dialog that explains the players are freed (S3)', async () => {
       await selectTournament();
 
-      await clickAction('Dani Sosa', 'registrations.action.cancel');
+      await clickAction('Dani Sosa', 'registrations.action.withdraw.pair');
       expect(repo.transition).not.toHaveBeenCalled();
+      expect(text('.confirm-dialog__title')).toBe(i18n.translate('registrations.confirmAction.withdraw.pair.title'));
+      expect(text('.confirm-dialog__message'))
+        .toBe(i18n.translate('registrations.confirmAction.withdraw.pair.message').replace('{names}', 'Dani Sosa'));
+      expect(text('.confirm-dialog__warning')).toBe(i18n.translate('registrations.confirmAction.withdraw.warning'));
+      expect(text('.confirm-dialog__confirm')).toBe(i18n.translate('registrations.action.withdraw.pair'));
       (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
       await settle(fixture);
       expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-3', 'cancel', 2);
+    });
+
+    it('withdraws nothing when the confirm-dialog is cancelled', async () => {
+      await selectTournament();
+
+      await clickAction('Ana Gil', 'registrations.action.withdraw.pair');
+      (element.querySelector('.confirm-dialog__cancel button') as HTMLButtonElement).click();
+      await settle(fixture);
+
+      expect(element.querySelector('app-confirm-dialog')).toBeNull();
+      expect(repo.transition).not.toHaveBeenCalled();
+      expect(repo.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the withdrawal by the modality: a player in singles, a team in team sports', async () => {
+      setTournament({ modalityKey: 'single' });
+      await selectTournament();
+      expect(actionLabels('Dani Sosa')).toContain(i18n.translate('registrations.action.withdraw.player'));
+
+      setTournament({ modalityKey: 'teams' });
+      fixture.detectChanges();
+      expect(actionLabels('Dani Sosa')).toContain(i18n.translate('registrations.action.withdraw.team'));
+    });
+
+    it('shows each registration availability compactly in the list and the cards (S5)', async () => {
+      repo.list.and.resolveTo({
+        items: [
+          { ...pending, availability: { kind: 'available', windows: [
+            { date: '2030-12-07', start: '09:00', end: '13:00' }, { date: '2030-12-06', start: '18:00', end: '23:00' }
+          ] } },
+          { ...confirmedFree, availability: { kind: 'unavailable', windows: [{ date: '2030-12-08', start: '00:00', end: '23:59' }] } },
+          rejected
+        ],
+        capacity: buildCapacity()
+      });
+      await selectTournament();
+
+      const short = (day: string) => i18n.translate(`availability.weekday.short.${day}`);
+      expect(rowOf('Ana Gil').textContent)
+        .toContain(`${i18n.translate('registrations.availability.available')}: ${short('fri')} 18–23, ${short('sat')} 9–13`);
+      expect(rowOf('Dani Sosa').textContent).toContain(`${i18n.translate('registrations.availability.unavailable')}: ${short('sun')}`);
+      expect(rowOf('Eva Luna').textContent).toContain(i18n.translate('registrations.availability.none'));
+
+      fixture.debugElement.query(By.directive(ZhCollectionViewComponent)).componentInstance.setMode('cards');
+      fixture.detectChanges();
+      expect(text('[data-field="availability"]'))
+        .toContain(`${i18n.translate('registrations.availability.available')}: ${short('fri')} 18–23`);
     });
 
     it('marks a payment as paid at once and as refunded only after the confirm-dialog', async () => {
@@ -717,6 +886,91 @@ describe('AdminRegistrationsPageComponent', () => {
     });
   });
 
+  describe('registration detail (S3, S5)', () => {
+    const withAvailability = {
+      ...pending,
+      contactEmail: 'ana@club.test', notes: 'Paga en efectivo',
+      availability: { kind: 'available' as const, windows: [
+        { date: '2030-12-02', start: '09:00', end: '13:00' }, { date: '2030-12-01', start: '18:00', end: '23:00' },
+        { date: '2030-12-03', start: '00:00', end: '23:59' }
+      ] }
+    };
+
+    async function openDetail(name: string): Promise<HTMLElement> {
+      await clickAction(name, 'registrations.action.details');
+      const sheet = element.querySelector('[data-section="detail-sheet"]') as HTMLElement;
+      if (!sheet) throw new Error('detail sheet not open');
+      return sheet;
+    }
+
+    it('shows the participants, status, contact, notes and the full availability', async () => {
+      repo.list.and.resolveTo({ items: [withAvailability, confirmedFree], capacity: buildCapacity() });
+      await selectTournament();
+      const sheet = await openDetail('Ana Gil');
+
+      expect(sheet.getAttribute('role')).toBe('dialog');
+      expect(text('#admin-registrations-detail-title')).toBe('Ana Gil / Bea Paz');
+      expect(sheet.querySelector('[data-chip="status"]')?.getAttribute('data-status')).toBe('pending');
+      expect(text('[data-field="contact"]')).toBe('ana@club.test');
+      expect(text('[data-field="notes"]')).toBe('Paga en efectivo');
+      expect(text('.admin-registrations__detail-kind')).toContain(i18n.translate('registrations.availability.detail.available'));
+      const windows = Array.from(sheet.querySelectorAll('[data-field="availability-windows"] li')).map(li => li.textContent?.trim());
+      const long = (day: string) => i18n.translate(`availability.weekday.long.${day}`);
+      expect(windows).toEqual([
+        `${long('sun')} 01/12 · 18:00–23:00`,
+        `${long('mon')} 02/12 · 09:00–13:00`,
+        `${long('tue')} 03/12 · ${i18n.translate('registrations.availability.wholeDay')}`
+      ]);
+    });
+
+    it('says when no availability was given', async () => {
+      await selectTournament();
+      await openDetail('Dani Sosa');
+
+      expect(text('[data-state="no-availability"]')).toBe(i18n.translate('registrations.availability.notGiven'));
+    });
+
+    it('offers the allowed actions and withdraws the pair from the detail after the confirm-dialog', async () => {
+      await selectTournament();
+      const sheet = await openDetail('Dani Sosa');
+
+      expect(Array.from(sheet.querySelectorAll('[data-detail-action]')).map(a => a.getAttribute('data-detail-action'))).toEqual(['cancel']);
+      expect(text('[data-hint="withdraw"]')).toBe(i18n.translate('registrations.detail.withdrawHint.pair'));
+      (sheet.querySelector('[data-detail-action="cancel"] button') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(repo.transition).not.toHaveBeenCalled();
+      (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
+      await settle(fixture);
+
+      expect(repo.transition).toHaveBeenCalledOnceWith('t-1', 'r-3', 'cancel', 2);
+      expect(element.querySelector('[data-section="detail-sheet"]')).toBeNull();
+    });
+
+    it('keeps the detail open when the API refuses the withdrawal', async () => {
+      repo.transition.and.rejectWith(new Error('registrations.errors.invalid_transition'));
+      await selectTournament();
+      const sheet = await openDetail('Dani Sosa');
+      (sheet.querySelector('[data-detail-action="cancel"] button') as HTMLButtonElement).click();
+      await settle(fixture);
+      (element.querySelector('app-confirm-dialog .confirm-dialog__confirm button') as HTMLButtonElement).click();
+      await settle(fixture);
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(i18n.translate('registrations.errors.invalid_transition'));
+      expect(element.querySelector('[data-section="detail-sheet"]')).not.toBeNull();
+    });
+
+    it('offers no actions and no withdrawal hint for a rejected registration, and closes', async () => {
+      await selectTournament();
+      const sheet = await openDetail('Eva Luna');
+
+      expect(sheet.querySelector('[data-section="detail-actions"]')).toBeNull();
+      expect(sheet.querySelector('[data-hint="withdraw"]')).toBeNull();
+      (element.querySelector('[data-action="close-detail"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(element.querySelector('[data-section="detail-sheet"]')).toBeNull();
+    });
+  });
+
   it('starts without a selection when the organization changes', async () => {
     await selectTournament();
     organizationChanged.update(v => v + 1);
@@ -729,12 +983,23 @@ describe('AdminRegistrationsPageComponent', () => {
 
   describe('assistant tab (S12)', () => {
     async function openAssistant(): Promise<ChatbotBubbleComponent> {
+      await selectTournament();
       component.setTab('agent');
       fixture.detectChanges();
       component.openEmbeddedChat();
       await settle(fixture);
       return fixture.debugElement.query(By.directive(ChatbotBubbleComponent)).componentInstance;
     }
+
+    it('presents the keyword assistant as one compact, secondary card (S9)', async () => {
+      await selectTournament();
+      component.setTab('agent');
+      fixture.detectChanges();
+
+      expect(text('.admin-registrations__agent-desc')).toBe(i18n.translate('registrations.agent.summary'));
+      expect(element.querySelector('.admin-registrations__agent-how-list')).toBeNull();
+      expect(button('open-assistant')).not.toBeNull();
+    });
 
     it('offers the tournaments of the active organization and "Otro" in the assistant greeting', async () => {
       await openAssistant();
@@ -743,15 +1008,16 @@ describe('AdminRegistrationsPageComponent', () => {
       expect(chips).toEqual(['Copa Verano', 'Otro']);
     });
 
-    it('selects the tournament chosen in the assistant in the page', async () => {
+    it('selects the tournament chosen in the assistant in the page and remembers it', async () => {
+      tournaments.update(items => [...items, { ...tournament, id: 't-2', name: 'Copa Invierno' }]);
       const chatbot = await openAssistant();
 
-      chatbot.tournamentSelected.emit('t-1');
+      chatbot.tournamentSelected.emit('t-2');
       await settle(fixture);
 
-      expect(component.tournamentControl.value).toBe('t-1');
-      expect(repo.list).toHaveBeenCalled();
-      expect(repo.list.calls.mostRecent().args[0]).toBe('t-1');
+      expect(component.tournamentControl.value).toBe('t-2');
+      expect(repo.list.calls.mostRecent().args[0]).toBe('t-2');
+      expect(localStorage.getItem(rememberedKey)).toBe('t-2');
     });
 
     it('ignores a tournament outside the active organization', async () => {
@@ -760,7 +1026,8 @@ describe('AdminRegistrationsPageComponent', () => {
       chatbot.tournamentSelected.emit('t-9');
       await settle(fixture);
 
-      expect(component.tournamentControl.value).toBe('');
+      expect(component.tournamentControl.value).toBe('t-1');
+      expect(localStorage.getItem(rememberedKey)).toBeNull();
     });
   });
 
@@ -768,47 +1035,33 @@ describe('AdminRegistrationsPageComponent', () => {
     const importerButton = (action: string) =>
       element.querySelector(`app-file-importer [data-action="${action}"] button, app-file-importer button[data-action="${action}"]`) as HTMLButtonElement;
 
-    beforeEach(async () => {
-      component.activeTab.set('importer');
-      await settle(fixture);
-    });
+    it('appears only once a tournament is chosen: the page picker drives it, it has no selector of its own', async () => {
+      expect(element.querySelector('[data-tab="importer"]')).toBeNull();
 
-    it('blocks the importer and explains why until a tournament is chosen', () => {
-      expect(importerButton('download-template').disabled).toBeTrue();
-      expect(importerButton('select-file').disabled).toBeTrue();
-      expect(element.querySelector('app-file-importer .file-importer__notice span')?.textContent?.trim())
-        .toBe(i18n.translate('registrations.importer.selectTournamentFirst'));
-    });
-
-    it('has no tournament selector of its own: the page picker drives it', () => {
-      expect(element.querySelectorAll('zh-select[data-field="tournament"]').length).toBe(1);
-      expect(element.querySelector('[data-field="importer-tournament"]')).toBeNull();
-      expect(element.querySelector('[data-state="importer-tournament"]')).toBeNull();
-    });
-
-    it('shows the page tournament as the selected tournament of the importer', async () => {
       await selectTournament();
+      component.setTab('importer');
+      fixture.detectChanges();
 
-      const state = element.querySelector('app-file-importer [data-state="importer-tournament"]');
-      expect(state?.getAttribute('role')).toBe('status');
-      expect(state?.querySelector('.admin-registrations__importer-tournament-badge > span')?.textContent?.trim())
-        .toBe(i18n.translate('registrations.importer.tournamentSelected'));
-      expect(state?.querySelector('.admin-registrations__importer-tournament-name')?.textContent?.trim()).toBe('Copa Verano');
+      expect(element.querySelectorAll('zh-tournament-picker').length).toBe(1);
+      expect(element.querySelector('[data-section="importer"] zh-select')).toBeNull();
+      expect(element.querySelector('[data-state="importer-tournament"]')).toBeNull();
       expect(element.querySelector('app-file-importer .file-importer__notice')).toBeNull();
     });
 
-    it('aligns the pill and the tournament name on one vertical center', async () => {
+    it('says that the importer is still a simulated preview (S9)', async () => {
       await selectTournament();
+      component.setTab('importer');
+      fixture.detectChanges();
 
-      const state = element.querySelector('[data-state="importer-tournament"]') as HTMLElement;
-      expect(getComputedStyle(state).display).toBe('flex');
-      expect(getComputedStyle(state).alignItems).toBe('center');
+      expect(text('[data-hint="importer-preview"]')).toContain(i18n.translate('registrations.importer.previewNotice'));
     });
 
     it('downloads the template and processes the file once a tournament is chosen', async () => {
       const download = spyOn(component, 'downloadRegistrationTemplate');
       const process = spyOn(component, 'processImporterFile').and.resolveTo();
       await selectTournament();
+      component.setTab('importer');
+      await settle(fixture);
 
       expect(component.importerTournamentId()).toBe('t-1');
       importerButton('download-template').click();
@@ -823,6 +1076,7 @@ describe('AdminRegistrationsPageComponent', () => {
 
     it('clears the file but keeps the page tournament when the importer is reset', async () => {
       await selectTournament();
+      component.setTab('importer');
       component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
       component.resetImporter();
       await settle(fixture);
@@ -834,12 +1088,13 @@ describe('AdminRegistrationsPageComponent', () => {
 
     it('drops the chosen file when the page tournament changes', async () => {
       await selectTournament();
+      component.setTab('importer');
       component.onImporterFileChange(new File(['a'], 'inscripciones.csv', { type: 'text/csv' }));
       await selectTournament('');
 
       expect(component.importerFile()).toBeNull();
       expect(component.importerTournamentId()).toBe('');
-      expect(importerButton('download-template').disabled).toBeTrue();
+      expect(element.querySelector('app-file-importer')).toBeNull();
     });
   });
 });

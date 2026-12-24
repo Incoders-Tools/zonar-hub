@@ -17,6 +17,8 @@ One look for every field, so fields side by side line up and every form feels li
 | Select | `zh-select` (`shared/components/zh-select`) | Every single-choice select. Custom listbox in a CDK overlay: keyboard, type-ahead, search above 8 options, groups, check mark. |
 | Date | `app-date-input` | Dates in the user's format, stored as ISO. |
 | Phone | `app-phone-input` | Country code (a `zh-select`) + number. |
+| Tournament (backoffice) | `zh-tournament-picker` (`shared/components/zh-tournament-picker`) | Choosing the tournament an admin page works on: search combobox with status chips, sport icon, dates, status and counts. Use it instead of a `zh-select` of tournaments. |
+| Availability (backoffice) | `zh-availability-editor` (`shared/components/availability-editor`) | Days and hours a registration can or cannot play, validated like the API. |
 | Native input / textarea | mixins `form-control`, `form-control-multiline` | Text, number, email, search fields in a component's SCSS. |
 | Unstyled native fields | `styles.scss` (`:where(...)` base) | Zero-specificity fallback for colors, border, radius and focus; any component rule wins. |
 | Search field | `app-filter-panel` text field | Magnifier inside the control, clear button, `type="search"`; Enter applies the filters. Every list's search uses it. |

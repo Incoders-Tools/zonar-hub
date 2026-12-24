@@ -13,12 +13,14 @@ import { AsyncButtonComponent } from '../../../../shared/components/async-button
 import { ZhFormActionsComponent } from '../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { FileImporterComponent } from '../../../../shared/components/file-importer/file-importer.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
-import { ZhSelectComponent, ZhSelectOption } from '../../../../shared/components/zh-select/zh-select.component';
+import { ZhTournamentPickerComponent } from '../../../../shared/components/zh-tournament-picker/zh-tournament-picker.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
+import { AdminTournamentSelectionService } from '../../../../core/services/admin-tournament-selection.service';
+import { SportService } from '../../../../core/services/sport.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PublicTournamentLinkService, publicConfirmedPairsPath } from '../../../../core/services/public-tournament-link.service';
 import {
@@ -36,14 +38,23 @@ import {
   RegistrationPaymentStatus,
   RegistrationSeedAssignment,
   RegistrationSeedIssue,
+  RegistrationUnit,
   RegistrationWindowStatus,
   TournamentRegistration,
   TournamentRegistrationStatus,
   allowedManualPayments,
   allowedRegistrationTransitions,
   registrationSeedIssues,
+  registrationUnitOf,
   registrationWindowStatus
 } from '../../../../core/models';
+import {
+  RegistrationAvailability,
+  RegistrationAvailabilityWindow,
+  availabilityCompactText,
+  availabilityWeekday,
+  isWholeDayWindow
+} from '../../../../core/models/registration-availability.model';
 import { TournamentService } from '../../../../core/services/tournament.service';
 import { SocialSharePreviewComponent, SocialSharePayload } from '../../../../shared/components/social-share-preview/social-share-preview.component';
 import { ChatbotBubbleComponent, ChatbotMode } from '../../../../shared/components/chatbot-bubble/chatbot-bubble.component';
@@ -51,9 +62,19 @@ import { ChatbotBubbleComponent, ChatbotMode } from '../../../../shared/componen
 /** Tabs of the workspace; the in-memory registration tokens tab was removed (S1). */
 export type AdminRegistrationsTab = 'list' | 'seeds' | 'importer' | 'agent';
 
-/** Row actions of the list: the D2 transitions, the manual payment marks, the explanation of a full tournament and share. */
+/** Tabs of the main work, before the secondary assistant tab. */
+const PRIMARY_TABS: AdminRegistrationsTab[] = ['list', 'seeds', 'importer'];
+const TABS: AdminRegistrationsTab[] = [...PRIMARY_TABS, 'agent'];
+
+/** Scope of the remembered tournament (`AdminTournamentSelectionService`). */
+export const REGISTRATIONS_SELECTION_SCOPE = 'registrations';
+
+/**
+ * Row actions of the list: the registration detail, the D2 transitions (cancel is "Dar de baja la pareja", S3), the
+ * manual payment marks, the explanation of a full tournament and share.
+ */
 export type RegistrationRowAction =
-  'confirm' | 'confirmBlocked' | 'waitlist' | 'reject' | 'cancel' | 'markPaid' | 'markRefunded' | 'share';
+  'details' | 'confirm' | 'confirmBlocked' | 'waitlist' | 'reject' | 'cancel' | 'markPaid' | 'markRefunded' | 'share';
 
 /** Actions that cannot be undone from this screen; they run only after the confirm-dialog. */
 export type DestructiveRegistrationAction = 'reject' | 'cancel' | 'markRefunded';
@@ -71,6 +92,14 @@ const STATUS_VARIANTS: Record<TournamentRegistrationStatus, string> = {
 };
 const PAYMENT_VARIANTS: Record<RegistrationPaymentStatus, string> = {
   notRequired: 'inactive', pending: 'warning', paid: 'active', refunded: 'info', failed: 'danger'
+};
+
+/** `app-status-badge` statuses of the detail chips. */
+const STATUS_BADGES: Record<TournamentRegistrationStatus, string> = {
+  pending: 'warning', confirmed: 'success', waitlisted: 'info', rejected: 'danger', cancelled: 'draft'
+};
+const PAYMENT_BADGES: Record<RegistrationPaymentStatus, string> = {
+  notRequired: 'draft', pending: 'warning', paid: 'success', refunded: 'info', failed: 'danger'
 };
 
 /** `app-status-badge` statuses of the registration window chip. */
@@ -96,6 +125,10 @@ interface RegistrationRow extends Record<string, unknown> {
   pendingPlayersVariant: string;
   /** Names of the participants pending approval, joined like `participantsDisplay`. */
   pendingPlayerNames: string;
+  /** "Disponibles: Vie 18–23, Sáb 9–13", "No pueden: Dom" or "Sin indicar" (S5). */
+  availabilityDisplay: string;
+  /** `event_available`, `event_busy` or `event` for the card fact. */
+  availabilityIcon: string;
   sourceLabel: string;
   seedDisplay: string;
   contactEmail: string;
@@ -120,6 +153,11 @@ function toRank(value: unknown): number | null {
  * make it public and share its registration link, and generate the draw. Below, the list split in status segments with
  * the D2 transitions and D5 payment marks per row, then the seeds of the confirmed registrations, the importer and the
  * assistant. Destructive and tournament-level actions run only after the confirm-dialog.
+ *
+ * Registration-and-admin-polish S9, S10: the tournament is chosen with the shared search picker at the top (the last
+ * one is remembered per organization), its header sits right under it and the tabs appear once a tournament is
+ * chosen, the assistant last and secondary. S3: "Dar de baja la pareja" (the cancel transition) frees the players.
+ * S5: each registration shows its availability, in full in the detail side sheet.
  */
 @Component({
   selector: 'app-admin-registrations-page',
@@ -137,7 +175,7 @@ function toRank(value: unknown): number | null {
     ZhFormActionsComponent,
     FileImporterComponent,
     HelpButtonComponent,
-    ZhSelectComponent,
+    ZhTournamentPickerComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
     RegistrationFormPanelComponent,
@@ -152,6 +190,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly facade = inject(RegistrationFacadeService);
   private readonly tournamentService = inject(TournamentService);
   private readonly activeOrg = inject(ActiveOrganizationService);
+  private readonly selectionMemory = inject(AdminTournamentSelectionService);
+  private readonly sportService = inject(SportService);
   private readonly notifications = inject(NotificationService);
   private readonly i18n = inject(I18nService);
   private readonly publicLink = inject(PublicTournamentLinkService);
@@ -167,10 +207,13 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   /** Seed rank inputs, one per confirmed registration. */
   readonly seedsForm = new FormArray<SeedRow>([]);
   private readonly seedValues = signal<RegistrationSeedAssignment[]>([]);
+  /** The remembered tournament of the organization is still to be restored once the tournaments are read. */
+  private readonly restorePending = signal(true);
 
   constructor() {
     this.tournamentControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(id => {
       this.closeForm();
+      this.closeDetail();
       this.pendingAction.set(null);
       this.pendingWorkspaceAction.set(null);
       // A file or preview of the importer belongs to the previous tournament
@@ -184,13 +227,29 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       this.activeOrg.organizationChanged();
       untracked(() => {
         this.closeForm();
+        this.closeDetail();
         this.pendingAction.set(null);
         this.pendingWorkspaceAction.set(null);
         if (this.tournamentService.tournaments().length === 0) void this.tournamentService.loadTournaments();
+        if (this.sportService.sports().length === 0) void this.sportService.loadSports().catch(() => undefined);
         if (this.tournamentControl.value) {
           this.tournamentControl.setValue('');
         } else {
           void this.facade.selectTournament(null);
+        }
+        this.restorePending.set(true);
+      });
+    });
+
+    // The organization's last chosen tournament opens again once its tournaments are read (S10)
+    effect(() => {
+      const tournaments = this.tournaments();
+      if (!this.restorePending() || tournaments.length === 0) return;
+      untracked(() => {
+        this.restorePending.set(false);
+        const remembered = this.selectionMemory.remembered(REGISTRATIONS_SELECTION_SCOPE, this.activeOrg.activeOrganizationId());
+        if (remembered && !this.tournamentControl.value && tournaments.some(t => t.id === remembered)) {
+          this.tournamentControl.setValue(remembered);
         }
       });
     });
@@ -210,16 +269,35 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     return activeOrgId ? all.filter(t => t.organizationId === activeOrgId) : all;
   });
 
-  readonly tournamentOptions = computed<ZhSelectOption[]>(() =>
-    this.tournaments().map(t => ({ value: t.id, label: t.name })));
+  readonly sports = this.sportService.sports;
+  readonly tournamentsLoading = computed(() => !!this.tournamentService.loading?.() && this.tournaments().length === 0);
 
   readonly selectedTournament = computed(() => {
     const id = this.facade.tournamentId();
     return id ? this.tournaments().find(t => t.id === id) ?? null : null;
   });
 
+  /** Registrations still holding their players, shown next to the chosen tournament in the picker. */
+  readonly registrationCounts = computed<Record<string, number>>(() => {
+    const id = this.facade.tournamentId();
+    const capacity = this.facade.capacity();
+    return id && capacity ? { [id]: capacity.confirmed + capacity.pending + capacity.waitlisted } : {};
+  });
+
+  /** Player, pair or team: names the "Dar de baja" action and its confirmation. */
+  readonly registrationUnit = computed<RegistrationUnit>(() => registrationUnitOf(this.selectedTournament()));
+
+  readonly primaryTabs = PRIMARY_TABS;
+  readonly statusBadges = STATUS_BADGES;
+  readonly paymentBadges = PAYMENT_BADGES;
   readonly activeTab = signal<AdminRegistrationsTab>('list');
   readonly showFormPanel = signal(false);
+  /** Registration shown in the detail side sheet. */
+  readonly detailId = signal<string | null>(null);
+  readonly detailRegistration = computed(() => {
+    const id = this.detailId();
+    return id ? this.facade.registrations().find(r => r.id === id) ?? null : null;
+  });
   /** Destructive row action waiting for the confirm-dialog. */
   readonly pendingAction = signal<{ action: DestructiveRegistrationAction; registrationId: string } | null>(null);
   /** Tournament action waiting for the confirm-dialog. */
@@ -308,6 +386,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { titleKey: 'registrations.help.paymentTitle', contentKey: 'registrations.help.paymentText' },
     { titleKey: 'registrations.help.genderReviewTitle', contentKey: 'registrations.help.genderReviewText' },
     { titleKey: 'registrations.help.pendingPlayersTitle', contentKey: 'registrations.help.pendingPlayersText' },
+    { titleKey: 'registrations.help.withdrawTitle', contentKey: 'registrations.help.withdrawText' },
+    { titleKey: 'registrations.help.availabilityTitle', contentKey: 'registrations.help.availabilityText' },
     { titleKey: 'registrations.help.concurrencyTitle', contentKey: 'registrations.help.concurrencyText' },
     { titleKey: 'registrations.help.section2Title', contentKey: 'registrations.help.section2Text' }
   ];
@@ -322,33 +402,44 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { key: 'paymentLabel', labelKey: 'registrations.column.payment', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'paymentVariant' },
     { key: 'genderReviewLabel', labelKey: 'registrations.column.review', renderType: 'pill', translate: true, pillVariantKey: 'genderReviewVariant' },
     { key: 'pendingPlayersLabel', labelKey: 'registrations.column.pendingPlayers', renderType: 'pill', translate: true, pillVariantKey: 'pendingPlayersVariant' },
+    { key: 'availabilityDisplay', labelKey: 'registrations.column.availability' },
     { key: 'seedDisplay', labelKey: 'registrations.column.seed', sortable: true },
     { key: 'sourceLabel', labelKey: 'registrations.column.source', sortable: true, translate: true },
     { key: 'createdAt', labelKey: 'registrations.column.registeredAt', sortable: true, renderType: 'date' }
   ];
 
   private readonly actions: Record<RegistrationRowAction, ZhCollectionRowAction> = {
+    details: { icon: 'visibility', labelKey: 'registrations.action.details', action: 'details', variant: 'default' },
     confirm: { icon: 'check_circle', labelKey: 'registrations.action.confirm', action: 'confirm', variant: 'primary' },
     confirmBlocked: { icon: 'block', labelKey: 'registrations.action.confirmFull', action: 'confirmBlocked', variant: 'default' },
     waitlist: { icon: 'hourglass_top', labelKey: 'registrations.action.waitlist', action: 'waitlist', variant: 'default' },
     reject: { icon: 'thumb_down', labelKey: 'registrations.action.reject', action: 'reject', variant: 'danger' },
-    cancel: { icon: 'cancel', labelKey: 'registrations.action.cancel', action: 'cancel', variant: 'danger' },
+    cancel: { icon: 'person_remove', labelKey: 'registrations.action.withdraw.pair', action: 'cancel', variant: 'danger' },
     markPaid: { icon: 'payments', labelKey: 'registrations.action.markPaid', action: 'markPaid', variant: 'default' },
     markRefunded: { icon: 'undo', labelKey: 'registrations.action.markRefunded', action: 'markRefunded', variant: 'warn' },
     share: { icon: 'share', labelKey: 'share.label', action: 'share', variant: 'default' }
   };
 
-  /** Every action a row may show; `listRowActionsFilter` narrows them to the row's status and payment. */
-  readonly listRowActions = Object.values(this.actions);
+  /** "Dar de baja la pareja", "... al jugador" or "... al equipo" (S3). */
+  private readonly withdrawAction = computed<ZhCollectionRowAction>(() =>
+    ({ ...this.actions.cancel, labelKey: `registrations.action.withdraw.${this.registrationUnit()}` }));
 
-  /** D2 transitions of the status (confirm becomes its explanation while full), then the D5 payment marks. */
-  readonly listRowActionsFilter = (row: RegistrationRow): ZhCollectionRowAction[] => {
+  /** Every action a row may show; `listRowActionsFilter` narrows them to the row's status and payment. */
+  readonly listRowActions = computed(() => Object.values({ ...this.actions, cancel: this.withdrawAction() }));
+
+  /** Detail, D2 transitions of the status (confirm becomes its explanation while full), the D5 payment marks, share. */
+  readonly listRowActionsFilter = (row: Pick<RegistrationRow, 'status' | 'paymentStatus'>): ZhCollectionRowAction[] =>
+    [this.actions.details, ...this.registrationActions(row), this.actions.share];
+
+  /** Transitions and payment marks the registration allows, the ones the detail side sheet offers too. */
+  registrationActions(row: Pick<RegistrationRow, 'status' | 'paymentStatus'>): ZhCollectionRowAction[] {
     const transitions = allowedRegistrationTransitions(row.status).map(t =>
-      t === 'confirm' && this.facade.capacityFull() ? this.actions.confirmBlocked : this.actions[t]);
+      t === 'confirm' && this.facade.capacityFull() ? this.actions.confirmBlocked
+        : t === 'cancel' ? this.withdrawAction() : this.actions[t]);
     const payments = allowedManualPayments(row.paymentStatus).map(p =>
       p === 'paid' ? this.actions.markPaid : this.actions.markRefunded);
-    return [...transitions, ...payments, this.actions.share];
-  };
+    return [...transitions, ...payments];
+  }
 
   /** Status lives in the segments above the list; the panel keeps the search and the payment. */
   readonly filterFields: FilterField[] = [
@@ -384,6 +475,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
         pendingPlayersLabel: pendingPlayers.length ? 'registrations.pendingPlayer.badge' : '',
         pendingPlayersVariant: 'info',
         pendingPlayerNames: pendingPlayers.map(p => p.displayName).join(' / '),
+        availabilityDisplay: this.availabilityText(r.availability),
+        availabilityIcon: r.availability ? (r.availability.kind === 'available' ? 'event_available' : 'event_busy') : 'event',
         sourceLabel: `registrations.source.${r.source}`,
         seedDisplay: r.seedRank == null ? '' : `#${r.seedRank}`,
         contactEmail: r.contactEmail ?? '',
@@ -399,6 +492,18 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   readonly pendingActionKeys = computed(() => {
     const pending = this.pendingAction();
     if (!pending) return null;
+    if (pending.action === 'cancel') {
+      // "Dar de baja la pareja": names the participants and explains that they are freed (S3)
+      const unit = this.registrationUnit();
+      const base = `registrations.confirmAction.withdraw.${unit}`;
+      const registration = this.findRegistration(pending.registrationId);
+      return {
+        title: `${base}.title`,
+        message: interpolate(this.i18n.translate(`${base}.message`), { names: registration ? participantsOf(registration) : '' }),
+        warning: 'registrations.confirmAction.withdraw.warning',
+        confirm: `registrations.action.withdraw.${unit}`
+      };
+    }
     const base = `registrations.confirmAction.${pending.action}`;
     return {
       title: `${base}.title`,
@@ -433,6 +538,26 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     }
   }
 
+  /** Arrow keys, Home and End move between the tabs (WAI-ARIA tabs with automatic activation). */
+  onTabKeydown(event: KeyboardEvent): void {
+    const index = TABS.indexOf(this.activeTab());
+    const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length
+      : event.key === 'ArrowLeft' ? (index - 1 + TABS.length) % TABS.length
+        : event.key === 'Home' ? 0
+          : event.key === 'End' ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    this.setTab(TABS[next]);
+    const list = (event.currentTarget as HTMLElement | null);
+    list?.querySelector<HTMLElement>(`[data-tab="${TABS[next]}"]`)?.focus();
+  }
+
+  /** The picker chose a tournament: the page shows it and remembers it for the organization (S10). */
+  onTournamentPicked(tournamentId: string): void {
+    this.selectionMemory.remember(REGISTRATIONS_SELECTION_SCOPE, this.activeOrg.activeOrganizationId(), tournamentId);
+    if (this.tournamentControl.value !== tournamentId) this.tournamentControl.setValue(tournamentId);
+  }
+
   setTab(tab: AdminRegistrationsTab): void {
     this.activeTab.set(tab);
     if (tab !== 'agent') {
@@ -462,10 +587,16 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   }
 
   onRowActionClicked(event: { action: string; row: RegistrationRow }): void {
-    const registration = this.findRegistration(event.row.id);
+    this.runAction(event.action as RegistrationRowAction, event.row.id);
+  }
+
+  /** A row action or the same action from the detail side sheet. */
+  runAction(action: RegistrationRowAction, registrationId: string): void {
+    const registration = this.findRegistration(registrationId);
     if (!registration) return;
-    const action = event.action as RegistrationRowAction;
-    if (DESTRUCTIVE_ACTIONS.has(action)) {
+    if (action === 'details') {
+      this.detailId.set(registration.id);
+    } else if (DESTRUCTIVE_ACTIONS.has(action)) {
       this.pendingAction.set({ action: action as DestructiveRegistrationAction, registrationId: registration.id });
     } else if (action === 'confirm' || action === 'waitlist') {
       void this.facade.transition(registration, action);
@@ -474,8 +605,41 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     } else if (action === 'confirmBlocked') {
       this.notifications.warning(this.i18n.translate('registrations.capacity.fullExplanation'));
     } else if (action === 'share') {
-      this.openShare(event.row);
+      const row = this.tableData().find(r => r.id === registration.id);
+      if (row) this.openShare(row);
     }
+  }
+
+  closeDetail(): void {
+    this.detailId.set(null);
+  }
+
+  // ---- Availability (S5) ----
+
+  /** "Disponibles: Vie 18–23, Sáb 9–13", "No pueden: Dom", or "Sin indicar" without availability. */
+  availabilityText(availability: RegistrationAvailability | null): string {
+    if (!availability || availability.windows.length === 0) return this.i18n.translate('registrations.availability.none');
+    const days = availabilityCompactText(availability.windows, day => this.i18n.translate(`availability.weekday.short.${day}`));
+    return `${this.i18n.translate(`registrations.availability.${availability.kind}`)}: ${days}`;
+  }
+
+  /** Day and hours of one window for the detail: "Viernes 06/12 · 18:00–23:00" or "Domingo 08/12 · Todo el día". */
+  availabilityWindowText(window: RegistrationAvailabilityWindow): string {
+    const day = `${this.i18n.translate(`availability.weekday.long.${availabilityWeekday(window.date)}`)} ${window.date.slice(8, 10)}/${window.date.slice(5, 7)}`;
+    const hours = isWholeDayWindow(window) ? this.i18n.translate('registrations.availability.wholeDay') : `${window.start}–${window.end}`;
+    return `${day} · ${hours}`;
+  }
+
+  sortedWindows(availability: RegistrationAvailability): RegistrationAvailabilityWindow[] {
+    return [...availability.windows].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  }
+
+  participantsText(registration: TournamentRegistration): string {
+    return participantsOf(registration);
+  }
+
+  isPendingPlayer(playerId: string): boolean {
+    return this.facade.pendingPlayerIds().has(playerId);
   }
 
   async onPendingActionConfirmed(): Promise<void> {
@@ -487,8 +651,9 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     }
     if (pending.action === 'markRefunded') {
       await this.facade.setPayment(registration, 'refunded');
-    } else {
-      await this.facade.transition(registration, pending.action);
+    } else if (await this.facade.transition(registration, pending.action)) {
+      // A rejected or withdrawn registration leaves the detail: nothing is left to act on
+      this.closeDetail();
     }
     this.pendingAction.set(null);
   }
@@ -499,6 +664,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
 
   openCreate(): void {
     if (!this.selectedTournament()) return;
+    this.closeDetail();
     this.showFormPanel.set(true);
   }
 
@@ -675,7 +841,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   /** The tournament chosen in the assistant (S12) becomes the page's tournament too. */
   onAssistantTournamentSelected(tournamentId: string): void {
     if (this.tournaments().some(t => t.id === tournamentId) && this.tournamentControl.value !== tournamentId) {
-      this.tournamentControl.setValue(tournamentId);
+      this.onTournamentPicked(tournamentId);
     }
   }
 

@@ -5,6 +5,7 @@
  */
 
 import { Tournament } from './tournament.model';
+import { RegistrationAvailability } from './registration-availability.model';
 
 export type TournamentRegistrationStatus = 'pending' | 'confirmed' | 'rejected' | 'waitlisted' | 'cancelled';
 export type TournamentRegistrationSource = 'public' | 'admin';
@@ -49,6 +50,8 @@ export interface TournamentRegistration {
    * organizer reviews it before confirming (results-and-registration-polish, contract "Genders").
    */
   requiresGenderReview: boolean;
+  /** When the participants can (or cannot) play; null when not given (contract "Availability"). */
+  availability: RegistrationAvailability | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -132,6 +135,8 @@ export interface TournamentRegistrationCreate {
   contactEmail?: string | null;
   notes?: string | null;
   publicNameConsent: boolean;
+  /** Optional; the API checks the windows against the tournament dates (`registrations.invalid_availability`). */
+  availability?: RegistrationAvailability | null;
 }
 
 /** D2: the status changes the API accepts from each status; final statuses accept none. */
@@ -158,6 +163,17 @@ export function allowedRegistrationTransitions(status: TournamentRegistrationSta
 
 export function allowedManualPayments(paymentStatus: RegistrationPaymentStatus): ManualPaymentStatus[] {
   return [...(MANUAL_PAYMENTS[paymentStatus] ?? [])];
+}
+
+/** What one registration of the tournament holds: a player (singles), a team, or a pair (doubles, the default). */
+export type RegistrationUnit = 'player' | 'pair' | 'team';
+
+/** Reads the modality key, else its name, the way the admin create labels its "max participants" line. */
+export function registrationUnitOf(tournament: Pick<Tournament, 'modalityKey' | 'modalityName'> | null | undefined): RegistrationUnit {
+  const modality = (tournament?.modalityKey ?? tournament?.modalityName ?? '').toLowerCase();
+  if (modality.includes('single') || modality.includes('individual')) return 'player';
+  if (modality.includes('team') || modality.includes('equip')) return 'team';
+  return 'pair';
 }
 
 /** True when confirmed registrations already reach `maxPairs`; a tournament without a limit is never full. */
