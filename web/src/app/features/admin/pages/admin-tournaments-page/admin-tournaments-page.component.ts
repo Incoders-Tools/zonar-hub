@@ -350,7 +350,9 @@ export class AdminTournamentsPageComponent implements OnInit {
             ? t('share.capacity.max').replace('{count}', String(tournament.maxPairs))
             : t('registrations.capacity.unlimited')
         }
-      ]
+      ],
+      // Padel draws its court lines on every background (S5)
+      sportKey: this.facade.sports().find(s => s.id === tournament.sportId)?.key ?? null
     });
   }
 

@@ -9,6 +9,9 @@ public interface IGenderRepository
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
+/// <summary>A gender of the catalog.</summary>
+/// <param name="AppliesToPlayers">Players may have this gender (the seeded <c>mixed</c> may not).</param>
+/// <param name="AppliesToTournaments">Tournaments may require this gender (the seeded <c>unspecified</c> may not).</param>
 public sealed record GenderDto(
     Guid Id,
     string Name,
@@ -16,4 +19,6 @@ public sealed record GenderDto(
     bool IsActive,
     int SortOrder,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    bool AppliesToPlayers,
+    bool AppliesToTournaments);

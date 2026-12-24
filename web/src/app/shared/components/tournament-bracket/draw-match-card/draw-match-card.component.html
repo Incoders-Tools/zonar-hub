@@ -3,9 +3,13 @@
     type="button"
     class="match-card match-card--button"
     [class.match-card--highlighted]="isHighlighted()"
+    [class.match-card--entry]="entryState() != null"
+    [class.match-card--awaiting-result]="entryState() === 'enter'"
+    [class.match-card--waiting]="entryState() === 'waiting'"
     [attr.data-match-id]="match().id"
     [attr.data-status]="match().status"
-    [attr.aria-label]="match().ariaLabel"
+    [attr.data-entry]="entryState()"
+    [attr.aria-label]="entryLabelKey() ? match().ariaLabel + '. ' + (entryLabelKey()! | t) : match().ariaLabel"
     (click)="activate($event)">
     <ng-container [ngTemplateOutlet]="body" />
   </button>
@@ -67,6 +71,13 @@
       @if (match().courtName) {
         <span class="match-card__court">{{ match().courtName }}</span>
       }
+    </span>
+  }
+  <!-- Admin result entry (S2): tells that the card opens the result dialog, or why it cannot yet -->
+  @if (entryLabelKey(); as entryKey) {
+    <span class="match-card__entry" [attr.data-entry]="entryState()" aria-hidden="true">
+      <mat-icon class="match-card__entry-icon">{{ entryIcon() }}</mat-icon>
+      <span class="match-card__entry-label">{{ entryKey | t }}</span>
     </span>
   }
 </ng-template>

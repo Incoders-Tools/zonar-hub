@@ -17,6 +17,8 @@ internal sealed class GenderConfiguration : IEntityTypeConfiguration<GenderRow>
         builder.Property(x => x.Key).HasColumnName("key").HasMaxLength(50);
         builder.Property(x => x.IsActive).HasColumnName("is_active");
         builder.Property(x => x.SortOrder).HasColumnName("sort_order");
+        builder.Property(x => x.AppliesToPlayers).HasColumnName("applies_to_players");
+        builder.Property(x => x.AppliesToTournaments).HasColumnName("applies_to_tournaments");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
 

@@ -12,9 +12,13 @@ import { buildPublicTournament } from '../../../../core/models/public-tournament
 import { buildPublicRegistrationInfo } from '../../../../core/models/public-registration.testing';
 
 const categories: Category[] = [3, 4, 6].map(level =>
-  ({ id: `c-${level}`, name: `Level ${level}`, shortName: '', key: '', level, isActive: true, sortOrder: level, createdAt: '', updatedAt: '' }));
-const genders: Gender[] = [['g-female', 'female'], ['g-male', 'male'], ['g-mixed', 'mixed']].map(([id, key]) =>
-  ({ id, name: key, key, isActive: true, sortOrder: 1, createdAt: '', updatedAt: '' }));
+  ({ id: `c-${level}`, name: `Level ${level}`, shortName: '', key: `level-${level}`, level, isActive: true, sortOrder: level, createdAt: '', updatedAt: '' }));
+/** Contract seeds: Mixto applies to tournaments only, Sin definir to players only. */
+const genders: Gender[] = ([
+  ['g-female', 'female', true, true], ['g-male', 'male', true, true],
+  ['g-mixed', 'mixed', false, true], ['g-unspecified', 'unspecified', true, false]
+] as const).map(([id, key, appliesToPlayers, appliesToTournaments]) =>
+  ({ id, name: key, key, isActive: true, sortOrder: 1, appliesToPlayers, appliesToTournaments, createdAt: '', updatedAt: '' }));
 
 const draft = (overrides: Partial<ParticipantDraft> = {}): ParticipantDraft => ({
   slotNumber: 1, firstName: 'Ana', lastName: 'Gil', email: '', phone: '', documentId: '', birthDate: '',
@@ -133,12 +137,87 @@ describe('WizardFacadeService', () => {
       expect(result.structureErrors).toEqual(['validation.eligibility.slotRequired']);
     });
 
+    it('admits an unspecified gender in a female slot and marks that slot for organizer review', () => {
+      const result = facade.validate([draft({ genderId: 'g-unspecified' }), draft({ slotNumber: 2, firstName: 'Bea' })]);
+
+      expect(result.valid).toBeTrue();
+      expect(result.slotErrors).toEqual({});
+      expect(result.genderReviewSlots).toEqual([1]);
+    });
+
+    it('needs no review for an unspecified gender in a mixed tournament', async () => {
+      info = buildPublicRegistrationInfo({ slots: slots('g-mixed', null) });
+      await facade.load('open-norte-abc123');
+
+      expect(facade.validate([draft({ genderId: 'g-unspecified' }), draft({ slotNumber: 2 })]).genderReviewSlots).toEqual([]);
+    });
+
     it('flags a repeated email or document across participants', () => {
       const result = facade.validate([
         draft({ email: 'ana@club.test' }),
         draft({ slotNumber: 2, firstName: 'Bea', email: 'ANA@club.test ' })
       ]);
       expect(result.slotErrors[2]).toContain('registrations.errors.duplicate_player');
+    });
+  });
+
+  describe('tournament defaults and choices (S7, S4)', () => {
+    const slot = (genderId: string | null, categoryId: string | null) =>
+      ({ slotNumber: 1, label: null, required: true, genderId, categoryId, minAge: null, maxAge: null });
+
+    it('offers players only the genders that apply to players, including the unspecified one', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.playerGenders().map(g => g.key)).toEqual(['female', 'male', 'unspecified']);
+    });
+
+    it('treats a catalog without scopes as applying to players', async () => {
+      const unscoped = genders.map(({ appliesToPlayers: _p, appliesToTournaments: _t, ...g }) => g);
+      TestBed.inject(ApiGenderRepository).getAll = () => Promise.resolve(unscoped);
+      await facade.load('open-norte-abc123');
+
+      expect(facade.playerGenders().length).toBe(4);
+    });
+
+    it('preselects the gender and category of the slot rules', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.slotDefaults(slot('g-female', 'c-4'))).toEqual({ genderId: 'g-female', categoryId: 'c-4' });
+    });
+
+    it('falls back to the tournament gender and category when the slot has no rule', async () => {
+      tournament = buildPublicTournament({ gender: { key: 'male', name: 'Caballeros' }, category: { key: 'level-6', name: 'Level 6', shortName: null } });
+      await facade.load('open-norte-abc123');
+
+      expect(facade.slotDefaults(slot(null, null))).toEqual({ genderId: 'g-male', categoryId: 'c-6' });
+    });
+
+    it('preselects no gender for a mixed tournament, since mixed is not a player gender', async () => {
+      tournament = buildPublicTournament({ gender: { key: 'mixed', name: 'Mixto' }, category: null });
+      await facade.load('open-norte-abc123');
+
+      expect(facade.slotDefaults(slot('g-mixed', null))).toEqual({ genderId: '', categoryId: '' });
+      expect(facade.slotDefaults(slot(null, null))).toEqual({ genderId: '', categoryId: '' });
+    });
+
+    it('limits the choices to what the slot admits: its gender or unspecified, categories within the tolerance', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.genderOptions(slot('g-female', 'c-4')).map(g => g.id)).toEqual(['g-female', 'g-unspecified']);
+      expect(facade.categoryOptions(slot('g-female', 'c-4')).map(c => c.id)).toEqual(['c-3', 'c-4']);
+      expect(facade.genderOptions(slot('g-mixed', null)).map(g => g.id)).toEqual(['g-female', 'g-male', 'g-unspecified']);
+      expect(facade.categoryOptions(slot(null, null)).map(c => c.id)).toEqual(['c-3', 'c-4', 'c-6']);
+    });
+
+    it('proposes the distinct participant emails as contact candidates in slot order', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.contactCandidates([
+        draft({ email: 'ana@club.test' }),
+        draft({ slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: ' ANA@club.test ' }),
+        draft({ slotNumber: 3, firstName: 'Cora', lastName: 'Sol', email: 'cora@club.test' }),
+        draft({ slotNumber: 4, firstName: 'Dana', lastName: 'Ruiz', email: '' })
+      ])).toEqual([{ email: 'ana@club.test', name: 'Ana Gil' }, { email: 'cora@club.test', name: 'Cora Sol' }]);
     });
   });
 

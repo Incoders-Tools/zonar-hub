@@ -10,6 +10,7 @@ using ZonarHub.Application.Features.AdminTournaments.GetById;
 using ZonarHub.Application.Features.AdminTournaments.Update;
 using ZonarHub.Domain.Users;
 using ZonarHub.Tests.Application.AdminTournaments;
+using ZonarHub.Tests.Application.PublicTournaments;
 
 namespace ZonarHub.Tests.Api.AdminTournaments;
 
@@ -165,6 +166,77 @@ public class AdminTournamentsItemEndpointTests
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+    }
+
+    public static TheoryData<string, bool> TournamentGenders => new()
+    {
+        { "none", true },
+        { "male", true },
+        { "female", true },
+        { "mixed", true },
+        { "unspecified", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(TournamentGenders))]
+    public async Task Create_AcceptsOnlyGendersThatApplyToTournaments(string gender, bool accepted)
+    {
+        var h = new AdminTournamentsListTestHarness(Now);
+        var tenant = Guid.NewGuid();
+        var org = await h.Users.SeedOrganizationAsync(tenant, "Org A");
+        await AdminTournamentsItemAccessTests.AuthenticateAsync(h, UserRole.Admin, tenant);
+
+        var result = await AdminTournamentsEndpointsExtensions.CreateAsync(
+            CreateRequest(org.Id.Value) with { GenderId = GenderId(gender) }, new HandlerSender(h), CancellationToken.None);
+
+        if (accepted)
+        {
+            Assert.Equal(GenderId(gender), Assert.IsType<Created<TournamentResponse>>(result).Value!.GenderId);
+            return;
+        }
+
+        AssertGenderNotAllowed(result);
+        Assert.Empty(h.Tournaments.Added);
+    }
+
+    [Theory]
+    [MemberData(nameof(TournamentGenders))]
+    public async Task Update_AcceptsOnlyGendersThatApplyToTournaments(string gender, bool accepted)
+    {
+        var h = new AdminTournamentsListTestHarness(Now);
+        var tenant = Guid.NewGuid();
+        var org = await h.Users.SeedOrganizationAsync(tenant, "Org A");
+        var tournament = h.Tournaments.Seed(org.Id.Value, "Open A");
+        await AdminTournamentsItemAccessTests.AuthenticateAsync(h, UserRole.Admin, tenant);
+
+        var result = await AdminTournamentsEndpointsExtensions.UpdateAsync(
+            tournament.Id, UpdateRequest() with { GenderId = GenderId(gender) }, new HandlerSender(h), CancellationToken.None);
+
+        if (accepted)
+        {
+            Assert.Equal(GenderId(gender), Assert.IsType<Ok<TournamentResponse>>(result).Value!.GenderId);
+            return;
+        }
+
+        AssertGenderNotAllowed(result);
+        Assert.Empty(h.Tournaments.Updated);
+    }
+
+    private static Guid? GenderId(string gender) => gender switch
+    {
+        "male" => FakeGenderRepository.Male,
+        "female" => FakeGenderRepository.Female,
+        "mixed" => FakeGenderRepository.Mixed,
+        "unspecified" => FakeGenderRepository.Unspecified,
+        _ => null,
+    };
+
+    private static void AssertGenderNotAllowed(IResult result)
+    {
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal("tournaments.gender_not_allowed", problem.ProblemDetails.Extensions["code"]);
+        Assert.Equal("tournaments.errors.gender_not_allowed", problem.ProblemDetails.Detail);
     }
 
     private static async Task<(AdminTournamentsListTestHarness Harness, TournamentAdminDto Tournament)> ForeignTournamentAsync()

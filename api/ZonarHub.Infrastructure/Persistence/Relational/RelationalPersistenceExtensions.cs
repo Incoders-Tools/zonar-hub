@@ -32,6 +32,7 @@ internal static partial class RelationalPersistenceExtensions
         RegisterVenueAndTournamentRepositories(services);
         RegisterRegistrationRepositories(services);
         RegisterDrawRepositories(services);
+        RegisterIntegrationRepositories(services);
 
         return services;
     }
@@ -71,4 +72,7 @@ internal static partial class RelationalPersistenceExtensions
 
     /// <summary>Tournament draw repositories (T6).</summary>
     static partial void RegisterDrawRepositories(IServiceCollection services);
+
+    /// <summary>API key and idempotency stores of the integration API.</summary>
+    static partial void RegisterIntegrationRepositories(IServiceCollection services);
 }

@@ -22,7 +22,9 @@ public sealed class GenderRepositoryTests(PostgreSqlFixture fixture)
 
         Assert.Equal(await context.Genders.CountAsync(), genders.Count);
         Assert.Equal(genders.Select(g => g.SortOrder).Order(), genders.Select(g => g.SortOrder));
-        Assert.Equal(["male", "female", "mixed"], genders.Where(g => g.SortOrder <= 3).Select(g => g.Key));
+        Assert.Equal(
+            [("male", true, true), ("female", true, true), ("mixed", false, true), ("unspecified", true, false)],
+            genders.Where(g => g.SortOrder <= 4).Select(g => (g.Key, g.AppliesToPlayers, g.AppliesToTournaments)));
     }
 
     [Fact]
@@ -70,11 +72,11 @@ public sealed class GenderRepositoryTests(PostgreSqlFixture fixture)
     {
         var gender = await SeedAsync();
         await using var context = await OpenAsync(fixture, GetType());
-        var request = new GenderDto(Guid.Empty, "Renamed", "renamed-" + Token(), false, 7, Now.AddYears(1), Now.AddYears(1));
+        var request = new GenderDto(Guid.Empty, "Renamed", "renamed-" + Token(), false, 7, Now.AddYears(1), Now.AddYears(1), false, true);
 
         var updated = await new GenderRepository(context, _clock).UpdateAsync(gender.Id, request);
 
-        var expected = new GenderDto(gender.Id, "Renamed", request.Key, false, 7, Created, Now);
+        var expected = new GenderDto(gender.Id, "Renamed", request.Key, false, 7, Created, Now, false, true);
         Assert.Equal(expected, updated);
         Assert.Equal(expected, await ReadAsync(gender.Id));
     }
@@ -128,7 +130,7 @@ public sealed class GenderRepositoryTests(PostgreSqlFixture fixture)
     }
 
     private static GenderDto NewGender() =>
-        new(Guid.NewGuid(), "Gender " + Token(), "g-" + Token(), true, 50, Created, Updated);
+        new(Guid.NewGuid(), "Gender " + Token(), "g-" + Token(), true, 50, Created, Updated, AppliesToPlayers: true, AppliesToTournaments: false);
 
     private async Task<GenderDto> SeedAsync()
     {

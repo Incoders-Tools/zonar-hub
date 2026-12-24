@@ -84,6 +84,7 @@ public class AdminPlayersEndpointTests
     [InlineData("email", "players.invalid_email")]
     [InlineData("birthDate", "players.birth_date_in_future")]
     [InlineData("gender", "players.unknown_gender")]
+    [InlineData("mixedGender", "players.gender_not_allowed")]
     [InlineData("category", "players.unknown_category")]
     public async Task Create_InvalidInput_IsBadRequestWithoutWriting(string field, string code)
     {
@@ -95,6 +96,7 @@ public class AdminPlayersEndpointTests
             "email" => Body(email: "ana-at-club"),
             "birthDate" => Body() with { BirthDate = new DateOnly(2026, 11, 12) },
             "gender" => Body() with { GenderId = Guid.NewGuid() },
+            "mixedGender" => Body() with { GenderId = Mixed },
             _ => Body() with { CategoryId = Guid.NewGuid() },
         };
 
@@ -102,6 +104,21 @@ public class AdminPlayersEndpointTests
 
         AssertProblem(result, StatusCodes.Status400BadRequest, code);
         Assert.Empty(h.Players.Writes);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_AcceptTheUnspecifiedGender()
+    {
+        var h = new RegistrationsTestHarness();
+        var org = await h.OwnOrganizationAsync();
+
+        var created = Assert.IsType<Created<PlayerResponse>>(await AdminPlayersEndpointsExtensions.CreateAsync(
+            org, Body() with { GenderId = Unspecified }, h.Sender, CancellationToken.None)).Value!;
+        var updated = Assert.IsType<Ok<PlayerResponse>>(await AdminPlayersEndpointsExtensions.UpdateAsync(
+            org, created.Id, Body() with { GenderId = Unspecified, IsActive = true }, h.Sender, CancellationToken.None)).Value!;
+
+        Assert.Equal((Unspecified, Unspecified), (created.GenderId, updated.GenderId));
+        Assert.Equal(Unspecified, h.Players.Find(new PlayerId(created.Id))!.GenderId);
     }
 
     [Theory]
@@ -161,6 +178,7 @@ public class AdminPlayersEndpointTests
     [InlineData("unknown", 404, "players.not_found")]
     [InlineData("invalid", 400, "players.last_name_required")]
     [InlineData("taken", 409, "players.email_taken")]
+    [InlineData("mixedGender", 400, "players.gender_not_allowed")]
     public async Task Update_Refused_LeavesThePlayerUnchanged(string scenario, int status, string code)
     {
         var h = new RegistrationsTestHarness();
@@ -171,6 +189,7 @@ public class AdminPlayersEndpointTests
         {
             "unknown" => (Guid.NewGuid(), Body()),
             "invalid" => (player.Id.Value, Body() with { LastName = null }),
+            "mixedGender" => (player.Id.Value, Body() with { GenderId = Mixed }),
             _ => (player.Id.Value, Body(email: "bea@club.test")),
         };
 

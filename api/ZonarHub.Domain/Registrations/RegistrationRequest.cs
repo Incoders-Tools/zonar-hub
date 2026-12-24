@@ -23,8 +23,21 @@ public sealed record RegistrationRequest
     public string? Notes { get; private init; }
     public bool PublicNameConsent { get; private init; }
 
+    /// <summary>
+    /// A participant's gender needs the organizer's review (<see cref="RegistrationEligibility.RequiresGenderReview"/>);
+    /// set by <see cref="ForGenderReview"/>.
+    /// </summary>
+    public bool RequiresGenderReview { get; private init; }
+
     /// <summary>Participants ordered by slot number.</summary>
     public IReadOnlyList<RegistrationParticipant> Participants { get; private init; } = [];
+
+    /// <summary>
+    /// The same request held for the organizer's gender review: always requested as pending (never confirmed on
+    /// creation, the store may still waitlist it) and flagged.
+    /// </summary>
+    public RegistrationRequest ForGenderReview() =>
+        this with { RequestedStatus = RegistrationStatus.Pending, RequiresGenderReview = true };
 
     /// <summary>
     /// Validates the input: at least one participant, slot numbers 1..16 without repeats, distinct non-empty players, a

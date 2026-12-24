@@ -27,6 +27,7 @@ internal sealed class RegistrationsTestHarness
     public static readonly Guid Male = Guid.Parse("a1000000-0000-0000-0000-000000000001");
     public static readonly Guid Female = Guid.Parse("a1000000-0000-0000-0000-000000000002");
     public static readonly Guid Mixed = Guid.Parse("a1000000-0000-0000-0000-000000000003");
+    public static readonly Guid Unspecified = Guid.Parse("a1000000-0000-0000-0000-000000000004");
     public static readonly Guid Third = Guid.Parse("b1000000-0000-0000-0000-000000000003");
     public static readonly Guid Fourth = Guid.Parse("b1000000-0000-0000-0000-000000000004");
     public static readonly Guid Sixth = Guid.Parse("b1000000-0000-0000-0000-000000000006");
@@ -39,7 +40,6 @@ internal sealed class RegistrationsTestHarness
         Players = new InMemoryPlayerRepository();
         Profiles = new InMemoryEligibilityProfileRepository(Tournaments.Tournaments);
         Registrations = new InMemoryTournamentRegistrationRepository(Players, Tournaments.Tournaments, Now);
-        Genders.Items.AddRange([Gender(Male, "male"), Gender(Female, "female"), Gender(Mixed, "mixed")]);
         Categories.Items.AddRange([Category(Third, 3), Category(Fourth, 4), Category(Sixth, 6)]);
         Modalities.Items.AddRange([new(SingleModality, "Individual", "Single", "Individual", "single", 1, true), new(DoublesModality, "Parejas", "Doubles", "Duplas", "doubles", 2, true)]);
 
@@ -71,7 +71,7 @@ internal sealed class RegistrationsTestHarness
     public InMemoryPlayerRepository Players { get; }
     public InMemoryEligibilityProfileRepository Profiles { get; }
     public InMemoryTournamentRegistrationRepository Registrations { get; }
-    public FakeGenderRepository Genders { get; } = new();
+    public FakeGenderRepository Genders => Tournaments.Genders;
     public FakeCategoryRepository Categories { get; } = new();
     public InMemoryModalityRepository Modalities { get; } = new();
     public SearchPlayersHandler SearchPlayers { get; }
@@ -174,8 +174,6 @@ internal sealed class RegistrationsTestHarness
             status,
             [SeedPlayer(tournament.OrganizationId, "Ana", $"Gil {Guid.NewGuid():N}"), SeedPlayer(tournament.OrganizationId, "Bea", $"Paz {Guid.NewGuid():N}")],
             seedRank);
-
-    private static GenderDto Gender(Guid id, string key) => new(id, key, key, true, 1, Now, Now);
 
     private static CategoryDto Category(Guid id, int level) => new(id, $"{level}ª", $"{level}ª", $"c{level}", level, true, level, Now, Now);
 
@@ -492,7 +490,8 @@ internal sealed class InMemoryTournamentRegistrationRepository(
 
         var registration = TournamentRegistration.Reconstitute(
             TournamentRegistrationId.New(), request.TournamentId, organization, admitted.Value, request.Source, request.PaymentStatus,
-            request.ContactEmail, request.Notes, request.PublicNameConsent, request.Participants, 0, nowUtc.AddMinutes(_rows.Count), nowUtc);
+            request.ContactEmail, request.Notes, request.PublicNameConsent, request.Participants, 0, nowUtc.AddMinutes(_rows.Count), nowUtc,
+            requiresGenderReview: request.RequiresGenderReview);
         _rows.Add(registration);
         CreatedRequests.Add(request);
         Writes.Add("create");
@@ -575,7 +574,8 @@ internal sealed class InMemoryTournamentRegistrationRepository(
     {
         var updated = TournamentRegistration.Reconstitute(
             r.Id, r.TournamentId, r.OrganizationId, status, r.Source, payment, r.ContactEmail, r.Notes, r.PublicNameConsent,
-            r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc, seedRank);
+            r.Participants, r.Revision + 1, r.CreatedAtUtc, nowUtc, seedRank,
+            requiresGenderReview: r.RequiresGenderReview && status != RegistrationStatus.Confirmed);
         _rows[_rows.IndexOf(r)] = updated;
         return updated;
     }

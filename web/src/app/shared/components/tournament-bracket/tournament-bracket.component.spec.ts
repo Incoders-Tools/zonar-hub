@@ -449,6 +449,22 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(selected.map(match => match.id)).toEqual(['KO-R1-M3']);
       expect(element.querySelector('[role="dialog"]')).toBeNull();
     });
+
+    it('marks every card with its result entry state when interactive (S2)', () => {
+      render(buildEightPairKnockoutDraw(), { interactive: true });
+
+      expect(card('KO-R1-M1').getAttribute('data-entry')).toBe('edit');
+      expect(card('KO-R2-M1').getAttribute('data-entry')).toBe('enter');
+      expect(card('KO-R2-M2').getAttribute('data-entry')).toBe('waiting');
+      expect(element.querySelectorAll('.match-card--awaiting-result').length).toBe(1);
+    });
+
+    it('keeps the read-only cards free of result entry hints', () => {
+      render(buildEightPairKnockoutDraw());
+
+      expect(element.querySelector('[data-entry]')).toBeNull();
+      expect(element.querySelector('.match-card__entry')).toBeNull();
+    });
   });
 
   describe('accessibility', () => {

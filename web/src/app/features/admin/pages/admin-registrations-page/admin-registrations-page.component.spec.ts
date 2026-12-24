@@ -18,6 +18,7 @@ import { Tournament, TournamentRegistrationList } from '../../../../core/models'
 import { buildCapacity, buildRegistration } from '../../../../core/models/tournament-registration.testing';
 import { By } from '@angular/platform-browser';
 import { ChatbotBubbleComponent } from '../../../../shared/components/chatbot-bubble/chatbot-bubble.component';
+import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
 
 const tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: 'c-4',
@@ -461,6 +462,25 @@ describe('AdminRegistrationsPageComponent', () => {
 
       expect(rowNames()).toEqual(['Caro Ruiz']);
       expect(repo.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('flags the registrations the API holds for a gender review, in the table and the cards (S4)', async () => {
+      repo.list.and.resolveTo({
+        items: [{ ...pending, requiresGenderReview: true }, waitlistedPaid, confirmedFree, rejected], capacity: buildCapacity()
+      });
+      await selectTournament();
+      const badge = i18n.translate('registrations.genderReview.badge');
+
+      expect(rowOf('Ana Gil').textContent).toContain(badge);
+      expect(rowOf('Caro Ruiz').textContent).not.toContain(badge);
+
+      fixture.debugElement.query(By.directive(ZhCollectionViewComponent)).componentInstance.setMode('cards');
+      await settle(fixture);
+      const card = (name: string) => Array.from(element.querySelectorAll<HTMLElement>('zh-list-card'))
+        .find(c => c.textContent?.includes(name))!;
+
+      expect(card('Ana Gil').textContent).toContain(badge);
+      expect(card('Caro Ruiz').textContent).not.toContain(badge);
     });
 
     it('shows the seed of a seeded registration', async () => {

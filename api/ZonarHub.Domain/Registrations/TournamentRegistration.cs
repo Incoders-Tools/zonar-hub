@@ -21,6 +21,12 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
     public string? Notes { get; private set; }
     public bool PublicNameConsent { get; private set; }
 
+    /// <summary>
+    /// A participant's gender needs the organizer's review (<see cref="RegistrationRequest.RequiresGenderReview"/>); a
+    /// confirmation clears it.
+    /// </summary>
+    public bool RequiresGenderReview { get; private set; }
+
     /// <summary>Seed rank for the draw (1 is the top seed); only a confirmed registration has one (<see cref="RegistrationSeeding"/>).</summary>
     public int? SeedRank { get; private set; }
 
@@ -50,7 +56,8 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         int revision,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
-        int? seedRank = null) => new(id)
+        int? seedRank = null,
+        bool requiresGenderReview = false) => new(id)
     {
         TournamentId = tournamentId,
         OrganizationId = organizationId,
@@ -60,6 +67,7 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         ContactEmail = contactEmail,
         Notes = notes,
         PublicNameConsent = publicNameConsent,
+        RequiresGenderReview = requiresGenderReview,
         SeedRank = seedRank,
         Participants = participants.OrderBy(p => p.SlotNumber).ToList(),
         Revision = revision,

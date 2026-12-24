@@ -566,6 +566,7 @@ public class PublicRegistrationsEndpointTests
     [InlineData("sameDocument", 400, "registrations.duplicate_player")]
     [InlineData("missingFirstName", 400, "players.first_name_required")]
     [InlineData("unknownGender", 400, "players.unknown_gender")]
+    [InlineData("mixedGender", 400, "players.gender_not_allowed")]
     [InlineData("unknownCategory", 400, "players.unknown_category")]
     [InlineData("birthDateInFuture", 400, "players.birth_date_in_future")]
     [InlineData("noParticipants", 400, "registrations.participants_required")]
@@ -584,6 +585,7 @@ public class PublicRegistrationsEndpointTests
             "sameDocument" => [Participant(1, "Eva", "Sol", document: "50111222"), Participant(2, "Eva", "Sol", document: " 50111222 ")],
             "missingFirstName" => [Participant(1, " ", "Gil", "new@club.test"), bea],
             "unknownGender" => [Participant(1, "Ana", "Gil", "new@club.test") with { GenderId = Guid.NewGuid() }, bea],
+            "mixedGender" => [Participant(1, "Ana", "Gil", "new@club.test") with { GenderId = Mixed }, bea],
             "unknownCategory" => [Participant(1, "Ana", "Gil", "new@club.test") with { CategoryId = Guid.NewGuid() }, bea],
             "birthDateInFuture" => [Participant(1, "Ana", "Gil", "new@club.test") with { BirthDate = new DateOnly(2027, 1, 1) }, bea],
             "noParticipants" => [],
@@ -630,6 +632,44 @@ public class PublicRegistrationsEndpointTests
 
         AssertProblem(result, StatusCodes.Status400BadRequest, code);
         Assert.Equal(before, h.StoreSnapshot());
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("mixed", false)]
+    [InlineData("female", true)]
+    [InlineData("male", true)]
+    public async Task Submit_UnspecifiedGender_IsAdmittedPending_AndFlaggedForReviewInAGenderedTournament(string? tournamentGender, bool review)
+    {
+        var h = new PublicRegistrationsTestHarness();
+        var gender = tournamentGender switch { "male" => Male, "female" => Female, "mixed" => Mixed, _ => (Guid?)null };
+        await h.TournamentAsync(genderId: gender);
+        var first = Participant(1, "Ana", "Gil", "ana@club.test") with { GenderId = Unspecified };
+        var second = Participant(2, "Bea", "Paz", "bea@club.test") with { GenderId = tournamentGender == "male" ? Male : Female };
+
+        var submitted = Assert.IsType<Created<PublicRegistrationSubmittedResponse>>(await SubmitAsync(h, await h.CodeAsync(), first, second)).Value!;
+
+        var stored = h.R.Registrations.Find(Guid.Parse(submitted.Reference))!;
+        Assert.Equal("pending", submitted.Status);
+        Assert.Equal((RegistrationStatus.Pending, review), (stored.Status, stored.RequiresGenderReview));
+    }
+
+    [Fact]
+    public async Task Submit_StoredUnspecifiedPlayer_InAGenderedTournament_IsAdmittedAndFlagged()
+    {
+        var h = new PublicRegistrationsTestHarness();
+        await h.TournamentAsync(genderId: Female);
+        var ana = h.SeedPlayer("Ana", "Gil", email: "ana@club.test", gender: Unspecified);
+
+        var submitted = Assert.IsType<Created<PublicRegistrationSubmittedResponse>>(await SubmitAsync(
+            h,
+            await h.CodeAsync(),
+            Participant(1, "Ana", "Gil", "ana@club.test") with { GenderId = Female },
+            Participant(2, "Bea", "Paz", "bea@club.test") with { GenderId = Female })).Value!;
+
+        var stored = h.R.Registrations.Find(Guid.Parse(submitted.Reference))!;
+        Assert.Equal(ana.Id, stored.Participants[0].PlayerId);
+        Assert.True(stored.RequiresGenderReview);
     }
 
     [Theory]

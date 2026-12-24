@@ -43,6 +43,10 @@ public sealed record RegistrationSeedBody(Guid RegistrationId, int? SeedRank);
 /// <param name="PaymentStatus"><c>notRequired</c>, <c>pending</c>, <c>paid</c>, <c>refunded</c> or <c>failed</c>.</param>
 /// <param name="Revision">Current revision; send it back to make a status or payment change fail when stale.</param>
 /// <param name="SeedRank">Seed rank for the draw (1 is the top seed); null when unseeded. Only confirmed registrations have one.</param>
+/// <param name="RequiresGenderReview">
+/// True when a participant with the <c>unspecified</c> gender joined a female or male tournament (or slot): the registration
+/// was held pending for the organizer to check the gender. Confirming it clears the flag.
+/// </param>
 public sealed record TournamentRegistrationResponse(
     Guid Id,
     Guid TournamentId,
@@ -56,7 +60,8 @@ public sealed record TournamentRegistrationResponse(
     int Revision,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    int? SeedRank);
+    int? SeedRank,
+    bool RequiresGenderReview);
 
 /// <summary>A participant of a registration.</summary>
 /// <param name="DisplayName">First and last name separated by a space.</param>
@@ -154,7 +159,8 @@ internal static class TournamentRegistrationMapper
             r.Revision,
             r.CreatedAtUtc,
             r.UpdatedAtUtc,
-            r.SeedRank);
+            r.SeedRank,
+            r.RequiresGenderReview);
     }
 
     /// <summary>

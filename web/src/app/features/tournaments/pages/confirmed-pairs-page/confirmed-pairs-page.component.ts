@@ -1,28 +1,51 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { LoadingStateComponent } from '../../../../shared/components/loading-state/loading-state.component';
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
-import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { SportIconComponent } from '../../../../shared/components/sport-icon/sport-icon.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import { PUBLIC_TOURNAMENTS_ROUTE, publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
 import { ApiPublicRegistrationRepository } from '../../../../core/repositories/api/api-public-registration.repository';
 import { PublicConfirmedPair, PublicTournament } from '../../../../core/models';
+import { PublicCourtBackdropComponent } from '../../components/public-court-backdrop/public-court-backdrop.component';
+import { PublicStatusChipComponent } from '../../components/public-status-chip/public-status-chip.component';
 
 export type ConfirmedPairsState = 'loading' | 'loaded' | 'notFound' | 'error';
 
 /** Label of a confirmed pair without public name consent (D4). */
 export const ANONYMOUS_PAIR_KEY = 'public_registrations.confirmed_pairs.anonymous';
 
+/** Above this many places the capacity strip is drawn as one continuous bar instead of one segment per place. */
+const MAX_CAPACITY_SEGMENTS = 64;
+
+/** A confirmed pair as the page shows it: member names, or the anonymised label. */
+export interface ConfirmedPairView {
+  position: number;
+  names: string[];
+  anonymous: boolean;
+}
+
 /**
- * Public confirmed pairs of a tournament, resolved by its share slug (`/tournaments/:slug/confirmed-pairs`).
- * Names appear only for pairs that gave public name consent; the others show the translated anonymised label.
+ * Public confirmed pairs of a tournament, resolved by its share slug (`/tournaments/:slug/confirmed-pairs`), with the
+ * floodlit hero of the public tournament pages (results polish S1). Names appear only for pairs that gave public name
+ * consent; the others show the translated anonymised label.
  */
 @Component({
   selector: 'app-confirmed-pairs-page',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    MatIcon,
+    TranslatePipe,
+    LoadingStateComponent,
+    ErrorStateComponent,
+    SportIconComponent,
+    PublicCourtBackdropComponent,
+    PublicStatusChipComponent
+  ],
   templateUrl: './confirmed-pairs-page.component.html',
   styleUrl: './confirmed-pairs-page.component.scss'
 })
@@ -41,6 +64,37 @@ export class ConfirmedPairsPageComponent implements OnInit {
   readonly detailPath = computed(() => {
     const tournament = this.tournament();
     return tournament ? publicTournamentPath(tournament.slug) : null;
+  });
+
+  readonly pairViews = computed<ConfirmedPairView[]>(() => this.pairs().map(pair => ({
+    position: pair.position,
+    names: this.pairNames(pair),
+    anonymous: pair.members.length === 0 && !pair.displayName
+  })));
+  readonly hasAnonymous = computed(() => this.pairViews().some(pair => pair.anonymous));
+
+  readonly countText = computed(() => {
+    const count = this.pairs().length;
+    const key = count === 1 ? 'confirmedPairs.count.one' : 'confirmedPairs.count.other';
+    return this.i18n.translate(key).replace('{count}', String(count));
+  });
+  readonly maxPairs = computed(() => {
+    const max = this.tournament()?.maxPairs;
+    return max != null && max > 0 ? max : null;
+  });
+  readonly capacityText = computed(() => {
+    const max = this.maxPairs();
+    return max === null ? null : this.i18n.translate('confirmedPairs.capacity').replace('{max}', String(max));
+  });
+  /** Share of the places taken by confirmed pairs, 0–100. */
+  readonly capacityFill = computed(() => {
+    const max = this.maxPairs();
+    return max === null ? 0 : Math.min(100, (this.pairs().length / max) * 100);
+  });
+  /** Segments of the capacity strip, one per place; null draws a continuous bar. */
+  readonly capacitySegments = computed(() => {
+    const max = this.maxPairs();
+    return max !== null && max <= MAX_CAPACITY_SEGMENTS ? max : null;
   });
 
   ngOnInit(): void {

@@ -407,7 +407,9 @@
               <mat-icon aria-hidden="true">scoreboard</mat-icon>{{ 'adminDraw.hints.resultEntry' | t }}
             </p>
           } @else if (isPreview()) {
-            <p class="draw-admin__hint" data-hint="result-entry-preview">{{ 'adminDraw.hints.resultEntryPreview' | t }}</p>
+            <p class="draw-admin__hint" data-hint="result-entry-preview" role="status">
+              <mat-icon aria-hidden="true">info</mat-icon>{{ 'adminDraw.hints.resultEntryPreview' | t }}
+            </p>
           }
           <app-tournament-bracket [draw]="shown" [interactive]="canEnterResults()" (matchSelected)="openResult($event)" />
         } @else {

@@ -41,7 +41,7 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             .ToListAsync();
 
         Assert.Equal(modelTables, databaseTables.Order(StringComparer.Ordinal));
-        Assert.Equal(31, databaseTables.Count);
+        Assert.Equal(33, databaseTables.Count);
         Assert.DoesNotContain("registrations", databaseTables);
     }
 
@@ -117,8 +117,8 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             ["single", "doubles", "teams"],
             await context.TournamentModalities.OrderBy(m => m.SortOrder).Select(m => m.Key).ToListAsync());
         Assert.Equal(
-            ["male", "female", "mixed"],
-            await context.Genders.OrderBy(g => g.SortOrder).Select(g => g.Key).ToListAsync());
+            [("male", "Caballeros", true, true), ("female", "Damas", true, true), ("mixed", "Mixto", false, true), ("unspecified", "Sin definir", true, false)],
+            (await context.Genders.OrderBy(g => g.SortOrder).ToListAsync()).Select(g => (g.Key, g.Name, g.AppliesToPlayers, g.AppliesToTournaments)));
         Assert.Equal(
             ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "promotional"],
             await context.Categories.OrderBy(c => c.SortOrder).Select(c => c.Key).ToListAsync());

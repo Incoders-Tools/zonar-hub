@@ -30,4 +30,6 @@ export interface ParticipantValidationResult {
   playerId: string;
   valid: boolean;
   errors: string[]; // i18n keys
+  /** An unspecified-gender player in a gender slot: accepted, but the API keeps the registration Pending for review. */
+  genderReview: boolean;
 }

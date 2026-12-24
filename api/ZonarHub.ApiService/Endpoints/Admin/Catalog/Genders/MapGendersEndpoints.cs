@@ -18,7 +18,7 @@ public static class CatalogGendersEndpointsExtensions
             .AllowAnonymous()
             .WithName("GetAllGenders")
             .WithSummary("Get all genders")
-            .WithDescription("Returns all genders available in the catalog.")
+            .WithDescription("Returns all genders of the catalog ordered by sortOrder. appliesToPlayers says whether a player may have the gender and appliesToTournaments whether a tournament may require it: the seeded mixed applies only to tournaments and unspecified only to players.")
             .Produces<IReadOnlyList<GenderResponse>>(StatusCodes.Status200OK);
 
         group.MapGet("/{id:guid}", GetByIdAsync)
@@ -31,6 +31,7 @@ public static class CatalogGendersEndpointsExtensions
         group.MapPost("/", CreateAsync)
             .WithName("CreateGender")
             .WithSummary("Create a new gender")
+            .WithDescription("appliesToPlayers and appliesToTournaments default to true when the body omits them.")
             .Produces<GenderResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -38,6 +39,7 @@ public static class CatalogGendersEndpointsExtensions
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateGender")
             .WithSummary("Update a gender")
+            .WithDescription("Replaces every field; appliesToPlayers and appliesToTournaments default to true when the body omits them.")
             .Produces<GenderResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -53,7 +55,7 @@ public static class CatalogGendersEndpointsExtensions
         return app;
     }
 
-    private static async Task<IResult> GetAllAsync(
+    internal static async Task<IResult> GetAllAsync(
         IGenderRepository repo,
         CancellationToken ct)
     {
@@ -61,7 +63,7 @@ public static class CatalogGendersEndpointsExtensions
         return Results.Ok(items.Select(ToResponse).ToList());
     }
 
-    private static async Task<IResult> GetByIdAsync(
+    internal static async Task<IResult> GetByIdAsync(
         Guid id,
         IGenderRepository repo,
         CancellationToken ct)
@@ -70,7 +72,7 @@ public static class CatalogGendersEndpointsExtensions
         return item is null ? Results.NotFound() : Results.Ok(ToResponse(item));
     }
 
-    private static async Task<IResult> CreateAsync(
+    internal static async Task<IResult> CreateAsync(
         [FromBody] GenderWriteRequest body,
         IGenderRepository repo,
         CancellationToken ct)
@@ -81,12 +83,13 @@ public static class CatalogGendersEndpointsExtensions
             return Results.BadRequest("Key is required.");
 
         var now = DateTime.UtcNow;
-        var dto = new GenderDto(Guid.NewGuid(), body.Name, body.Key, body.IsActive, body.SortOrder, now, now);
+        var dto = new GenderDto(
+            Guid.NewGuid(), body.Name, body.Key, body.IsActive, body.SortOrder, now, now, body.AppliesToPlayers, body.AppliesToTournaments);
         var created = await repo.AddAsync(dto, ct);
         return Results.Created($"{RoutePrefix}/{created.Id}", ToResponse(created));
     }
 
-    private static async Task<IResult> UpdateAsync(
+    internal static async Task<IResult> UpdateAsync(
         Guid id,
         [FromBody] GenderWriteRequest body,
         IGenderRepository repo,
@@ -96,12 +99,14 @@ public static class CatalogGendersEndpointsExtensions
         if (existing is null)
             return Results.NotFound();
 
-        var dto = new GenderDto(id, body.Name, body.Key, body.IsActive, body.SortOrder, existing.CreatedAtUtc, DateTime.UtcNow);
+        var dto = new GenderDto(
+            id, body.Name, body.Key, body.IsActive, body.SortOrder, existing.CreatedAtUtc, DateTime.UtcNow,
+            body.AppliesToPlayers, body.AppliesToTournaments);
         var updated = await repo.UpdateAsync(id, dto, ct);
         return updated is null ? Results.NotFound() : Results.Ok(ToResponse(updated));
     }
 
-    private static async Task<IResult> DeleteAsync(
+    internal static async Task<IResult> DeleteAsync(
         Guid id,
         IGenderRepository repo,
         CancellationToken ct)
@@ -112,9 +117,12 @@ public static class CatalogGendersEndpointsExtensions
 
     private static GenderResponse ToResponse(GenderDto dto) => new(
         dto.Id, dto.Name, dto.Key, dto.IsActive, dto.SortOrder,
-        dto.CreatedAtUtc, dto.UpdatedAtUtc);
+        dto.CreatedAtUtc, dto.UpdatedAtUtc, dto.AppliesToPlayers, dto.AppliesToTournaments);
 }
 
+/// <summary>A gender of the catalog.</summary>
+/// <param name="AppliesToPlayers">Players may have this gender; player forms list only these.</param>
+/// <param name="AppliesToTournaments">Tournaments may require this gender; tournament forms list only these.</param>
 internal sealed record GenderResponse(
     Guid Id,
     string Name,
@@ -122,10 +130,15 @@ internal sealed record GenderResponse(
     bool IsActive,
     int SortOrder,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    bool AppliesToPlayers,
+    bool AppliesToTournaments);
 
+/// <summary>Body of the gender create and update endpoints; both scopes default to true when omitted.</summary>
 internal sealed record GenderWriteRequest(
     string Name,
     string Key,
     bool IsActive,
-    int SortOrder);
+    int SortOrder,
+    bool AppliesToPlayers = true,
+    bool AppliesToTournaments = true);

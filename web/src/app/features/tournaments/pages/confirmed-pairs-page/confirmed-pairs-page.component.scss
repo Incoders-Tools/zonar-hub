@@ -1,15 +1,42 @@
+@use '../../../../../styles/mixins';
+
+// Focus on the always-dark hero: a white ring, since the theme focus colour can match the hero hue.
+@mixin hero-focus {
+  outline: 2px solid var(--zh-public-hero-ink);
+  outline-offset: 3px;
+}
+
 .confirmed-pairs {
-  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-lg);
+  max-width: 1200px;
   margin: 0 auto;
-  padding: var(--zh-space-xl) var(--zh-space-md);
+  padding: var(--zh-space-md) var(--zh-space-sm) var(--zh-space-2xl);
+  color: var(--zh-text-primary);
+
+  @include mixins.desktop {
+    gap: var(--zh-space-xl);
+    padding: var(--zh-space-lg) var(--zh-space-md) var(--zh-space-3xl);
+  }
 
   &__not-found {
-    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--zh-space-sm);
     padding: var(--zh-space-2xl) var(--zh-space-md);
+    text-align: center;
     color: var(--zh-text-secondary);
 
     h1 {
+      margin: 0;
+      font-size: var(--zh-font-size-xl);
       color: var(--zh-text-primary);
+    }
+
+    p {
+      margin: 0;
     }
 
     a {
@@ -17,74 +44,358 @@
       font-weight: 600;
     }
   }
-}
 
-.back-link {
-  color: var(--zh-text-secondary);
-  text-decoration: none;
-  font-size: var(--zh-font-size-sm);
-
-  &:hover {
-    color: var(--zh-primary);
+  &__not-found-icon {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+    color: var(--zh-text-muted);
   }
 }
 
-h1 {
-  margin: var(--zh-space-sm) 0 var(--zh-space-xs);
-  font-size: var(--zh-font-size-2xl);
-  font-weight: 800;
-}
+// ---- Hero: floodlit court, title and the capacity strip ----
 
-.subtitle {
-  color: var(--zh-text-secondary);
-  margin: 0 0 var(--zh-space-xl);
-}
+.pairs-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--zh-radius-xl);
+  color: var(--zh-public-hero-ink);
+  box-shadow: var(--zh-elevation-hero);
 
-.pairs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--zh-space-md);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  &__inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-lg);
+    padding: var(--zh-space-lg) var(--zh-space-md);
 
-.pair-card {
-  display: flex;
-  align-items: center;
-  gap: var(--zh-space-md);
-  padding: var(--zh-space-lg);
-  background: var(--zh-surface-card);
-  border: 1px solid var(--zh-border-subtle);
-  border-radius: var(--zh-radius-lg);
+    @include mixins.desktop {
+      gap: var(--zh-space-xl);
+      padding: var(--zh-space-xl) var(--zh-space-2xl) var(--zh-space-2xl);
+    }
+  }
 
-  &__position {
-    flex: none;
+  &__back {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
+    align-self: flex-start;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-xs) var(--zh-space-md) var(--zh-space-xs) var(--zh-space-sm);
+    border: 1px solid var(--zh-public-glass-border);
     border-radius: var(--zh-radius-full);
-    background: var(--zh-primary-soft);
-    color: var(--zh-text-primary);
-    font-weight: 700;
+    background: var(--zh-public-glass);
+    color: var(--zh-public-hero-ink-soft);
     font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    text-decoration: none;
+    transition: color var(--zh-transition-fast), border-color var(--zh-transition-fast);
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &:hover {
+      border-color: var(--zh-public-hero-ink-soft);
+      color: var(--zh-public-hero-ink);
+    }
+
+    &:focus-visible {
+      @include hero-focus;
+    }
   }
 
-  &__players {
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--zh-space-lg);
+
+    @include mixins.desktop {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+      align-items: end;
+      gap: var(--zh-space-xl);
+    }
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-md);
+    min-inline-size: 0;
+  }
+
+  &__signals {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--zh-space-sm);
   }
 
-  &__name {
-    font-weight: 600;
+  &__sport {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border: 1px solid var(--zh-public-glass-border);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-public-glass);
   }
 
-  &__separator {
-    color: var(--zh-primary);
+  // The tournament name carries the page; the page name sits under it as a quieter second line.
+  &__title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    margin: 0;
+  }
+
+  &__tournament {
+    font-size: clamp(2rem, 1.1rem + 4vw, 4rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  &__page {
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  &__tally {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-md) var(--zh-space-lg) var(--zh-space-lg);
+    border: 1px solid var(--zh-public-glass-border);
+    border-radius: var(--zh-radius-lg);
+    background: var(--zh-public-glass-strong);
+    backdrop-filter: blur(14px);
+  }
+
+  &__count {
+    margin: 0;
+    font-size: var(--zh-font-size-xl);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__capacity {
+    margin: 0;
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Capacity strip: one lit segment per confirmed pair, like the ball-coloured scoreboard lights of a court.
+.capacity-strip {
+  position: relative;
+  display: block;
+  block-size: 10px;
+  margin-block-start: var(--zh-space-sm);
+  overflow: hidden;
+  border-radius: var(--zh-radius-sm);
+  background: var(--zh-public-glass-border);
+
+  &--segmented {
+    --segment: calc(100% / var(--capacity-segments));
+
+    border-radius: 0;
+    mask-image: repeating-linear-gradient(
+      to right,
+      var(--zh-public-hero-ink) 0 calc(var(--segment) - 3px),
+      transparent calc(var(--segment) - 3px) var(--segment)
+    );
+  }
+
+  &__fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    background: var(--zh-public-ball);
+    box-shadow: 0 0 12px var(--zh-public-ball);
+    transform-origin: left center;
+    animation: capacity-strip-fill 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both;
+  }
+}
+
+@keyframes capacity-strip-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+// ---- Roster: one sheet, pairs split by hairlines, in registration order ----
+
+.pairs-roster {
+  @include mixins.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+  padding: var(--zh-space-lg) var(--zh-space-md);
+
+  @include mixins.desktop {
+    padding: var(--zh-space-xl) var(--zh-space-2xl);
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
     font-weight: 700;
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    column-gap: var(--zh-space-2xl);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+
+    mat-icon {
+      flex: none;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.pair-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zh-space-md);
+  min-inline-size: 0;
+  padding-block: var(--zh-space-md);
+  border-block-end: 1px solid var(--zh-border-subtle);
+
+  &__position {
+    flex: none;
+    min-inline-size: 2.5ch;
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-lg);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  &__players {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    min-inline-size: 0;
+
+    &--named {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--zh-space-2xs);
+    }
+  }
+
+  &__name {
+    font-size: var(--zh-font-size-md);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &__private-icon {
+    flex: none;
+    align-self: center;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--zh-text-muted);
+  }
+
+  &--anonymous &__name {
+    color: var(--zh-text-secondary);
+    font-weight: 600;
+  }
+}
+
+// ---- Empty: a quiet invitation back to the tournament ----
+
+.pairs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--zh-space-sm);
+  padding: var(--zh-space-2xl) var(--zh-space-md);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-radius-xl);
+  background:
+    radial-gradient(60% 80% at 50% 0%, var(--zh-primary-soft), transparent 70%),
+    var(--zh-surface-card);
+  color: var(--zh-text-secondary);
+  text-align: center;
+
+  h2 {
+    margin: var(--zh-space-sm) 0 0;
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-xl);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    max-width: 48ch;
+    margin: 0;
+    line-height: 1.55;
+  }
+
+  &__mark {
+    display: grid;
+    place-items: center;
+    inline-size: 72px;
+    block-size: 72px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-primary-soft);
+    color: var(--zh-primary);
+
+    mat-icon {
+      font-size: 32px;
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  &__link {
+    margin-block-start: var(--zh-space-xs);
+    color: var(--zh-text-link);
+    font-weight: 700;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capacity-strip__fill {
+    animation: none;
+  }
+
+  .pairs-hero__back {
+    transition: none;
   }
 }

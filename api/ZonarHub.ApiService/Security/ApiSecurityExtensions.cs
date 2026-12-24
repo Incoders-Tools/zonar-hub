@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ZonarHub.ApiService.Security.ApiKeys;
 
 namespace ZonarHub.ApiService.Security;
 
@@ -17,8 +18,11 @@ internal static class ApiSecurityExtensions
             .Validate(options => options.GlobalPermitLimit > 0, "Security:GlobalPermitLimit must be greater than zero.")
             .Validate(options => options.AnonymousAuthPermitLimit > 0, "Security:AnonymousAuthPermitLimit must be greater than zero.")
             .Validate(options => options.PublicRegistrationCodePermitLimit > 0, "Security:PublicRegistrationCodePermitLimit must be greater than zero.")
+            .Validate(options => options.IntegrationPermitLimit > 0, "Security:IntegrationPermitLimit must be greater than zero.")
             .Validate(options => options.WindowSeconds > 0, "Security:WindowSeconds must be greater than zero.")
             .ValidateOnStart();
+
+        services.AddSingleton<IntegrationRateLimiter>();
 
         services.AddRateLimiter(options =>
         {
@@ -107,6 +111,9 @@ internal sealed class ApiSecurityOptions
 
     /// <summary>Public registration code requests per caller and window; each one may send an email.</summary>
     public int PublicRegistrationCodePermitLimit { get; init; } = 10;
+
+    /// <summary>Integration API calls per API key and window (<c>/api/integrations/v1</c>, after authentication).</summary>
+    public int IntegrationPermitLimit { get; init; } = 60;
 
     public int WindowSeconds { get; init; } = 60;
 

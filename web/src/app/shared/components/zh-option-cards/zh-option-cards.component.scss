@@ -262,6 +262,11 @@
   }
 }
 
+// Tighter corners for flows that ask for less radius; after the variants so it wins at equal specificity.
+.zh-option-cards--radius-compact .zh-option-card {
+  border-radius: var(--zh-radius-sm);
+}
+
 .zh-option-cards--invalid .zh-option-card:not(.zh-option-card--selected) {
   border-color: var(--zh-danger);
 }

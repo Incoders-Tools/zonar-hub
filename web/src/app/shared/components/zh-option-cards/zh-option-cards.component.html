@@ -3,6 +3,7 @@
   [class.zh-option-cards--card]="variant() === 'card'"
   [class.zh-option-cards--subtle]="variant() === 'subtle'"
   [class.zh-option-cards--chip]="variant() === 'chip'"
+  [class.zh-option-cards--radius-compact]="radius() === 'compact' && variant() !== 'chip'"
   [class.zh-option-cards--columns]="gridColumns() !== null"
   [class.zh-option-cards--invalid]="invalid()"
   [class.zh-option-cards--disabled]="isDisabled()"

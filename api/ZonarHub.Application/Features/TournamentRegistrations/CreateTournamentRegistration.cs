@@ -19,7 +19,9 @@ public sealed record CreateTournamentRegistrationCommand(Guid TournamentId, Crea
 /// Order, nothing written before the store call: tenant rule; requested status (<see cref="RegistrationErrors.InvalidStatus"/>
 /// unless pending or confirmed); the <see cref="RegistrationRequest"/> rules; every player an active player of the
 /// organization (<see cref="RegistrationErrors.PlayerNotFound"/>); D3 eligibility (<see cref="RegistrationEligibility"/>)
-/// against the slots of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules). The store then decides the status
+/// against the slots of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules). A
+/// player with the <c>unspecified</c> gender in a female or male slot passes D3 but holds the registration pending and
+/// flagged for review (<see cref="RegistrationRequest.ForGenderReview"/>), even when <c>confirmed</c> was requested. The store then decides the status
 /// (pending may become waitlisted) and refuses <see cref="RegistrationErrors.PlayerAlreadyRegistered"/> and
 /// <see cref="RegistrationErrors.CapacityReached"/>. The payment status starts pending when the tournament has a fee.
 /// </remarks>
@@ -93,18 +95,18 @@ public sealed class CreateTournamentRegistrationHandler
         if (slots.IsFailure)
             return Failure(slots.Error);
 
-        var catalog = await _catalogs.LoadAsync(cancellationToken);
-        var eligible = RegistrationEligibility.Check(
-            slots.Value,
-            registration.Participants.Select(p =>
-            {
-                var player = players[p.PlayerId];
-                return new EligibilityCandidate(p.SlotNumber, player.GenderId, player.CategoryId, player.BirthDate);
-            }).ToList(),
-            catalog.ToEligibilityCatalog(),
-            DateOnly.FromDateTime(_clock.UtcNow));
+        var catalog = (await _catalogs.LoadAsync(cancellationToken)).ToEligibilityCatalog();
+        var candidates = registration.Participants.Select(p =>
+        {
+            var player = players[p.PlayerId];
+            return new EligibilityCandidate(p.SlotNumber, player.GenderId, player.CategoryId, player.BirthDate);
+        }).ToList();
+        var eligible = RegistrationEligibility.Check(slots.Value, candidates, catalog, DateOnly.FromDateTime(_clock.UtcNow));
         if (eligible.IsFailure)
             return Failure(eligible.Error);
+
+        if (RegistrationEligibility.RequiresGenderReview(slots.Value, candidates, catalog))
+            registration = registration.ForGenderReview();
 
         var created = await PersistenceWrites.TryAsync(() => _registrations.CreateAsync(registration, cancellationToken));
         return created.IsFailure ? Failure(created.Error) : Result.Success(TournamentRegistrationMapper.ToResponse(created.Value));

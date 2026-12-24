@@ -30,6 +30,8 @@ export interface ZhOptionCard {
 
 export type ZhOptionCardsMode = 'multiple' | 'single';
 export type ZhOptionCardsVariant = 'card' | 'subtle' | 'chip';
+/** Corner radius of the `card` and `subtle` options; chips stay pills. */
+export type ZhOptionCardsRadius = 'default' | 'compact';
 export type ZhOptionCardsValue = string[] | string | null;
 
 let nextGroupId = 0;
@@ -60,6 +62,7 @@ export class ZhOptionCardsComponent implements ControlValueAccessor {
   readonly options = input<ZhOptionCard[]>([]);
   readonly mode = input<ZhOptionCardsMode>('multiple');
   readonly variant = input<ZhOptionCardsVariant>('card');
+  readonly radius = input<ZhOptionCardsRadius>('default');
   /** Maximum columns on wide screens; `auto` fills the row with as many as fit. */
   readonly columns = input<number | 'auto'>('auto');
   readonly ariaLabel = input<string>('');

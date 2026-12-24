@@ -158,6 +158,7 @@ internal sealed class TournamentDrawRepository(
         TournamentDrawVersion expected,
         MatchResult result,
         Guid? courtId,
+        MatchResultOrigin? origin = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(expected);
@@ -183,6 +184,11 @@ internal sealed class TournamentDrawRepository(
         row.StartedAtUtc = Utc(result.StartedAtUtc);
         row.FinishedAtUtc = Utc(result.FinishedAtUtc);
         row.UpdatedAtUtc = now;
+        row.OriginChannel = origin?.Channel;
+        row.OriginUserId = origin?.UserId;
+        row.OriginApiKeyId = origin?.ApiKeyId;
+        row.OriginReference = origin?.Reference;
+        row.OriginReportedBy = origin?.ReportedBy;
         if (isNew)
             context.TournamentDrawMatchResults.Add(row);
 
@@ -197,7 +203,7 @@ internal sealed class TournamentDrawRepository(
         Guid tournamentId,
         CancellationToken cancellationToken = default)
     {
-        // Never reads the submitted request, the owner ids or the court ids.
+        // Never reads the submitted request, the owner ids, the court ids or the result origins.
         var draw = await context.TournamentDraws.AsNoTracking()
             .Where(row => row.TournamentId == tournamentId && row.Status == Published)
             .Select(row => new
@@ -341,7 +347,10 @@ internal sealed class TournamentDrawRepository(
             row.StartedAtUtc is { } started ? AsUtc(started) : null,
             row.FinishedAtUtc is { } finished ? AsUtc(finished) : null),
         row.CourtId,
-        AsUtc(row.UpdatedAtUtc));
+        AsUtc(row.UpdatedAtUtc),
+        row.OriginChannel is { } channel
+            ? new MatchResultOrigin(channel, row.OriginUserId, row.OriginApiKeyId, row.OriginReference, row.OriginReportedBy)
+            : null);
 
     private delegate bool Parser<T>(string? name, out T value);
 

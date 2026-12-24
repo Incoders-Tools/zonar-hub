@@ -71,11 +71,14 @@ import { DateFormatService } from '../../../core/services/date-format.service';
       width: 100%;
     }
     .date-input__text {
+      box-sizing: border-box;
       width: 100%;
-      padding: 0.625rem 2.5rem 0.625rem 0.75rem;
+      /* Same height, radius and type as every other form control (shared --zh-control-* tokens). */
+      height: var(--zh-control-height, 40px);
+      padding: 0 2.5rem 0 var(--zh-control-padding-inline, 0.75rem);
       border: 1px solid var(--zh-border, #d1d5db);
-      border-radius: var(--zh-radius-md);
-      font-size: var(--zh-font-size-md);
+      border-radius: var(--zh-control-radius, var(--zh-radius-md));
+      font-size: var(--zh-control-font-size, var(--zh-font-size-md));
       color: var(--zh-text-primary);
       background: var(--zh-surface-card);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;

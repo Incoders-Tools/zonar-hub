@@ -22,8 +22,9 @@ describe('ConfirmedPairsPageComponent', () => {
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
   };
-  const respond = async (pairs: object) => {
-    http.expectOne(detailUrl).flush(buildPublicTournament());
+  const es = (key: string) => ES_TRANSLATIONS[key];
+  const respond = async (pairs: object, tournament = buildPublicTournament()) => {
+    http.expectOne(detailUrl).flush(tournament);
     const request = http.expectOne(pairsUrl);
     expect(request.request.context.get(PUBLIC_REQUEST)).toBeTrue();
     request.flush(pairs);
@@ -55,32 +56,74 @@ describe('ConfirmedPairsPageComponent', () => {
     await respond({ items: [] });
   });
 
+  it('renders the hero with the tournament name, the page name and a back link to the tournament', async () => {
+    await respond({ items: [] });
+
+    expect(text('.pairs-hero h1 .pairs-hero__tournament')).toBe('Open Norte');
+    expect(text('.pairs-hero h1 .pairs-hero__page')).toBe(es('confirmedPairs.title'));
+    expect(element.querySelector('.pairs-hero__back')?.getAttribute('href')).toBe('/tournaments/open-norte-abc123');
+    expect(element.querySelector('.pairs-hero app-public-court-backdrop')).not.toBeNull();
+    expect(element.querySelector('.pairs-hero app-public-status-chip')).not.toBeNull();
+  });
+
   it('renders consented names and the translated anonymised label in registration order', async () => {
     await respond({ items: [
       { position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null },
       { position: 2, displayName: null, members: [], labelKey: 'public_registrations.confirmed_pairs.anonymous' }
     ] });
 
-    const cards = Array.from(element.querySelectorAll('.pair-card'));
-    expect(cards.length).toBe(2);
-    expect(cards[0].textContent).toContain('Ana Gil');
-    expect(cards[0].textContent).toContain('Bea Paz');
-    expect(cards[1].querySelector('.pair-card__name')?.textContent?.trim()).toBe(ES_TRANSLATIONS['public_registrations.confirmed_pairs.anonymous']);
-    expect(text('.subtitle')).toBe('Open Norte');
-    expect(element.querySelector('a.back-link')?.getAttribute('href')).toBe('/tournaments/open-norte-abc123');
+    const rows = Array.from(element.querySelectorAll('ol.pairs-roster__list > li.pair-row'));
+    expect(rows.length).toBe(2);
+    expect(Array.from(rows[0].querySelectorAll('.pair-row__name')).map(n => n.textContent?.trim())).toEqual(['Ana Gil', 'Bea Paz']);
+    expect(rows[0].classList).not.toContain('pair-row--anonymous');
+    expect(rows[1].classList).toContain('pair-row--anonymous');
+    expect(rows[1].querySelector('.pair-row__name')?.textContent?.trim()).toBe(es('public_registrations.confirmed_pairs.anonymous'));
+    expect(rows[1].textContent).not.toContain('Ana Gil');
+    expect(text('.pairs-roster__note span')).toBe(es('confirmedPairs.privacyNote'));
+  });
+
+  it('explains no privacy rule when every pair consented to show its names', async () => {
+    await respond({ items: [{ position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null }] });
+
+    expect(element.querySelector('.pairs-roster__note')).toBeNull();
   });
 
   it('shows the anonymised label when the API sends an unknown label key', async () => {
     await respond({ items: [{ position: 1, displayName: null, members: [], labelKey: 'something.unknown' }] });
 
-    expect(text('.pair-card__name')).toBe(ES_TRANSLATIONS['public_registrations.confirmed_pairs.anonymous']);
+    expect(text('.pair-row__name')).toBe(es('public_registrations.confirmed_pairs.anonymous'));
   });
 
-  it('shows the empty state when no pair is confirmed yet', async () => {
+  it('counts the confirmed pairs against the places of the tournament', async () => {
+    await respond({ items: [
+      { position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null },
+      { position: 2, displayName: null, members: [], labelKey: null }
+    ] }, buildPublicTournament({ maxPairs: 8 }));
+
+    expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.count.other').replace('{count}', '2'));
+    expect(text('.pairs-hero__capacity')).toBe(es('confirmedPairs.capacity').replace('{max}', '8'));
+    const strip = element.querySelector<HTMLElement>('.capacity-strip')!;
+    expect(strip.getAttribute('aria-hidden')).toBe('true');
+    expect(strip.classList).toContain('capacity-strip--segmented');
+    expect(strip.querySelector<HTMLElement>('.capacity-strip__fill')!.style.inlineSize).toBe('25%');
+  });
+
+  it('uses the singular count and no capacity strip for a tournament without a limit', async () => {
+    await respond({ items: [{ position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null }] },
+      buildPublicTournament({ maxPairs: null }));
+
+    expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.count.one').replace('{count}', '1'));
+    expect(element.querySelector('.capacity-strip')).toBeNull();
+  });
+
+  it('shows the empty state with a way back to the tournament when no pair is confirmed yet', async () => {
     await respond({ items: [] });
 
-    expect(element.querySelector('app-empty-state')).not.toBeNull();
-    expect(element.querySelector('.pair-card')).toBeNull();
+    expect(text('.pairs-empty h2')).toBe(es('confirmedPairs.empty'));
+    expect(text('.pairs-empty p')).toBe(es('confirmedPairs.emptyHint'));
+    expect(element.querySelector('.pairs-empty a')?.getAttribute('href')).toBe('/tournaments/open-norte-abc123');
+    expect(element.querySelector('.pair-row')).toBeNull();
+    expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.count.other').replace('{count}', '0'));
   });
 
   it('shows the not-found state with a link to the list when the tournament is not public', async () => {
@@ -88,7 +131,7 @@ describe('ConfirmedPairsPageComponent', () => {
     http.expectOne(pairsUrl).flush(...notFound);
     await settle();
 
-    expect(text('.confirmed-pairs__not-found')).toContain(ES_TRANSLATIONS['publicTournaments.detail.notFound.title']);
+    expect(text('.confirmed-pairs__not-found')).toContain(es('publicTournaments.detail.notFound.title'));
     expect(element.querySelector('.confirmed-pairs__not-found a')?.getAttribute('href')).toBe('/tournaments');
   });
 
@@ -102,6 +145,6 @@ describe('ConfirmedPairsPageComponent', () => {
     fixture.detectChanges();
     await respond({ items: [{ position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null }] });
 
-    expect(element.querySelectorAll('.pair-card').length).toBe(1);
+    expect(element.querySelectorAll('.pair-row').length).toBe(1);
   });
 });

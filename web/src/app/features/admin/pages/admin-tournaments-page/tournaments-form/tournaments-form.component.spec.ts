@@ -298,12 +298,38 @@ describe('TournamentsFormComponent public visibility', () => {
     });
   });
 
+  describe('gender options (S4)', () => {
+    const scoped = [
+      { id: 'g-f', name: 'Damas', key: 'female', appliesToPlayers: true, appliesToTournaments: true },
+      { id: 'g-x', name: 'Mixto', key: 'mixed', appliesToPlayers: false, appliesToTournaments: true },
+      { id: 'g-u', name: 'Sin definir', key: 'unspecified', appliesToPlayers: true, appliesToTournaments: false }
+    ];
+    const configure = (stub: ReturnType<typeof createFacadeStub>) => stub.genders.set(scoped as never);
+    const genderSelectOptions = () => Array.from(host().querySelectorAll('zh-select'))
+      .find(select => select.textContent!.includes('Género'))!
+      .querySelectorAll('option');
+
+    it('offers only the genders that apply to tournaments: "Mixto" yes, "Sin definir" no', async () => {
+      await render(null, configure);
+
+      expect(fixture.componentInstance.genderOptions().map(o => o.label)).toEqual(['Damas', 'Mixto']);
+      expect(Array.from(genderSelectOptions()).map(o => o.textContent!.trim()).slice(1)).toEqual(['Damas', 'Mixto']);
+    });
+
+    it('still shows the stored gender of an edited tournament that no longer applies to tournaments', async () => {
+      await render({ ...baseTournament, genderId: 'g-u' }, configure);
+
+      expect(fixture.componentInstance.genderOptions().map(o => o.value)).toEqual(['g-f', 'g-x', 'g-u']);
+    });
+  });
+
   describe('field hints and alignment (S10)', () => {
     /** Global tokens are not loaded in unit tests: set the ones the form geometry depends on. */
     const tokens: Record<string, string> = {
       '--zh-space-2xs': '2px', '--zh-space-xs': '4px', '--zh-space-sm': '8px', '--zh-space-md': '16px',
       '--zh-space-lg': '24px', '--zh-space-xl': '32px', '--zh-font-size-xs': '0.75rem', '--zh-font-size-sm': '0.875rem',
-      '--zh-font-size-md': '1rem'
+      '--zh-font-size-md': '1rem', '--zh-radius-sm': '6px', '--zh-control-height': '40px', '--zh-control-radius': '6px',
+      '--zh-control-font-size': '0.875rem', '--zh-control-padding-inline': '16px'
     };
 
     async function renderWide(width: number): Promise<void> {
@@ -345,6 +371,29 @@ describe('TournamentsFormComponent public visibility', () => {
         const hints = topsByRow('app-field-hint').filter(row => row.length > 1);
         expect(hints.length).withContext(`${width}px`).toBeGreaterThan(0);
         hints.forEach(row => row.forEach(top => expect(top).withContext(`${width}px hints`).toBeCloseTo(row[0], 0)));
+      }
+    });
+
+    it('gives every select and native input of the main grid the same height, radius and type, filling its cell (S6)', async () => {
+      await renderWide(1100);
+      const grid = host().querySelector('.tournaments-form__grid')!;
+      const controls = Array.from(grid.children).flatMap(cell =>
+        Array.from(cell.querySelectorAll<HTMLElement>('select, input[type="text"], input[type="number"]'))
+          .filter(control => !control.closest('app-date-input'))
+          .map(control => ({ control, cell: cell as HTMLElement })));
+      const selects = controls.filter(({ control }) => control.tagName === 'SELECT');
+      const inputs = controls.filter(({ control }) => control.tagName === 'INPUT');
+      expect(selects.length).toBeGreaterThan(2);
+      expect(inputs.map(({ control }) => control.getAttribute('formcontrolname'))).toEqual(['name', 'maxPairs']);
+
+      for (const { control, cell } of controls) {
+        const style = getComputedStyle(control);
+        const name = control.getAttribute('formcontrolname') ?? control.id;
+        expect(control.getBoundingClientRect().height).withContext(`${name} height`).toBeCloseTo(40, 0);
+        expect(style.borderTopLeftRadius).withContext(`${name} radius`).toBe('6px');
+        expect(style.fontSize).withContext(`${name} font size`).toBe(getComputedStyle(selects[0].control).fontSize);
+        expect(style.fontFamily).withContext(`${name} font family`).toBe(getComputedStyle(selects[0].control).fontFamily);
+        expect(control.getBoundingClientRect().width).withContext(`${name} width`).toBeCloseTo(cell.getBoundingClientRect().width, 0);
       }
     });
 

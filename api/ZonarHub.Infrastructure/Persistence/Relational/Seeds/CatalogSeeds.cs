@@ -82,9 +82,10 @@ internal static class CatalogSeeds
 
     internal static readonly IReadOnlyList<GenderRow> Genders =
     [
-        Gender("a1000000-0000-0000-0000-000000000001", "Caballeros", "male", 1),
-        Gender("a1000000-0000-0000-0000-000000000002", "Damas", "female", 2),
-        Gender("a1000000-0000-0000-0000-000000000003", "Mixto", "mixed", 3),
+        Gender("a1000000-0000-0000-0000-000000000001", "Caballeros", "male", 1, players: true, tournaments: true),
+        Gender("a1000000-0000-0000-0000-000000000002", "Damas", "female", 2, players: true, tournaments: true),
+        Gender("a1000000-0000-0000-0000-000000000003", "Mixto", "mixed", 3, players: false, tournaments: true),
+        Gender("a1000000-0000-0000-0000-000000000004", "Sin definir", "unspecified", 4, players: true, tournaments: false),
     ];
 
     internal static readonly IReadOnlyList<CategoryRow> Categories =
@@ -247,13 +248,15 @@ internal static class CatalogSeeds
         UpdatedAtUtc = SeededAtUtc,
     };
 
-    private static GenderRow Gender(string id, string name, string key, int sortOrder) => new()
+    private static GenderRow Gender(string id, string name, string key, int sortOrder, bool players, bool tournaments) => new()
     {
         Id = Guid.Parse(id),
         Name = name,
         Key = key,
         IsActive = true,
         SortOrder = sortOrder,
+        AppliesToPlayers = players,
+        AppliesToTournaments = tournaments,
         CreatedAtUtc = SeededAtUtc,
         UpdatedAtUtc = SeededAtUtc,
     };

@@ -10,11 +10,13 @@ import { Gender } from '../../../../../core/models';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { ZhSwitchComponent } from '../../../../../shared/components/zh-switch/zh-switch.component';
+import { genderAppliesToPlayers, genderAppliesToTournaments } from '../../../../../core/models';
 
 @Component({
   selector: 'app-gender-form-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ZhFormActionsComponent, ActiveToggleComponent, CollapsibleSectionComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, FormShellComponent, AsyncButtonComponent, ZhFormActionsComponent, ActiveToggleComponent, CollapsibleSectionComponent, ZhSwitchComponent],
   templateUrl: './gender-form-panel.component.html',
   styleUrl: './gender-form-panel.component.scss'
 })
@@ -48,6 +50,9 @@ export class GenderFormPanelComponent implements OnInit {
       name: [g?.name ?? '', [Validators.required, Validators.maxLength(100)]],
       key: [g?.key ?? '', [Validators.required, Validators.maxLength(100)]],
       isActive: [g?.isActive ?? true],
+      // Scopes (S4): which forms offer the gender; a new gender applies to both until the admin narrows it
+      appliesToPlayers: [g ? genderAppliesToPlayers(g) : true],
+      appliesToTournaments: [g ? genderAppliesToTournaments(g) : true],
       sortOrder: [g?.sortOrder ?? 1, [Validators.required, Validators.min(0)]]
     });
 
@@ -110,6 +115,8 @@ export class GenderFormPanelComponent implements OnInit {
       key: value.key,
       isActive: value.isActive,
       sortOrder: value.sortOrder,
+      appliesToPlayers: value.appliesToPlayers,
+      appliesToTournaments: value.appliesToTournaments,
       createdAt: this.gender()?.createdAt ?? new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };

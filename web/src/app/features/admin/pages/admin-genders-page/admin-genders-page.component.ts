@@ -11,7 +11,7 @@ import { GenderFacadeService, GenderFilters } from './gender-facade.service';
 import { GenderFormPanelComponent } from './gender-form-panel/gender-form-panel.component';
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { Gender } from '../../../../core/models';
+import { Gender, genderAppliesToPlayers, genderAppliesToTournaments } from '../../../../core/models';
 import { ActiveToggleComponent } from '../../../../shared/components/active-toggle/active-toggle.component';
 
 interface GenderRow extends Record<string, unknown> {
@@ -22,7 +22,12 @@ interface GenderRow extends Record<string, unknown> {
   sortOrder: number;
   statusLabel: string;
   statusVariant: string;
+  /** `common.yes` / `common.no`: whether player and tournament forms offer the gender (S4). */
+  appliesToPlayersLabel: string;
+  appliesToTournamentsLabel: string;
 }
+
+const yesNo = (value: boolean): string => (value ? 'common.yes' : 'common.no');
 
 @Component({
   selector: 'app-admin-genders-page',
@@ -71,7 +76,9 @@ export class AdminGendersPageComponent implements OnInit {
       { key: 'name', labelKey: 'genders.column.name', sortable: true },
       // The status column doubles as an inline activate/deactivate toggle so
       // admins (who can't access the form) can still flip the row.
-      { key: 'isActive', labelKey: 'genders.column.status', sortable: true, renderType: 'toggle', toggleAction: 'toggleActive' }
+      { key: 'isActive', labelKey: 'genders.column.status', sortable: true, renderType: 'toggle', toggleAction: 'toggleActive' },
+      { key: 'appliesToPlayersLabel', labelKey: 'genders.column.appliesToPlayers', sortable: true, translate: true },
+      { key: 'appliesToTournamentsLabel', labelKey: 'genders.column.appliesToTournaments', sortable: true, translate: true }
     ];
     if (this.isSystemAdmin()) {
       base.push(
@@ -113,7 +120,9 @@ export class AdminGendersPageComponent implements OnInit {
       isActive: g.isActive,
       sortOrder: g.sortOrder,
       statusLabel: g.isActive ? 'genders.status.active' : 'genders.status.inactive',
-      statusVariant: g.isActive ? 'active' : 'inactive'
+      statusVariant: g.isActive ? 'active' : 'inactive',
+      appliesToPlayersLabel: yesNo(genderAppliesToPlayers(g)),
+      appliesToTournamentsLabel: yesNo(genderAppliesToTournaments(g))
     }))
   );
 
@@ -122,6 +131,7 @@ export class AdminGendersPageComponent implements OnInit {
   readonly helpSections: HelpSection[] = [
     { titleKey: 'genders.help.whatTitle', contentKey: 'genders.help.whatDescription' },
     { titleKey: 'genders.help.impactTitle', contentKey: 'genders.help.impactDescription' },
+    { titleKey: 'genders.help.scopeTitle', contentKey: 'genders.help.scopeDescription' },
     { titleKey: 'genders.help.keyTitle', contentKey: 'genders.help.keyDescription' }
   ];
 

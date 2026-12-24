@@ -5,6 +5,7 @@ import {
   ZhOptionCard,
   ZhOptionCardsComponent,
   ZhOptionCardsMode,
+  ZhOptionCardsRadius,
   ZhOptionCardsValue,
   ZhOptionCardsVariant
 } from './zh-option-cards.component';
@@ -19,7 +20,7 @@ const SPORTS: ZhOptionCard[] = [
   standalone: true,
   imports: [ReactiveFormsModule, ZhOptionCardsComponent],
   template: `<zh-option-cards [formControl]="control" [options]="options" [mode]="mode()" [variant]="variant()"
-    [columns]="columns()" ariaLabel="Deportes" />`
+    [columns]="columns()" [radius]="radius()" ariaLabel="Deportes" />`
 })
 class FormHostComponent {
   control = new FormControl<ZhOptionCardsValue>([], Validators.required);
@@ -27,6 +28,7 @@ class FormHostComponent {
   readonly mode = signal<ZhOptionCardsMode>('multiple');
   readonly variant = signal<ZhOptionCardsVariant>('card');
   readonly columns = signal<number | 'auto'>('auto');
+  readonly radius = signal<ZhOptionCardsRadius>('default');
 }
 
 @Component({
@@ -201,6 +203,19 @@ describe('ZhOptionCardsComponent with Reactive Forms', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.zh-option-card__description')).toBeNull();
     expect(inputs(fixture)[1].getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('keeps the default radius unless compact is asked, and never squares the chips', () => {
+    const group = () => fixture.nativeElement.querySelector('.zh-option-cards') as HTMLElement;
+    expect(group().classList).not.toContain('zh-option-cards--radius-compact');
+
+    host.radius.set('compact');
+    fixture.detectChanges();
+    expect(group().classList).toContain('zh-option-cards--radius-compact');
+
+    host.variant.set('chip');
+    fixture.detectChanges();
+    expect(group().classList).not.toContain('zh-option-cards--radius-compact');
   });
 
   it('uses a fixed column count when columns is a number', () => {

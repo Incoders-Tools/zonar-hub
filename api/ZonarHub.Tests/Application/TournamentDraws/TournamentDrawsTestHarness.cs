@@ -210,6 +210,9 @@ internal sealed class InMemoryTournamentDrawRepository(DateTime nowUtc) : ITourn
 
     public List<(Guid DrawId, MatchResult Result, Guid? CourtId)> UpsertedResults { get; } = [];
 
+    /// <summary>Origin of each accepted result write, in order.</summary>
+    public List<MatchResultOrigin?> UpsertedOrigins { get; } = [];
+
     /// <summary>Runs once right before the next write is checked: a change committed by another writer meanwhile.</summary>
     public Action? BeforeNextWrite { get; set; }
 
@@ -326,6 +329,7 @@ internal sealed class InMemoryTournamentDrawRepository(DateTime nowUtc) : ITourn
         TournamentDrawVersion expected,
         MatchResult result,
         Guid? courtId,
+        MatchResultOrigin? origin = null,
         CancellationToken cancellationToken = default)
     {
         var write = $"result:{result.MatchId}";
@@ -334,7 +338,8 @@ internal sealed class InMemoryTournamentDrawRepository(DateTime nowUtc) : ITourn
 
         Writes.Add(write);
         UpsertedResults.Add((record.Id, result, courtId));
-        var stored = new TournamentDrawMatchResult(result, courtId, nowUtc);
+        UpsertedOrigins.Add(origin);
+        var stored = new TournamentDrawMatchResult(result, courtId, nowUtc, origin);
         Results(record.Id)[result.MatchId] = stored;
         return Task.FromResult(new RecordedTournamentDrawResult(stored, Bump(record).Revision));
     }

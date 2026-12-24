@@ -10,6 +10,7 @@ import {
   renderShareImage,
   shareFileName,
   shareFormatSpec,
+  shareShowsCourtLines,
   wrapText
 } from './social-share-layout';
 
@@ -219,6 +220,45 @@ describe('renderShareImage', () => {
 
     const drawn = fillText.calls.allArgs().map(args => args[0]);
     expect(drawn).toEqual([...textOf(layout), 'ZONAR HUB']);
+  });
+
+  describe('court lines (S5)', () => {
+    function courtOutlines(background: 'brand' | 'image', sportKey?: string | null): number {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1080 });
+      const ctx = canvas.getContext('2d')!;
+      const strokeRect = spyOn(ctx, 'strokeRect').and.callThrough();
+      const source = Object.assign(document.createElement('canvas'), { width: 10, height: 10 });
+      const layout = layoutShareImage(tournament, 'square', measure);
+      const drawn = background === 'brand' ? { kind: 'brand' as const } : { kind: 'image' as const, image: source, width: 10, height: 10 };
+
+      renderShareImage(ctx, layout, drawn, null, { sportKey });
+
+      return strokeRect.calls.count();
+    }
+
+    it('draws the court over an image background when the sport is padel', () => {
+      expect(courtOutlines('image', 'padel')).toBe(1);
+      expect(courtOutlines('image', ' Padel ')).toBe(1);
+    });
+
+    it('draws no court over an image background for another sport or without a sport', () => {
+      expect(courtOutlines('image', 'tennis')).toBe(0);
+      expect(courtOutlines('image', null)).toBe(0);
+      expect(courtOutlines('image')).toBe(0);
+    });
+
+    it('keeps the court of the brand background for padel and when no sport is named, not for another sport', () => {
+      expect(courtOutlines('brand', 'padel')).toBe(1);
+      expect(courtOutlines('brand')).toBe(1);
+      expect(courtOutlines('brand', 'football')).toBe(0);
+    });
+
+    it('decides the overlay from the background kind and the sport key', () => {
+      expect(shareShowsCourtLines('image', 'padel')).toBeTrue();
+      expect(shareShowsCourtLines('image', 'pickleball')).toBeFalse();
+      expect(shareShowsCourtLines('brand', '')).toBeTrue();
+      expect(shareShowsCourtLines('brand', 'tennis')).toBeFalse();
+    });
   });
 });
 

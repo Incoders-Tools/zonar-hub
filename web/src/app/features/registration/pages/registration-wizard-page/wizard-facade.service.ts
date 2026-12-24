@@ -12,7 +12,11 @@ import {
   publicRegistrationClosedKey
 } from '../../../../core/models';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
-import { EligibilityValidationService } from '../../../../core/services/eligibility-validation.service';
+import {
+  EligibilityValidationService,
+  MIXED_GENDER_KEY,
+  UNSPECIFIED_GENDER_KEY
+} from '../../../../core/services/eligibility-validation.service';
 import {
   ApiPublicRegistrationRepository,
   PUBLIC_REGISTRATION_ERRORS
@@ -43,6 +47,20 @@ export interface PrecheckResult {
   slotErrors: Record<number, string[]>;
   /** Translation keys about the slots as a whole (a required slot left empty). */
   structureErrors: string[];
+  /** Slots whose unspecified-gender player the organizer reviews: the API keeps the registration Pending. */
+  genderReviewSlots: number[];
+}
+
+/** Values a slot form starts with; `''` leaves the field to the visitor. */
+export interface SlotDefaults {
+  genderId: string;
+  categoryId: string;
+}
+
+/** A participant email offered as the contact email, with the participant's name. */
+export interface ContactCandidate {
+  email: string;
+  name: string;
 }
 
 /**
@@ -88,6 +106,9 @@ export class WizardFacadeService {
 
   readonly slots = computed<PublicRegistrationSlot[]>(() =>
     [...(this.info()?.slots ?? [])].sort((a, b) => a.slotNumber - b.slotNumber));
+
+  /** Genders a player may have (API scope `appliesToPlayers`): no Mixto, with Sin definir. */
+  readonly playerGenders = computed(() => this.genders().filter(g => g.appliesToPlayers !== false));
 
   /** Participant shape the eligibility service expects, derived from the slots. */
   private readonly config = computed<SportParticipantConfig>(() => {
@@ -140,12 +161,15 @@ export class WizardFacadeService {
     const slots = this.slots();
     const filled = drafts.filter(isFilled);
     const slotErrors: Record<number, string[]> = {};
+    const genderReviewSlots: number[] = [];
     const seen = new Set<string>();
 
     for (const draft of filled) {
       const slot = slots.find(s => s.slotNumber === draft.slotNumber) ?? null;
-      const errors = [...this.eligibility.validateParticipantForSlot(
-        toPlayer(draft), slot, this.config(), this.categories(), this.genders()).errors];
+      const check = this.eligibility.validateParticipantForSlot(
+        toPlayer(draft), slot, this.config(), this.categories(), this.genders());
+      const errors = [...check.errors];
+      if (check.genderReview) genderReviewSlots.push(draft.slotNumber);
       // Mirror of `registrations.duplicate_player`: an email or document repeated across the participants.
       const keys = [draft.email, draft.documentId].map(v => v.trim().toLowerCase()).filter(v => v !== '');
       if (keys.some(k => seen.has(k))) errors.push('registrations.errors.duplicate_player');
@@ -154,7 +178,52 @@ export class WizardFacadeService {
     }
 
     const structureErrors = this.eligibility.validateSlotStructure(filled.map(d => d.slotNumber), slots);
-    return { valid: Object.keys(slotErrors).length === 0 && structureErrors.length === 0, slotErrors, structureErrors };
+    return {
+      valid: Object.keys(slotErrors).length === 0 && structureErrors.length === 0,
+      slotErrors,
+      structureErrors,
+      genderReviewSlots
+    };
+  }
+
+  /**
+   * Starting gender and category of a slot (S7): the slot rule, else the tournament's own value. A gender players
+   * cannot have (Mixto) leaves the field empty.
+   */
+  slotDefaults(slot: PublicRegistrationSlot): SlotDefaults {
+    const tournament = this.tournament();
+    const playerGenders = this.playerGenders();
+    const gender = playerGenders.find(g => g.id === slot.genderId)
+      ?? (slot.genderId ? undefined : playerGenders.find(g => g.key === tournament?.gender?.key));
+    const category = this.categories().find(c => c.id === slot.categoryId)
+      ?? (slot.categoryId ? undefined : this.categories().find(c => c.key === tournament?.category?.key));
+    return { genderId: gender?.id ?? '', categoryId: category?.id ?? '' };
+  }
+
+  /** Player genders a slot admits: with a female or male rule only that gender and the unspecified one (S4). */
+  genderOptions(slot: PublicRegistrationSlot): Gender[] {
+    const rule = this.genders().find(g => g.id === slot.genderId);
+    if (!rule || rule.key === MIXED_GENDER_KEY) return this.playerGenders();
+    return this.playerGenders().filter(g => g.id === rule.id || g.key === UNSPECIFIED_GENDER_KEY);
+  }
+
+  /** Categories a slot admits: within the tournament tolerance of its category rule, else every category. */
+  categoryOptions(slot: PublicRegistrationSlot): Category[] {
+    const required = this.categories().find(c => c.id === slot.categoryId);
+    if (!required) return this.categories();
+    const tolerance = this.info()?.categoryTolerance ?? 0;
+    return this.categories().filter(c => Math.abs(c.level - required.level) <= tolerance);
+  }
+
+  /** Distinct emails typed for the participants, in slot order, to offer as the contact email (S8). */
+  contactCandidates(drafts: ParticipantDraft[]): ContactCandidate[] {
+    const candidates: ContactCandidate[] = [];
+    for (const draft of [...drafts].sort((a, b) => a.slotNumber - b.slotNumber)) {
+      const email = draft.email.trim().toLowerCase();
+      if (email === '' || !isFilled(draft) || candidates.some(c => c.email === email)) continue;
+      candidates.push({ email, name: `${draft.firstName.trim()} ${draft.lastName.trim()}`.trim() });
+    }
+    return candidates;
   }
 
   /** Sends a code unless one is on its way or the resend wait still runs. */

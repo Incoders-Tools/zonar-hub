@@ -9,7 +9,7 @@ Inline form to create and edit an organization player with the fields the API st
 | `player` | `Player \| null` | `null` | Player to edit; `null` for create mode |
 | `saving` | `boolean` | `false` | Whether a save is in progress |
 | `categories` | `Category[]` | `[]` | Category options |
-| `genders` | `Gender[]` | `[]` | Gender options |
+| `genders` | `Gender[]` | `[]` | Gender catalog; the select offers the ones that apply to players (`appliesToPlayers`: "Sin definir" yes, "Mixto" no) plus the stored gender of the edited player |
 
 ## Outputs
 | Output | Type | Description |
@@ -20,6 +20,12 @@ Inline form to create and edit an organization player with the fields the API st
 ## Dependencies
 `PlayerFacadeService` (save), `FormShellComponent`, `AsyncButtonComponent`, `CollapsibleSectionComponent`,
 `PhoneInputComponent`, `DateInputComponent`, `ActiveToggleComponent`.
+
+## Layout (S3)
+Two columns pair the short fields: first name | last name, email | phone, gender | category, birth date. The
+eligibility hint and the optional section (document | club) span the grid. Below 34rem of form width (mobile or a
+slim panel) a container query stacks every field in one column. Controls use the shared `form-control` mixin, so the
+native inputs and selects have the zh-select height, radius and type.
 
 ## Field Rules (API limits)
 - **firstName**, **lastName**: required, up to 100 characters

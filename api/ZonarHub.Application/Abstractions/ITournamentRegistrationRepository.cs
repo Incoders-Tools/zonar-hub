@@ -33,7 +33,7 @@ public interface ITournamentRegistrationRepository
 
     /// <summary>
     /// Creates the registration at revision 0 with the status <see cref="RegistrationRules.Admit"/> decides from the
-    /// current counts (pending may become waitlisted). The organization is the tournament's.
+    /// current counts (pending may become waitlisted) and the request's gender review flag. The organization is the tournament's.
     /// </summary>
     /// <exception cref="PersistenceConflictException">
     /// <see cref="RegistrationErrors.TournamentNotFound"/>, <see cref="RegistrationErrors.PlayerNotFound"/> (a player of
@@ -44,7 +44,7 @@ public interface ITournamentRegistrationRepository
 
     /// <summary>
     /// Moves the registration at <paramref name="expected"/> to <paramref name="status"/> at the next revision; a status
-    /// other than confirmed clears its seed rank.
+    /// other than confirmed clears its seed rank, and confirmed clears its gender review flag.
     /// </summary>
     /// <exception cref="PersistenceConflictException">
     /// <see cref="RegistrationErrors.ConcurrentModification"/> (not at <paramref name="expected"/> or deleted),
