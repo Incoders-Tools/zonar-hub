@@ -24,4 +24,5 @@ export * from './public-tournament.model';
 export * from './tournament-draw.model';
 export * from './tournament-registration.model';
 export * from './public-registration.model';
+export * from './registration-availability.model';
 export * from './organization-api-key.model';

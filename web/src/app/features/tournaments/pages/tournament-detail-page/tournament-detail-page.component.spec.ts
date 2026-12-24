@@ -238,6 +238,16 @@ describe('TournamentDetailPageComponent', () => {
         ES_TRANSLATIONS['registration.public.placesLeft'].replace('{count}', '3'));
     });
 
+    it('tells a player registered without agreeing to contact the organizer through its public contact (polish S3)', async () => {
+      await withInfo(buildPublicRegistrationInfo());
+
+      const notice = '.tournament-detail__registration app-registration-dispute-notice';
+      expect(text(notice)).toContain(ES_TRANSLATIONS['registration.public.dispute.title']);
+      expect(element.querySelector(`${notice} .rdn`)?.classList).toContain('rdn--hero');
+      expect(element.querySelector(`${notice} [data-contact="email"]`)?.getAttribute('href')).toBe('mailto:hola@clubnorte.example.com');
+      expect(element.querySelector(`${notice} [data-contact="whatsapp"]`)?.getAttribute('href')).toBe('https://wa.me/5491122334455');
+    });
+
     it('keeps the link with the waitlist hint when the places are taken', async () => {
       await withInfo(buildPublicRegistrationInfo({ capacity: { maxPairs: 8, placesLeft: 0, waitlistOnly: true } }));
 

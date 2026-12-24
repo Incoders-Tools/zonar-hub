@@ -1,0 +1,98 @@
+<div class="ra">
+  <!-- What the windows mean: when they can play, or when they cannot -->
+  <div class="ra__block">
+    <span class="ra__label" id="ra-kind-label">{{ 'registration.public.availability.kindLabel' | t }}</span>
+    <zh-option-cards class="ra__kind" mode="single" variant="card" radius="compact" ariaLabelledby="ra-kind-label"
+                     [options]="kindOptions()" [value]="value().kind" [disabled]="disabled()"
+                     (selectionChange)="chooseKind($event)" />
+  </div>
+
+  <!-- Add: days first, then a quick range or a custom one -->
+  <div class="ra__block ra__builder" role="group" aria-labelledby="ra-add-title">
+    <h3 class="ra__subtitle" id="ra-add-title">{{ 'registration.public.availability.addTitle' | t }}</h3>
+
+    <div class="ra__field">
+      <span class="ra__label" id="ra-days-label">{{ 'registration.public.availability.days' | t }}</span>
+      <zh-option-cards class="ra__days" mode="multiple" variant="chip" ariaLabelledby="ra-days-label"
+                       [options]="dayOptions()" [value]="selectedDays()" [disabled]="disabled() || full()"
+                       (selectionChange)="chooseDays($event)" />
+      <span class="ra__hint">{{ 'registration.public.availability.daysHint' | t }}</span>
+    </div>
+
+    <div class="ra__field">
+      <span class="ra__label">{{ 'registration.public.availability.presets' | t }}</span>
+      <div class="ra__presets">
+        @for (preset of presets; track preset.key) {
+          <button class="ra__preset" type="button" [attr.data-preset]="preset.key" [disabled]="disabled() || full()"
+                  [attr.aria-label]="presetLabel(preset)" (click)="addPreset(preset)">
+            <mat-icon aria-hidden="true">{{ preset.icon }}</mat-icon>
+            <span class="ra__preset-name">{{ 'registration.public.availability.preset.' + preset.key | t }}</span>
+            <span class="ra__preset-range">{{ preset.start }} – {{ preset.end }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="ra__custom">
+      <div class="ra__field">
+        <label class="ra__label" for="ra-start">{{ 'registration.public.availability.from' | t }}</label>
+        <input id="ra-start" class="ra__input" type="time" step="900" [value]="start()" [disabled]="disabled() || full()"
+               (input)="onTime('start', $event)" (change)="onTime('start', $event)" />
+      </div>
+      <div class="ra__field">
+        <label class="ra__label" for="ra-end">{{ 'registration.public.availability.to' | t }}</label>
+        <input id="ra-end" class="ra__input" type="time" step="900" [value]="end()" [disabled]="disabled() || full()"
+               (input)="onTime('end', $event)" (change)="onTime('end', $event)" />
+      </div>
+      <button class="ra__add" type="button" [disabled]="disabled() || full()" (click)="addCustom()">
+        <mat-icon aria-hidden="true">add</mat-icon>
+        {{ 'registration.public.availability.add' | t }}
+      </button>
+    </div>
+
+    @if (problem()) {
+      <p class="ra__problem" role="alert" [attr.data-problem]="problem()">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problemText() }}</span>
+      </p>
+    }
+    @if (full()) {
+      <p class="ra__hint" data-state="full">{{ fullText() }}</p>
+    }
+  </div>
+
+  <!-- The windows so far, by day -->
+  <div class="ra__block ra__list" aria-labelledby="ra-list-title" role="region">
+    <div class="ra__list-head">
+      <h3 class="ra__subtitle" id="ra-list-title">{{ listTitleKey() | t }}</h3>
+      <span class="ra__count">{{ countText() }}</span>
+    </div>
+    @if (groups().length === 0) {
+      <p class="ra__empty" data-state="empty">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <span>{{ 'registration.public.availability.empty' | t }}</span>
+      </p>
+    } @else {
+      <ul class="ra__days-list">
+        @for (group of groups(); track group.date) {
+          <li class="ra__day" [attr.data-date]="group.date">
+            <span class="ra__day-name">{{ group.label }}</span>
+            <ul class="ra__windows">
+              @for (item of group.windows; track item.window.start) {
+                <li class="ra__window" [class.ra__window--busy]="value().kind === 'unavailable'">
+                  <span class="ra__window-range">{{ item.label }}</span>
+                  <button class="ra__remove" type="button" [disabled]="disabled()" [attr.aria-label]="item.removeLabel"
+                          (click)="remove(item.window)">
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <span class="ra__status" role="status">{{ announcement() }}</span>
+</div>

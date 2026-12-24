@@ -90,6 +90,12 @@ describe('RegistrationWizardPageComponent', () => {
     fixture.detectChanges();
     render();
   };
+  /** Leaves the availability step as it is (optional, polish S5). */
+  const skipAvailability = () => {
+    button('.rw-step--availability .rw-next').click();
+    fixture.detectChanges();
+    render();
+  };
   const typeCode = (code: string) => {
     element.querySelectorAll<HTMLInputElement>('.otp-input__digit').forEach((digit, i) => {
       digit.value = code[i] ?? '';
@@ -108,6 +114,7 @@ describe('RegistrationWizardPageComponent', () => {
     fillSlot(1, 'Ana', 'Gil', 'g-female', emails[0]);
     fillSlot(2, 'Bea', 'Paz', 'g-female', emails[1]);
     next();
+    skipAvailability();
   };
   /** Checked card of a gender or category field, or the value of the shared select when there are many choices. */
   const shownValue = (field: string) => {
@@ -266,8 +273,8 @@ describe('RegistrationWizardPageComponent', () => {
       type('#slot-1-lastName', 'Gil');
       expect(element.querySelector('#rw-next-hint')).toBeNull();
       next();
-      expect(element.querySelector('.rw-step--verification')).not.toBeNull();
-      expect(element.querySelector('.rw-steps [aria-current="step"]')?.textContent).toContain(es('registration.step.verification'));
+      expect(element.querySelector('.rw-step--availability')).not.toBeNull();
+      expect(element.querySelector('.rw-steps [aria-current="step"]')?.textContent).toContain(es('registration.step.availability'));
     }));
   });
 
@@ -301,6 +308,7 @@ describe('RegistrationWizardPageComponent', () => {
 
       fillSlot(2, 'Bea', 'Paz');
       next();
+      skipAvailability();
       sendCode();
       typeCode('123456');
       button('.rw-verification__submit').click();
@@ -390,7 +398,7 @@ describe('RegistrationWizardPageComponent', () => {
       type('#slot-2-firstName', 'Bea');
       type('#slot-2-lastName', 'Paz');
       next();
-      expect(element.querySelector('.rw-step--verification')).not.toBeNull();
+      expect(element.querySelector('.rw-step--availability')).not.toBeNull();
     }));
 
     it('preselects the tournament gender and category when the slots carry no rule', scenario(() => {
@@ -453,7 +461,7 @@ describe('RegistrationWizardPageComponent', () => {
       button('.rw-verification__send').click();
       render();
 
-      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', 'bea@club.test');
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', { contactEmail: 'bea@club.test' });
     }));
 
     it('reveals an email input for another address and keeps the email validation', scenario(() => {
@@ -476,7 +484,7 @@ describe('RegistrationWizardPageComponent', () => {
       type('#contact-email', 'tutor@club.test');
       button('.rw-verification__send').click();
       render();
-      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', 'tutor@club.test');
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', { contactEmail: 'tutor@club.test' });
     }));
 
     it('keeps the typed address when switching back and forth, and shows the input alone without participant emails', scenario(() => {
@@ -495,8 +503,11 @@ describe('RegistrationWizardPageComponent', () => {
 
       element.querySelector<HTMLButtonElement>('.rw-step--verification .rw-back')!.click();
       fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('.rw-step--availability .rw-back')!.click();
+      fixture.detectChanges();
       type('#slot-1-email', '');
       next();
+      skipAvailability();
       expect(contactCards().length).toBe(0);
       expect(element.querySelector('#contact-email')).not.toBeNull();
     }));
@@ -510,7 +521,7 @@ describe('RegistrationWizardPageComponent', () => {
 
       sendCode();
 
-      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', 'contact@club.test');
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', { contactEmail: 'contact@club.test' });
       expect(text('.rw-verification__sent')).toContain('contact@club.test');
       expect(text('.rw-verification__countdown')).toContain('60');
       expect(button('.rw-verification__send').disabled).toBeTrue();
@@ -623,7 +634,26 @@ describe('RegistrationWizardPageComponent', () => {
       expect(text('.rw-result__payment')).toContain('20.000');
       expect(element.querySelector('.rw-result a[href="/tournaments/open-norte-abc123/confirmed-pairs"]')).not.toBeNull();
       expect(document.activeElement?.id).toBe('rw-result-title');
-      expect(element.querySelectorAll('.rw-steps__step--done').length).toBe(3);
+      expect(element.querySelectorAll('.rw-steps__step--done').length).toBe(4);
+      tick(60_000);
+    }));
+
+    it('tells a player registered without agreeing to contact the organizer, with its public email and WhatsApp (polish S3)', scenario(() => {
+      submitAndRender();
+
+      expect(text('.rw-result app-registration-dispute-notice')).toContain(es('registration.public.dispute.title'));
+      expect(text('.rw-result app-registration-dispute-notice')).toContain('Contactá al organizador (Club Norte)');
+      expect(element.querySelector('.rw-result [data-contact="email"]')?.getAttribute('href')).toBe('mailto:hola@clubnorte.example.com');
+      expect(element.querySelector('.rw-result [data-contact="whatsapp"]')?.getAttribute('href')).toBe('https://wa.me/5491122334455');
+      tick(60_000);
+    }));
+
+    it('keeps the advice without contact links when the organization has no public profile', scenario(() => {
+      tournament = buildPublicTournament({ organization: null });
+      submitAndRender();
+
+      expect(text('.rw-result app-registration-dispute-notice')).toContain(es('registration.public.dispute.text'));
+      expect(element.querySelector('.rw-result [data-contact]')).toBeNull();
       tick(60_000);
     }));
 
@@ -633,6 +663,181 @@ describe('RegistrationWizardPageComponent', () => {
 
       expect(text('.rw-result__status')).toBe(es('registration.public.result.waitlisted'));
       expect(text('.rw-result__payment')).toContain(es('registration.public.result.paymentNotRequired'));
+      tick(60_000);
+    }));
+  });
+
+  describe('players already registered (polish S2)', () => {
+    it('lists a registered player read-only with the legend, so it cannot be chosen', scenario(() => {
+      repository.searchPlayers.and.resolveTo([{ ...juana, alreadyRegistered: true }, rosa]);
+      create();
+      search(1, 'jua');
+
+      expect(optionsOf(1)[0].getAttribute('aria-disabled')).toBe('true');
+      expect(optionsOf(1)[0].textContent).toContain('Ya inscripto en este torneo');
+      optionsOf(1)[0].click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-slot="1"] .rw-chosen')).toBeNull();
+
+      element.querySelector<HTMLInputElement>('#slot-1-search')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      fixture.detectChanges();
+      expect(text('[data-slot="1"] .rw-chosen__name')).toBe('Rosa Gil');
+    }));
+  });
+
+  describe('contact from a chosen player (polish S4)', () => {
+    const masked = 'j•••@gmail.com';
+    const toVerificationWithChosen = () => {
+      repository.searchPlayers.and.resolveTo([{ ...juana, maskedEmail: masked }, rosa]);
+      create();
+      search(1, 'jua');
+      optionsOf(1)[0].click();
+      fixture.detectChanges();
+      fillSlot(2, 'Bea', 'Paz', 'g-female', 'bea@club.test');
+      next();
+      skipAvailability();
+    };
+
+    it('offers the chosen player by name and masked email first, sends the code by player id and submits contactPlayerId', scenario(() => {
+      toVerificationWithChosen();
+
+      expect(contactCards().map(card => card.getAttribute('data-value'))).toEqual(['player:p-juana', 'bea@club.test', '__other__']);
+      expect(contactRadio('player:p-juana').checked).toBeTrue();
+      expect(contactCards()[0].textContent).toContain('Usar el email de Juana Pérez');
+      expect(contactCards()[0].textContent).toContain(masked);
+      expect(element.querySelector('#contact-email')).toBeNull();
+
+      button('.rw-verification__send').click();
+      render();
+      expect(repository.requestCode).toHaveBeenCalledOnceWith('open-norte-abc123', { playerId: 'p-juana' });
+      expect(text('.rw-verification__sent')).toContain(masked);
+
+      typeCode('123456');
+      button('.rw-verification__submit').click();
+      render();
+      const body = repository.submit.calls.mostRecent().args[1];
+      expect(body).toEqual(jasmine.objectContaining({ contactPlayerId: 'p-juana', code: '123456' }));
+      expect('contactEmail' in body).toBeFalse();
+      tick(60_000);
+    }));
+
+    it('asks for a new code after switching from the player to a typed email', scenario(() => {
+      toVerificationWithChosen();
+      button('.rw-verification__send').click();
+      render();
+
+      contactRadio('bea@club.test').click();
+      fixture.detectChanges();
+      expect(text('.rw-verification__email-changed')).toBe(es('registration.public.emailChanged'));
+      tick(60_000);
+    }));
+
+    it('falls back to another email when the API refuses the player as contact (409 contact_player_unavailable)', scenario(() => {
+      repository.requestCode.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.contactPlayerUnavailable));
+      toVerificationWithChosen();
+      button('.rw-verification__send').click();
+      render();
+      fixture.detectChanges();
+
+      expect(text('.rw-verification__code-error')).toBe(es('public_registrations.errors.contact_player_unavailable'));
+      expect(contactCards().map(card => card.getAttribute('data-value'))).toEqual(['bea@club.test', '__other__']);
+      expect(contactRadio('__other__').checked).toBeTrue();
+      expect(element.querySelector<HTMLInputElement>('#contact-email')?.value).toBe('');
+      expect(document.activeElement?.id).toBe('contact-email');
+
+      repository.requestCode.and.resolveTo({ expiresInSeconds: 900, resendAfterSeconds: 60 });
+      type('#contact-email', 'tutor@club.test');
+      button('.rw-verification__send').click();
+      render();
+      expect(repository.requestCode.calls.mostRecent().args[1]).toEqual({ contactEmail: 'tutor@club.test' });
+      tick(60_000);
+    }));
+  });
+
+  describe('availability (polish S5)', () => {
+    const toAvailability = () => {
+      create();
+      fillSlot(1, 'Ana', 'Gil');
+      fillSlot(2, 'Bea', 'Paz');
+      next();
+    };
+    const dayChip = (date: string) =>
+      element.querySelector<HTMLInputElement>(`.ra__days .zh-option-card[data-value="${date}"] input`)!;
+    const submitNow = () => {
+      sendCode();
+      typeCode('123456');
+      button('.rw-verification__submit').click();
+      render();
+    };
+
+    it('comes after the participants as an optional step offering the tournament days', scenario(() => {
+      toAvailability();
+
+      expect(element.querySelector('.rw-steps [aria-current="step"]')?.textContent).toContain(es('registration.step.availability'));
+      expect(element.querySelectorAll('.rw-steps li').length).toBe(4);
+      expect(text('.rw-step--availability .rw-sheet__desc')).toBe(es('registration.public.availability.description'));
+      expect(Array.from(element.querySelectorAll('.ra__days .zh-option-card')).map(c => c.getAttribute('data-value')))
+        .toEqual(['2099-11-20', '2099-11-21', '2099-11-22']);
+      expect(text('.rw-step--availability .rw-next')).toBe(es('registration.public.availability.skip'));
+      expect(document.activeElement?.id).toBe('rw-availability-title');
+    }));
+
+    it('submits the windows of a preset on the chosen days with the chosen kind', scenario(() => {
+      toAvailability();
+      element.querySelector<HTMLInputElement>('.ra__kind .zh-option-card[data-value="unavailable"] input')!.click();
+      dayChip('2099-11-21').click();
+      dayChip('2099-11-20').click();
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('[data-preset="morning"]')!.click();
+      fixture.detectChanges();
+
+      expect(element.querySelectorAll('.ra__window').length).toBe(2);
+      expect(text('.rw-step--availability .rw-next')).toBe(es('common.next'));
+      skipAvailability();
+      submitNow();
+
+      expect(repository.submit.calls.mostRecent().args[1].availability).toEqual({
+        kind: 'unavailable',
+        windows: [{ date: '2099-11-20', start: '08:00', end: '12:00' }, { date: '2099-11-21', start: '08:00', end: '12:00' }]
+      });
+      tick(60_000);
+    }));
+
+    it('keeps the windows when going back to the participants and forward again', scenario(() => {
+      toAvailability();
+      dayChip('2099-11-22').click();
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('[data-preset="night"]')!.click();
+      fixture.detectChanges();
+
+      element.querySelector<HTMLButtonElement>('.rw-step--availability .rw-back')!.click();
+      fixture.detectChanges();
+      expect(element.querySelector('.rw-step--participants')).not.toBeNull();
+      next();
+      expect(element.querySelectorAll('.ra__window').length).toBe(1);
+    }));
+
+    it('sends no availability when the step is skipped', scenario(() => {
+      toAvailability();
+      skipAvailability();
+      submitNow();
+
+      expect(repository.submit.calls.mostRecent().args[1].availability).toBeNull();
+      tick(60_000);
+    }));
+
+    it('has no availability step when the registration info does not ask for it', scenario(() => {
+      info = buildPublicRegistrationInfo({ availabilityRequested: false });
+      create();
+      fillSlot(1, 'Ana', 'Gil');
+      fillSlot(2, 'Bea', 'Paz');
+      next();
+
+      expect(element.querySelector('.rw-step--verification')).not.toBeNull();
+      expect(element.querySelectorAll('.rw-steps li').length).toBe(3);
+      submitNow();
+      expect(repository.submit.calls.mostRecent().args[1].availability).toBeNull();
       tick(60_000);
     }));
   });

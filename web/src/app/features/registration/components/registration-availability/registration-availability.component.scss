@@ -1,0 +1,270 @@
+@use '../../../../../styles/mixins';
+
+:host {
+  display: block;
+}
+
+.ra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-lg);
+
+  &__block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+  }
+
+  &__builder {
+    padding: var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-lg);
+    background: var(--zh-surface-muted);
+    gap: var(--zh-space-md);
+  }
+
+  &__subtitle {
+    margin: 0;
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-md);
+    font-weight: 700;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+  }
+
+  &__label {
+    @include mixins.form-label;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--zh-space-sm);
+  }
+
+  // A preset adds its range to every chosen day at once: large, friendly targets.
+  &__preset {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: var(--zh-space-sm);
+    align-items: center;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: 1px solid var(--zh-border-default);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-card);
+    color: var(--zh-text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    @include mixins.control-transition;
+
+    mat-icon {
+      grid-row: span 2;
+      color: var(--zh-primary);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--zh-primary);
+      background: var(--zh-primary-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  &__preset-name {
+    font-weight: 700;
+  }
+
+  &__preset-range {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__custom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--zh-space-sm);
+
+    .ra__field {
+      flex: 1 1 8rem;
+    }
+  }
+
+  &__input {
+    @include mixins.form-control;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__add {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    min-block-size: 44px;
+    padding: 0 var(--zh-space-md);
+    border: 1px solid var(--zh-primary);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-surface-card);
+    color: var(--zh-primary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    @include mixins.control-transition;
+
+    &:hover:not(:disabled) {
+      background: var(--zh-primary-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  &__problem {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    color: var(--zh-error);
+    font-size: var(--zh-font-size-sm);
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  &__list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--zh-space-sm);
+  }
+
+  &__count {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__empty {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: var(--zh-space-md);
+    border: 1px dashed var(--zh-border-default);
+    border-radius: var(--zh-radius-md);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__days-list,
+  &__windows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__days-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+  }
+
+  &__day {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    padding-block-end: var(--zh-space-sm);
+    border-block-end: 1px solid var(--zh-border-subtle);
+  }
+
+  &__day-name {
+    min-inline-size: 7rem;
+    color: var(--zh-text-primary);
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  &__windows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-xs);
+  }
+
+  &__window {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding-inline-start: var(--zh-space-sm);
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-primary-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    font-variant-numeric: tabular-nums;
+
+    &--busy {
+      background: var(--zh-surface-muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--zh-text-muted);
+    }
+  }
+
+  &__remove {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border: 0;
+    border-radius: var(--zh-radius-full);
+    background: transparent;
+    color: var(--zh-text-secondary);
+    cursor: pointer;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--zh-error);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__status {
+    @include mixins.visually-hidden;
+  }
+}

@@ -134,6 +134,8 @@
                   <mat-icon aria-hidden="true">groups</mat-icon>
                   {{ 'confirmedPairs.title' | t }}
                 </a>
+                <!-- Registered without agreeing (polish S3): the organizer's public contact, when its profile has one -->
+                <app-registration-dispute-notice tone="hero" [organization]="t.organization" />
               </section>
             }
           </div>
