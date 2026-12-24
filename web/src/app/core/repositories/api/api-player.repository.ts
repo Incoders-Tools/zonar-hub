@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api-base-url.token';
-import { Player } from '../../models/player.model';
+import { Player, PlayerStatus } from '../../models/player.model';
 import { ActiveOrganizationService } from '../../services/active-organization.service';
 import { PlayerPage, PlayerPageQuery, PlayerRepository, PlayerSearchFilters, PlayerWrite } from '../player.repository';
 import { extractApiErrorCode } from './api-error.util';
@@ -22,6 +22,9 @@ interface PlayerApiDto {
   categoryId: string | null;
   club: string | null;
   isActive: boolean;
+  /** Review state (registration-experience S2); older responses without it are active players. */
+  status?: PlayerStatus;
+  pendingSince?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -152,6 +155,16 @@ export class ApiPlayerRepository implements PlayerRepository {
     return this.update(id, { isActive });
   }
 
+  /** `POST .../players/{playerId}/approve` → 204: the pending player becomes active. */
+  approve(id: string): Promise<void> {
+    return this.review(id, 'approve');
+  }
+
+  /** `POST .../players/{playerId}/reject` → 204: the player becomes rejected and its pending registrations are cancelled. */
+  reject(id: string): Promise<void> {
+    return this.review(id, 'reject');
+  }
+
   /** The API has no habitual partner yet. */
   async getByHabitualPartner(_playerId: string): Promise<Player | undefined> {
     return undefined;
@@ -166,8 +179,18 @@ export class ApiPlayerRepository implements PlayerRepository {
     const search = query.search?.trim();
     if (search) params = params.set('search', search);
     if (query.isActive !== undefined) params = params.set('isActive', query.isActive);
+    if (query.status) params = params.set('status', query.status);
     try {
       return await firstValueFrom(this.http.get<PlayerPageApiDto>(this.endpoint(organizationId), { params }));
+    } catch (error) {
+      throw new Error(playerErrorKey(error));
+    }
+  }
+
+  private async review(id: string, decision: 'approve' | 'reject'): Promise<void> {
+    const organizationId = this.requireOrganization();
+    try {
+      await firstValueFrom(this.http.post<void>(`${this.endpoint(organizationId)}/${id}/${decision}`, null));
     } catch (error) {
       throw new Error(playerErrorKey(error));
     }
@@ -211,6 +234,8 @@ export class ApiPlayerRepository implements PlayerRepository {
       categoryName: '',
       club: dto.club ?? undefined,
       isActive: dto.isActive,
+      status: dto.status ?? 'active',
+      pendingSince: dto.pendingSince ?? null,
       createdAt: dto.createdAt,
       updatedAt: dto.updatedAt
     };

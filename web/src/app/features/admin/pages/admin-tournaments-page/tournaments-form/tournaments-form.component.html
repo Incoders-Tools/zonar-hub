@@ -138,6 +138,15 @@
         formControlName="categoryId">
       </zh-select>
 
+      <!-- Category tolerance (registration-experience S4): how far from the category a player may be -->
+      <zh-select
+        class="tournaments-form__category-tolerance"
+        [label]="('admin.tournaments.form.categoryTolerance' | t)"
+        [options]="categoryToleranceOptions()"
+        [hint]="('admin.tournaments.form.categoryTolerance.hint' | t)"
+        formControlName="categoryTolerance">
+      </zh-select>
+
       <!-- Eligibility profile (R2b): overrides gender, category and modality while active (L8) -->
       <div class="tournaments-form__eligibility-profile">
         <zh-select

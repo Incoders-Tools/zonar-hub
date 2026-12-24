@@ -98,6 +98,40 @@ describe('ApiTournamentAdminRepository public visibility contract', () => {
     await result;
   });
 
+  it('maps categoryTolerance and reads 0 when the response predates the field (registration-experience S4)', async () => {
+    const result = repository.getAll();
+    // `dto` has no categoryTolerance: the shape of a response from before the field
+    http.expectOne('/api/admin/tournaments?organizationId=org-1').flush({
+      items: [{ ...dto, categoryTolerance: 2 }, dto]
+    });
+
+    const [withTolerance, older] = await result;
+    expect(withTolerance.categoryTolerance).toBe(2);
+    expect(older.categoryTolerance).toBe(0);
+  });
+
+  it('sends categoryTolerance on create, 0 when unset, and the changed value on update', async () => {
+    const created = repository.create(createInput({ categoryTolerance: 1 }));
+    const createRequest = http.expectOne('/api/admin/tournaments');
+    expect(createRequest.request.body.categoryTolerance).toBe(1);
+    createRequest.flush({ ...dto, categoryTolerance: 1 });
+    expect((await created).categoryTolerance).toBe(1);
+
+    const defaulted = repository.create(createInput());
+    const defaultRequest = http.expectOne('/api/admin/tournaments');
+    expect(defaultRequest.request.body.categoryTolerance).toBe(0);
+    defaultRequest.flush(dto);
+    await defaulted;
+
+    const updated = repository.update('t-1', { categoryTolerance: 3 });
+    http.expectOne('/api/admin/tournaments/t-1').flush({ ...dto, categoryTolerance: 1 });
+    await settle();
+    const putRequest = http.expectOne(req => req.method === 'PUT' && req.url === '/api/admin/tournaments/t-1');
+    expect(putRequest.request.body.categoryTolerance).toBe(3);
+    putRequest.flush({ ...dto, categoryTolerance: 3 });
+    expect((await updated).categoryTolerance).toBe(3);
+  });
+
   it('maps the tenant refusal to the translated forbidden key', async () => {
     const result = repository.create(createInput({ organizationId: 'org-9' }));
 

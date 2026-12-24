@@ -89,6 +89,30 @@
         </div>
       }
 
+      <!-- Review-state segments (registration-experience S2); the API leaves rejected players out of "Todos" -->
+      <div class="players-page__segments" role="group" [attr.aria-label]="'admin.players.statusFilter.label' | t">
+        @for (status of statusFilters; track status) {
+          <button
+            type="button"
+            class="players-page__segment"
+            [class.players-page__segment--active]="facade.statusFilter() === status"
+            [attr.data-status]="status"
+            [attr.aria-pressed]="facade.statusFilter() === status"
+            (click)="selectStatus(status)">
+            <span>{{ 'admin.players.statusFilter.' + status | t }}</span>
+            @if (status === 'pending_approval' && facade.pendingCount() !== null) {
+              <span class="players-page__segment-count" data-field="pending-count">{{ facade.pendingCount() }}</span>
+            }
+          </button>
+        }
+      </div>
+      @if (facade.statusFilter() === 'pending_approval') {
+        <p class="players-page__review-hint" data-hint="pending">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          {{ 'admin.players.review.hint' | t }}
+        </p>
+      }
+
       <app-filter-panel
         [fields]="filterFields"
         [collapsible]="true"
@@ -126,6 +150,9 @@
             [subtitle]="row.email"
             [status]="row.statusLabel | t"
             [statusVariant]="row.statusVariant">
+            @if (row.pendingSince) {
+              <zh-list-card-fact icon="hourglass_top" [label]="'admin.players.column.pendingSince' | t">{{ row.pendingSince | formatDate }}</zh-list-card-fact>
+            }
             @if (row.categoryName) {
               <zh-list-card-fact icon="military_tech" [label]="'admin.players.column.category' | t">{{ row.categoryName }}</zh-list-card-fact>
             }
@@ -269,6 +296,21 @@
     [loading]="facade.updatingStatus()"
     (confirmed)="executeDeactivate()"
     (cancelled)="cancelDeactivate()">
+  </app-confirm-dialog>
+}
+
+<!-- Approve or reject a pending player (registration-experience S2) -->
+@if (reviewRequest(); as request) {
+  <app-confirm-dialog
+    data-dialog="review"
+    [titleKey]="'admin.players.confirm.' + request.decision + 'Title'"
+    [messageKey]="'admin.players.confirm.' + request.decision + 'Message'"
+    [warningKey]="'admin.players.confirm.' + request.decision + 'Warning'"
+    [confirmLabelKey]="'admin.players.action.' + request.decision"
+    [confirmVariant]="request.decision === 'reject' ? 'danger' : 'primary'"
+    [loading]="facade.reviewing()"
+    (confirmed)="executeReview()"
+    (cancelled)="cancelReview()">
   </app-confirm-dialog>
 }
 

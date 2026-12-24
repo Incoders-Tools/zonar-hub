@@ -45,6 +45,7 @@ Cancelling any confirm-dialog changes nothing.
 | Filters | `app-filter-panel` (collapsed): search (participant name) and payment, applied locally. |
 | Columns | Participants, status, payment, review, seed (`#1`), source, registration date. Cards show the same facts. |
 | Gender review | A registration with `requiresGenderReview` (a player with gender "Sin definir" in a women or men tournament; the API keeps it pending) shows the "Revisar género" badge in the review column and on its card. It is confirmed like any pending registration; the help explains why. |
+| Pending players | Registration-experience S2: participants have no review state of their own, so every load also reads the organization's `pending_approval` players (`GET .../players?status=pending_approval`, one page of 200; a failure only hides the marks). A registration with such a player shows the "Pendiente de alta" pill in its own column and the player names on its card, and a notice above the list explains that confirming the registration approves them (the API does it). Approve, edit or reject them one by one from Jugadores. |
 | Row actions | Only what D2 allows for the status: pending → confirm, reject, waitlist, cancel; waitlisted → confirm, cancel; confirmed → cancel; rejected and cancelled → none. Then the allowed payment mark, then share. |
 | Confirm while full | Replaced by "Confirm (full)", which explains why instead of calling the API. |
 | Confirm, waitlist, mark paid | Run at once. |

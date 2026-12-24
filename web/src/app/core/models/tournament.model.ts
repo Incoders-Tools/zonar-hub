@@ -15,6 +15,11 @@ export interface Tournament {
   complexIds?: string[];
   categoryId: string;
   categoryName: string;
+  /**
+   * Categories above or below `categoryId` a player may have and still register (registration-experience S4): integer
+   * 0–3, 0 = only that category. Absent means 0.
+   */
+  categoryTolerance?: number;
   genderId: string;
   genderLabel: string;
   tournamentTypeId: string;

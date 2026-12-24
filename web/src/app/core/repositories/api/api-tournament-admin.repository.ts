@@ -21,6 +21,8 @@ interface TournamentApiDto {
   complexId: string | null;
   sportId: string;
   categoryId: string | null;
+  /** 0–3; older responses without it mean 0. */
+  categoryTolerance?: number | null;
   genderId: string | null;
   modalityId: string | null;
   tournamentTypeId: string | null;
@@ -63,6 +65,7 @@ interface TournamentWriteRequest {
   complexId?: string | null;
   sportId: string;
   categoryId?: string | null;
+  categoryTolerance: number;
   genderId?: string | null;
   modalityId?: string | null;
   tournamentTypeId?: string | null;
@@ -236,6 +239,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       complexId: tournament.complexId || null,
       sportId: tournament.sportId ?? '',
       categoryId: tournament.categoryId || null,
+      categoryTolerance: tournament.categoryTolerance ?? 0,
       genderId: tournament.genderId || null,
       modalityId: tournament.modalityId || null,
       tournamentTypeId: tournament.tournamentTypeId || null,
@@ -271,6 +275,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       complexName: '',
       categoryId: dto.categoryId ?? '',
       categoryName: '',
+      categoryTolerance: dto.categoryTolerance ?? 0,
       genderId: dto.genderId ?? '',
       genderLabel: '',
       tournamentTypeId: dto.tournamentTypeId ?? '',

@@ -202,6 +202,55 @@ describe('TournamentsFormComponent public visibility', () => {
     });
   });
 
+  describe('category tolerance (registration-experience S4)', () => {
+    const toleranceField = () => host().querySelector<HTMLElement>('.tournaments-form__category-tolerance')!;
+
+    it('offers 0 to 3 next to the category, starts a new tournament at 0 and explains the rule', async () => {
+      await render(null);
+      const component = fixture.componentInstance;
+      const i18n = TestBed.inject(I18nService);
+
+      expect(component.form.get('categoryTolerance')!.value).toBe('0');
+      expect(component.categoryToleranceOptions().map(o => o.value)).toEqual(['0', '1', '2', '3']);
+      expect(component.categoryToleranceOptions()[0].label).toBe(i18n.translate('admin.tournaments.form.categoryTolerance.option0'));
+      expect(component.categoryToleranceOptions().every(o => !o.label.includes('admin.tournaments'))).toBeTrue();
+      expect(toleranceField()).toBeTruthy();
+      expect(toleranceField().textContent).toContain(i18n.translate('admin.tournaments.form.categoryTolerance'));
+      expect(toleranceField().querySelector('app-field-hint')!.textContent)
+        .toContain(i18n.translate('admin.tournaments.form.categoryTolerance.hint'));
+      // Right after the category select
+      const category = host().querySelector('zh-select[formcontrolname="categoryId"]')!;
+      expect(category.nextElementSibling).toBe(toleranceField());
+    });
+
+    it('shows the stored tolerance of an edited tournament and saves it as a number', async () => {
+      await render({ ...baseTournament, categoryTolerance: 2 });
+      const control = fixture.componentInstance.form.get('categoryTolerance')!;
+      expect(control.value).toBe('2');
+
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 2 }));
+
+      control.setValue('1');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 1 }));
+    });
+
+    it('reads a tournament without tolerance as 0 and saves 0', async () => {
+      await render({ ...baseTournament });
+      expect(fixture.componentInstance.form.get('categoryTolerance')!.value).toBe('0');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoryTolerance: 0 }));
+    });
+
+    it('refuses a value outside 0–3 and sends nothing', async () => {
+      await render({ ...baseTournament });
+      fixture.componentInstance.form.get('categoryTolerance')!.setValue('4');
+      await submit();
+      expect(facade.saveTournament).not.toHaveBeenCalled();
+    });
+  });
+
   describe('eligibility profile picker (R2b, L8)', () => {
     it('lists the organization profiles, marks inactive ones and explains the inactive fallback', async () => {
       await render(null);

@@ -91,6 +91,11 @@ interface RegistrationRow extends Record<string, unknown> {
   /** `registrations.genderReview.badge` when the API holds the registration for a gender review (S4), else empty. */
   genderReviewLabel: string;
   genderReviewVariant: string;
+  /** `registrations.pendingPlayer.badge` when a participant is still pending approval (registration-experience S2), else empty. */
+  pendingPlayersLabel: string;
+  pendingPlayersVariant: string;
+  /** Names of the participants pending approval, joined like `participantsDisplay`. */
+  pendingPlayerNames: string;
   sourceLabel: string;
   seedDisplay: string;
   contactEmail: string;
@@ -302,6 +307,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { titleKey: 'registrations.help.drawTitle', contentKey: 'registrations.help.drawText' },
     { titleKey: 'registrations.help.paymentTitle', contentKey: 'registrations.help.paymentText' },
     { titleKey: 'registrations.help.genderReviewTitle', contentKey: 'registrations.help.genderReviewText' },
+    { titleKey: 'registrations.help.pendingPlayersTitle', contentKey: 'registrations.help.pendingPlayersText' },
     { titleKey: 'registrations.help.concurrencyTitle', contentKey: 'registrations.help.concurrencyText' },
     { titleKey: 'registrations.help.section2Title', contentKey: 'registrations.help.section2Text' }
   ];
@@ -315,6 +321,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { key: 'statusLabel', labelKey: 'registrations.column.status', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
     { key: 'paymentLabel', labelKey: 'registrations.column.payment', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'paymentVariant' },
     { key: 'genderReviewLabel', labelKey: 'registrations.column.review', renderType: 'pill', translate: true, pillVariantKey: 'genderReviewVariant' },
+    { key: 'pendingPlayersLabel', labelKey: 'registrations.column.pendingPlayers', renderType: 'pill', translate: true, pillVariantKey: 'pendingPlayersVariant' },
     { key: 'seedDisplay', labelKey: 'registrations.column.seed', sortable: true },
     { key: 'sourceLabel', labelKey: 'registrations.column.source', sortable: true, translate: true },
     { key: 'createdAt', labelKey: 'registrations.column.registeredAt', sortable: true, renderType: 'date' }
@@ -360,25 +367,34 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   ];
 
   readonly tableData = computed<RegistrationRow[]>(() =>
-    this.facade.filteredRegistrations().map(r => ({
-      id: r.id,
-      participantsDisplay: participantsOf(r),
-      clubs: [...new Set(r.participants.map(p => p.club).filter((club): club is string => !!club))].join(', '),
-      status: r.status,
-      statusLabel: `registrations.status.${r.status}`,
-      statusVariant: STATUS_VARIANTS[r.status] ?? 'neutral',
-      paymentStatus: r.paymentStatus,
-      paymentLabel: `registrations.payment.${r.paymentStatus}`,
-      paymentVariant: PAYMENT_VARIANTS[r.paymentStatus] ?? 'neutral',
-      genderReviewLabel: r.requiresGenderReview ? 'registrations.genderReview.badge' : '',
-      genderReviewVariant: 'warning',
-      sourceLabel: `registrations.source.${r.source}`,
-      seedDisplay: r.seedRank == null ? '' : `#${r.seedRank}`,
-      contactEmail: r.contactEmail ?? '',
-      notes: r.notes ?? '',
-      createdAt: r.createdAt
-    }))
+    this.facade.filteredRegistrations().map(r => {
+      const pendingPlayers = this.facade.pendingParticipants(r);
+      return {
+        id: r.id,
+        participantsDisplay: participantsOf(r),
+        clubs: [...new Set(r.participants.map(p => p.club).filter((club): club is string => !!club))].join(', '),
+        status: r.status,
+        statusLabel: `registrations.status.${r.status}`,
+        statusVariant: STATUS_VARIANTS[r.status] ?? 'neutral',
+        paymentStatus: r.paymentStatus,
+        paymentLabel: `registrations.payment.${r.paymentStatus}`,
+        paymentVariant: PAYMENT_VARIANTS[r.paymentStatus] ?? 'neutral',
+        genderReviewLabel: r.requiresGenderReview ? 'registrations.genderReview.badge' : '',
+        genderReviewVariant: 'warning',
+        pendingPlayersLabel: pendingPlayers.length ? 'registrations.pendingPlayer.badge' : '',
+        pendingPlayersVariant: 'info',
+        pendingPlayerNames: pendingPlayers.map(p => p.displayName).join(' / '),
+        sourceLabel: `registrations.source.${r.source}`,
+        seedDisplay: r.seedRank == null ? '' : `#${r.seedRank}`,
+        contactEmail: r.contactEmail ?? '',
+        notes: r.notes ?? '',
+        createdAt: r.createdAt
+      };
+    })
   );
+
+  /** Some listed registration still has a player pending approval: confirming it approves that player. */
+  readonly hasPendingPlayers = computed(() => this.tableData().some(row => !!row.pendingPlayersLabel));
 
   readonly pendingActionKeys = computed(() => {
     const pending = this.pendingAction();

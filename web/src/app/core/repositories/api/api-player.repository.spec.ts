@@ -62,11 +62,31 @@ describe('ApiPlayerRepository', () => {
       }));
     });
 
-    it('omits blank search and unset isActive from the query', async () => {
+    it('sends the status filter and maps status and pendingSince (registration-experience S2)', async () => {
+      const result = repository.getPage({ page: 1, pageSize: 25, status: 'pending_approval' });
+      const request = http.expectOne(r => r.url === playersUrl);
+      expect(request.request.params.get('status')).toBe('pending_approval');
+      request.flush(page([{ ...dto, status: 'pending_approval', pendingSince: '2026-12-20T09:00:00Z' }]));
+
+      const player = (await result).items[0];
+      expect(player.status).toBe('pending_approval');
+      expect(player.pendingSince).toBe('2026-12-20T09:00:00Z');
+    });
+
+    it('reads a player without status as active with no pendingSince', async () => {
+      const result = repository.getPage({ page: 1, pageSize: 25 });
+      http.expectOne(r => r.url === playersUrl).flush(page([dto]));
+      const player = (await result).items[0];
+      expect(player.status).toBe('active');
+      expect(player.pendingSince).toBeNull();
+    });
+
+    it('omits blank search, unset isActive and unset status from the query', async () => {
       const result = repository.getPage({ page: 1, pageSize: 20, search: '   ' });
       const request = http.expectOne(r => r.url === playersUrl);
       expect(request.request.params.has('search')).toBe(false);
       expect(request.request.params.has('isActive')).toBe(false);
+      expect(request.request.params.has('status')).toBe(false);
       request.flush(page([]));
       await result;
     });
@@ -207,6 +227,37 @@ describe('ApiPlayerRepository', () => {
       await settle();
       http.expectOne(r => r.method === 'PUT').flush({ code: 'players.document_taken' }, { status: 409, statusText: 'Conflict' });
       await expectAsync(result).toBeRejectedWithError('players.errors.document_taken');
+    });
+  });
+
+  describe('approve and reject (registration-experience S2)', () => {
+    it('approve posts to the approve route of the active organization', async () => {
+      const result = repository.approve('p-1');
+      const request = http.expectOne(`${playersUrl}/p-1/approve`);
+      expect(request.request.method).toBe('POST');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await expectAsync(result).toBeResolved();
+    });
+
+    it('reject posts to the reject route of the active organization', async () => {
+      const result = repository.reject('p-1');
+      const request = http.expectOne(`${playersUrl}/p-1/reject`);
+      expect(request.request.method).toBe('POST');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await expectAsync(result).toBeResolved();
+    });
+
+    it('maps 404 players.not_found to its translation key', async () => {
+      const result = repository.approve('missing');
+      http.expectOne(`${playersUrl}/missing/approve`)
+        .flush({ code: 'players.not_found' }, { status: 404, statusText: 'Not Found' });
+      await expectAsync(result).toBeRejectedWithError('players.errors.not_found');
+    });
+
+    it('refuses without an active organization and sends nothing', async () => {
+      activeOrganizationId.set(null);
+      await expectAsync(repository.reject('p-1')).toBeRejectedWithError('players.errors.organization_id_required');
+      http.expectNone(() => true);
     });
   });
 

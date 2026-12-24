@@ -186,6 +186,11 @@
     &--warning {
       color: var(--zh-warning);
     }
+
+    // The text stays readable; only the icon carries the accent
+    &--info mat-icon {
+      color: var(--zh-info);
+    }
   }
 
   // A divider instead of a nested card

@@ -32,6 +32,11 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - Copy writes the URL with `navigator.clipboard.writeText` and shows `admin.tournaments.share.copySuccess`, or `admin.tournaments.share.copyError` when the clipboard is unavailable or refuses.
 - The API generates the slug on the first public save and never changes it; the client never sends it.
 
+## Category tolerance (registration-experience S4)
+- `zh-select` right after Categoría, bound to `categoryTolerance`: options 0–3 (`admin.tournaments.form.categoryTolerance.option0..3`), default 0 for a new tournament and for a stored tournament without the field.
+- Hint (`admin.tournaments.form.categoryTolerance.hint`, through the shared `app-field-hint`): 0 = only that category, 1 = one category above or below, and so on. The API applies it to the tournament's category and to the category of each eligibility profile slot.
+- Saved as an integer in the tournament create/update request (`categoryTolerance`); a value outside 0–3 keeps the form invalid and nothing is sent. Before this field the public form showed a fixed "± 1" from an API constant (registration-experience L2).
+
 ## Eligibility profile (R2b)
 - `zh-select` next to gender and category, listing the organization's profiles (`facade.eligibilityProfiles()`); inactive ones carry an "inactive" suffix and stay assignable.
 - Help text (`admin.tournaments.form.eligibilityProfileHint`): an active profile defines who may register in each place and replaces the tournament's category, gender and modality; an inactive profile is ignored and the tournament's own rules apply (L8).
