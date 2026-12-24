@@ -22,7 +22,7 @@ interface EligibilityProfileApiDto {
 const PROFILE_ERROR_CODES = new Set([
   'eligibility_profiles.name_required', 'eligibility_profiles.name_too_long', 'eligibility_profiles.description_too_long',
   'eligibility_profiles.slots_required', 'eligibility_profiles.invalid_slot', 'eligibility_profiles.invalid_age_range',
-  'eligibility_profiles.label_too_long', 'eligibility_profiles.unknown_gender', 'eligibility_profiles.unknown_category',
+  'eligibility_profiles.label_too_long', 'eligibility_profiles.unknown_gender', 'eligibility_profiles.gender_not_allowed', 'eligibility_profiles.unknown_category',
   'eligibility_profiles.name_taken', 'eligibility_profiles.in_use', 'eligibility_profiles.not_found',
   'eligibility_profiles.organization_id_required'
 ]);

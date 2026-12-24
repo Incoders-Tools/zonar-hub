@@ -95,7 +95,9 @@ const TOURNAMENT_FORBIDDEN_KEY = 'tournaments.errors.forbidden';
 /** Same mapping as `extractApiErrorCode`, but the tenant refusal resolves to its translated key. */
 function tournamentErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
-  return code === TOURNAMENT_FORBIDDEN_CODE ? TOURNAMENT_FORBIDDEN_KEY : code;
+  if (code === TOURNAMENT_FORBIDDEN_CODE) return TOURNAMENT_FORBIDDEN_KEY;
+  // A gender that applies only to players ("Sin definir") cannot be a tournament's gender
+  return code === 'tournaments.gender_not_allowed' ? 'tournaments.errors.gender_not_allowed' : code;
 }
 
 /** Body of `GET`/`PUT /api/admin/tournaments/{tournamentId}/eligibility-profile` (R2b). */

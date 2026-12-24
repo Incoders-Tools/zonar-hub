@@ -50,7 +50,7 @@ interface PlayerWriteRequest {
 /** Problem codes of `docs/api/admin-registrations.md` (Players); each has a `players.errors.*` translation. */
 const PLAYER_ERROR_CODES = new Set([
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
-  'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.unknown_category',
+  'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'players.email_taken', 'players.document_taken', 'players.user_taken', 'players.not_found',
   'players.organization_id_required'
 ]);
