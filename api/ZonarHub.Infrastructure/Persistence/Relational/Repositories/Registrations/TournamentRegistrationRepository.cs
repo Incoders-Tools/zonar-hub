@@ -16,7 +16,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrati
 /// (<see cref="RegistrationSeeding"/>). Every write re-applies the D2
 /// rules (<see cref="RegistrationRules"/>) against the current counts, checks the expected revision and bumps it, keeps
 /// <c>is_active</c> and the participants' <c>active_tournament_id</c> in step with the status, and returns the registration
-/// with its participants and player summaries. A refusal throws <see cref="PersistenceConflictException"/> with the same
+/// with its participants and player summaries (and its availability, <see cref="RegistrationAvailabilityDocuments"/>). A refusal throws <see cref="PersistenceConflictException"/> with the same
 /// <see cref="RegistrationErrors"/> the functions raised and writes nothing. Enum columns use
 /// <see cref="RegistrationWireNames"/>; timestamps come from <see cref="IClock"/>.
 /// </summary>
@@ -139,6 +139,7 @@ internal sealed class TournamentRegistrationRepository(
                 Notes = request.Notes,
                 PublicNameConsent = request.PublicNameConsent,
                 RequiresGenderReview = request.RequiresGenderReview,
+                Availability = RegistrationAvailabilityDocuments.ToDocument(request.Availability),
                 IsActive = RegistrationRules.IsActive(admitted.Value),
                 Revision = 0,
                 CreatedAtUtc = nowUtc,
@@ -223,6 +224,25 @@ internal sealed class TournamentRegistrationRepository(
         {
             var row = await ExpectedAsync(expected, cancellationToken);
             row.PaymentStatus = paymentStatus.ToWireName();
+            Touch(row);
+            await context.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        return await DocumentAsync(expected.RegistrationId.Value, cancellationToken);
+    }
+
+    public async Task<TournamentRegistrationDetails> SetAvailabilityAsync(
+        TournamentRegistrationVersion expected,
+        RegistrationAvailability? availability,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+
+        // Like the payment: no count is read, so the revision token alone serializes availability writes.
+        await WriteAsync(IsolationLevel.ReadCommitted, async () =>
+        {
+            var row = await ExpectedAsync(expected, cancellationToken);
+            row.Availability = RegistrationAvailabilityDocuments.ToDocument(availability);
             Touch(row);
             await context.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
@@ -392,7 +412,8 @@ internal sealed class TournamentRegistrationRepository(
             Utc(row.CreatedAtUtc),
             Utc(row.UpdatedAtUtc),
             row.SeedRank,
-            row.RequiresGenderReview),
+            row.RequiresGenderReview,
+            RegistrationAvailabilityDocuments.ToDomain(row.Availability)),
         participants);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);

@@ -1,4 +1,5 @@
 import { RegistrationPaymentStatus } from './tournament-registration.model';
+import { ParticipantAvailability } from './registration-availability.model';
 
 /**
  * Anonymous registration of a pair on the public tournament page (S2, S4; D2, D3, D4 of `odd/tasks/registrations.md`),
@@ -42,7 +43,18 @@ export interface PublicRegistrationInfo {
   categoryTolerance: number;
   /** Translation key of the public name consent text. */
   consentTextKey: string;
+  /**
+   * The wizard asks for the participants' availability (polish S5). Always true for now, reserved to make it per
+   * tournament; only an explicit `false` hides the step.
+   */
+  availabilityRequested?: boolean;
 }
+
+/**
+ * Where `POST …/registration/code` sends the code: an address typed by the visitor, or the stored email of a player
+ * the visitor chose (polish S4), which the page never sees in full.
+ */
+export type PublicRegistrationCodeTarget = { contactEmail: string } | { playerId: string };
 
 /** `202` of `POST …/registration/code`. */
 export interface PublicRegistrationCodeSent {
@@ -86,17 +98,28 @@ export interface PublicPlayerMatch {
   clubName: string | null;
   categoryName: string | null;
   genderKey: string | null;
+  /** The player already holds a pending, confirmed or waitlisted registration in this tournament (polish S2). */
+  alreadyRegistered?: boolean;
+  /** `j•••@gmail.com`: first character and domain of the stored email, null without one (polish S4). */
+  maskedEmail?: string | null;
 }
 
 /** Characters the player search needs after trimming (API `public_registrations.search_too_short` below it). */
 export const PUBLIC_PLAYER_SEARCH_MIN_LENGTH = 3;
 
-export interface PublicRegistrationSubmission {
-  contactEmail: string;
+/**
+ * The contact of a submission: a typed address, or the chosen player whose stored email received the code (polish S4).
+ * Exactly one travels.
+ */
+export type PublicRegistrationContact = { contactEmail: string } | { contactPlayerId: string };
+
+export type PublicRegistrationSubmission = PublicRegistrationContact & {
   code: string;
   participants: PublicRegistrationParticipant[];
   publicNameConsent: boolean;
-}
+  /** When the registered pair, player or team can or cannot play; null when the visitor skipped it (polish S5). */
+  availability?: ParticipantAvailability | null;
+};
 
 /** `201` of `POST …/registration`: public submissions arrive `pending`, or `waitlisted` when the places are taken (D2). */
 export interface PublicRegistrationResult {

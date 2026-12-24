@@ -3,11 +3,19 @@ using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminTournaments;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Tournaments;
 using ZonarHub.Domain.Users;
 
 namespace ZonarHub.Application.Features.AdminDashboard.GetSummary;
 
+/// <summary>
+/// The organization's dashboard counters. <c>TotalPlayers</c> counts the organization's active, approved players of the
+/// players table (inactive, pending approval and rejected players are left out), not user accounts with the player role:
+/// players are registered by the organization and most never have an account (L2 of
+/// <c>registration-and-admin-polish.md</c>). <c>AdminCount</c> counts active admin users of the organization (own or
+/// assigned); <c>TotalRegistrations</c> its pending, confirmed and waitlisted registrations.
+/// </summary>
 public sealed class GetAdminDashboardSummaryHandler
     : IRequestHandler<GetAdminDashboardSummaryQuery, Result<AdminDashboardSummaryResponse>>
 {
@@ -22,6 +30,7 @@ public sealed class GetAdminDashboardSummaryHandler
     private readonly IUserOrganizationAssignmentRepository _assignments;
     private readonly IOrganizationSportRepository _organizationSports;
     private readonly IRegistrationReadRepository _registrations;
+    private readonly IPlayerRepository _players;
 
     public GetAdminDashboardSummaryHandler(
         ICurrentUser currentUser,
@@ -32,7 +41,8 @@ public sealed class GetAdminDashboardSummaryHandler
         IUserRepository users,
         IUserOrganizationAssignmentRepository assignments,
         IOrganizationSportRepository organizationSports,
-        IRegistrationReadRepository registrations)
+        IRegistrationReadRepository registrations,
+        IPlayerRepository players)
     {
         _access = new TournamentOrganizationAccess(currentUser, users, organizations);
         _organizations = organizations;
@@ -43,6 +53,7 @@ public sealed class GetAdminDashboardSummaryHandler
         _assignments = assignments;
         _organizationSports = organizationSports;
         _registrations = registrations;
+        _players = players;
     }
 
     public async Task<Result<AdminDashboardSummaryResponse>> Handle(
@@ -72,7 +83,9 @@ public sealed class GetAdminDashboardSummaryHandler
         var enabledSportIds = await _organizationSports.GetEnabledSportIdsAsync(organizationId, cancellationToken);
         var registrationsCount = await _registrations.CountByOrganizationAsync(request.OrganizationId, cancellationToken);
         var activeAdmins = await ListUsersByRoleAsync(UserRole.Admin, cancellationToken);
-        var activePlayers = await ListUsersByRoleAsync(UserRole.Player, cancellationToken);
+        var players = await _players.SearchAsync(
+            new PlayerSearch(organizationId, null, IsActive: true, Page: 1, PageSize: 1, Statuses: [PlayerStatus.Active]),
+            cancellationToken);
 
         var courtCount = 0;
         foreach (var complex in complexes)
@@ -85,17 +98,12 @@ public sealed class GetAdminDashboardSummaryHandler
             request.OrganizationId,
             cancellationToken);
 
-        var playersCount = await CountUsersInOrganizationAsync(
-            activePlayers,
-            request.OrganizationId,
-            cancellationToken);
-
         var summary = new AdminDashboardSummaryResponse(
             OrganizationId: request.OrganizationId,
             TotalTournaments: tournaments.Count,
             ActiveTournaments: tournaments.Count(t => t.Status is TournamentStatus.Upcoming or TournamentStatus.Active),
             FinishedTournaments: tournaments.Count(t => t.Status == TournamentStatus.Finished),
-            TotalPlayers: playersCount,
+            TotalPlayers: players.TotalCount,
             TotalRegistrations: registrationsCount,
             ComplexCount: complexes.Count,
             CourtCount: courtCount,

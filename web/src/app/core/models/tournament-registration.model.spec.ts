@@ -4,6 +4,7 @@ import {
   allowedRegistrationTransitions,
   isRegistrationCapacityFull,
   registrationSeedIssues,
+  registrationUnitOf,
   registrationWindowStatus
 } from './tournament-registration.model';
 
@@ -94,5 +95,16 @@ describe('registration window status (S1)', () => {
 
   it('is closed whatever the dates say when the organizer closed it', () => {
     expect(registrationWindowStatus({ ...window, registrationsClosed: true }, '2026-11-05')).toBe('closed');
+  });
+});
+
+describe('registrationUnitOf (S3)', () => {
+  it('names a registration by the modality: player in singles, team in team sports, pair otherwise', () => {
+    expect(registrationUnitOf({ modalityKey: 'single' })).toBe('player');
+    expect(registrationUnitOf({ modalityName: 'Individual' })).toBe('player');
+    expect(registrationUnitOf({ modalityKey: 'teams' })).toBe('team');
+    expect(registrationUnitOf({ modalityName: 'Equipos' })).toBe('team');
+    expect(registrationUnitOf({ modalityKey: 'doubles' })).toBe('pair');
+    expect(registrationUnitOf(null)).toBe('pair');
   });
 });

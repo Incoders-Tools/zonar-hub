@@ -1,7 +1,10 @@
-import { Component, input, output, signal, computed } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CdkDragDrop, CdkDrag, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { ZhSelectComponent, ZhSelectOption } from '../zh-select/zh-select.component';
 
 export interface FilterField {
   key: string;
@@ -23,14 +26,21 @@ export interface SortRule {
 @Component({
   selector: 'app-filter-panel',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, CdkDropList, CdkDrag],
+  imports: [FormsModule, TranslatePipe, MatIcon, CdkDropList, CdkDrag, CdkDragHandle, ZhSelectComponent],
   templateUrl: './filter-panel.component.html',
   styleUrl: './filter-panel.component.scss'
 })
 export class FilterPanelComponent {
+  private readonly i18n = inject(I18nService);
+
   readonly fields = input.required<FilterField[]>();
   readonly sortFields = input<SortOption[]>([]);
   readonly defaultSortRules = input<SortRule[]>([]);
+  /**
+   * Sort rules the host applied by other means (a click on a column header): the builder shows them without emitting
+   * `sortRulesChanged` back. Null leaves the builder in charge of its own rules.
+   */
+  readonly activeSortRules = input<SortRule[] | null>(null);
   readonly collapsible = input(false);
   readonly defaultCollapsed = input(false);
   readonly filtersApplied = output<Record<string, string>>();
@@ -40,7 +50,51 @@ export class FilterPanelComponent {
   readonly collapsed = signal(false);
   readonly sortsOpen = signal(false);
   values: Record<string, string> = {};
-  sortRules: SortRule[] = [];
+
+  private readonly sortRulesState = signal<SortRule[]>([]);
+
+  get sortRules(): SortRule[] {
+    return this.sortRulesState();
+  }
+
+  set sortRules(rules: SortRule[]) {
+    this.sortRulesState.set(rules);
+  }
+
+  /** zh-select options of every select field, translated (they follow a locale change). */
+  readonly selectOptions = computed<Partial<Record<string, ZhSelectOption[]>>>(() => {
+    const options: Partial<Record<string, ZhSelectOption[]>> = {};
+    for (const field of this.fields()) {
+      if (field.type === 'select') {
+        options[field.key] = (field.options ?? []).map(option => ({
+          value: option.value,
+          label: this.i18n.translate(option.labelKey)
+        }));
+      }
+    }
+    return options;
+  });
+
+  /** Field options of each rule, in rule order: its own field plus the fields no other rule uses. */
+  readonly ruleFieldOptions = computed<(ZhSelectOption[] | undefined)[]>(() =>
+    this.sortRulesState().map(rule =>
+      this.availableFieldsForRule(rule.field).map(field => ({ value: field.key, label: this.i18n.translate(field.labelKey) }))
+    )
+  );
+
+  readonly directionOptions = computed<ZhSelectOption[]>(() => [
+    { value: 'asc', label: this.i18n.translate('filter.sortAsc') },
+    { value: 'desc', label: this.i18n.translate('filter.sortDesc') }
+  ]);
+
+  constructor() {
+    effect(() => {
+      const active = this.activeSortRules();
+      if (active) {
+        untracked(() => this.sortRulesState.set(active.map(rule => ({ ...rule }))));
+      }
+    });
+  }
 
   get hasActiveFilters(): boolean {
     return Object.values(this.values).some(v => v != null && v !== '');
@@ -51,7 +105,7 @@ export class FilterPanelComponent {
       this.collapsed.set(true);
     }
     const defaults = this.defaultSortRules();
-    if (defaults.length > 0) {
+    if (defaults.length > 0 && !this.activeSortRules()) {
       this.sortRules = defaults.map(r => ({ ...r }));
     }
   }
@@ -66,6 +120,18 @@ export class FilterPanelComponent {
 
   apply(): void {
     this.filtersApplied.emit({ ...this.values });
+  }
+
+  /** Enter in a text field applies every filter, as the apply button does. */
+  applyFromKeyboard(event: Event): void {
+    event.preventDefault();
+    this.apply();
+  }
+
+  /** Empties one text field and applies the filters again, so the list stops being narrowed by it. */
+  clearField(key: string): void {
+    this.values = { ...this.values, [key]: '' };
+    this.apply();
   }
 
   clear(): void {
@@ -98,11 +164,13 @@ export class FilterPanelComponent {
   }
 
   updateSortField(index: number, field: string): void {
+    if (!field || this.sortRules[index]?.field === field) return;
     this.sortRules = this.sortRules.map((r, i) => i === index ? { ...r, field } : r);
     this.emitSortRules();
   }
 
   updateSortDir(index: number, dir: 'asc' | 'desc'): void {
+    if (this.sortRules[index]?.dir === dir) return;
     this.sortRules = this.sortRules.map((r, i) => i === index ? { ...r, dir } : r);
     this.emitSortRules();
   }

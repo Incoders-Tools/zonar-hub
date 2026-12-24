@@ -5,6 +5,7 @@ import { TournamentDraw } from '../../../../core/models/tournament-draw.model';
 import { buildEightPairKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
 import { PublicDrawLiveService, PublicDrawLiveState } from '../../../../core/services/public-draw-live.service';
 import { DrawViewMode } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
+import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
 import { PublicDrawPanelComponent } from './public-draw-panel.component';
 
 class FakeLiveService {
@@ -26,7 +27,7 @@ class FakeLiveService {
   template: `<app-public-draw-panel [mode]="mode()"><p class="host-empty">No draw yet</p></app-public-draw-panel>`
 })
 class HostComponent {
-  readonly mode = signal<DrawViewMode>('bracket');
+  readonly mode = signal<DrawViewMode | null>('bracket');
 }
 
 describe('PublicDrawPanelComponent', () => {
@@ -36,7 +37,10 @@ describe('PublicDrawPanelComponent', () => {
 
   const text = (selector: string) => element.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  afterEach(() => localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY));
+
   beforeEach(async () => {
+    localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY);
     live = new FakeLiveService();
     await TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -109,5 +113,34 @@ describe('PublicDrawPanelComponent', () => {
 
     const buttons = element.querySelectorAll<HTMLButtonElement>('.draw-view__mode-btn');
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('renders the draw through the shared bracket component (S1)', () => {
+    live.state.set('loaded');
+    live.draw.set(buildEightPairKnockoutDraw());
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('app-tournament-bracket').length).toBe(1);
+    expect(element.querySelector('app-tournament-bracket [data-match-id="KO-R1-M1"]')).not.toBeNull();
+  });
+
+  it('shows the remembered mode without a requested one, and a requested mode does not replace it (S1)', () => {
+    localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'overview');
+    live.state.set('loaded');
+    live.draw.set(buildEightPairKnockoutDraw());
+    fixture.componentInstance.mode.set(null);
+    fixture.detectChanges();
+
+    const pressed = () => element.querySelector('.draw-view__mode-btn[aria-pressed="true"]')?.getAttribute('data-mode');
+    expect(pressed()).toBe('overview');
+
+    fixture.componentInstance.mode.set('list');
+    fixture.detectChanges();
+    expect(pressed()).toBe('list');
+    expect(localStorage.getItem(DRAW_VIEW_MODE_STORAGE_KEY)).toBe('overview');
+
+    fixture.componentInstance.mode.set(null);
+    fixture.detectChanges();
+    expect(pressed()).toBe('overview');
   });
 });

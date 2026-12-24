@@ -1,6 +1,9 @@
 import { Component, inject, input, output, signal, computed, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../../../shared/pipes/translate.pipe';
+import { TranslatePluralPipe } from '../../../../../shared/pipes/translate-plural.pipe';
+import { ZhSelectComponent, ZhSelectOption } from '../../../../../shared/components/zh-select/zh-select.component';
+import { FieldHintComponent } from '../../../../../shared/components/field-hint/field-hint.component';
 import { FormShellComponent } from '../../../../../shared/components/form-shell/form-shell.component';
 import { AsyncButtonComponent } from '../../../../../shared/components/async-button/async-button.component';
 import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
@@ -15,6 +18,9 @@ import { Team, TeamMember, Sport, Category } from '../../../../../core/models';
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
+    TranslatePluralPipe,
+    ZhSelectComponent,
+    FieldHintComponent,
     FormShellComponent,
     AsyncButtonComponent,
     ZhFormActionsComponent,
@@ -50,7 +56,19 @@ export class TeamFormPanelComponent implements OnInit {
     }))
   );
 
+  readonly sportOptions = computed<ZhSelectOption[]>(() =>
+    this.sports().filter(s => s.isActive).map(s => ({ value: s.id, label: s.name })));
+
+  readonly categoryOptions = computed<ZhSelectOption[]>(() =>
+    this.categories().filter(c => c.isActive).map(c => ({ value: c.id, label: c.name })));
+
   readonly selectedPlayerIds = signal<Set<string>>(new Set());
+
+  /** The captain is one of the selected members. */
+  readonly captainOptions = computed<ZhSelectOption[]>(() => {
+    const selected = this.selectedPlayerIds();
+    return this.allPlayers().filter(p => selected.has(p.id)).map(p => ({ value: p.id, label: p.fullName }));
+  });
   readonly orderedPlayerIds = signal<string[]>([]);
   readonly playerSearchTerm = signal('');
 
@@ -100,12 +118,20 @@ export class TeamFormPanelComponent implements OnInit {
     }
   }
 
+  isInvalid(controlName: string): boolean {
+    const control = this.form.get(controlName);
+    return !!control && control.invalid && control.touched;
+  }
+
   get canSubmit(): boolean {
     return this.form.valid && !this.saving() && (!this.isEditing || this.form.dirty);
   }
 
   onPlayerSelectionChanged(ids: Set<string>): void {
     this.selectedPlayerIds.set(ids);
+    // A captain who is no longer a member is dropped
+    const captainId = this.form.get('captainId')?.value;
+    if (captainId && !ids.has(captainId)) this.form.get('captainId')?.setValue('');
     this.form.markAsDirty();
   }
 

@@ -11,6 +11,11 @@ import { DataTablePaginatorComponent } from '../data-table-paginator/data-table-
 import { SportIconComponent } from '../sport-icon/sport-icon.component';
 import { SportIconSource } from '../../../core/models/sport.model';
 
+export interface DataTableSort {
+  key: string;
+  direction: 'asc' | 'desc';
+}
+
 export interface DataTableColumn {
   key: string;
   labelKey: string;
@@ -53,6 +58,11 @@ export class DataTableComponent<T extends Record<string, unknown>> {
   readonly page = input(1);
   /** Total items across all pages when `serverSide` is true; falls back to `data().length`. */
   readonly totalCount = input<number | null>(null);
+  /**
+   * Sort the host applies (it orders `data` itself): the header arrow and `aria-sort` follow it, and a header click
+   * toggles from it. `null` shows no sort; `undefined` (default) keeps the table's own click state.
+   */
+  readonly sortState = input<DataTableSort | null | undefined>(undefined);
 
   readonly rowSelected = output<T>();
   readonly selectionChanged = output<T[]>();
@@ -64,8 +74,17 @@ export class DataTableComponent<T extends Record<string, unknown>> {
 
   readonly selectedIds = signal<Set<string>>(new Set());
   readonly currentPage = signal(1);
-  readonly sortKey = signal('');
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  private readonly ownSortKey = signal('');
+  private readonly ownSortDirection = signal<'asc' | 'desc'>('asc');
+  /** Column shown as sorted: the controlled `sortState` when given, else the last header click. */
+  readonly sortKey = computed(() => {
+    const state = this.sortState();
+    return state === undefined ? this.ownSortKey() : state?.key ?? '';
+  });
+  readonly sortDirection = computed(() => {
+    const state = this.sortState();
+    return state === undefined ? this.ownSortDirection() : state?.direction ?? 'asc';
+  });
   private readonly columnOrder = signal<string[]>([]);
   private dragSourceKey = '';
 
@@ -174,15 +193,19 @@ export class DataTableComponent<T extends Record<string, unknown>> {
     }
   }
 
+  /** A click on a sortable header: ascending first, then it alternates while the same column stays sorted. */
   sortBy(column: DataTableColumn): void {
     if (!column.sortable) return;
-    if (this.sortKey() === column.key) {
-      this.sortDirection.update(d => d === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortKey.set(column.key);
-      this.sortDirection.set('asc');
-    }
-    this.sorted.emit({ key: this.sortKey(), direction: this.sortDirection() });
+    const direction = this.sortKey() === column.key && this.sortDirection() === 'asc' ? 'desc' : 'asc';
+    this.ownSortKey.set(column.key);
+    this.ownSortDirection.set(direction);
+    this.sorted.emit({ key: column.key, direction });
+  }
+
+  ariaSort(column: DataTableColumn): 'ascending' | 'descending' | 'none' | null {
+    if (!column.sortable) return null;
+    if (this.sortKey() !== column.key) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
   }
 
   onDragStart(key: string): void {

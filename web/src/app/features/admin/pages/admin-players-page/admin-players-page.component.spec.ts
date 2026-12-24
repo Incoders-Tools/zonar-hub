@@ -15,7 +15,7 @@ const player = (overrides: Partial<Player> = {}): Player => ({
 });
 
 const row = (overrides: Partial<PlayerRow> = {}): PlayerRow => ({
-  id: 'p1', name: 'Ana Gil', email: 'ana@club.test', documentId: '301', categoryName: 'Cuarta', genderLabel: 'Femenino',
+  id: 'p1', name: 'Ana Gil', firstName: 'Ana', lastName: 'Gil', email: 'ana@club.test', documentId: '301', categoryName: 'Cuarta', genderLabel: 'Femenino',
   club: 'Norte', birthDate: '1990-05-20', isActive: true, reviewStatus: 'active', pendingSince: '',
   statusLabel: 'admin.players.status.active', statusVariant: 'active',
   ...overrides
@@ -170,6 +170,100 @@ describe('AdminPlayersPageComponent', () => {
     expect(component.editingPlayer()?.id).toBe('p1');
     component.closeFormPanel();
     expect(component.editingPlayer()).toBeNull();
+  });
+
+  describe('client-side sorting of the visible page (S11)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const names = () => component.tableData().map(r => r.name);
+    const renderedNames = () =>
+      Array.from(el().querySelectorAll('tbody tr')).map(tr => tr.querySelectorAll('td')[1]?.textContent?.trim());
+    const header = (labelKey: string) => {
+      const label = TestBed.inject(I18nService).translate(labelKey);
+      return Array.from(el().querySelectorAll<HTMLElement>('thead th'))
+        .find(th => th.querySelector('.data-table__sort-btn > span')?.textContent?.trim() === label)!;
+    };
+    const serverCalls = () =>
+      facadeSpy.load.calls.count() + facadeSpy.goToPage.calls.count() + facadeSpy.applyFilters.calls.count();
+
+    beforeEach(() => {
+      players.set([
+        player({ id: 'p1', firstName: 'Carla', lastName: 'Díaz', club: 'Sur' }),
+        player({ id: 'p2', firstName: 'ana', lastName: 'Zapata', club: '' }),
+        player({ id: 'p3', firstName: 'Bruno', lastName: 'Gil', club: 'Norte' })
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('keeps the server order until a sort is chosen', () => {
+      expect(names()).toEqual(['Carla Díaz', 'ana Zapata', 'Bruno Gil']);
+      expect(header('admin.players.column.name').getAttribute('aria-sort')).toBe('none');
+    });
+
+    it('sorts the page by full name ascending, then descending, from the column header without asking the server', () => {
+      const before = serverCalls();
+      const button = () => header('admin.players.column.name').querySelector<HTMLButtonElement>('.data-table__sort-btn')!;
+
+      button().click();
+      fixture.detectChanges();
+      expect(renderedNames()).toEqual(['ana Zapata', 'Bruno Gil', 'Carla Díaz']);
+      expect(header('admin.players.column.name').getAttribute('aria-sort')).toBe('ascending');
+      expect(header('admin.players.column.name').querySelector('.data-table__sort-icon')?.getAttribute('data-direction')).toBe('asc');
+
+      button().click();
+      fixture.detectChanges();
+      expect(renderedNames()).toEqual(['Carla Díaz', 'Bruno Gil', 'ana Zapata']);
+      expect(header('admin.players.column.name').getAttribute('aria-sort')).toBe('descending');
+
+      expect(serverCalls()).toBe(before);
+    });
+
+    it('offers the sort builder in the filter panel and applies its rules in priority order', () => {
+      const panel = el().querySelector('app-filter-panel')!;
+      panel.querySelector<HTMLButtonElement>('.filter-panel__toggle')!.click();
+      fixture.detectChanges();
+      panel.querySelector<HTMLButtonElement>('.sort-builder__toggle')!.click();
+      fixture.detectChanges();
+
+      component.onSortRulesChanged([{ field: 'club', dir: 'asc' }, { field: 'lastName', dir: 'desc' }]);
+      fixture.detectChanges();
+
+      // Empty clubs go last; the builder is the same one other screens use
+      expect(names()).toEqual(['Bruno Gil', 'Carla Díaz', 'ana Zapata']);
+      expect(component.sortFields.map(f => f.key)).toContain('lastName');
+      expect(panel.querySelectorAll('.sort-builder__rule').length).toBe(2);
+    });
+
+    it('shows a header sort in the sort builder, and a note that resets the server order', () => {
+      header('admin.players.column.name').querySelector<HTMLButtonElement>('.data-table__sort-btn')!.click();
+      fixture.detectChanges();
+      expect(component.sortRules()).toEqual([{ field: 'name', dir: 'asc' }]);
+
+      const note = el().querySelector('[data-hint="sort"]')!;
+      expect(note.textContent).toContain(TestBed.inject(I18nService).translate('admin.players.sort.pageHint'));
+      note.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(component.sortRules()).toEqual([]);
+      expect(names()).toEqual(['Carla Díaz', 'ana Zapata', 'Bruno Gil']);
+      expect(el().querySelector('[data-hint="sort"]')).toBeNull();
+    });
+
+    it('keeps the chosen order when the next server page arrives', () => {
+      component.onSorted({ key: 'name', direction: 'desc' });
+      players.set([player({ id: 'p4', firstName: 'Ana', lastName: 'B' }), player({ id: 'p5', firstName: 'Zoe', lastName: 'A' })]);
+      fixture.detectChanges();
+      expect(names()).toEqual(['Zoe A', 'Ana B']);
+    });
+
+    it('searches when Enter is pressed in the filter search field', () => {
+      el().querySelector<HTMLButtonElement>('.filter-panel__toggle')!.click();
+      fixture.detectChanges();
+      const input = el().querySelector<HTMLInputElement>('#filter-search')!;
+      input.value = 'gil';
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(facadeSpy.applyFilters).toHaveBeenCalledWith({ search: 'gil', isActive: undefined });
+    });
   });
 
   describe('pending players (registration-experience S2)', () => {

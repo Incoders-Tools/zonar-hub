@@ -12,6 +12,7 @@ import {
   buildKnockoutDraw,
   buildSixPairByeKnockoutDraw
 } from '../../../core/models/tournament-draw.testing';
+import { DRAW_VIEW_MODE_STORAGE_KEY } from './draw-overview.rules';
 
 describe('TournamentBracketComponent (draw view)', () => {
   let fixture: ComponentFixture<TournamentBracketComponent>;
@@ -40,6 +41,8 @@ describe('TournamentBracketComponent (draw view)', () => {
   const currentRounds = () => roundButtons().filter(button => button.getAttribute('aria-current') === 'true')
     .map(button => text(button.querySelector('.draw-ko__round-label')));
   const jumps = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.draw-ko__jump'));
+  const modeButtons = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.draw-view__mode-btn'));
+  const modeButton = (mode: string) => element.querySelector(`.draw-view__mode-btn[data-mode="${mode}"]`) as HTMLButtonElement;
   const jump = (label: string) => jumps().find(button => text(button) === label) as HTMLButtonElement;
   /** Jump buttons before the first visible round label and after the last one, in bar order. */
   const jumpSides = () => {
@@ -51,7 +54,10 @@ describe('TournamentBracketComponent (draw view)', () => {
     };
   };
 
+  afterEach(() => localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY));
+
   beforeEach(async () => {
+    localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY);
     wide$ = new BehaviorSubject<BreakpointState>({ matches: true, breakpoints: {} });
     await TestBed.configureTestingModule({
       imports: [TournamentBracketComponent],
@@ -350,10 +356,225 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(element.querySelectorAll('.draw-list app-draw-match-card').length).toBe(8);
     });
 
-    it('is not shown when the draw has no knockout phase', () => {
+    it('offers no list mode when the draw has no knockout phase, only the bracket and the overview', () => {
       render(buildFivePairRoundRobinDraw());
 
-      expect(element.querySelector('.draw-view__mode-toggle')).toBeNull();
+      expect(modeButtons().map(button => button.getAttribute('data-mode'))).toEqual(['bracket', 'overview']);
+    });
+  });
+
+  describe('overview mode (S1)', () => {
+    const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await nextFrame();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function renderAttached(draw: TournamentDraw, options: { interactive?: boolean } = {}): void {
+      render(draw, options);
+      document.body.appendChild(element);
+    }
+
+    afterEach(() => element?.remove());
+
+    it('offers Cuadro, Lista and Completo, and shows every round side by side with compact cards and connectors', () => {
+      render(buildKnockoutDraw(32), { wide: true });
+      expect(texts('.draw-view__mode-btn > span')).toEqual(['Cuadro', 'Lista', 'Completo']);
+
+      modeButton('overview').click();
+      fixture.detectChanges();
+
+      expect(modeButton('overview').getAttribute('aria-pressed')).toBe('true');
+      expect(element.querySelector('.draw-ko__viewport')).toBeNull();
+      expect(element.querySelector('.draw-ko__next')).toBeNull();
+      expect(texts('.draw-overview-ko__round-title .draw-ko__round-label')).toEqual(['R32', 'R16', 'Cuartos de final', 'Semifinales', 'Final']);
+      expect(element.querySelectorAll('.draw-overview app-draw-match-card').length).toBe(31);
+      expect(element.querySelectorAll('.match-card--compact').length).toBe(31);
+      expect(element.querySelectorAll('.draw-ko__connector-in').length).toBe(15);
+      expect(element.querySelector('.draw-overview .draw-ko__column:last-of-type .draw-ko__slot--feeds')).toBeNull();
+      expect(element.querySelector('app-draw-overview-stage')).not.toBeNull();
+    });
+
+    it('links each overview column to its round heading and keeps seeds, scores and name tooltips', () => {
+      render(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      fixture.detectChanges();
+
+      const column = element.querySelector('.draw-overview .draw-ko__column') as HTMLElement;
+      expect(element.querySelector(`#${column.getAttribute('aria-labelledby')}`)?.classList).toContain('draw-overview-ko__round-title');
+      const first = rows('KO-R1-M1');
+      expect(Array.from(first[0].querySelectorAll('.match-card__set')).map(text)).toEqual(['6', '6']);
+      expect(text(first[0].querySelector('.match-card__seed'))).toBe('1');
+      expect(first[0].querySelector('.match-card__names')?.getAttribute('title')).toBe('Gómez / Pérez');
+      expect(card('KO-R1-M1').querySelector('.match-card__meta')).toBeNull();
+      expect(text(element.querySelector('.draw-overview .draw-ko__third-place-title'))).toBe('Tercer puesto');
+    });
+
+    it('remembers the chosen mode in this browser for the next draw view', () => {
+      render(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      fixture.detectChanges();
+      expect(localStorage.getItem(DRAW_VIEW_MODE_STORAGE_KEY)).toBe('overview');
+
+      render(buildEightPairKnockoutDraw());
+      expect(modeButton('overview').getAttribute('aria-pressed')).toBe('true');
+
+      modeButton('list').click();
+      fixture.detectChanges();
+      render(buildEightPairKnockoutDraw());
+      expect(modeButton('list').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows a remembered list as the bracket for a draw without knockout, and an unknown stored value as the bracket', () => {
+      localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'list');
+      render(buildFivePairRoundRobinDraw());
+      expect(modeButton('bracket').getAttribute('aria-pressed')).toBe('true');
+
+      localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'mosaic');
+      render(buildEightPairKnockoutDraw());
+      expect(modeButton('bracket').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('lets the host show a mode without replacing the remembered one', () => {
+      localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'overview');
+      render(buildEightPairKnockoutDraw());
+
+      fixture.componentInstance.showMode('list');
+      fixture.detectChanges();
+      expect(modeButton('list').getAttribute('aria-pressed')).toBe('true');
+      expect(localStorage.getItem(DRAW_VIEW_MODE_STORAGE_KEY)).toBe('overview');
+
+      fixture.componentInstance.restoreMode();
+      fixture.detectChanges();
+      expect(modeButton('overview').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows the group stage and the round robin in the overview too', () => {
+      render(buildGroupsThenKnockoutDraw());
+      modeButton('overview').click();
+      fixture.detectChanges();
+
+      expect(element.querySelectorAll('app-draw-overview-stage').length).toBe(2);
+      expect(element.querySelector('.draw-groups--overview')).not.toBeNull();
+      expect(element.querySelectorAll('.draw-groups--overview app-draw-standings-table').length).toBe(2);
+      expect(element.querySelector('.draw-groups--overview .match-card--compact')).not.toBeNull();
+
+      render(buildFivePairRoundRobinDraw());
+      expect(element.querySelector('.draw-rr--overview app-draw-standings-table')).not.toBeNull();
+      expect(element.querySelector('.draw-rr--overview .draw-matchday__resting')).not.toBeNull();
+    });
+
+    it('keeps the result entry affordance in the overview when interactive', () => {
+      render(buildEightPairKnockoutDraw(), { interactive: true });
+      modeButton('overview').click();
+      fixture.detectChanges();
+      const selected: DrawMatch[] = [];
+      fixture.componentInstance.matchSelected.subscribe(match => selected.push(match));
+
+      expect(card('KO-R2-M1').getAttribute('data-entry')).toBe('enter');
+      card('KO-R2-M1').click();
+
+      expect(selected.map(match => match.id)).toEqual(['KO-R2-M1']);
+    });
+
+    it('zooms in and out in steps, by buttons and keys, and fits again', async () => {
+      renderAttached(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      await settle();
+
+      const zoomLevel = () => text(element.querySelector('[data-zoom-level]'));
+      const tool = (action: string) => element.querySelector(`[data-action="${action}"]`) as HTMLButtonElement;
+      const scale = () => Number(element.querySelector('.overview-stage')?.getAttribute('data-scale'));
+      const fitScale = scale();
+      expect(zoomLevel()).toBe('100%');
+      expect(tool('zoom-fit').disabled).toBeTrue();
+
+      tool('zoom-in').click();
+      await settle();
+      expect(zoomLevel()).toBe('125%');
+      expect(scale()).toBeCloseTo(Math.max(0.3, fitScale) * 1.25, 2);
+
+      card('KO-R1-M1').dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }));
+      card('KO-R1-M1').dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }));
+      fixture.detectChanges();
+      expect(zoomLevel()).toBe('75%');
+
+      tool('zoom-fit').click();
+      fixture.detectChanges();
+      expect(zoomLevel()).toBe('100%');
+      expect(tool('zoom-out').getAttribute('aria-label')).toBe('Alejar');
+    });
+
+    it('falls back to an in-page overlay when the Fullscreen API is refused, and leaves it with Escape', async () => {
+      spyOn(HTMLElement.prototype, 'requestFullscreen').and.rejectWith(new TypeError('denied'));
+      renderAttached(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      await settle();
+
+      const toggle = () => element.querySelector('[data-action="fullscreen"]') as HTMLButtonElement;
+      const root = () => element.querySelector('.draw-view') as HTMLElement;
+      expect(text(toggle().querySelector('span'))).toBe('Pantalla completa');
+
+      toggle().click();
+      await settle();
+
+      expect(root().getAttribute('data-fullscreen')).toBe('overlay');
+      expect(root().classList).toContain('draw-view--overlay');
+      expect(getComputedStyle(root()).position).toBe('fixed');
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      expect(text(toggle().querySelector('span'))).toBe('Salir de pantalla completa');
+      expect(document.activeElement).toBe(toggle());
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+
+      expect(root().hasAttribute('data-fullscreen')).toBeFalse();
+      expect(root().classList).not.toContain('draw-view--overlay');
+      expect(document.activeElement).toBe(toggle());
+    });
+
+    it('uses the Fullscreen API when granted and leaves fullscreen when the mode changes', async () => {
+      const request = spyOn(HTMLElement.prototype, 'requestFullscreen').and.resolveTo();
+      const exit = spyOn(document, 'exitFullscreen').and.resolveTo();
+      spyOnProperty(document, 'fullscreenEnabled').and.returnValue(true);
+      const fullscreenElement = spyOnProperty(document, 'fullscreenElement').and.returnValue(null);
+      renderAttached(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      await settle();
+
+      (element.querySelector('[data-action="fullscreen"]') as HTMLButtonElement).click();
+      await settle();
+      const root = element.querySelector('.draw-view') as HTMLElement;
+      expect(request).toHaveBeenCalled();
+      expect(root.getAttribute('data-fullscreen')).toBe('native');
+
+      fullscreenElement.and.returnValue(root);
+      modeButton('bracket').click();
+      await settle();
+
+      expect(exit).toHaveBeenCalled();
+      expect(root.hasAttribute('data-fullscreen')).toBeFalse();
+      expect(element.querySelector('[data-action="fullscreen"]')).toBeNull();
+    });
+
+    it('closes native fullscreen when the browser leaves it (Escape)', async () => {
+      spyOn(HTMLElement.prototype, 'requestFullscreen').and.resolveTo();
+      spyOnProperty(document, 'fullscreenEnabled').and.returnValue(true);
+      spyOnProperty(document, 'fullscreenElement').and.returnValue(null);
+      renderAttached(buildEightPairKnockoutDraw());
+      modeButton('overview').click();
+      await settle();
+      (element.querySelector('[data-action="fullscreen"]') as HTMLButtonElement).click();
+      await settle();
+
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await settle();
+
+      expect((element.querySelector('.draw-view') as HTMLElement).hasAttribute('data-fullscreen')).toBeFalse();
     });
   });
 

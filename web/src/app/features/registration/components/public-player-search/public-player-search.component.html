@@ -32,18 +32,23 @@
           role="option"
           [id]="optionId(i)"
           [class.pps__option--active]="i === activeIndex()"
-          [class.pps__option--excluded]="isExcluded(player)"
+          [class.pps__option--excluded]="isUnavailable(player)"
+          [attr.data-registered]="player.alreadyRegistered ? 'true' : null"
           [attr.aria-selected]="i === activeIndex()"
-          [attr.aria-disabled]="isExcluded(player) ? 'true' : null"
+          [attr.aria-disabled]="isUnavailable(player) ? 'true' : null"
           (mousedown)="keepFocus($event)"
           (mouseenter)="hover(i)"
           (click)="choose(player)">
         <span class="pps__avatar" aria-hidden="true">{{ initials(player.displayName) }}</span>
         <span class="pps__body">
           <span class="pps__name">{{ player.displayName }}</span>
-          @if (player.clubName || player.categoryName || isExcluded(player)) {
+          @if (player.clubName || player.categoryName || isUnavailable(player)) {
             <span class="pps__meta">
-              @if (isExcluded(player)) {
+              @if (player.alreadyRegistered) {
+                <span class="pps__tag pps__tag--registered">
+                  <mat-icon aria-hidden="true">event_available</mat-icon>{{ 'registration.public.player.alreadyRegistered' | t }}
+                </span>
+              } @else if (isExcluded(player)) {
                 <span class="pps__tag pps__tag--muted">{{ 'registration.public.player.alreadyChosen' | t }}</span>
               } @else {
                 @if (player.clubName) { <span class="pps__club">{{ player.clubName }}</span> }

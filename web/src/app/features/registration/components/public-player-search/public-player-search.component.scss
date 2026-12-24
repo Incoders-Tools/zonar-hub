@@ -157,6 +157,21 @@
     &--muted {
       color: var(--zh-text-secondary);
     }
+
+    // Already registered in this tournament (polish S2): a calm, informative tag, not an error.
+    &--registered {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--zh-primary-soft);
+      color: var(--zh-text-primary);
+
+      mat-icon {
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
+      }
+    }
   }
 
   &__hint {

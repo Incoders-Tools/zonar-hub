@@ -23,6 +23,12 @@ public static class RegistrationErrors
     public static readonly Error InvalidContactEmail = Error.Validation("registrations.invalid_contact_email", "registrations.errors.invalid_contact_email");
     public static readonly Error NotesTooLong = Error.Validation("registrations.notes_too_long", "registrations.errors.notes_too_long");
 
+    /// <summary>
+    /// Malformed availability, or windows outside the tournament dates, not starting before they end, more than
+    /// <see cref="RegistrationAvailability.MaxWindows"/>, or overlapping on one date.
+    /// </summary>
+    public static readonly Error InvalidAvailability = Error.Validation("registrations.invalid_availability", "registrations.errors.invalid_availability");
+
     // D3 eligibility (RegistrationEligibility).
     public static readonly Error RequiredSlotMissing = Error.Validation("registrations.required_slot_missing", "registrations.errors.required_slot_missing");
     public static readonly Error GenderMismatch = Error.Validation("registrations.gender_mismatch", "registrations.errors.gender_mismatch");

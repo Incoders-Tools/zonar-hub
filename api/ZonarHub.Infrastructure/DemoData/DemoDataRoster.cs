@@ -6,7 +6,20 @@ namespace ZonarHub.Infrastructure.DemoData;
 /// <summary>One demo registration to create: the status it should end in and its participants (indexes into the players).</summary>
 /// <param name="Target">Confirmed, pending, waitlisted or cancelled.</param>
 /// <param name="ForGenderReview">The pair whose first player has the <c>unspecified</c> gender.</param>
-internal sealed record DemoEntry(RegistrationStatus Target, bool ForGenderReview, IReadOnlyList<int> PlayerIndexes);
+/// <param name="Notes">The registration's notes; null takes <see cref="DemoDataSeeder.Notes"/>.</param>
+internal sealed record DemoEntry(
+    RegistrationStatus Target,
+    bool ForGenderReview,
+    IReadOnlyList<int> PlayerIndexes,
+    string? Notes = null);
+
+/// <summary>The first-name list of a demo player.</summary>
+internal enum DemoNames
+{
+    Male,
+    Female,
+    Unspecified,
+}
 
 /// <summary>The demo players to create and the registrations that use them.</summary>
 internal sealed record DemoRoster(IReadOnlyList<PlayerBody> Players, IReadOnlyList<DemoEntry> Entries);
@@ -51,6 +64,9 @@ internal static class DemoDataRoster
     public const string EmailDomain = "@zonarhub.test";
 
     public const int SparePlayers = 2;
+
+    /// <summary>Demo player N has the document <c>DocumentBase + N</c> (8 digits from 90000001).</summary>
+    public const int DocumentBase = 90_000_000;
 
     private static readonly RegistrationStatus[] Plan =
     [
@@ -140,20 +156,45 @@ internal static class DemoDataRoster
 
     private static PlayerBody Player(DemoRosterInput input, int index, Guid? genderId, Guid? categoryId)
     {
-        var number = index + 1;
         var names = genderId == input.UnspecifiedGenderId && genderId is not null
-            ? UnspecifiedNames
-            : genderId == input.FemaleGenderId && genderId is not null ? FemaleNames : MaleNames;
+            ? DemoNames.Unspecified
+            : genderId == input.FemaleGenderId && genderId is not null ? DemoNames.Female : DemoNames.Male;
+
+        return Player(index + 1, names, genderId, categoryId, Clubs[index % Clubs.Length], withEmail: true, input.Today);
+    }
+
+    /// <summary>
+    /// Demo player <paramref name="number"/> (1-based): its number gives the name, email, document, phone and birth date,
+    /// so numbers continued by a later pack never repeat a document or an email. Past the last names' length the last name
+    /// shifts, so a continued number does not repeat a full name either.
+    /// </summary>
+    /// <param name="withEmail">False leaves the email empty, for testing players without one.</param>
+    public static PlayerBody Player(
+        int number,
+        DemoNames names,
+        Guid? genderId,
+        Guid? categoryId,
+        string club,
+        bool withEmail,
+        DateOnly today)
+    {
+        var index = number - 1;
+        var firstNames = names switch
+        {
+            DemoNames.Female => FemaleNames,
+            DemoNames.Unspecified => UnspecifiedNames,
+            _ => MaleNames,
+        };
 
         return new PlayerBody(
-            names[index % names.Length],
-            $"{LastNames[index % LastNames.Length]} {DemoMark}",
-            Email(number),
+            firstNames[index % firstNames.Length],
+            $"{LastNames[(index + index / LastNames.Length) % LastNames.Length]} {DemoMark}",
+            withEmail ? Email(number) : null,
             $"+54 9 11 5555-{number:D4}",
-            (90_000_000 + number).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            input.Today.AddYears(-(22 + index % 20)).AddDays(-(index * 17 % 300)),
+            (DocumentBase + number).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            today.AddYears(-(22 + index % 20)).AddDays(-(index * 17 % 300)),
             genderId,
             categoryId,
-            Clubs[index % Clubs.Length]);
+            club);
     }
 }

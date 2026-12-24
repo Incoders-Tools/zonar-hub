@@ -18,7 +18,85 @@
 
   &__toolbar {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: var(--zh-space-sm);
+  }
+
+  &__overview-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-2xs);
+    padding: var(--zh-space-2xs);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-base);
+  }
+
+  &__tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--zh-space-xs);
+    min-inline-size: calc(var(--zh-space-xl) + var(--zh-space-xs));
+    block-size: calc(var(--zh-space-xl) + var(--zh-space-xs));
+    padding: 0 var(--zh-space-xs);
+    border: none;
+    border-radius: var(--zh-radius-sm);
+    background: transparent;
+    color: var(--zh-text-secondary);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--zh-transition-fast), color var(--zh-transition-fast);
+
+    &:hover:not(:disabled) {
+      background: var(--zh-surface-muted);
+      color: var(--zh-text-primary);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
+
+    &--labelled {
+      padding-inline: var(--zh-space-sm);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--zh-primary-soft);
+      color: var(--zh-primary);
+    }
+  }
+
+  &__zoom-level {
+    min-inline-size: 3.5em;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-xs);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  // Fullscreen (native or overlay): the draw fills the screen on the page background and scrolls inside.
+  &--fullscreen {
+    overflow: auto;
+    padding: var(--zh-space-md);
+    background: var(--zh-surface-base);
+  }
+
+  // Fallback when the Fullscreen API is missing or refused: an in-page layer over the whole window.
+  &--overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--zh-z-popover);
   }
 
   &__mode-toggle {
@@ -296,29 +374,88 @@
   }
 }
 
-// ---- List mode ----
+// ---- Overview mode (S1): every round side by side with compact cards, scaled by app-draw-overview-stage ----
 
-.draw-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zh-space-lg);
+.draw-overview {
+  @include mixins.card;
+  padding: var(--zh-space-sm);
+}
 
-  &__round {
-    display: flex;
-    flex-direction: column;
+.draw-overview-ko {
+  // Narrower gap than the bracket mode; the connectors take half of it on each side.
+  --draw-gap: var(--zh-space-lg);
+  display: grid;
+  grid-template-columns: repeat(var(--draw-columns, 1), var(--draw-overview-column, 11rem));
+  grid-template-rows: auto 1fr auto;
+  column-gap: var(--draw-gap);
+  row-gap: var(--zh-space-xs);
+  padding: var(--zh-space-xs);
+
+  &__round-title {
+    grid-row: 1;
+    margin: 0;
+    padding: var(--zh-space-2xs) var(--zh-space-xs);
+    border-radius: var(--zh-radius-sm);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-transform: uppercase;
+    @include mixins.truncate;
+  }
+
+  & .draw-ko__slot {
+    padding-block: var(--zh-space-2xs);
+  }
+}
+
+.draw-groups--overview {
+  grid-auto-columns: 18rem;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  gap: var(--zh-space-sm);
+
+  .draw-group {
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-sm);
+  }
+
+  .draw-view__cards {
+    grid-template-columns: 1fr;
+    gap: var(--zh-space-xs);
+  }
+}
+
+.draw-rr--overview {
+  flex-direction: row;
+  align-items: flex-start;
+
+  .draw-rr__standings {
+    flex: none;
+    inline-size: 22rem;
+  }
+
+  .draw-matchdays {
+    flex-direction: row;
     gap: var(--zh-space-sm);
   }
 
-  &__title {
-    margin: 0;
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-primary);
-    color: var(--zh-on-primary);
-    font-size: var(--zh-font-size-sm);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  .draw-matchday {
+    inline-size: 11rem;
+  }
+
+  .draw-view__cards {
+    grid-template-columns: 1fr;
+    gap: var(--zh-space-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-view__mode-btn,
+  .draw-view__tool-btn {
+    transition: none;
   }
 }
 

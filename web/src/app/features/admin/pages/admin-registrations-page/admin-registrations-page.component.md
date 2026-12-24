@@ -16,15 +16,19 @@ Registrations workspace of one tournament (S1 of `odd/tasks/public-registrations
 
 ## Screen structure
 
-1. **Page header**: title, subtitle, tournament picker (`zh-select`, tournaments of the active organization) and help button.
-2. **Tournament surface** (`data-section="tournament"`, one bordered surface, no nested cards):
+Registration-and-admin-polish S9 and S10 reorganized the page from top to bottom around the chosen tournament:
+
+1. **Page header**: title, subtitle and help button.
+2. **Tournament picker** (`data-section="picker"`): the shared `zh-tournament-picker` over the tournaments of the active organization, full width at the top as the page's context (search by name, status chips, sport icon, dates, status, and the registration count of the chosen tournament). Choosing one remembers it per organization (`AdminTournamentSelectionService`, scope `registrations`); the page opens on it again, ignoring an id that is not a tournament of the organization. No tournaments → `data-state="no-tournaments"` instead of the picker. No tournament chosen → `data-state="no-tournament"` ("Elegí un torneo para ver sus inscripciones") and no tabs.
+3. **Tournament surface** (`data-section="tournament"`, one bordered surface, no nested cards):
    - name, dates, category · gender · modality;
    - chips (`app-status-badge`): registration window (`open`, `notStarted`, `ended`, `closed`), confirmed places (`3 / 8`, or `3` without a limit), public or private;
    - actions: **Nueva inscripción** (opens the side sheet), **Cerrar / Reabrir inscripciones**, **Generar cuadro**;
    - notices: full capacity (`data-hint="capacity-full"`), fewer than two confirmed registrations (`data-hint="draw-needs-confirmed"`);
    - **Inscripción pública** block, separated by a divider: private → explanation and **Hacer público**; public with slug → registration URL with **Copiar** and **Abrir** (new tab) and **Ver parejas confirmadas**; public without slug yet → `admin.tournaments.share.generatedOnSave`.
-3. **Tabs**: Inscripciones, Cabezas de serie, Importador, Agente IA.
-4. **New registration side sheet** (`data-section="create-sheet"`, `role="dialog"`, `aria-modal`): hosts `app-registration-form-panel`; closes with the close button, the overlay or Escape.
+4. **Tabs** (only with a tournament): Listado (with its count), Cabezas de serie, Importador, then the secondary Asistente (Beta) at the end. WAI-ARIA tabs: `aria-controls` / `tabpanel`, roving `tabindex`, ArrowLeft/ArrowRight/Home/End.
+5. **Registration detail side sheet** (`data-section="detail-sheet"`, row action "Ver detalle"): participants (with the pending-approval badge), status and payment badges, seed, full availability, contact email, source, registration date and notes, and the actions the registration allows (the same as its row). Closes with the close button, the overlay or Escape, and after a successful reject or withdrawal.
+6. **New registration side sheet** (`data-section="create-sheet"`, `role="dialog"`, `aria-modal`): hosts `app-registration-form-panel`; closes with the close button, the overlay or Escape.
 
 ## Tournament actions
 
@@ -46,10 +50,12 @@ Cancelling any confirm-dialog changes nothing.
 | Columns | Participants, status, payment, review, seed (`#1`), source, registration date. Cards show the same facts. |
 | Gender review | A registration with `requiresGenderReview` (a player with gender "Sin definir" in a women or men tournament; the API keeps it pending) shows the "Revisar género" badge in the review column and on its card. It is confirmed like any pending registration; the help explains why. |
 | Pending players | Registration-experience S2: participants have no review state of their own, so every load also reads the organization's `pending_approval` players (`GET .../players?status=pending_approval`, one page of 200; a failure only hides the marks). A registration with such a player shows the "Pendiente de alta" pill in its own column and the player names on its card, and a notice above the list explains that confirming the registration approves them (the API does it). Approve, edit or reject them one by one from Jugadores. |
-| Row actions | Only what D2 allows for the status: pending → confirm, reject, waitlist, cancel; waitlisted → confirm, cancel; confirmed → cancel; rejected and cancelled → none. Then the allowed payment mark, then share. |
+| Availability | S5: a column and a card fact summarize the registration's availability (contract "Availability"): "Disponibles: Vie 18–23, Sáb 9–13 / 16–20", "No pueden: Dom" (a whole day shows only its name), or "Sin indicar". The detail lists every window ("Viernes 06/12 · 18:00–23:00", "Todo el día"). |
+| Row actions | Ver detalle first, then only what D2 allows for the status: pending → confirm, reject, waitlist, dar de baja; waitlisted → confirm, dar de baja; confirmed → dar de baja; rejected and cancelled → none. Then the allowed payment mark, then share. |
+| Dar de baja la pareja | S3: the cancel transition, named by the modality ("Dar de baja la pareja", "al jugador", "al equipo"). Its confirm-dialog names the participants and explains that the players are freed and can register again (and that a confirmed one frees a place). The API transition takes only the revision, so no reason is asked or stored. |
 | Confirm while full | Replaced by "Confirm (full)", which explains why instead of calling the API. |
 | Confirm, waitlist, mark paid | Run at once. |
-| Reject, cancel, mark refunded | Run only after the `app-confirm-dialog`. |
+| Reject, dar de baja, mark refunded | Run only after the `app-confirm-dialog`. |
 
 ## Cabezas de serie tab
 
@@ -62,16 +68,16 @@ Cancelling any confirm-dialog changes nothing.
 
 ## Other tabs
 
-- Importer: the shared `app-file-importer` (keys `registrations.importer.*`) works on the page tournament; it has no selector of its own. Its prerequisite slot shows a "Tournament selected" pill with the tournament name. Changing the page tournament drops the chosen file and its preview. Parsing and import are still simulated.
-- AI agent: the embedded `app-chatbot-bubble` (context `registrations`, still a local mock) receives the tournaments of the active organization; the tournament chosen in the conversation becomes the page's tournament; an id outside the active organization is ignored.
+- Importer: the shared `app-file-importer` (keys `registrations.importer.*`) works on the page tournament shown in the header; it has no selector or tournament pill of its own. A notice (`data-hint="importer-preview"`) says that parsing and import are still simulated and point to "Nueva inscripción" and the public link. Changing the page tournament drops the chosen file and its preview.
+- Asistente (Beta): a compact card (one line on what it does, one example, "Abrir asistente") opens the embedded `app-chatbot-bubble` (context `registrations`, a keyword mock) with the tournaments of the active organization; the tournament chosen in the conversation becomes the page's tournament and is remembered; an id outside the active organization is ignored.
 - The former Tokens tab (in-memory mock of `RegistrationService`) was removed: the public link replaces it.
 
 ## Dependencies
 
 - `RegistrationFacadeService` (provided by the page): list, capacity, status segments and counts, filters, transitions, payment marks, create, seeds save, close and reopen on `ApiRegistrationRepository`.
-- `TournamentService` (tournament list, `saveTournament`, `refreshTournament`), `PublicTournamentLinkService` (registration URL and copy, `publicConfirmedPairsPath`), `ActiveOrganizationService`, `NotificationService`, `I18nService`, `Router`.
+- `TournamentService` (tournament list, `saveTournament`, `refreshTournament`), `SportService` (sport icons of the picker), `AdminTournamentSelectionService` (remembered tournament), `PublicTournamentLinkService` (registration URL and copy, `publicConfirmedPairsPath`), `ActiveOrganizationService`, `NotificationService`, `I18nService`, `Router`.
 - `RegistrationFormPanelComponent` (admin create).
-- Shared: `ZhCollectionViewComponent`, `ZhListCard`, `FilterPanelComponent`, `ConfirmDialogComponent`, `AsyncButtonComponent`, `ZhFormActionsComponent`, `HelpButtonComponent`, `ZhSelectComponent`, `EmptyStateComponent`, `StatusBadgeComponent`, `FileImporterComponent`, `SocialSharePreviewComponent`, `ChatbotBubbleComponent`.
+- Shared: `ZhTournamentPickerComponent`, `ZhCollectionViewComponent`, `ZhListCard`, `FilterPanelComponent`, `ConfirmDialogComponent`, `AsyncButtonComponent`, `ZhFormActionsComponent`, `HelpButtonComponent`, `EmptyStateComponent`, `StatusBadgeComponent`, `FileImporterComponent`, `SocialSharePreviewComponent`, `ChatbotBubbleComponent`.
 
 ## States
 
@@ -86,7 +92,7 @@ The tab bar uses `role="tablist"` and `aria-selected`. The tournament surface is
 
 ## i18n notes
 
-Keys under `registrations.*` (`workspace`, `window`, `public`, `segments`, `seeds`, `tabs.seeds`, `column.seed`, `help.public*`, `help.seeds*`, `help.draw*`, `errors.*seed*`, plus the existing picker, capacity, status, payment, source, action, confirmAction, feedback, errors and help keys) and `admin.registrations`, in es, en and pt. `registrations.seeds.hint` and `registrations.seeds.issues.outOfRange` interpolate `{max}`. The `registrations.tokens.*` keys stay in the dictionaries but this page no longer uses them.
+Keys under `registrations.*` (`picker.chooseFirst`, `picker.sectionLabel`, `tabs.label`, `tabs.assistant`, `agent.beta|summary|open`, `importer.previewNotice`, `action.details`, `action.withdraw.*`, `confirmAction.withdraw.*` with `{names}`, `detail.*`, `column.availability`, `availability.*`, `help.withdraw*`, `help.availability*`, `errors.invalid_availability`, `workspace`, `window`, `public`, `segments`, `seeds`, `tabs.seeds`, `column.seed`, `help.public*`, `help.seeds*`, `help.draw*`, `errors.*seed*`, plus the existing picker, capacity, status, payment, source, action, confirmAction, feedback, errors and help keys) and `admin.registrations`, in es, en and pt. `registrations.seeds.hint` and `registrations.seeds.issues.outOfRange` interpolate `{max}`. The `registrations.tokens.*` keys stay in the dictionaries but this page no longer uses them.
 
 ## Theming notes
 
@@ -94,7 +100,7 @@ Chips use the shared `app-status-badge` statuses (`success`, `info`, `warning`, 
 
 ## Tests
 
-`admin-registrations-page.component.spec.ts` (through the template, the real facade and a repository spy): organization-scoped picker, tabs without tokens, tournament header and window chip, full capacity, public link copy/open/confirmed pairs, make public behind the confirm-dialog (and refused), pending link, close and reopen behind the confirm-dialog (and refused), generate draw (warning while open, direct when closed, disabled under two confirmed), list loading, empty and error with retry, status segments with counts, local payment filter, seed column, D2 actions per status, confirm and waitlist at once, confirm replaced while full, reject, cancel and refund behind the confirm-dialog, side sheet, seeds validation (duplicate, out of range, invalid), save, clear, discard and API error, organization change, assistant and importer. `registration-facade.service.spec.ts` covers the facade.
+`admin-registrations-page.component.spec.ts` (through the template, the real facade and a repository spy): organization-scoped picker, tabs without tokens, tournament header and window chip, full capacity, public link copy/open/confirmed pairs, make public behind the confirm-dialog (and refused), pending link, close and reopen behind the confirm-dialog (and refused), generate draw (warning while open, direct when closed, disabled under two confirmed), list loading, empty and error with retry, status segments with counts, local payment filter, seed column, D2 actions per status, confirm and waitlist at once, confirm replaced while full, reject, cancel and refund behind the confirm-dialog, side sheet, seeds validation (duplicate, out of range, invalid), save, clear, discard and API error, organization change, assistant and importer. Registration-and-admin-polish adds: picker at the top with the organization's tournaments, header right under it and tabs only after a pick, registration count in the picker, remembered tournament (and an unknown remembered id ignored), no tournaments, tab order and keyboard, "Dar de baja" per modality behind its explanatory confirm-dialog (and cancelled), availability in the table and cards, the detail sheet (full availability, not given, actions, withdrawal from the detail, refusal keeps it open, rejected without actions), the compact assistant, and the importer notice. `registration-facade.service.spec.ts` covers the facade.
 
 ## Reuse guidance
 

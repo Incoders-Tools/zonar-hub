@@ -1,0 +1,53 @@
+@use '../../../../../styles/mixins';
+
+:host {
+  display: block;
+}
+
+.draw-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-lg);
+
+  &__round {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-primary);
+    color: var(--zh-on-primary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border-radius: var(--zh-radius-pill);
+    background: color-mix(in srgb, var(--zh-on-primary) 18%, transparent);
+    font-size: var(--zh-font-size-2xs);
+    letter-spacing: normal;
+  }
+
+  &__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__sr-only {
+    @include mixins.visually-hidden;
+  }
+}

@@ -38,7 +38,7 @@ import { NormalizeLowercaseDirective } from '../../../../shared/directives/norma
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { PublicPlayerMatch, PublicRegistrationSlot } from '../../../../core/models';
+import { PublicPlayerMatch, PublicRegistrationSlot, ParticipantAvailability } from '../../../../core/models';
 import { publicTournamentPath } from '../../../../core/services/public-tournament-link.service';
 import {
   PublicPlayerSearchComponent,
@@ -50,7 +50,18 @@ import {
   RegistrationLineupMember,
   RegistrationStep
 } from '../../components/registration-hero/registration-hero.component';
-import { ParticipantDraft, WizardFacadeService } from './wizard-facade.service';
+import {
+  RegistrationAvailabilityComponent,
+  emptyAvailability
+} from '../../components/registration-availability/registration-availability.component';
+import { RegistrationDisputeNoticeComponent } from '../../components/registration-dispute-notice/registration-dispute-notice.component';
+import {
+  ContactTarget,
+  ParticipantDraft,
+  WizardFacadeService,
+  candidateTarget,
+  contactTargetKey
+} from './wizard-facade.service';
 
 /** Field limits of the API player contract (`PlayerBody`) and the contact email. */
 const NAME_MAX = 100;
@@ -62,9 +73,15 @@ const EMAIL_MAX = 200;
 type TypedFields = Omit<ParticipantDraft, 'slotNumber' | 'chosen'>;
 type SlotForm = FormGroup<{ [K in keyof TypedFields]: FormControl<string> }>;
 
-const PARTICIPANTS_STEP = 0;
-const VERIFICATION_STEP = 1;
-const RESULT_STEP = 2;
+/** The wizard steps; availability shows when the registration info asks for it (polish S5). */
+export type WizardStep = 'participants' | 'availability' | 'verification' | 'result';
+
+const STEP_LABELS: Record<WizardStep, string> = {
+  participants: 'registration.step.participants',
+  availability: 'registration.step.availability',
+  verification: 'registration.step.verification',
+  result: 'registration.step.confirmation'
+};
 
 /** Up to this many gender or category choices show as large cards; more use the shared select. */
 export const CARD_CHOICE_LIMIT = 4;
@@ -117,6 +134,8 @@ const namesTogether: ValidatorFn = (group: AbstractControl): ValidationErrors | 
     ZhOptionCardsComponent,
     ZhSelectComponent,
     RegistrationHeroComponent,
+    RegistrationAvailabilityComponent,
+    RegistrationDisputeNoticeComponent,
     PublicPlayerSearchComponent,
     NormalizeNameDirective,
     NormalizeLowercaseDirective,
@@ -139,7 +158,13 @@ export class RegistrationWizardPageComponent implements OnInit {
   readonly slug = signal('');
   readonly tournamentPath = computed(() => publicTournamentPath(this.slug()));
   readonly confirmedPairsPath = computed(() => `${this.tournamentPath()}/confirmed-pairs`);
-  readonly currentStep = signal(PARTICIPANTS_STEP);
+  readonly currentStep = signal<WizardStep>('participants');
+  /** The steps of this tournament in order; the result counts as the last one. */
+  readonly stepIds = computed<WizardStep[]>(() => this.facade.availabilityRequested()
+    ? ['participants', 'availability', 'verification', 'result']
+    : ['participants', 'verification', 'result']);
+  /** When the pair, player or team can or cannot play; no windows sends no availability (polish S5). */
+  readonly availability = signal<ParticipantAvailability>(emptyAvailability());
   readonly showTutorial = signal(false);
   /** The search the player boxes use, bound to this tournament. */
   readonly searchPlayers: PublicPlayerSearchFn = query => this.facade.searchPlayers(query);
@@ -173,15 +198,25 @@ export class RegistrationWizardPageComponent implements OnInit {
   });
   private readonly email = signal('');
   private readonly emailValid = signal(false);
-  /** Chosen contact card: a participant email, `OTHER_CONTACT_EMAIL`, or `''` before any choice. */
+  /**
+   * Chosen contact card: a participant email, a chosen player (`player:<id>`), `OTHER_CONTACT_EMAIL`, or `''` before
+   * any choice.
+   */
   readonly contactChoice = signal('');
   /** Address typed under "use another email", kept while a participant card is chosen. */
   private otherEmail = '';
   readonly contactCandidates = computed(() => this.facade.contactCandidates(this.drafts()));
+  /** A chosen player's card names the player and shows the masked email only; the API resolves the address (L3). */
   readonly contactOptions = computed<ZhOptionCard[]>(() => [
-    ...this.contactCandidates().map(c => ({
-      value: c.email, label: c.email, description: c.name, icon: 'person', iconSource: 'material' as const
-    })),
+    ...this.contactCandidates().map((c): ZhOptionCard => c.kind === 'player'
+      ? {
+        value: c.value,
+        label: this.i18n.translate('registration.public.contactEmailPlayer').replace('{name}', c.name),
+        description: c.maskedEmail,
+        icon: 'verified_user',
+        iconSource: 'material'
+      }
+      : { value: c.value, label: c.email, description: c.name, icon: 'person', iconSource: 'material' }),
     {
       value: OTHER_CONTACT_EMAIL,
       label: this.i18n.translate('registration.public.contactEmailOther'),
@@ -193,6 +228,12 @@ export class RegistrationWizardPageComponent implements OnInit {
   /** The email input shows when no participant email exists or the visitor chose another one. */
   readonly showContactInput = computed(() =>
     this.contactCandidates().length === 0 || this.contactChoice() === OTHER_CONTACT_EMAIL);
+  /** Where the code goes: the chosen player's stored email, or the typed or chosen address once it is valid. */
+  readonly contactTarget = computed<ContactTarget | null>(() => {
+    const candidate = this.contactCandidates().find(c => c.value === this.contactChoice());
+    if (candidate?.kind === 'player') return candidateTarget(candidate);
+    return this.emailValid() ? { kind: 'email', email: this.email() } : null;
+  });
 
   /** Gender and category choices per slot number, limited to what the slot admits (S1, results polish S4/S7). */
   readonly slotChoices = computed(() => new Map<number, SlotChoices>(
@@ -209,17 +250,19 @@ export class RegistrationWizardPageComponent implements OnInit {
   readonly consent = new FormControl(false, { nonNullable: true });
   readonly code = signal('');
 
-  /** The three steps; on the result every step is done. */
+  /** The steps in order; on the result every step is done. */
   readonly steps = computed<RegistrationStep[]>(() => {
-    const step = this.currentStep();
-    return ['registration.step.participants', 'registration.step.verification', 'registration.step.confirmation']
-      .map((labelKey, index) => ({
-        labelKey,
-        state: index < step || step === RESULT_STEP ? 'done' : index === step ? 'current' : 'upcoming'
-      }));
+    const ids = this.stepIds();
+    const current = ids.indexOf(this.currentStep());
+    const done = this.currentStep() === 'result';
+    return ids.map((id, index) => ({
+      labelKey: STEP_LABELS[id],
+      state: index < current || done ? 'done' : index === current ? 'current' : 'upcoming'
+    }));
   });
   readonly stepText = computed(() => this.i18n.translate('registration.public.steps.current')
-    .replace('{current}', String(this.currentStep() + 1)).replace('{total}', '3'));
+    .replace('{current}', String(this.stepIds().indexOf(this.currentStep()) + 1))
+    .replace('{total}', String(this.stepIds().length)));
 
   /** Live pre-check of the participants against the slot rules (D3, L8); the server decides. */
   readonly precheck = computed(() => this.facade.validate(this.drafts()));
@@ -233,11 +276,15 @@ export class RegistrationWizardPageComponent implements OnInit {
   }));
   readonly canContinue = computed(() => this.slotsComplete() && this.precheck().valid);
   readonly canSendCode = computed(() =>
-    this.emailValid() && this.facade.resendIn() === 0 && !this.facade.codeSending() && !this.facade.submitting());
-  /** The code only works for the address it was sent to. */
-  readonly codeMatchesEmail = computed(() => this.facade.codeSentTo() !== null && this.facade.codeSentTo() === this.email());
+    this.contactTarget() !== null && this.facade.resendIn() === 0 && !this.facade.codeSending() && !this.facade.submitting());
+  /** The code only works for the target it was sent to. */
+  readonly codeMatchesEmail = computed(() => {
+    const sent = this.facade.codeSentTarget();
+    const target = this.contactTarget();
+    return sent !== null && target !== null && contactTargetKey(sent) === contactTargetKey(target);
+  });
   readonly canSubmit = computed(() =>
-    this.canContinue() && this.emailValid() && this.codeMatchesEmail() && /^\d{6}$/.test(this.code())
+    this.canContinue() && this.contactTarget() !== null && this.codeMatchesEmail() && /^\d{6}$/.test(this.code())
     && !this.facade.submitting());
 
   /** Who is being registered, as filled so far: the chosen or typed name of each slot. */
@@ -375,9 +422,7 @@ export class RegistrationWizardPageComponent implements OnInit {
   chooseContact(value: ZhOptionCardsValue): void {
     const choice = typeof value === 'string' ? value : '';
     if (choice === '' || choice === this.contactChoice()) return;
-    if (this.contactChoice() === OTHER_CONTACT_EMAIL) this.otherEmail = this.contactEmail.value;
-    this.contactChoice.set(choice);
-    this.contactEmail.setValue(choice === OTHER_CONTACT_EMAIL ? this.otherEmail : choice);
+    this.selectContact(choice);
   }
 
   /** Translated requirements of a slot: gender, category with its tolerance, and age limits. */
@@ -401,7 +446,10 @@ export class RegistrationWizardPageComponent implements OnInit {
     return rules.length > 0 ? rules : [t('registration.public.rules.none')];
   }
 
-  /** Continues when everything is ready; otherwise shows every problem and moves the focus to the first one (S5). */
+  /**
+   * From the participants: continues when everything is ready; otherwise shows every problem and moves the focus to
+   * the first one (S5).
+   */
   next(): void {
     if (!this.canContinue()) {
       this.attempted.set(true);
@@ -409,28 +457,64 @@ export class RegistrationWizardPageComponent implements OnInit {
       this.focusLater('.rw-player--invalid');
       return;
     }
-    this.syncContactChoice();
-    this.currentStep.set(VERIFICATION_STEP);
-    this.focusLater('#rw-verification-title');
+    this.goTo(this.facade.availabilityRequested() ? 'availability' : 'verification');
   }
 
+  /** From the availability step, with or without windows: it is optional (polish S5). */
+  continueFromAvailability(): void {
+    this.goTo('verification');
+  }
+
+  /** One step back; nothing moves while the submission is in flight. */
   back(): void {
     if (this.facade.submitting()) return;
-    this.currentStep.set(PARTICIPANTS_STEP);
-    this.focusLater('#rw-participants-title');
+    const ids = this.stepIds();
+    const previous = ids[ids.indexOf(this.currentStep()) - 1];
+    if (previous) this.goTo(previous);
   }
 
-  sendCode(): void {
-    if (this.canSendCode()) void this.facade.requestCode(this.email());
+  async sendCode(): Promise<void> {
+    const target = this.contactTarget();
+    if (!this.canSendCode() || !target) return;
+    await this.facade.requestCode(target);
+    this.fallBackFromRefusedPlayer();
   }
 
   async submit(): Promise<void> {
-    if (!this.canSubmit()) return;
-    await this.facade.submit(this.email(), this.code(), this.drafts(), this.consent.value);
+    const target = this.contactTarget();
+    if (!this.canSubmit() || !target) return;
+    const availability = this.facade.availabilityRequested() ? this.availability() : null;
+    await this.facade.submit(target, this.code(), this.drafts(), this.consent.value, availability);
     if (this.facade.result()) {
-      this.currentStep.set(RESULT_STEP);
-      this.focusLater('#rw-result-title');
+      this.goTo('result');
+    } else {
+      this.fallBackFromRefusedPlayer();
     }
+  }
+
+  private goTo(step: WizardStep): void {
+    if (step === 'verification') this.syncContactChoice();
+    this.currentStep.set(step);
+    this.focusLater(`#rw-${step}-title`);
+  }
+
+  /** Chooses a contact card and puts its address, or the address typed under "another email", in the input. */
+  private selectContact(choice: string): void {
+    if (this.contactChoice() === OTHER_CONTACT_EMAIL) this.otherEmail = this.contactEmail.value;
+    this.contactChoice.set(choice);
+    const candidate = this.contactCandidates().find(c => c.value === choice);
+    this.contactEmail.setValue(choice === OTHER_CONTACT_EMAIL ? this.otherEmail : candidate?.kind === 'email' ? candidate.email : '');
+  }
+
+  /**
+   * The API refused the chosen player as contact (409 `contact_player_unavailable`, polish S4): its card is gone, so
+   * the visitor continues with "another email", with the focus in the input.
+   */
+  private fallBackFromRefusedPlayer(): void {
+    const choice = this.contactChoice();
+    if (!choice.startsWith('player:') || this.contactCandidates().some(c => c.value === choice)) return;
+    this.selectContact(OTHER_CONTACT_EMAIL);
+    this.focusLater('#contact-email');
   }
 
   private setEntry(slotNumber: number, entry: SlotEntry): void {
@@ -488,19 +572,18 @@ export class RegistrationWizardPageComponent implements OnInit {
   }
 
   /**
-   * Keeps the contact choice valid for the participants as typed now: a chosen participant email that is still
-   * there or "another email" stays; otherwise the first participant email is proposed (S8).
+   * Keeps the contact choice valid for the participants as chosen and typed now: a contact card that is still there
+   * or "another email" stays; otherwise the first card is proposed (S8, polish S4).
    */
   private syncContactChoice(): void {
     const candidates = this.contactCandidates();
     const choice = this.contactChoice();
-    if (choice === OTHER_CONTACT_EMAIL || candidates.some(c => c.email === choice)) return;
+    if (choice === OTHER_CONTACT_EMAIL || candidates.some(c => c.value === choice)) return;
     if (candidates.length === 0) {
       this.contactChoice.set('');
       return;
     }
-    this.contactChoice.set(candidates[0].email);
-    this.contactEmail.setValue(candidates[0].email);
+    this.selectContact(candidates[0].value);
   }
 
   private syncEmail(): void {

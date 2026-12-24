@@ -1,0 +1,17 @@
+<!-- Focusable only while zoomed past the stage, so keyboard users can scroll it -->
+<div
+  #stage
+  class="overview-stage"
+  role="group"
+  [class.overview-stage--scroll]="layout().overflows"
+  [attr.aria-label]="label() || null"
+  [attr.tabindex]="layout().overflows ? 0 : null"
+  [attr.data-scale]="layout().scale"
+  [style.block-size.px]="layout().height || null"
+  [style.max-block-size.px]="maxHeight()">
+  <div #canvas class="overview-stage__canvas" [style.transform]="transform()">
+    <ng-content />
+  </div>
+  <!-- Keeps the scroll area as large as the scaled canvas (the canvas itself is out of flow) -->
+  <div class="overview-stage__spacer" aria-hidden="true" [style.inline-size.px]="layout().width" [style.block-size.px]="layout().height"></div>
+</div>

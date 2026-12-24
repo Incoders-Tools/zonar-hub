@@ -675,6 +675,12 @@ $ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
     line-height: 1.5;
   }
 
+  // The disputed-registration notice (polish S3) stays a quiet, left-aligned aside under the reference.
+  &__dispute {
+    inline-size: 100%;
+    max-inline-size: 56ch;
+  }
+
   &__facts {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

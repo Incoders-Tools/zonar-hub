@@ -1,45 +1,70 @@
-.form-field {
-  margin-bottom: var(--zh-space-md);
+@use '../../../../../../styles/mixins';
 
-  &--full {
-    grid-column: 1 / -1;
-  }
+:host {
+  display: block;
+  container: team-form / inline-size;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-xs);
+  margin-bottom: var(--zh-space-md);
+  min-width: 0;
 
   &__label {
-    display: block;
-    font-size: var(--zh-font-size-sm);
-    font-weight: 600;
-    color: var(--zh-text-primary);
-    margin-bottom: var(--zh-space-xs);
+    @include mixins.form-label;
   }
 
+  // Same height, radius and type as zh-select and the other form controls
   &__input {
-    width: 100%;
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-sm);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    font-family: inherit;
-    transition: border-color var(--zh-transition-fast);
-    box-sizing: border-box;
-
-    &:focus {
-      outline: none;
-      border-color: var(--zh-primary);
-    }
+    @include mixins.form-control;
 
     &--textarea {
-      resize: vertical;
-      min-height: 80px;
+      @include mixins.form-control-multiline;
     }
   }
 
   &__error {
-    display: block;
-    font-size: var(--zh-font-size-xs);
-    color: var(--zh-color-danger);
-    margin-top: var(--zh-space-xs);
+    @include mixins.form-error;
   }
+}
+
+// Two columns pair the short fields (S13), as in the players form; one column when the form is narrow
+.team-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--zh-space-md);
+  align-items: start;
+}
+
+.team-form__full {
+  grid-column: 1 / -1;
+}
+
+@container team-form (max-width: 34rem) {
+  .team-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.team-form__player-search {
+  display: flex;
+  align-items: center;
+  gap: var(--zh-space-sm);
+
+  .form-field__input {
+    flex: 1;
+  }
+}
+
+.team-form__player-count {
+  flex-shrink: 0;
+  padding: var(--zh-space-2xs) var(--zh-space-sm);
+  border-radius: var(--zh-radius-full);
+  background: var(--zh-primary-soft);
+  color: var(--zh-primary);
+  font-size: var(--zh-font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
 }

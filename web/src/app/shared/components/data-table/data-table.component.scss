@@ -1,3 +1,7 @@
+// Header sort indicators (Material Symbols arrow_upward and unfold_more paths)
+$sort-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 20V7.8l-5.6 5.6L4 12l8-8 8 8-1.4 1.4L13 7.8V20z'/%3E%3C/svg%3E");
+$sort-hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 21-4.5-4.5 1.45-1.45L12 18.1l3.05-3.05 1.45 1.45zM8.95 9 7.5 7.55 12 3l4.5 4.55L15.05 9 12 5.95z'/%3E%3C/svg%3E");
+
 .data-table-wrapper {
   overflow-x: auto;
   border: 1px solid var(--zh-border-subtle);
@@ -29,11 +33,11 @@
     }
 
     &--sortable {
-      cursor: pointer;
+      padding: 0;
+    }
 
-      &:hover {
-        color: var(--zh-text-primary);
-      }
+    &--sorted {
+      color: var(--zh-text-primary);
     }
 
     &--checkbox {
@@ -47,10 +51,58 @@
     }
   }
 
+  // The whole header cell is the sort control, so the hit area matches what people click
+  &__sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    width: 100%;
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--zh-text-primary);
+      background: var(--zh-surface-hover);
+    }
+
+    &:hover .data-table__sort-icon:not([data-direction]) {
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  // Masks painted with background-color, so they follow the theme tokens. Unsorted: a faint up/down hint; sorted: an
+  // arrow in the brand color that turns for descending.
   &__sort-icon {
-    font-size: var(--zh-font-size-xs);
-    margin-left: var(--zh-space-xs);
-    color: var(--zh-primary);
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background-color: var(--zh-text-muted);
+    mask: $sort-hint center / contain no-repeat;
+    opacity: 0.55;
+    transition:
+      opacity var(--zh-motion-duration-fast) var(--zh-motion-ease-standard),
+      transform var(--zh-motion-duration-base) var(--zh-motion-ease-standard);
+
+    &[data-direction] {
+      background-color: var(--zh-primary);
+      mask-image: $sort-arrow;
+      opacity: 1;
+    }
+
+    &[data-direction='desc'] {
+      transform: rotate(180deg);
+    }
   }
 
   &__td {

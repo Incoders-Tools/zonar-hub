@@ -1,3 +1,5 @@
+@use '../../../../styles/mixins';
+
 .filter-panel {
   background: var(--zh-surface-elevated);
   border: 1px solid var(--zh-border-subtle);
@@ -14,21 +16,43 @@
     background: none;
     border: none;
     cursor: pointer;
+    font: inherit;
     font-size: var(--zh-font-size-sm);
     font-weight: 600;
     color: var(--zh-text-primary);
+    text-align: start;
 
     &:hover {
       background: var(--zh-surface-muted);
     }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__toggle-lead {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--zh-primary);
+  }
+
+  &__toggle-label {
+    flex: 1;
   }
 
   &__toggle-icon {
-    font-size: var(--zh-font-size-xs);
-    transition: transform var(--zh-transition-fast);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--zh-text-secondary);
+    transform: rotate(-90deg);
+    transition: transform var(--zh-motion-duration-base) var(--zh-motion-ease-standard);
 
     &--open {
-      transform: rotate(90deg);
+      transform: rotate(0deg);
     }
   }
 
@@ -56,48 +80,83 @@
     flex-direction: column;
     gap: var(--zh-space-xs);
     min-width: 200px;
+
+    // The search grows first: it is the field people use most
+    &--search {
+      flex: 1 1 280px;
+      max-width: 480px;
+    }
   }
 
   &__label {
-    font-size: var(--zh-font-size-sm);
-    font-weight: 500;
-    color: var(--zh-text-secondary);
+    @include mixins.form-label;
   }
 
-  &__input,
-  &__select {
-    height: 40px;
-    padding: 0 var(--zh-space-sm);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-sm);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    font-family: inherit;
-    transition: border-color var(--zh-transition-fast), box-shadow var(--zh-transition-fast);
-
-    &:focus {
-      outline: none;
-      border-color: var(--zh-border-focus);
-      box-shadow: 0 0 0 3px var(--zh-primary-soft);
-    }
-
-    &::placeholder {
-      color: var(--zh-text-muted);
-    }
+  // Search field: magnifier inside the control, clear button at the end, shared control tokens for every state
+  &__search {
+    position: relative;
+    display: flex;
+    align-items: center;
   }
 
-  &__select {
+  &__search-icon {
+    position: absolute;
+    inset-inline-start: var(--zh-space-sm);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--zh-control-placeholder);
+    pointer-events: none;
+    transition: color var(--zh-motion-duration-fast) var(--zh-motion-ease-standard);
+  }
+
+  &__search:focus-within &__search-icon {
+    color: var(--zh-control-border-focus);
+  }
+
+  &__input {
+    @include mixins.form-control;
+    padding-inline-start: calc(var(--zh-space-sm) + 20px + var(--zh-space-sm));
+    padding-inline-end: calc(var(--zh-space-xs) + 28px + var(--zh-space-xs));
     appearance: none;
-    padding-right: calc(var(--zh-space-sm) + 20px);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234a6349' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right var(--zh-space-sm) center;
-    background-size: 12px;
+
+    // The native clear button differs per browser; the field draws its own
+    &::-webkit-search-cancel-button,
+    &::-webkit-search-decoration {
+      appearance: none;
+    }
+  }
+
+  &__search-clear {
+    position: absolute;
+    inset-inline-end: var(--zh-space-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--zh-radius-full);
+    background: transparent;
+    color: var(--zh-text-secondary);
     cursor: pointer;
+    @include mixins.control-transition;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
 
     &:hover {
-      border-color: var(--zh-border-strong);
+      background: var(--zh-surface-muted);
+      color: var(--zh-text-primary);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+      outline-offset: 0;
     }
   }
 
@@ -109,24 +168,39 @@
 
   &__clear,
   &__apply {
-    height: 40px;
+    height: var(--zh-control-height);
     padding: 0 var(--zh-space-md);
-    border-radius: var(--zh-radius-sm);
+    border-radius: var(--zh-control-radius);
+    font: inherit;
     font-weight: 600;
     font-size: var(--zh-font-size-sm);
     cursor: pointer;
+    @include mixins.control-transition;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
   }
 
   &__clear {
     border: 1px solid var(--zh-border-subtle);
     background: var(--zh-surface-elevated);
     color: var(--zh-text-secondary);
+
+    &:hover {
+      border-color: var(--zh-control-border-hover);
+      color: var(--zh-text-primary);
+    }
   }
 
   &__apply {
     border: none;
     background: var(--zh-primary);
     color: var(--zh-on-primary);
+
+    &:hover {
+      background: var(--zh-primary-hover);
+    }
 
     &:disabled {
       opacity: 0.4;
@@ -151,7 +225,9 @@
     padding: var(--zh-space-sm) var(--zh-space-md);
     background: none;
     border: none;
+    border-radius: var(--zh-radius-md);
     cursor: pointer;
+    font: inherit;
     font-size: var(--zh-font-size-sm);
     font-weight: 700;
     color: var(--zh-text-primary);
@@ -159,6 +235,18 @@
     &:hover {
       background: var(--zh-surface-muted);
     }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__toggle-lead {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--zh-primary);
   }
 
   &__toggle-label {
@@ -181,11 +269,15 @@
   }
 
   &__toggle-icon {
-    font-size: var(--zh-font-size-xs);
-    transition: transform var(--zh-transition-fast);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--zh-text-secondary);
+    transform: rotate(-90deg);
+    transition: transform var(--zh-motion-duration-base) var(--zh-motion-ease-standard);
 
     &--open {
-      transform: rotate(90deg);
+      transform: rotate(0deg);
     }
   }
 
@@ -207,13 +299,13 @@
     display: flex;
     align-items: center;
     gap: var(--zh-space-sm);
+    background: var(--zh-surface-elevated);
     transition: box-shadow var(--zh-transition-fast);
 
     &.cdk-drag-preview {
-      background: var(--zh-surface-elevated);
       border: 1px solid var(--zh-border-subtle);
       border-radius: var(--zh-radius-sm);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      box-shadow: var(--zh-shadow-md);
       padding: var(--zh-space-xs);
     }
 
@@ -223,54 +315,43 @@
   }
 
   &__drag-handle {
+    display: inline-flex;
     cursor: grab;
     color: var(--zh-text-muted);
-    font-size: var(--zh-font-size-md);
-    line-height: 1;
     user-select: none;
+
+    mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
 
     &:active {
       cursor: grabbing;
     }
   }
 
-  &__field-select,
-  &__dir-select {
-    height: 36px;
-    padding: 0 var(--zh-space-sm);
-    border: 1px solid var(--zh-border-subtle);
-    border-radius: var(--zh-radius-sm);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    font-family: inherit;
-    appearance: none;
-    padding-right: calc(var(--zh-space-sm) + 20px);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234a6349' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right var(--zh-space-sm) center;
-    background-size: 12px;
-    cursor: pointer;
-    transition: border-color var(--zh-transition-fast), box-shadow var(--zh-transition-fast);
-
-    &:focus {
-      outline: none;
-      border-color: var(--zh-border-focus);
-      box-shadow: 0 0 0 3px var(--zh-primary-soft);
-    }
-
-    &:hover {
-      border-color: var(--zh-border-strong);
-    }
+  // Priority of the rule: the first one decides, the next ones break ties
+  &__position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    border-radius: var(--zh-radius-full);
+    background: var(--zh-primary-soft);
+    color: var(--zh-primary);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
   }
 
   &__field-select {
     flex: 1;
-    min-width: 120px;
+    min-width: 140px;
   }
 
   &__dir-select {
-    min-width: 100px;
+    flex: 0 0 170px;
   }
 
   &__remove {
@@ -284,29 +365,52 @@
     border-radius: var(--zh-radius-sm);
     background: none;
     color: var(--zh-text-secondary);
-    font-size: var(--zh-font-size-sm);
     cursor: pointer;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
 
     &:hover {
       color: var(--zh-danger);
-      background: rgba(239, 68, 68, 0.08);
+      background: var(--zh-danger-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
     }
   }
 
   &__add {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
     align-self: flex-start;
     padding: var(--zh-space-xs) var(--zh-space-md);
     border: 1px dashed var(--zh-border-subtle);
     border-radius: var(--zh-radius-sm);
     background: none;
     color: var(--zh-primary);
+    font: inherit;
     font-size: var(--zh-font-size-sm);
     font-weight: 600;
     cursor: pointer;
 
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
     &:hover {
-      background: rgba(var(--zh-primary-rgb, 99, 102, 241), 0.06);
+      background: var(--zh-primary-soft);
       border-color: var(--zh-primary);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
     }
   }
 }
@@ -326,6 +430,11 @@
     &__field {
       min-width: unset;
       width: 100%;
+
+      &--search {
+        flex: none;
+        max-width: none;
+      }
     }
 
     &__actions {
@@ -346,12 +455,11 @@
 
     &__field-select {
       min-width: unset;
-      flex: 1 1 100%;
+      flex: 1 1 60%;
     }
 
     &__dir-select {
-      min-width: unset;
-      flex: 1;
+      flex: 1 1 100%;
     }
   }
 }

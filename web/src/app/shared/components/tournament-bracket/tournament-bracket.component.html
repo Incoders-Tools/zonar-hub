@@ -1,186 +1,288 @@
 @let drawView = view();
 
-<div class="draw-view">
+<!-- The root goes fullscreen in the overview (S1): toolbar, every phase and the match detail stay inside it -->
+<div
+  #root
+  class="draw-view"
+  data-draw-fullscreen-root
+  [class.draw-view--fullscreen]="fullscreen() !== null"
+  [class.draw-view--overlay]="fullscreen() === 'overlay'"
+  [attr.data-mode]="mode()"
+  [attr.data-fullscreen]="fullscreen()"
+  (keydown)="mode() === 'overview' && onOverviewKeydown($event)">
   @if (drawView.isEmpty) {
     <app-empty-state class="draw-view__empty" message="bracket.empty" />
   } @else {
-    @if (drawView.hasKnockout) {
-      <div class="draw-view__toolbar">
-        <div class="draw-view__mode-toggle" role="group" [attr.aria-label]="'bracket.view.label' | t">
+    <div class="draw-view__toolbar">
+      @if (mode() === 'overview') {
+        <div class="draw-view__overview-tools" role="group" [attr.aria-label]="'bracket.overview.tools' | t">
           <button
             type="button"
-            class="draw-view__mode-btn"
-            [class.draw-view__mode-btn--active]="mode() === 'bracket'"
-            [attr.aria-pressed]="mode() === 'bracket'"
-            (click)="setMode('bracket')">
-            <mat-icon aria-hidden="true">account_tree</mat-icon>
-            <span>{{ 'bracket.view.bracket' | t }}</span>
+            class="draw-view__tool-btn"
+            data-action="zoom-out"
+            [disabled]="!canZoomOut()"
+            [attr.aria-label]="'bracket.overview.zoomOut' | t"
+            [title]="'bracket.overview.zoomOut' | t"
+            (click)="zoomOut()">
+            <mat-icon aria-hidden="true">zoom_out</mat-icon>
+          </button>
+          <span class="draw-view__zoom-level" data-zoom-level aria-live="polite">{{ zoomLabel() }}</span>
+          <button
+            type="button"
+            class="draw-view__tool-btn"
+            data-action="zoom-in"
+            [disabled]="!canZoomIn()"
+            [attr.aria-label]="'bracket.overview.zoomIn' | t"
+            [title]="'bracket.overview.zoomIn' | t"
+            (click)="zoomIn()">
+            <mat-icon aria-hidden="true">zoom_in</mat-icon>
           </button>
           <button
             type="button"
+            class="draw-view__tool-btn"
+            data-action="zoom-fit"
+            [disabled]="zoom() === 1"
+            [attr.aria-label]="'bracket.overview.zoomFit' | t"
+            [title]="'bracket.overview.zoomFit' | t"
+            (click)="resetZoom()">
+            <mat-icon aria-hidden="true">fit_screen</mat-icon>
+          </button>
+          <button
+            #fullscreenButton
+            type="button"
+            class="draw-view__tool-btn draw-view__tool-btn--labelled"
+            data-action="fullscreen"
+            [attr.aria-pressed]="fullscreen() !== null"
+            (click)="toggleFullscreen()">
+            <mat-icon aria-hidden="true">{{ fullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+            <span>{{ (fullscreen() ? 'bracket.overview.exitFullscreen' : 'bracket.overview.fullscreen') | t }}</span>
+          </button>
+        </div>
+      }
+      <div class="draw-view__mode-toggle" role="group" [attr.aria-label]="'bracket.view.label' | t">
+        <button
+          type="button"
+          class="draw-view__mode-btn"
+          data-mode="bracket"
+          [class.draw-view__mode-btn--active]="mode() === 'bracket'"
+          [attr.aria-pressed]="mode() === 'bracket'"
+          (click)="setMode('bracket')">
+          <mat-icon aria-hidden="true">account_tree</mat-icon>
+          <span>{{ 'bracket.view.bracket' | t }}</span>
+        </button>
+        @if (drawView.hasKnockout) {
+          <button
+            type="button"
             class="draw-view__mode-btn"
+            data-mode="list"
             [class.draw-view__mode-btn--active]="mode() === 'list'"
             [attr.aria-pressed]="mode() === 'list'"
             (click)="setMode('list')">
             <mat-icon aria-hidden="true">view_agenda</mat-icon>
             <span>{{ 'bracket.view.list' | t }}</span>
           </button>
-        </div>
+        }
+        <button
+          type="button"
+          class="draw-view__mode-btn"
+          data-mode="overview"
+          [class.draw-view__mode-btn--active]="mode() === 'overview'"
+          [attr.aria-pressed]="mode() === 'overview'"
+          [title]="'bracket.overview.hint' | t"
+          (click)="setMode('overview')">
+          <mat-icon aria-hidden="true">zoom_out_map</mat-icon>
+          <span>{{ 'bracket.view.overview' | t }}</span>
+        </button>
       </div>
-    }
+    </div>
 
     @for (phase of drawView.phases; track phase.id) {
       <section class="draw-view__phase" [attr.aria-labelledby]="idPrefix + '-' + phase.id">
         <h2 class="draw-view__phase-title" [id]="idPrefix + '-' + phase.id">{{ phase.title }}</h2>
 
-        @switch (phase.kind) {
-          @case ('knockout') {
-            @if (mode() === 'bracket') {
-              @let koPage = page(phase);
-              <div class="draw-ko">
-                <div
-                  class="draw-ko__viewport"
-                  tabindex="-1"
-                  role="group"
-                  [attr.aria-label]="'bracket.rounds.label' | t"
-                  [style.--draw-columns]="koPage.columnCount"
-                  (keydown.arrowleft)="onViewportKeydown($event, phase, -1)"
-                  (keydown.arrowright)="onViewportKeydown($event, phase, 1)">
-                  <div class="draw-ko__bar" aria-hidden="true"></div>
-                  <button
-                    type="button"
-                    class="draw-ko__nav draw-ko__prev"
-                    [disabled]="!koPage.canPrevious"
-                    [attr.aria-label]="'bracket.paging.previous' | t"
-                    (click)="previous(phase)">
-                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
-                  </button>
-
-                  <!-- Header bar (S2): the round labels are the selectors; hidden rounds sit at its ends as jump buttons -->
-                  @for (column of koPage.columns; track column.round.key; let first = $first, last = $last) {
-                    <div class="draw-ko__head" [style.grid-column]="column.gridColumn">
-                      @if (first) {
-                        @for (jump of koPage.before; track jump.round.key) {
-                          <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
-                        }
-                      }
-                      <h3 class="draw-ko__round-title" [id]="column.headingId">
-                        @if (koPage.selectable) {
-                          <button
-                            type="button"
-                            class="draw-ko__round-btn"
-                            aria-current="true"
-                            (click)="selectRound(phase, column.index)">
-                            <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
-                          </button>
-                        } @else {
-                          <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
-                        }
+        @if (mode() === 'overview') {
+          <!-- Overview (S1): the whole phase at once, scaled to fit the screen -->
+          <div class="draw-overview">
+            <app-draw-overview-stage [fullscreen]="fullscreen() !== null" [zoom]="zoom()" [label]="phase.title">
+              @switch (phase.kind) {
+                @case ('knockout') {
+                  <div class="draw-overview-ko" [style.--draw-columns]="phase.rounds.length">
+                    @for (round of phase.rounds; track round.key; let index = $index) {
+                      <h3 class="draw-overview-ko__round-title" [style.grid-column]="index + 1" [id]="idPrefix + '-overview-' + round.key">
+                        <ng-container *ngTemplateOutlet="roundName; context: { $implicit: round }" />
                       </h3>
-                      @if (last) {
-                        @for (jump of koPage.after; track jump.round.key) {
-                          <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
+                    }
+                    @for (round of phase.rounds; track round.key; let index = $index, first = $first, last = $last) {
+                      <ol class="draw-ko__column" [style.grid-column]="index + 1" [attr.aria-labelledby]="idPrefix + '-overview-' + round.key">
+                        @for (match of round.matches; track match.id) {
+                          <li class="draw-ko__slot draw-overview-ko__slot" [class.draw-ko__slot--feeds]="!last" [class.draw-ko__slot--fed]="!first">
+                            @if (!first) {
+                              <span class="draw-ko__connector-in" aria-hidden="true"></span>
+                            }
+                            <app-draw-match-card [compact]="true" [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" />
+                          </li>
                         }
-                      }
-                    </div>
-                  }
-
-                  <button
-                    type="button"
-                    class="draw-ko__nav draw-ko__next"
-                    [style.grid-column]="koPage.columnCount + 2"
-                    [disabled]="!koPage.canNext"
-                    [attr.aria-label]="'bracket.paging.next' | t"
-                    (click)="next(phase)">
-                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
-                  </button>
-
-                  @for (column of koPage.columns; track column.round.key) {
-                    <ol class="draw-ko__column" [style.grid-column]="column.gridColumn" [attr.aria-labelledby]="column.headingId">
-                      @for (match of column.round.matches; track match.id) {
-                        <li class="draw-ko__slot" [class.draw-ko__slot--feeds]="column.feeds" [class.draw-ko__slot--fed]="column.fed">
-                          @if (column.fed) {
-                            <span class="draw-ko__connector-in" aria-hidden="true"></span>
-                          }
-                          <app-draw-match-card [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" />
-                        </li>
-                      }
-                    </ol>
-                  }
-
-                  @if (phase.thirdPlace && koPage.thirdPlaceColumn) {
-                    <div class="draw-ko__third-place" [style.grid-column]="koPage.thirdPlaceColumn">
-                      <h4 class="draw-ko__third-place-title">{{ phase.thirdPlace.roundLabel }}</h4>
-                      <app-draw-match-card [resultEntry]="interactive()" [match]="phase.thirdPlace" (activated)="onMatchActivated(phase.thirdPlace, $event)" />
-                    </div>
-                  }
-                </div>
-                <p class="draw-ko__live draw-view__sr-only" aria-live="polite">{{ announcement() }}</p>
-              </div>
-            } @else {
-              <div class="draw-list">
-                @for (round of phase.rounds; track round.key) {
-                  <section class="draw-list__round" [attr.aria-labelledby]="idPrefix + '-list-' + round.key">
-                    <h3 class="draw-list__title" [id]="idPrefix + '-list-' + round.key">
-                      <span [attr.aria-hidden]="round.spokenLabel ? 'true' : null">{{ round.label }}</span>
-                      @if (round.spokenLabel) {
-                        <span class="draw-view__sr-only">{{ round.spokenLabel }}</span>
-                      }
-                    </h3>
-                    <ul class="draw-view__cards">
-                      @for (match of round.matches; track match.id) {
-                        <li><app-draw-match-card [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" /></li>
-                      }
-                    </ul>
-                  </section>
-                }
-                @if (phase.thirdPlace) {
-                  <section class="draw-list__round" [attr.aria-labelledby]="idPrefix + '-list-third-' + phase.id">
-                    <h3 class="draw-list__title" [id]="idPrefix + '-list-third-' + phase.id">{{ phase.thirdPlace.roundLabel }}</h3>
-                    <ul class="draw-view__cards">
-                      <li><app-draw-match-card [resultEntry]="interactive()" [match]="phase.thirdPlace" (activated)="onMatchActivated(phase.thirdPlace, $event)" /></li>
-                    </ul>
-                  </section>
-                }
-              </div>
-            }
-          }
-
-          @case ('groupStage') {
-            <div class="draw-groups">
-              @for (group of phase.groups; track group.id) {
-                <article class="draw-group" [attr.aria-labelledby]="idPrefix + '-group-' + group.id">
-                  <h3 class="draw-group__title" [id]="idPrefix + '-group-' + group.id">{{ group.label }}</h3>
-                  <app-draw-standings-table [rows]="group.standings" [caption]="standingsCaption(group.label)" />
-                  <div class="draw-matchdays" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
-                    @for (round of group.matchdays; track round.key) {
-                      <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round }" />
+                      </ol>
+                    }
+                    @if (phase.thirdPlace) {
+                      <div class="draw-ko__third-place" [style.grid-column]="phase.rounds.length">
+                        <h4 class="draw-ko__third-place-title">{{ phase.thirdPlace.roundLabel }}</h4>
+                        <app-draw-match-card [compact]="true" [resultEntry]="interactive()" [match]="phase.thirdPlace" (activated)="onMatchActivated(phase.thirdPlace, $event)" />
+                      </div>
                     }
                   </div>
-                </article>
-              }
-            </div>
-          }
-
-          @case ('roundRobin') {
-            <div class="draw-rr">
-              @if (phase.standings.length > 0) {
-                <div class="draw-rr__standings">
-                  <app-draw-standings-table [rows]="phase.standings" [caption]="'bracket.standings.title' | t" />
-                </div>
-              }
-              <div class="draw-matchdays draw-matchdays--wide" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
-                @for (round of phase.matchdays; track round.key) {
-                  <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round }" />
                 }
-              </div>
-            </div>
+                @case ('groupStage') {
+                  <ng-container *ngTemplateOutlet="groups; context: { $implicit: phase, compact: true }" />
+                }
+                @case ('roundRobin') {
+                  <ng-container *ngTemplateOutlet="roundRobin; context: { $implicit: phase, compact: true }" />
+                }
+              }
+            </app-draw-overview-stage>
+          </div>
+        } @else {
+          @switch (phase.kind) {
+            @case ('knockout') {
+              @if (mode() === 'bracket') {
+                @let koPage = page(phase);
+                <div class="draw-ko">
+                  <div
+                    class="draw-ko__viewport"
+                    tabindex="-1"
+                    role="group"
+                    [attr.aria-label]="'bracket.rounds.label' | t"
+                    [style.--draw-columns]="koPage.columnCount"
+                    (keydown.arrowleft)="onViewportKeydown($event, phase, -1)"
+                    (keydown.arrowright)="onViewportKeydown($event, phase, 1)">
+                    <div class="draw-ko__bar" aria-hidden="true"></div>
+                    <button
+                      type="button"
+                      class="draw-ko__nav draw-ko__prev"
+                      [disabled]="!koPage.canPrevious"
+                      [attr.aria-label]="'bracket.paging.previous' | t"
+                      (click)="previous(phase)">
+                      <mat-icon aria-hidden="true">chevron_left</mat-icon>
+                    </button>
+
+                    <!-- Header bar (S2): the round labels are the selectors; hidden rounds sit at its ends as jump buttons -->
+                    @for (column of koPage.columns; track column.round.key; let first = $first, last = $last) {
+                      <div class="draw-ko__head" [style.grid-column]="column.gridColumn">
+                        @if (first) {
+                          @for (jump of koPage.before; track jump.round.key) {
+                            <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
+                          }
+                        }
+                        <h3 class="draw-ko__round-title" [id]="column.headingId">
+                          @if (koPage.selectable) {
+                            <button
+                              type="button"
+                              class="draw-ko__round-btn"
+                              aria-current="true"
+                              (click)="selectRound(phase, column.index)">
+                              <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
+                            </button>
+                          } @else {
+                            <ng-container *ngTemplateOutlet="roundName; context: { $implicit: column.round }" />
+                          }
+                        </h3>
+                        @if (last) {
+                          @for (jump of koPage.after; track jump.round.key) {
+                            <ng-container *ngTemplateOutlet="roundJump; context: { $implicit: jump, phase: phase }" />
+                          }
+                        }
+                      </div>
+                    }
+
+                    <button
+                      type="button"
+                      class="draw-ko__nav draw-ko__next"
+                      [style.grid-column]="koPage.columnCount + 2"
+                      [disabled]="!koPage.canNext"
+                      [attr.aria-label]="'bracket.paging.next' | t"
+                      (click)="next(phase)">
+                      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                    </button>
+
+                    @for (column of koPage.columns; track column.round.key) {
+                      <ol class="draw-ko__column" [style.grid-column]="column.gridColumn" [attr.aria-labelledby]="column.headingId">
+                        @for (match of column.round.matches; track match.id) {
+                          <li class="draw-ko__slot" [class.draw-ko__slot--feeds]="column.feeds" [class.draw-ko__slot--fed]="column.fed">
+                            @if (column.fed) {
+                              <span class="draw-ko__connector-in" aria-hidden="true"></span>
+                            }
+                            <app-draw-match-card [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" />
+                          </li>
+                        }
+                      </ol>
+                    }
+
+                    @if (phase.thirdPlace && koPage.thirdPlaceColumn) {
+                      <div class="draw-ko__third-place" [style.grid-column]="koPage.thirdPlaceColumn">
+                        <h4 class="draw-ko__third-place-title">{{ phase.thirdPlace.roundLabel }}</h4>
+                        <app-draw-match-card [resultEntry]="interactive()" [match]="phase.thirdPlace" (activated)="onMatchActivated(phase.thirdPlace, $event)" />
+                      </div>
+                    }
+                  </div>
+                  <p class="draw-ko__live draw-view__sr-only" aria-live="polite">{{ announcement() }}</p>
+                </div>
+              } @else {
+                <app-draw-match-list
+                  [groups]="listGroups().get(phase.id) ?? []"
+                  [idPrefix]="idPrefix + '-list'"
+                  [resultEntry]="interactive()"
+                  (matchActivated)="onMatchActivated($event.match, $event.trigger)" />
+              }
+            }
+
+            @case ('groupStage') {
+              <ng-container *ngTemplateOutlet="groups; context: { $implicit: phase, compact: false }" />
+            }
+
+            @case ('roundRobin') {
+              <ng-container *ngTemplateOutlet="roundRobin; context: { $implicit: phase, compact: false }" />
+            }
           }
         }
       </section>
     }
   }
+
+  @if (selectedMatch(); as detail) {
+    <app-draw-match-detail [match]="detail" (closed)="closeDetail()" />
+  }
 </div>
+
+<ng-template #groups let-phase let-compact="compact">
+  <div class="draw-groups" [class.draw-groups--overview]="compact">
+    @for (group of phase.groups; track group.id) {
+      <article class="draw-group" [attr.aria-labelledby]="idPrefix + (compact ? '-overview-group-' : '-group-') + group.id">
+        <h3 class="draw-group__title" [id]="idPrefix + (compact ? '-overview-group-' : '-group-') + group.id">{{ group.label }}</h3>
+        <app-draw-standings-table [rows]="group.standings" [caption]="standingsCaption(group.label)" />
+        <div class="draw-matchdays" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
+          @for (round of group.matchdays; track round.key) {
+            <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round, compact: compact }" />
+          }
+        </div>
+      </article>
+    }
+  </div>
+</ng-template>
+
+<ng-template #roundRobin let-phase let-compact="compact">
+  <div class="draw-rr" [class.draw-rr--overview]="compact">
+    @if (phase.standings.length > 0) {
+      <div class="draw-rr__standings">
+        <app-draw-standings-table [rows]="phase.standings" [caption]="'bracket.standings.title' | t" />
+      </div>
+    }
+    <div class="draw-matchdays draw-matchdays--wide" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
+      @for (round of phase.matchdays; track round.key) {
+        <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round, compact: compact }" />
+      }
+    </div>
+  </div>
+</ng-template>
 
 <ng-template #roundName let-round>
   <span class="draw-ko__round-label" [attr.aria-hidden]="round.spokenLabel ? 'true' : null">{{ round.label }}</span>
@@ -198,12 +300,12 @@
     (click)="selectRound(phase, jump.index)">{{ jump.round.shortLabel }}</button>
 </ng-template>
 
-<ng-template #matchday let-round>
+<ng-template #matchday let-round let-compact="compact">
   <section class="draw-matchday">
     <h4 class="draw-matchday__title">{{ round.label }}</h4>
     <ul class="draw-view__cards">
       @for (match of round.matches; track match.id) {
-        <li><app-draw-match-card [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" /></li>
+        <li><app-draw-match-card [compact]="compact" [resultEntry]="interactive()" [match]="match" (activated)="onMatchActivated(match, $event)" /></li>
       }
     </ul>
     @if (round.restingNames.length > 0) {
@@ -211,7 +313,3 @@
     }
   </section>
 </ng-template>
-
-@if (selectedMatch(); as detail) {
-  <app-draw-match-detail [match]="detail" (closed)="closeDetail()" />
-}

@@ -7,6 +7,7 @@ import {
   PublicConfirmedPair,
   PublicPlayerMatch,
   PublicRegistrationCodeSent,
+  PublicRegistrationCodeTarget,
   PublicRegistrationInfo,
   PublicRegistrationResult,
   PublicRegistrationSubmission
@@ -25,7 +26,11 @@ export const PUBLIC_REGISTRATION_ERRORS = {
   /** `public_tournaments.not_found`: unknown, non-public, inactive or cancelled slug. */
   notFound: 'public_registrations.errors.not_found',
   /** 400 of the player search below 3 characters. */
-  searchTooShort: 'public_registrations.errors.search_too_short'
+  searchTooShort: 'public_registrations.errors.search_too_short',
+  /** 409 when the chosen contact player has no usable email (polish S4): the visitor types another address. */
+  contactPlayerUnavailable: 'public_registrations.errors.contact_player_unavailable',
+  /** 400 when the availability breaks a rule the wizard could not check (polish S5). */
+  invalidAvailability: 'public_registrations.errors.invalid_availability'
 } as const;
 
 /**
@@ -35,6 +40,7 @@ export const PUBLIC_REGISTRATION_ERRORS = {
 const DOCUMENTED_CODES = new Set([
   'public_registrations.closed', 'public_registrations.invalid_code', 'public_registrations.code_cooldown',
   'public_registrations.participant_unavailable', 'public_registrations.search_too_short', 'eligibility_profiles.not_found',
+  'public_registrations.contact_player_unavailable', 'public_registrations.invalid_availability',
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
   'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'registrations.contact_email_required', 'registrations.invalid_contact_email', 'registrations.participants_required',
@@ -86,10 +92,11 @@ export class ApiPublicRegistrationRepository implements PublicRegistrationReposi
     }
   }
 
-  async requestCode(slug: string, contactEmail: string): Promise<PublicRegistrationCodeSent> {
+  /** The body is `{ contactEmail }` or `{ playerId }`, never both (polish S4). */
+  async requestCode(slug: string, target: PublicRegistrationCodeTarget): Promise<PublicRegistrationCodeSent> {
     try {
       return await firstValueFrom(this.http.post<PublicRegistrationCodeSent>(
-        `${this.tournamentUrl(slug)}/registration/code`, { contactEmail }, { context: publicRequestContext() }));
+        `${this.tournamentUrl(slug)}/registration/code`, target, { context: publicRequestContext() }));
     } catch (error) {
       throw new Error(publicRegistrationErrorKey(error));
     }

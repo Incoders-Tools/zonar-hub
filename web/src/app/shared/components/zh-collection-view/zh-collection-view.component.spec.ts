@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from './zh-collection-view.component';
 import { DataTableComponent } from '../data-table/data-table.component';
-import { DataTableColumn } from '../data-table/data-table.component';
+import { DataTableColumn, DataTableSort } from '../data-table/data-table.component';
 import { cardActionIcons } from './zh-collection-view.testing';
 
 interface TestRow extends Record<string, unknown> {
@@ -29,6 +29,8 @@ interface TestRow extends Record<string, unknown> {
       [totalCount]="totalCount"
       [selectable]="selectable"
       [cardInlineActions]="cardInlineActions"
+      [sortState]="sortState"
+      (sorted)="sorts.push($event)"
       (selectionChanged)="selections.push($event)"
       (pageChange)="pageChanges.push($event)"
       (rowAction)="emitted.push($event)">
@@ -51,6 +53,8 @@ class TestHostComponent {
   selectable = false;
   selections: TestRow[][] = [];
   cardInlineActions = 2;
+  sortState: DataTableSort | null | undefined = undefined;
+  sorts: DataTableSort[] = [];
 }
 
 const STORAGE_KEY = 'zh.collection-view.mode.test-key';
@@ -113,6 +117,18 @@ describe('ZhCollectionViewComponent', () => {
     expect(tableDebug).toBeTruthy();
     const tableInstance = tableDebug.componentInstance as DataTableComponent<TestRow>;
     expect(tableInstance.rowActionsFilter()).toBe(filterFn);
+  });
+
+  it('forwards sortState to the table and re-emits its header sort', () => {
+    host.columns = [{ key: 'name', labelKey: 'Name', sortable: true }];
+    host.sortState = { key: 'name', direction: 'desc' };
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('thead th')?.getAttribute('aria-sort')).toBe('descending');
+
+    el.querySelector<HTMLButtonElement>('.data-table__sort-btn')!.click();
+    expect(host.sorts).toEqual([{ key: 'name', direction: 'asc' }]);
   });
 
   it('forwards null rowActionsFilter to inner data-table', () => {

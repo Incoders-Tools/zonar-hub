@@ -19,7 +19,7 @@ namespace ZonarHub.Tests.Api.PublicRegistrations;
 public class PublicPlayerSearchEndpointTests
 {
     [Fact]
-    public async Task Search_ReturnsOnlyIdNameClubCategoryAndGender_OfActiveApprovedPlayers()
+    public async Task Search_ReturnsOnlyIdNameClubCategoryGenderRegistrationAndMaskedEmail_OfActiveApprovedPlayers()
     {
         var h = new PublicRegistrationsTestHarness();
         await h.TournamentAsync();
@@ -33,12 +33,12 @@ public class PublicPlayerSearchEndpointTests
 
         var found = Assert.IsType<Ok<PublicPlayerSearchResponse>>(result).Value!;
         var item = Assert.Single(found.Items);
-        Assert.Equal(new PublicPlayerResponse(ana.Id.Value, "Ana Gil", "Norte", "4ª", "female"), item);
+        Assert.Equal(new PublicPlayerResponse(ana.Id.Value, "Ana Gil", "Norte", "4ª", "female", false, "a•••@club.test"), item);
         var json = JsonSerializer.Serialize(found, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         using var document = JsonDocument.Parse(json);
         Assert.Equal(["items"], document.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal(
-            ["id", "displayName", "clubName", "categoryName", "genderKey"],
+            ["id", "displayName", "clubName", "categoryName", "genderKey", "alreadyRegistered", "maskedEmail"],
             document.RootElement.GetProperty("items")[0].EnumerateObject().Select(p => p.Name));
         foreach (var secret in new[] { "ana@club.test", "+54 11", "30111222", "1990", h.Organization.ToString() })
             Assert.DoesNotContain(secret, json, StringComparison.OrdinalIgnoreCase);

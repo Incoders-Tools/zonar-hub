@@ -48,6 +48,14 @@ public class AdminDashboardSummaryTests
         await h.AssignOrganizationsAsync(playerAssigned, organizationA);
         await h.SeedUserAsync(UserRole.Player, "player-b@zonarhub.dev", organizationB);
         await h.SeedUserAsync(UserRole.Viewer, "viewer-a@zonarhub.dev", organizationA);
+        h.SeedPlayer(organizationA, "Active 1");
+        h.SeedPlayer(organizationA, "Active 2");
+        h.SeedPlayer(organizationA, "Active 3");
+        h.SeedPlayer(organizationA, "Inactive", isActive: false);
+        h.SeedPlayer(organizationA, "Pending", status: ZonarHub.Domain.Players.PlayerStatus.PendingApproval);
+        h.SeedPlayer(organizationA, "Rejected", status: ZonarHub.Domain.Players.PlayerStatus.Rejected);
+        h.SeedPlayer(organizationB, "Other 1");
+        h.SeedPlayer(organizationB, "Other 2");
         await h.AuthenticateAsync(UserRole.SystemAdmin, tenantId: null);
 
         var result = await h.Summary.Handle(
@@ -63,7 +71,8 @@ public class AdminDashboardSummaryTests
         Assert.Equal(3, result.Value.CourtCount);
         Assert.Equal(2, result.Value.ActiveSportsCount);
         Assert.Equal(2, result.Value.AdminCount);
-        Assert.Equal(2, result.Value.TotalPlayers);
+        // Players of the players table (active and approved), not users with the player role (L2).
+        Assert.Equal(3, result.Value.TotalPlayers);
         Assert.Equal(5, result.Value.TotalRegistrations);
 
         Assert.NotNull(adminA);

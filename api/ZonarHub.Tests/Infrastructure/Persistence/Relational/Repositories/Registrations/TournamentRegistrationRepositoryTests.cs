@@ -284,6 +284,50 @@ public sealed class TournamentRegistrationRepositoryTests(PostgreSqlFixture fixt
     }
 
     [Fact]
+    public async Task Availability_IsStoredOnCreate_ReplacedAndClearedAtTheNextRevision_AndStaleIsRefused()
+    {
+        var s = await ScenarioAsync();
+        await using var context = Context(s.Db);
+        var repository = Repository(context);
+        var evenings = RegistrationAvailability.Reconstitute(
+            AvailabilityKind.Available,
+            [new AvailabilityWindow(new DateOnly(2026, 6, 2), new TimeOnly(18, 0), new TimeOnly(21, 0)),
+                new AvailabilityWindow(new DateOnly(2026, 6, 1), new TimeOnly(19, 30), new TimeOnly(22, 0))]);
+        var mornings = RegistrationAvailability.Reconstitute(
+            AvailabilityKind.Unavailable, [new AvailabilityWindow(new DateOnly(2026, 6, 1), new TimeOnly(8, 0), new TimeOnly(12, 0))]);
+
+        var created = await repository.CreateAsync(s.Pair(s.Unlimited, 1, 2).WithAvailability(evenings));
+        var replaced = await repository.SetAvailabilityAsync(created.Version, mornings);
+        var stale = await Assert.ThrowsAsync<PersistenceConflictException>(() => repository.SetAvailabilityAsync(created.Version, null));
+        var read = await repository.GetAsync(s.Unlimited, created.Registration.Id);
+        var cleared = await repository.SetAvailabilityAsync(replaced.Version, null);
+
+        Assert.Equal(AvailabilityKind.Available, created.Registration.Availability!.Kind);
+        Assert.Equal(
+            [new AvailabilityWindow(new DateOnly(2026, 6, 1), new TimeOnly(19, 30), new TimeOnly(22, 0)),
+                new AvailabilityWindow(new DateOnly(2026, 6, 2), new TimeOnly(18, 0), new TimeOnly(21, 0))],
+            created.Registration.Availability.Windows);
+        Assert.Equal((AvailabilityKind.Unavailable, 1), (replaced.Registration.Availability!.Kind, replaced.Registration.Revision));
+        Assert.Equal(mornings.Windows, read!.Registration.Availability!.Windows);
+        Assert.Same(RegistrationErrors.ConcurrentModification, stale.Error);
+        Assert.Equal((null, 2), (cleared.Registration.Availability, cleared.Registration.Revision));
+        Assert.Empty(context.ChangeTracker.Entries());
+        Assert.Null((await repository.CreateAsync(s.Pair(s.Unlimited, 3, 4))).Registration.Availability);
+    }
+
+    [Fact]
+    public async Task Reads_StoredAvailabilityKindOutsideTheContract_IsRejected()
+    {
+        var s = await ScenarioAsync();
+        var row = s.Row(s.Unlimited, "pending");
+        row.Availability = new RegistrationAvailabilityDocument { Kind = "maybe" };
+        await s.SeedAsync(row);
+        await using var context = Context(s.Db);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository(context).ListByTournamentAsync(s.Unlimited));
+    }
+
+    [Fact]
     public async Task EveryPaymentStatus_AndSource_RoundTrip()
     {
         var s = await ScenarioAsync();

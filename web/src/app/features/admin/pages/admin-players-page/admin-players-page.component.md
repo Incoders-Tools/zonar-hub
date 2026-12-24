@@ -23,7 +23,8 @@ None.
 ## Dependencies
 - `PlayerFacadeService` — server-paged state, catalogs (genders, categories) and translated feedback
 - `ZhCollectionViewComponent` — shared list in server-side mode (`serverSide`, `page`, `pageSize`, `totalCount`)
-- `FilterPanelComponent` — search (name, email or document) and active/inactive, sent to the API
+- `FilterPanelComponent` — search (name, email or document; Enter applies it) and active/inactive, sent to the API;
+  its sort builder orders the visible page (see Sorting)
 - Status segments — Activos, Pendientes de alta, Rechazados, Todos (default), sent as `status`; "Todos" sends no status,
   so the API leaves rejected players out. The pending segment shows the organization's pending total (a one-item page
   request per load, skipped when the unfiltered pending segment already carries it; a failure only hides the count)
@@ -45,8 +46,18 @@ None.
 
 ## Behaviour notes
 - The page owns list loads: one on init and one per active organization change (`goToPage(1)`).
-- Filters and page changes clear the selection; the API order (last name, first name) is kept, so columns are not
-  sortable client-side.
+- Filters and page changes clear the selection.
+
+## Sorting (S11)
+- Each page arrives in the API order (last name, first name). The page reorders the rows it has, in the browser, with
+  the shared `sortRows`; no request is made.
+- Column headers (full name, email, document, category, gender, club, birth date, pending since) sort like a
+  spreadsheet: a click sorts by that column ascending, the next one descending; the arrow and `aria-sort` show it.
+- The filter panel's sort builder (the shared multi-criteria container) adds criteria in priority order: full name,
+  last name, first name and the sortable columns, each ascending or descending; the next criterion breaks ties. A header
+  click replaces the criteria with that column and the builder shows it (`activeSortRules`).
+- The chosen order stays when another page arrives. While a sort is applied a note says it covers the visible page and
+  offers "Volver al orden por apellido"; clearing the filter panel also resets it.
 - Reactivation runs without confirmation; deactivation always asks first.
 
 ## Accessibility

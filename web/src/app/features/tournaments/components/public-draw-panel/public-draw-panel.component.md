@@ -12,7 +12,7 @@ Visitors follow a tournament's draw and results while it is played. The panel sh
 
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
-| `mode` | `'bracket' \| 'list'` | `'bracket'` | View applied to `app-tournament-bracket` whenever it changes (the visitor can still toggle inside the view) |
+| `mode` | `'bracket' \| 'list' \| 'overview' \| null` | `null` | View the host imposes for its context (the results tab passes `list`), applied whenever it changes without replacing the visitor's remembered mode; `null` shows the remembered mode (S1). The visitor can still switch inside the view. |
 
 Content projection: the host's empty state, shown when the tournament has no published draw.
 

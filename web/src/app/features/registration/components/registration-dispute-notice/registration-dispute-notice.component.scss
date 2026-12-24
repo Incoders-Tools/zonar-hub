@@ -1,0 +1,98 @@
+@use '../../../../../styles/mixins';
+
+:host {
+  display: block;
+}
+
+// A quiet aside: it informs, it does not compete with the main action of the page.
+.rdn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zh-space-sm);
+  padding: var(--zh-space-md);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-radius-md);
+  background: var(--zh-surface-muted);
+  color: var(--zh-text-secondary);
+  font-size: var(--zh-font-size-sm);
+  text-align: start;
+
+  &__icon {
+    flex: none;
+    color: var(--zh-text-muted);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    min-inline-size: 0;
+  }
+
+  &__title,
+  &__text {
+    margin: 0;
+  }
+
+  &__title {
+    color: var(--zh-text-primary);
+    font-weight: 700;
+  }
+
+  &__contacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-xs) var(--zh-space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__contact {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    min-block-size: 32px;
+    color: var(--zh-primary);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  // On the dark glass of the tournament hero: a divider instead of a card, hero inks and the ball accent.
+  &--hero {
+    padding: var(--zh-space-sm) 0 0;
+    border: 0;
+    border-block-start: 1px solid var(--zh-public-glass-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--zh-public-hero-ink-soft);
+    font-size: var(--zh-font-size-xs);
+
+    .rdn__icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      color: var(--zh-public-ball);
+    }
+
+    .rdn__title,
+    .rdn__contact {
+      color: var(--zh-public-hero-ink);
+    }
+  }
+}

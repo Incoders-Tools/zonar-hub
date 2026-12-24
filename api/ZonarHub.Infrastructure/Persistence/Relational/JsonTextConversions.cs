@@ -31,6 +31,22 @@ internal static class JsonTextConversions
         value => value.GetRawText().GetHashCode(StringComparison.Ordinal),
         value => value.Clone());
 
+    /// <summary>Web (camelCase) names for the typed documents of <see cref="HasJsonDocumentConversion{T}"/>.</summary>
+    private static readonly JsonSerializerOptions DocumentOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Maps a typed document (a plain class of the row) to its camelCase JSON text; compared by that text, snapshotted by a
+    /// round trip. A null document is a null column.
+    /// </summary>
+    internal static PropertyBuilder<T?> HasJsonDocumentConversion<T>(this PropertyBuilder<T?> property)
+        where T : class =>
+        property.HasConversion(
+            new ValueConverter<T?, string>(value => SerializeDocument(value), text => DeserializeDocument<T>(text)),
+            new ValueComparer<T?>(
+                (left, right) => SerializeDocument(left) == SerializeDocument(right),
+                value => SerializeDocument(value).GetHashCode(StringComparison.Ordinal),
+                value => DeserializeDocument<T>(SerializeDocument(value))));
+
     /// <summary>
     /// Maps a list of identifiers to a JSON array stored as text.
     /// </summary>
@@ -44,6 +60,12 @@ internal static class JsonTextConversions
         property.HasConversion(JsonElementConverter, JsonElementComparer);
 
     private static string SerializeGuids(List<Guid> value) => JsonSerializer.Serialize(value);
+
+    private static string SerializeDocument<T>(T? value)
+        where T : class => JsonSerializer.Serialize(value, DocumentOptions);
+
+    private static T? DeserializeDocument<T>(string text)
+        where T : class => JsonSerializer.Deserialize<T>(text, DocumentOptions);
 
     private static List<Guid> DeserializeGuids(string text) => JsonSerializer.Deserialize<List<Guid>>(text) ?? [];
 

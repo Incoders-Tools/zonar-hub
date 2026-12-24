@@ -27,8 +27,11 @@ export class PublicDrawPanelComponent {
   private readonly i18n = inject(I18nService);
   readonly live = inject(PublicDrawLiveService);
 
-  /** View of the bracket (`list` lists the matches with their results); applied whenever it changes. */
-  readonly mode = input<DrawViewMode>('bracket');
+  /**
+   * View the host imposes for its context (`list` on the results tab), applied whenever it changes without replacing
+   * the visitor's remembered mode; `null` shows the remembered mode (bracket when none was chosen).
+   */
+  readonly mode = input<DrawViewMode | null>(null);
 
   private readonly bracket = viewChild(TournamentBracketComponent);
 
@@ -45,7 +48,7 @@ export class PublicDrawPanelComponent {
       const bracket = this.bracket();
       const mode = this.mode();
       if (bracket) {
-        untracked(() => bracket.setMode(mode));
+        untracked(() => (mode ? bracket.showMode(mode) : bracket.restoreMode()));
       }
     });
   }

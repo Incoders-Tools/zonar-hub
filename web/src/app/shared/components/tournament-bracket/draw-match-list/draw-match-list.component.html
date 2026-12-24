@@ -1,0 +1,20 @@
+<div class="draw-list">
+  @for (group of groups(); track group.key) {
+    <section class="draw-list__round" [attr.aria-labelledby]="idPrefix() + '-' + group.key" [attr.data-round]="group.key">
+      <h3 class="draw-list__title" [id]="idPrefix() + '-' + group.key">
+        <span [attr.aria-hidden]="group.spokenTitle ? 'true' : null">{{ group.title }}</span>
+        @if (group.spokenTitle) {
+          <span class="draw-list__sr-only">{{ group.spokenTitle }}</span>
+        }
+        @if (showCount()) {
+          <span class="draw-list__count">{{ group.matches.length }}</span>
+        }
+      </h3>
+      <ul class="draw-list__cards">
+        @for (match of group.matches; track match.id) {
+          <li><app-draw-match-card [resultEntry]="resultEntry()" [match]="match" (activated)="activate(match, $event)" /></li>
+        }
+      </ul>
+    </section>
+  }
+</div>

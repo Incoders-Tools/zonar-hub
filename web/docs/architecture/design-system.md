@@ -17,8 +17,11 @@ One look for every field, so fields side by side line up and every form feels li
 | Select | `zh-select` (`shared/components/zh-select`) | Every single-choice select. Custom listbox in a CDK overlay: keyboard, type-ahead, search above 8 options, groups, check mark. |
 | Date | `app-date-input` | Dates in the user's format, stored as ISO. |
 | Phone | `app-phone-input` | Country code (a `zh-select`) + number. |
+| Tournament (backoffice) | `zh-tournament-picker` (`shared/components/zh-tournament-picker`) | Choosing the tournament an admin page works on: search combobox with status chips, sport icon, dates, status and counts. Use it instead of a `zh-select` of tournaments. |
+| Availability (backoffice) | `zh-availability-editor` (`shared/components/availability-editor`) | Days and hours a registration can or cannot play, validated like the API. |
 | Native input / textarea | mixins `form-control`, `form-control-multiline` | Text, number, email, search fields in a component's SCSS. |
 | Unstyled native fields | `styles.scss` (`:where(...)` base) | Zero-specificity fallback for colors, border, radius and focus; any component rule wins. |
+| Search field | `app-filter-panel` text field | Magnifier inside the control, clear button, `type="search"`; Enter applies the filters. Every list's search uses it. |
 | Native `<select>` not migrated yet | `styles.scss` | Same closed look; in Chromium 135+ `appearance: base-select` gives its open list the listbox look. Migrate to `zh-select` when the screen is touched. |
 
 ### Tokens
@@ -60,3 +63,17 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
 - Style native fields with the mixins, not with local borders, radii or focus outlines.
 - Overlays that must float above dialogs use the CDK overlay container (`--zh-z-popover`), not a local `z-index`.
 - Specs of screens with `zh-select` use `shared/components/zh-select/zh-select.testing.ts`.
+
+## Lists
+
+- Sortable table headers (`app-data-table`, `sortable: true`) are buttons with `aria-sort` and a CSS-drawn indicator:
+  a faint up/down hint at rest, a brand arrow when sorted (it turns for descending). A click sorts ascending, the next
+  one descending.
+- Sorting rows in the browser (a server page or a local list) uses `sortRows` (`data-table-sort.ts`) with the filter
+  panel's sort builder for multi-criteria order; the host passes the first criterion as `sortState`.
+
+## Backoffice dashboard
+
+The admin dashboard header reuses the public floodlit court (`--zh-public-hero-*`, court lines, lime ball for the
+primary shortcut and "registration open", amber for "in progress"). It is the only dark surface of the backoffice;
+the figures and lists under it stay on the regular light surfaces.

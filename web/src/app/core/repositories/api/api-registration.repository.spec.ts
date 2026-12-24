@@ -57,8 +57,26 @@ describe('ApiRegistrationRepository', () => {
           { slotNumber: 1, playerId: 'p-1', firstName: 'Ana', lastName: 'Gil', displayName: 'Ana Gil', club: 'Norte' },
           { slotNumber: 2, playerId: 'p-2', firstName: 'Bea', lastName: 'Paz', displayName: 'Bea Paz', club: null }
         ],
-        revision: 3, seedRank: null, requiresGenderReview: false, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
+        revision: 3, seedRank: null, requiresGenderReview: false, availability: null,
+        createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T11:00:00Z'
       });
+    });
+
+    it('maps the availability of a registration, null when absent or of an unknown kind (contract "Availability")', async () => {
+      const availability = { kind: 'available', windows: [{ date: '2030-12-05', start: '18:00', end: '23:00' }] };
+      const result = repository.list('t-1');
+      http.expectOne(r => r.url === baseUrl).flush({
+        items: [
+          { ...registrationDto, availability },
+          { ...registrationDto, id: 'r-2', availability: null },
+          { ...registrationDto, id: 'r-3', availability: { kind: 'maybe', windows: [] } },
+          { ...registrationDto, id: 'r-4' }
+        ],
+        capacity: capacityDto
+      });
+
+      const list = await result;
+      expect(list.items.map(item => item.availability)).toEqual([availability as never, null, null, null]);
     });
 
     it('maps the gender review flag of a registration held for the organizer, false when absent (S4)', async () => {
@@ -130,6 +148,35 @@ describe('ApiRegistrationRepository', () => {
       });
       request.flush({ ...registrationDto, status: 'confirmed' });
       expect((await result).status).toBe('confirmed');
+    });
+
+    it('posts the availability when it is given, null to say it was not given', async () => {
+      const availability = { kind: 'unavailable' as const, windows: [{ date: '2030-12-07', start: '00:00', end: '23:59' }] };
+      const withWindows = repository.create('t-1', {
+        participants: [{ slotNumber: 1, playerId: 'p-1' }], status: 'pending', publicNameConsent: false, availability
+      });
+      const first = http.expectOne(baseUrl);
+      expect(first.request.body.availability).toEqual(availability);
+      first.flush({ ...registrationDto, availability });
+      expect((await withWindows).availability).toEqual(availability);
+
+      const withoutWindows = repository.create('t-1', {
+        participants: [{ slotNumber: 1, playerId: 'p-1' }], status: 'pending', publicNameConsent: false, availability: null
+      });
+      const second = http.expectOne(baseUrl);
+      expect(second.request.body.availability).toBeNull();
+      second.flush(registrationDto);
+      await withoutWindows;
+    });
+
+    it('maps an availability refusal to its translation key', async () => {
+      const result = repository.create('t-1', {
+        participants: [{ slotNumber: 1, playerId: 'p-1' }], status: 'pending', publicNameConsent: false,
+        availability: { kind: 'available', windows: [{ date: '2031-01-01', start: '10:00', end: '12:00' }] }
+      });
+      const { body, ...options } = problem(400, 'registrations.invalid_availability');
+      http.expectOne(baseUrl).flush(body, options);
+      await expectAsync(result).toBeRejectedWithError('registrations.errors.invalid_availability');
     });
 
     it('maps D3 and capacity refusals to registrations.errors keys', async () => {

@@ -31,14 +31,22 @@
             @if (col.key !== 'actions') {
               <th class="data-table__th"
                   [class.data-table__th--sortable]="col.sortable"
+                  [class.data-table__th--sorted]="col.sortable && sortKey() === col.key"
+                  [attr.aria-sort]="ariaSort(col)"
                   [attr.draggable]="reorderable()"
                   (dragstart)="onDragStart(col.key)"
                   (dragover)="onDragOver($event)"
-                  (drop)="onDrop(col.key)"
-                  (click)="sortBy(col)">
-                {{ col.labelKey | t }}
-                @if (col.sortable && sortKey() === col.key) {
-                  <span class="data-table__sort-icon">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span>
+                  (drop)="onDrop(col.key)">
+                @if (col.sortable) {
+                  <!-- Spreadsheet-like: a click sorts by the column, the next one reverses it -->
+                  <button type="button" class="data-table__sort-btn" (click)="sortBy(col)">
+                    <span>{{ col.labelKey | t }}</span>
+                    <!-- Drawn with CSS, so the header text stays the column name -->
+                    <span class="data-table__sort-icon" aria-hidden="true"
+                      [attr.data-direction]="sortKey() === col.key ? sortDirection() : null"></span>
+                  </button>
+                } @else {
+                  {{ col.labelKey | t }}
                 }
               </th>
             }
