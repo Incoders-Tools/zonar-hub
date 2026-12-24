@@ -19,7 +19,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrati
 /// </summary>
 /// <remarks>
 /// <see cref="SearchApprovedAsync"/> ignores accents, which portable SQL cannot do: the store narrows the rows to the
-/// organization's active, approved players and reads only their names, club, gender and category; the accent- and
+/// organization's active, approved players and reads only their names, email (for masking), club, gender and category; the accent- and
 /// case-insensitive match (<see cref="TextFolding.Fold"/>) runs on those rows.
 /// </remarks>
 internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseErrorClassifier errors) : IPlayerRepository
@@ -105,6 +105,8 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
                 OrganizationId = p.OrganizationId,
                 FirstName = p.FirstName,
                 LastName = p.LastName,
+                // Read only so the public search can return a masked email; never phone, document or birth date
+                Email = p.Email,
                 Club = p.Club,
                 GenderId = p.GenderId,
                 CategoryId = p.CategoryId,
