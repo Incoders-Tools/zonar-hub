@@ -55,7 +55,7 @@ const PLAYER_ERROR_CODES = new Set([
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
   'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'players.email_taken', 'players.document_taken', 'players.user_taken', 'players.not_found',
-  'players.organization_id_required'
+  'players.organization_id_required', 'players.invalid_status_transition'
 ]);
 
 /** Largest page the API serves; used to read every player in as few requests as possible. */
@@ -70,6 +70,7 @@ export function playerErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
   if (PLAYER_ERROR_CODES.has(code)) return code.replace('players.', 'players.errors.');
   if (code === 'tournaments.forbidden') return 'common.forbidden';
+  if (code === 'registrations.concurrent_modification') return 'registrations.errors.concurrent_modification';
   return code.startsWith('common.') ? code : 'common.unexpectedError';
 }
 

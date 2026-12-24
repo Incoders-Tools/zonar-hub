@@ -100,7 +100,8 @@ function tournamentErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
   if (code === TOURNAMENT_FORBIDDEN_CODE) return TOURNAMENT_FORBIDDEN_KEY;
   // A gender that applies only to players ("Sin definir") cannot be a tournament's gender
-  return code === 'tournaments.gender_not_allowed' ? 'tournaments.errors.gender_not_allowed' : code;
+  if (code === 'tournaments.gender_not_allowed') return 'tournaments.errors.gender_not_allowed';
+  return code === 'tournaments.invalid_category_tolerance' ? 'tournaments.errors.invalid_category_tolerance' : code;
 }
 
 /** Body of `GET`/`PUT /api/admin/tournaments/{tournamentId}/eligibility-profile` (R2b). */
