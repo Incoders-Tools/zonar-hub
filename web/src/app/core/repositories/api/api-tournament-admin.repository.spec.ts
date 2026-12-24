@@ -132,6 +132,31 @@ describe('ApiTournamentAdminRepository public visibility contract', () => {
     expect((await updated).categoryTolerance).toBe(3);
   });
 
+  it('maps the team size and reads no limit when the response predates it (teams S4)', async () => {
+    const result = repository.getAll();
+    http.expectOne('/api/admin/tournaments?organizationId=org-1').flush({
+      items: [{ ...dto, teamMinMembers: 5, teamMaxMembers: 12 }, dto]
+    });
+
+    const [teams, older] = await result;
+    expect([teams.teamMinMembers, teams.teamMaxMembers]).toEqual([5, 12]);
+    expect([older.teamMinMembers, older.teamMaxMembers]).toEqual([null, null]);
+  });
+
+  it('sends the team size on create, null when unset, and maps its refusal to the translation key', async () => {
+    const created = repository.create(createInput({ teamMinMembers: 5, teamMaxMembers: 12 }));
+    const createRequest = http.expectOne('/api/admin/tournaments');
+    expect([createRequest.request.body.teamMinMembers, createRequest.request.body.teamMaxMembers]).toEqual([5, 12]);
+    createRequest.flush({ ...dto, teamMinMembers: 5, teamMaxMembers: 12 });
+    await created;
+
+    const unset = repository.create(createInput());
+    const unsetRequest = http.expectOne('/api/admin/tournaments');
+    expect([unsetRequest.request.body.teamMinMembers, unsetRequest.request.body.teamMaxMembers]).toEqual([null, null]);
+    unsetRequest.flush({ title: 'Bad Request', status: 400, code: 'tournaments.invalid_team_size' }, { status: 400, statusText: 'Bad Request' });
+    await expectAsync(unset).toBeRejectedWithError('tournaments.errors.invalid_team_size');
+  });
+
   it('maps the tenant refusal to the translated forbidden key', async () => {
     const result = repository.create(createInput({ organizationId: 'org-9' }));
 

@@ -188,6 +188,42 @@
         }
       </div>
 
+      <!-- Team size (teams S4): only for the teams modality, both optional, 1–50 and min ≤ max -->
+      @if (isTeamsModality()) {
+        <div class="tournaments-form__field" data-field="team-min-members">
+          <label for="tournament-team-min-members">{{ 'admin.tournaments.form.teamMinMembers' | t }}</label>
+          <input
+            id="tournament-team-min-members"
+            type="number"
+            inputmode="numeric"
+            step="1"
+            formControlName="teamMinMembers"
+            [min]="teamSizeMin"
+            [max]="teamSizeMax"
+            [class.error]="!!teamSizeErrorKey()"
+            [attr.aria-invalid]="teamSizeErrorKey() ? 'true' : null"
+          />
+          <app-field-hint [text]="'admin.tournaments.form.teamSize.hint' | t" [label]="'admin.tournaments.form.teamMinMembers' | t" />
+        </div>
+        <div class="tournaments-form__field" data-field="team-max-members">
+          <label for="tournament-team-max-members">{{ 'admin.tournaments.form.teamMaxMembers' | t }}</label>
+          <input
+            id="tournament-team-max-members"
+            type="number"
+            inputmode="numeric"
+            step="1"
+            formControlName="teamMaxMembers"
+            [min]="teamSizeMin"
+            [max]="teamSizeMax"
+            [class.error]="!!teamSizeErrorKey()"
+            [attr.aria-invalid]="teamSizeErrorKey() ? 'true' : null"
+          />
+          @if (teamSizeErrorKey(); as errorKey) {
+            <span class="tournaments-form__error" role="alert" data-error="team-size">{{ errorKey | t }}</span>
+          }
+        </div>
+      }
+
       <!-- Active Status -->
       <div class="tournaments-form__field tournaments-form__field--toggle">
         <label>{{ 'admin.tournaments.form.status' | t }}</label>

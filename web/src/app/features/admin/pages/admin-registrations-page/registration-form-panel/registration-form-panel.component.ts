@@ -24,8 +24,13 @@ import {
   RegistrationCapacity,
   TournamentRegistration,
   TournamentRegistrationCreate,
-  isRegistrationCapacityFull
+  isRegistrationCapacityFull,
+  registrationUnitOf
 } from '../../../../../core/models/tournament-registration.model';
+import { Team, teamSizeFits } from '../../../../../core/models/team.model';
+import { StatusBadgeComponent } from '../../../../../shared/components/status-badge/status-badge.component';
+import { TranslatePluralPipe } from '../../../../../shared/pipes/translate-plural.pipe';
+import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { Tournament } from '../../../../../core/models/tournament.model';
 import { TournamentEligibilityProfile, TournamentEligibilitySlot } from '../../../../../core/models/tournament-admin.model';
 import { Category, Gender } from '../../../../../core/models/catalog.model';
@@ -36,6 +41,24 @@ import { SportParticipantConfig, ParticipantValidationResult } from '../../../..
 const ACTIVE_STATUSES = new Set(['pending', 'confirmed', 'waitlisted']);
 
 const NOTES_MAX_LENGTH = 2000;
+
+/** Teams are searched after this many characters. */
+export const TEAM_SEARCH_MIN_LENGTH = 2;
+
+/** Wait after the last keystroke before the teams API is asked. */
+const TEAM_SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * Why a team cannot register in the tournament, the client mirror of the contract refusals: it already holds a place
+ * (`team_already_registered`), it is inactive, its member count is outside the tournament's range
+ * (`team_size_out_of_range`) or a member already plays in another registration (`member_already_registered`).
+ */
+export type TeamRegistrationState = 'available' | 'alreadyRegistered' | 'inactive' | 'sizeOutOfRange' | 'memberAlreadyRegistered';
+
+export interface TeamOption {
+  team: Team;
+  state: TeamRegistrationState;
+}
 
 /**
  * Admin create of a tournament registration from organization players (S3, S4). The slots and their rules are the
@@ -55,7 +78,9 @@ const NOTES_MAX_LENGTH = 2000;
     ParticipantSearchComponent,
     ZhSwitchComponent,
     AvailabilityEditorComponent,
-    FormatDatePipe
+    FormatDatePipe,
+    StatusBadgeComponent,
+    TranslatePluralPipe
   ],
   templateUrl: './registration-form-panel.component.html',
   styleUrl: './registration-form-panel.component.scss'
@@ -69,6 +94,7 @@ export class RegistrationFormPanelComponent implements OnInit {
   private readonly categoryRepo = inject(ApiCategoryRepository);
   private readonly genderRepo = inject(ApiGenderRepository);
   private readonly facade = inject(RegistrationFacadeService);
+  private readonly i18n = inject(I18nService);
 
   // Inputs
   readonly tournament = input.required<Tournament>();
@@ -115,6 +141,46 @@ export class RegistrationFormPanelComponent implements OnInit {
 
   readonly capacityFull = computed(() => isRegistrationCapacityFull(this.capacity()));
 
+  // ---- Teams tournaments (teams S1, S3, S4) ----
+
+  /** A teams tournament registers one team instead of players in slots. */
+  readonly isTeamTournament = computed(() => registrationUnitOf(this.tournament()) === 'team');
+  readonly teamSearchMinLength = TEAM_SEARCH_MIN_LENGTH;
+  readonly teamSearchTerm = signal('');
+  readonly teamResults = signal<Team[]>([]);
+  readonly teamSearching = signal(false);
+  readonly teamSearchFailed = signal(false);
+  readonly selectedTeam = signal<Team | null>(null);
+  private teamSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private teamSearchRequestId = 0;
+
+  /** Teams that already hold a place in this tournament. */
+  readonly registeredTeamIds = computed(() => new Set(
+    this.registrations()
+      .filter(r => ACTIVE_STATUSES.has(r.status) && !!r.team)
+      .map(r => r.team!.id)));
+
+  readonly teamOptions = computed<TeamOption[]>(() => this.teamResults().map(team => ({ team, state: this.teamState(team) })));
+
+  readonly teamSearchActive = computed(() => this.teamSearchTerm().trim().length >= TEAM_SEARCH_MIN_LENGTH);
+  readonly teamNoResults = computed(() =>
+    this.teamSearchActive() && !this.teamSearching() && !this.teamSearchFailed() && this.teamResults().length === 0);
+
+  /** "Teams need between 5 and 7 members", "at least 5", "at most 7", or nothing without limits. */
+  readonly teamSizeHint = computed(() => {
+    const { teamMinMembers: min, teamMaxMembers: max } = this.tournament();
+    const key = min != null && max != null ? 'range' : min != null ? 'min' : max != null ? 'max' : null;
+    if (!key) return '';
+    return this.i18n.translate(`registrations.team.sizeHint.${key}`)
+      .replace('{min}', String(min ?? ''))
+      .replace('{max}', String(max ?? ''));
+  });
+
+  readonly selectedTeamState = computed<TeamRegistrationState | null>(() => {
+    const team = this.selectedTeam();
+    return team ? this.teamState(team) : null;
+  });
+
   /** "Complexes" when the tournament is held in several of them (`complexName` then lists them all). */
   readonly tournamentComplexLabelKey = computed(() => tournamentComplexIds(this.tournament()).length > 1
     ? 'registrations.form.tournamentComplexes'
@@ -150,10 +216,15 @@ export class RegistrationFormPanelComponent implements OnInit {
     && this.structureErrors().length === 0
     && this.validationErrors().every(e => e.valid));
 
-  /** Submit needs valid fields, every required slot with an eligible player, and a free place to confirm. */
+  /** The players of a pair or single tournament, or the team of a teams tournament, are ready to register. */
+  private readonly participantsReady = computed(() => this.isTeamTournament()
+    ? this.selectedTeamState() === 'available'
+    : this.allSlotsFilledAndValid());
+
+  /** Submit needs valid fields, every required slot with an eligible player (or a team that may register), and a free place to confirm. */
   readonly canSave = computed(() =>
     this.formValid()
-    && this.allSlotsFilledAndValid()
+    && this.participantsReady()
     && !(this.status() === 'confirmed' && this.capacityFull())
     && !this.loadingTournament()
     && !this.saving());
@@ -166,7 +237,68 @@ export class RegistrationFormPanelComponent implements OnInit {
         this.status.set(this.form.controls.status.value);
       });
 
+    this.destroyRef.onDestroy(() => this.clearTeamSearchTimer());
+    // The slots and their rules belong to players; a teams tournament registers a team
+    if (this.isTeamTournament()) {
+      this.loadingTournament.set(false);
+      return;
+    }
     void this.loadTournamentRules();
+  }
+
+  /** The client mirror of the contract refusals for one team, in the order the API checks them. */
+  teamState(team: Team): TeamRegistrationState {
+    if (this.registeredTeamIds().has(team.id)) return 'alreadyRegistered';
+    if (!team.isActive) return 'inactive';
+    const { teamMinMembers, teamMaxMembers } = this.tournament();
+    if (!teamSizeFits(team.members.length, teamMinMembers, teamMaxMembers)) return 'sizeOutOfRange';
+    const registered = this.registeredPlayerIds();
+    if (team.members.some(m => registered.has(m.playerId))) return 'memberAlreadyRegistered';
+    return 'available';
+  }
+
+  /** Asks the teams API once typing pauses; shorter terms clear the results. */
+  onTeamSearchInput(term: string): void {
+    this.teamSearchTerm.set(term);
+    this.clearTeamSearchTimer();
+    const requestId = ++this.teamSearchRequestId;
+    this.teamSearchFailed.set(false);
+    if (term.trim().length < TEAM_SEARCH_MIN_LENGTH) {
+      this.teamResults.set([]);
+      this.teamSearching.set(false);
+      return;
+    }
+    this.teamSearching.set(true);
+    this.teamSearchTimer = setTimeout(() => void this.runTeamSearch(term, requestId), TEAM_SEARCH_DEBOUNCE_MS);
+  }
+
+  private async runTeamSearch(term: string, requestId: number): Promise<void> {
+    try {
+      const teams = await this.facade.searchTeams(this.tournament().sportId, term);
+      if (requestId !== this.teamSearchRequestId) return;
+      this.teamResults.set(teams);
+    } catch {
+      if (requestId !== this.teamSearchRequestId) return;
+      this.teamResults.set([]);
+      this.teamSearchFailed.set(true);
+    } finally {
+      if (requestId === this.teamSearchRequestId) this.teamSearching.set(false);
+    }
+  }
+
+  private clearTeamSearchTimer(): void {
+    if (this.teamSearchTimer) clearTimeout(this.teamSearchTimer);
+    this.teamSearchTimer = null;
+  }
+
+  /** Only a team that may register can be chosen. */
+  selectTeam(option: TeamOption): void {
+    if (option.state !== 'available') return;
+    this.selectedTeam.set(option.team);
+  }
+
+  clearTeam(): void {
+    this.selectedTeam.set(null);
   }
 
   /** Players of other slots and players already registered appear as unavailable in a slot's search. */
@@ -237,10 +369,12 @@ export class RegistrationFormPanelComponent implements OnInit {
     if (!this.canSave()) return;
 
     const value = this.form.getRawValue();
+    const team = this.isTeamTournament() ? this.selectedTeam() : null;
     const registration: TournamentRegistrationCreate = {
-      participants: [...this.participants().entries()]
+      participants: team ? [] : [...this.participants().entries()]
         .sort(([a], [b]) => a - b)
         .map(([slotNumber, player]) => ({ slotNumber, playerId: player.id })),
+      ...(team ? { teamId: team.id } : {}),
       status: value.status,
       contactEmail: value.contactEmail,
       notes: value.notes,

@@ -268,6 +268,70 @@ describe('TournamentsFormComponent public visibility', () => {
     });
   });
 
+  describe('team size (teams S4)', () => {
+    const teams = { id: 'm-teams', key: 'teams', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Equipes' };
+    const withTeams = (stub: ReturnType<typeof createFacadeStub>) => {
+      stub.modalities.set([teams]);
+      stub.getModalitiesForSport = () => [teams];
+    };
+    const teamTournament = { ...baseTournament, modalityId: 'm-teams', teamMinMembers: 5, teamMaxMembers: 12 };
+    const minInput = () => host().querySelector<HTMLInputElement>('#tournament-team-min-members');
+    const maxInput = () => host().querySelector<HTMLInputElement>('#tournament-team-max-members');
+    const sizeError = () => host().querySelector('[data-error="team-size"]')?.textContent?.trim();
+    const type = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('hides the fields for other modalities and sends no team size', async () => {
+      await render({ ...baseTournament, teamMinMembers: 4, teamMaxMembers: 6 });
+      expect(minInput()).toBeNull();
+      expect(maxInput()).toBeNull();
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ teamMinMembers: null, teamMaxMembers: null }));
+    });
+
+    it('shows "Integrantes mínimos" and "Integrantes máximos" for the teams modality with the stored values and saves them as numbers', async () => {
+      await render(teamTournament, withTeams);
+      const i18n = TestBed.inject(I18nService);
+      expect(host().querySelector('label[for="tournament-team-min-members"]')?.textContent?.trim()).toBe(i18n.translate('admin.tournaments.form.teamMinMembers'));
+      expect(host().querySelector('label[for="tournament-team-max-members"]')?.textContent?.trim()).toBe(i18n.translate('admin.tournaments.form.teamMaxMembers'));
+      expect([minInput()!.value, maxInput()!.value]).toEqual(['5', '12']);
+      expect(host().querySelector('[data-field="team-min-members"] app-field-hint')?.textContent).toContain(i18n.translate('admin.tournaments.form.teamSize.hint'));
+
+      type(maxInput()!, '7');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ teamMinMembers: 5, teamMaxMembers: 7 }));
+    });
+
+    it('leaves both optional: empty fields save no limit', async () => {
+      await render({ ...teamTournament, teamMinMembers: null, teamMaxMembers: null }, withTeams);
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ teamMinMembers: null, teamMaxMembers: null }));
+    });
+
+    it('refuses a bound outside 1–50 and a minimum above the maximum, and sends nothing', async () => {
+      await render(teamTournament, withTeams);
+      const i18n = TestBed.inject(I18nService);
+
+      type(minInput()!, '0');
+      await submit();
+      fixture.detectChanges();
+      expect(sizeError()).toBe(i18n.translate('admin.tournaments.error.teamSizeRange'));
+
+      type(minInput()!, '51');
+      fixture.detectChanges();
+      expect(sizeError()).toBe(i18n.translate('admin.tournaments.error.teamSizeRange'));
+
+      type(minInput()!, '13');
+      await submit();
+      fixture.detectChanges();
+      expect(sizeError()).toBe(i18n.translate('admin.tournaments.error.teamSizeOrder'));
+      expect(facade.saveTournament).not.toHaveBeenCalled();
+    });
+  });
+
   describe('eligibility profile picker (R2b, L8)', () => {
     it('lists the organization profiles, marks inactive ones and explains the inactive fallback', async () => {
       await render(null);

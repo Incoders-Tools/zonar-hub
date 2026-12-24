@@ -35,6 +35,80 @@
       </div>
     </div>
 
+    @if (isTeamTournament()) {
+      <!-- Teams tournament (teams S1, S3, S4): one team of the tournament's sport registers -->
+      <section class="registration-form__team" data-section="team" aria-labelledby="registration-team-title">
+        <h4 class="registration-form__label" id="registration-team-title">{{ 'registrations.team.title' | t }}</h4>
+        @if (teamSizeHint(); as sizeHint) {
+          <p class="registration-form__hint" data-hint="team-size">{{ sizeHint }}</p>
+        }
+        <p class="registration-form__hint" data-hint="team-membership">{{ 'registrations.team.membershipHint' | t }}</p>
+
+        @if (selectedTeam(); as team) {
+          <div class="registration-form__team-selected" data-field="selected-team">
+            <span class="registration-form__team-name">{{ team.name }}</span>
+            <span class="registration-form__team-meta">{{ 'registrations.team.memberCount' | tp: team.members.length }}</span>
+            @if (team.status === 'pending_approval') {
+              <app-status-badge status="warning" label="registrations.team.pendingBadge" />
+            }
+            <button type="button" class="registration-form__team-change" data-action="change-team" (click)="clearTeam()">
+              {{ 'registrations.team.change' | t }}
+            </button>
+          </div>
+          @if (team.status === 'pending_approval') {
+            <p class="registration-form__hint" data-hint="team-pending">{{ 'registrations.team.pendingHint' | t }}</p>
+          }
+        } @else {
+          <div class="registration-form__field">
+            <label class="registration-form__label" for="registration-team-search">{{ 'registrations.team.search' | t }}</label>
+            <input
+              id="registration-team-search"
+              type="search"
+              class="registration-form__input"
+              autocomplete="off"
+              [placeholder]="'registrations.team.searchPlaceholder' | t"
+              [value]="teamSearchTerm()"
+              (input)="onTeamSearchInput($any($event.target).value)" />
+            @if (teamSearching()) {
+              <span class="registration-form__hint" role="status" data-state="team-searching">{{ 'common.loading' | t }}</span>
+            } @else if (teamSearchFailed()) {
+              <span class="registration-form__error" role="alert" data-state="team-search-error">{{ 'registrations.team.searchError' | t }}</span>
+            } @else if (teamNoResults()) {
+              <span class="registration-form__hint" data-state="team-no-results">{{ 'registrations.team.noResults' | t }}</span>
+            } @else if (!teamSearchActive()) {
+              <span class="registration-form__hint">{{ 'registrations.team.searchHint' | t }}</span>
+            }
+          </div>
+          @if (teamOptions().length > 0) {
+            <ul class="registration-form__team-results" data-field="team-results">
+              @for (option of teamOptions(); track option.team.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="registration-form__team-option"
+                    [attr.data-team]="option.team.id"
+                    [attr.data-state]="option.state"
+                    [disabled]="option.state !== 'available'"
+                    [attr.aria-describedby]="option.state !== 'available' ? 'registration-team-reason-' + option.team.id : null"
+                    (click)="selectTeam(option)">
+                    <span class="registration-form__team-name">{{ option.team.name }}</span>
+                    <span class="registration-form__team-meta">{{ 'registrations.team.memberCount' | tp: option.team.members.length }}</span>
+                    @if (option.team.status === 'pending_approval') {
+                      <app-status-badge status="warning" label="registrations.team.pendingBadge" />
+                    }
+                    @if (option.state !== 'available') {
+                      <span class="registration-form__team-reason" [id]="'registration-team-reason-' + option.team.id">
+                        {{ 'registrations.team.state.' + option.state | t }}
+                      </span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+    } @else {
     <p class="registration-form__hint">{{ 'registrations.form.rulesHint' | t }}</p>
 
     @if (loadingTournament()) {
@@ -84,6 +158,7 @@
           </div>
         }
       </app-collapsible-section>
+    }
     }
 
     <!-- Initial status: confirmed needs a free place -->
@@ -165,7 +240,7 @@
       </app-async-button>
     </zh-form-actions>
     @if (!canSave() && !saving()) {
-      <p class="registration-form__hint" data-hint="save-disabled">{{ 'registrations.form.saveDisabledHint' | t }}</p>
+      <p class="registration-form__hint" data-hint="save-disabled">{{ (isTeamTournament() ? 'registrations.team.saveDisabledHint' : 'registrations.form.saveDisabledHint') | t }}</p>
     }
   </form>
 </app-form-shell>

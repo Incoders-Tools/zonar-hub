@@ -240,7 +240,7 @@
         <zh-collection-view
           viewKey="admin-registrations"
           [items]="tableData()"
-          [columns]="listColumns"
+          [columns]="listColumns()"
           [loading]="facade.loading()"
           [error]="!!facade.error()"
           [paginated]="true"
@@ -258,8 +258,11 @@
               [description]="row.notes"
               [status]="row.statusLabel | t"
               [statusVariant]="row.statusVariant"
-              [badge]="row.genderReviewLabel ? (row.genderReviewLabel | t) : null"
+              [badge]="(row.genderReviewLabel || row.teamPendingLabel) ? ((row.genderReviewLabel || row.teamPendingLabel) | t) : null"
               badgeVariant="warning">
+              @if (row.teamMembersDisplay) {
+                <zh-list-card-fact icon="groups" [label]="'registrations.column.members' | t" data-field="team-members">{{ row.teamMembersDisplay }}</zh-list-card-fact>
+              }
               <zh-list-card-fact icon="payments" [label]="'registrations.column.payment' | t">{{ row.paymentLabel | t }}</zh-list-card-fact>
               <zh-list-card-fact [icon]="row.availabilityIcon" [label]="'registrations.column.availability' | t" data-field="availability">{{ row.availabilityDisplay }}</zh-list-card-fact>
               @if (row.pendingPlayerNames) {
@@ -486,6 +489,37 @@
           }
         </ul>
 
+        @if (detail.team; as team) {
+          <!-- A team registration names the team; its members are read from the team (teams S1) -->
+          <section class="admin-registrations__detail-section" data-section="team" aria-labelledby="admin-registrations-detail-participants">
+            <h3 class="admin-registrations__detail-title" id="admin-registrations-detail-participants">
+              {{ 'registrations.column.members' | t }} · {{ 'registrations.team.memberCount' | tp: team.memberCount }}
+            </h3>
+            @if (team.status === 'pending_approval') {
+              <p class="admin-registrations__detail-muted" data-hint="team-pending">
+                <app-status-badge status="warning" label="registrations.team.pendingBadge" />
+                {{ 'registrations.team.pendingHint' | t }}
+              </p>
+            }
+            @if (teamMembersLoading(detail)) {
+              <p class="admin-registrations__detail-muted" role="status" data-state="team-loading">{{ 'common.loading' | t }}</p>
+            } @else if (teamMembersOf(detail); as members) {
+              <ul class="admin-registrations__detail-list" data-field="team-members">
+                @for (member of members; track member.playerId) {
+                  <li>
+                    <span class="admin-registrations__detail-strong">{{ member.displayName }}</span>
+                    @if (member.isCaptain) { <span class="admin-registrations__detail-muted"> · {{ 'registrations.team.captain' | t }}</span> }
+                    @if (isPendingPlayer(member.playerId)) {
+                      <app-status-badge status="info" label="registrations.pendingPlayer.badge" />
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="admin-registrations__detail-muted" data-state="team-members-unknown">{{ 'registrations.team.membersUnavailable' | t }}</p>
+            }
+          </section>
+        } @else {
         <section class="admin-registrations__detail-section" aria-labelledby="admin-registrations-detail-participants">
           <h3 class="admin-registrations__detail-title" id="admin-registrations-detail-participants">{{ 'registrations.column.participants' | t }}</h3>
           <ul class="admin-registrations__detail-list" data-field="participants">
@@ -500,6 +534,7 @@
             }
           </ul>
         </section>
+        }
 
         <section class="admin-registrations__detail-section" data-field="availability" aria-labelledby="admin-registrations-detail-availability">
           <h3 class="admin-registrations__detail-title" id="admin-registrations-detail-availability">{{ 'registrations.column.availability' | t }}</h3>

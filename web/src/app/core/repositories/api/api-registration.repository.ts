@@ -10,18 +10,21 @@ import {
   TournamentRegistration,
   TournamentRegistrationCreate,
   TournamentRegistrationList,
-  TournamentRegistrationStatus
+  TournamentRegistrationStatus,
+  TournamentRegistrationTeam
 } from '../../models/tournament-registration.model';
 import { toRegistrationAvailability } from '../../models/registration-availability.model';
 import { RegistrationRepository } from '../registration.repository';
 import { extractApiErrorCode } from './api-error.util';
 
 /** `seedRank` is optional so a response of an API without seeds still maps (no seed). */
-type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank' | 'requiresGenderReview' | 'availability'> & {
+type RegistrationApiDto = Omit<TournamentRegistration, 'seedRank' | 'requiresGenderReview' | 'availability' | 'team'> & {
   seedRank?: number | null;
   requiresGenderReview?: boolean | null;
   /** Absent on an API without availability: "not given". */
   availability?: unknown;
+  /** Absent on an API without teams: no team. */
+  team?: TournamentRegistrationTeam | null;
 };
 
 interface RegistrationListApiDto {
@@ -47,6 +50,9 @@ const REGISTRATION_ERROR_CODES = new Set([
   'registrations.invalid_payment_status', 'registrations.invalid_payment_transition',
   'registrations.concurrent_modification', 'registrations.invalid_contact_email', 'registrations.contact_email_required',
   'registrations.notes_too_long', 'registrations.invalid_availability',
+  // Teams (`odd/tasks/teams.md`, contract "Team registrations")
+  'registrations.team_required', 'registrations.team_not_allowed', 'registrations.team_not_found',
+  'registrations.team_size_out_of_range', 'registrations.member_already_registered', 'registrations.team_already_registered',
   // Seeds (`PUT .../registrations/seeds`)
   'registrations.seed_duplicate', 'registrations.seed_out_of_range', 'registrations.seed_not_confirmed',
   'registrations.not_found_in_tournament'
@@ -109,7 +115,9 @@ export class ApiRegistrationRepository implements RegistrationRepository {
       notes: blankToNull(registration.notes),
       publicNameConsent: registration.publicNameConsent,
       // Sent only when the form gives it, so an API without availability keeps the body it knows
-      ...(registration.availability === undefined ? {} : { availability: registration.availability })
+      ...(registration.availability === undefined ? {} : { availability: registration.availability }),
+      // Teams-modality tournaments only, so the body of every other tournament stays the one it was
+      ...(registration.teamId ? { teamId: registration.teamId } : {})
     };
     return toModel(await this.request(this.http.post<RegistrationApiDto>(this.endpoint(tournamentId), body)));
   }
@@ -194,6 +202,9 @@ function toModel(dto: RegistrationApiDto): TournamentRegistration {
     seedRank: dto.seedRank ?? null,
     requiresGenderReview: dto.requiresGenderReview === true,
     availability: toRegistrationAvailability(dto.availability),
+    team: dto.team
+      ? { id: dto.team.id, name: dto.team.name, memberCount: dto.team.memberCount ?? 0, status: dto.team.status ?? 'active' }
+      : null,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt
   };

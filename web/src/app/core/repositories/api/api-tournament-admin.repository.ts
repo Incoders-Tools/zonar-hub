@@ -33,6 +33,9 @@ interface TournamentApiDto {
   registrationStartDate: string | null;
   registrationEndDate: string | null;
   maxPairs: number | null;
+  /** Teams modality only (teams S4); older responses without them mean no limit. */
+  teamMinMembers?: number | null;
+  teamMaxMembers?: number | null;
   description: string | null;
   rules: string | null;
   imageUrl: string | null;
@@ -76,6 +79,8 @@ interface TournamentWriteRequest {
   registrationStartDate?: string | null;
   registrationEndDate?: string | null;
   maxPairs?: number | null;
+  teamMinMembers: number | null;
+  teamMaxMembers: number | null;
   description?: string | null;
   rules?: string | null;
   imageUrl?: string | null;
@@ -101,6 +106,7 @@ function tournamentErrorKey(error: unknown): string {
   if (code === TOURNAMENT_FORBIDDEN_CODE) return TOURNAMENT_FORBIDDEN_KEY;
   // A gender that applies only to players ("Sin definir") cannot be a tournament's gender
   if (code === 'tournaments.gender_not_allowed') return 'tournaments.errors.gender_not_allowed';
+  if (code === 'tournaments.invalid_team_size') return 'tournaments.errors.invalid_team_size';
   return code === 'tournaments.invalid_category_tolerance' ? 'tournaments.errors.invalid_category_tolerance' : code;
 }
 
@@ -251,6 +257,8 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       registrationStartDate: tournament.registrationStartDate || null,
       registrationEndDate: tournament.registrationEndDate || null,
       maxPairs: tournament.maxPairs ?? null,
+      teamMinMembers: tournament.teamMinMembers ?? null,
+      teamMaxMembers: tournament.teamMaxMembers ?? null,
       description: tournament.description ?? null,
       rules: tournament.rules ?? null,
       imageUrl: tournament.imageUrl ?? null,
@@ -294,6 +302,8 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       registrationStartDate: dto.registrationStartDate ?? '',
       registrationEndDate: dto.registrationEndDate ?? '',
       maxPairs: dto.maxPairs,
+      teamMinMembers: dto.teamMinMembers ?? null,
+      teamMaxMembers: dto.teamMaxMembers ?? null,
       description: dto.description ?? '',
       rules: dto.rules ?? '',
       imageUrl: dto.imageUrl ?? undefined,

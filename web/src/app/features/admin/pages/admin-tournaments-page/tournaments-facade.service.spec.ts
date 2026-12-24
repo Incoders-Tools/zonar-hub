@@ -196,6 +196,14 @@ describe('TournamentsFacadeService.getModalitiesForSport', () => {
       expect(notification.error).toHaveBeenCalledOnceWith('tournaments.errors.forbidden');
     });
 
+    it('explains a refused team size with its translated key (teams S4)', async () => {
+      tournamentRepoSpy.update.and.rejectWith(new Error('tournaments.errors.invalid_team_size'));
+
+      expect(await service.saveTournament(tournament)).toBeFalse();
+
+      expect(notification.error).toHaveBeenCalledOnceWith('tournaments.errors.invalid_team_size');
+    });
+
     it('shows the generic error toast for other failures', async () => {
       tournamentRepoSpy.update.and.rejectWith(new Error('common.networkUnavailable'));
 

@@ -11,7 +11,7 @@ import { ApiCategoryRepository } from '../../../../../core/repositories/api/api-
 import { ApiGenderRepository } from '../../../../../core/repositories/api/api-gender.repository';
 import { ParticipantSearchComponent } from '../../../../../shared/components/participant-search/participant-search.component';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
-import { Category, Gender, Player, Tournament, TournamentEligibilityProfile } from '../../../../../core/models';
+import { Category, Gender, Player, Team, Tournament, TournamentEligibilityProfile } from '../../../../../core/models';
 import { buildCapacity, buildRegistration } from '../../../../../core/models/tournament-registration.testing';
 
 const tournament = {
@@ -51,13 +51,13 @@ describe('RegistrationFormPanelComponent', () => {
   let fixture: ComponentFixture<RegistrationFormPanelComponent>;
   let component: RegistrationFormPanelComponent;
   let element: HTMLElement;
-  let facade: { create: jasmine.Spy };
+  let facade: { create: jasmine.Spy; searchTeams: jasmine.Spy };
   let tournamentRepo: { getEligibilityProfileId: jasmine.Spy };
   let profileRepo: { getById: jasmine.Spy };
   let i18n: I18nService;
 
   beforeEach(async () => {
-    facade = { create: jasmine.createSpy('create').and.resolveTo(true) };
+    facade = { create: jasmine.createSpy('create').and.resolveTo(true), searchTeams: jasmine.createSpy('searchTeams').and.resolveTo([]) };
     tournamentRepo = { getEligibilityProfileId: jasmine.createSpy('getEligibilityProfileId').and.resolveTo(null) };
     profileRepo = { getById: jasmine.createSpy('getById').and.resolveTo(undefined) };
 
@@ -374,6 +374,129 @@ describe('RegistrationFormPanelComponent', () => {
     await settle(fixture);
 
     expect(saveButton().disabled).toBeTrue();
+  });
+
+  describe('teams tournament (teams S1, S3, S4)', () => {
+    const teamsTournament = { ...tournament, modalityKey: 'teams', sportId: 's-fut', teamMinMembers: 2, teamMaxMembers: 3 } as Tournament;
+    const member = (playerId: string) => ({ playerId, displayName: playerId, isCaptain: false });
+    const team = (id: string, overrides: Partial<Team> = {}): Team => ({
+      id, organizationId: 'org-1', sportId: 's-fut', name: id, categoryId: null, logoUrl: null, notes: null, isActive: true,
+      status: 'active', pendingSince: null, captainPlayerId: null, members: [member(`${id}-a`), member(`${id}-b`)],
+      createdAt: '', updatedAt: '', ...overrides
+    });
+    const available = team('Tigres', { status: 'pending_approval' });
+    const registered = team('Leones');
+    const inactive = team('Pumas', { isActive: false });
+    const tooSmall = team('Gatos', { members: [member('g-a')] });
+    const busyMember = team('Lobos', { members: [member('p-7'), member('l-b')] });
+
+    async function renderTeams(): Promise<void> {
+      fixture = TestBed.createComponent(RegistrationFormPanelComponent);
+      component = fixture.componentInstance;
+      element = fixture.nativeElement;
+      fixture.componentRef.setInput('tournament', teamsTournament);
+      fixture.componentRef.setInput('capacity', buildCapacity());
+      fixture.componentRef.setInput('registrations', [
+        buildRegistration({ id: 'r-7', status: 'confirmed', participants: [{ slotNumber: 1, playerId: 'p-7', firstName: 'Lu', lastName: 'Ok', displayName: 'Lu Ok', club: null }] }),
+        buildRegistration({ id: 'r-8', status: 'pending', participants: [], team: { id: 'Leones', name: 'Leones', memberCount: 2, status: 'active' } }),
+        buildRegistration({ id: 'r-9', status: 'cancelled', participants: [], team: { id: 'Pumas', name: 'Pumas', memberCount: 2, status: 'active' } })
+      ]);
+      fixture.detectChanges();
+      await settle(fixture);
+    }
+
+    async function searchTeams(term: string): Promise<void> {
+      const input = element.querySelector('#registration-team-search') as HTMLInputElement;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await settle(fixture);
+    }
+
+    const option = (id: string) => element.querySelector<HTMLButtonElement>(`[data-team="${id}"]`)!;
+
+    it('replaces the player slots with a team search and explains the team size of the tournament', async () => {
+      await renderTeams();
+      expect(searches().length).toBe(0);
+      expect(tournamentRepo.getEligibilityProfileId).not.toHaveBeenCalled();
+      expect(element.querySelector('#registration-team-search')).not.toBeNull();
+      expect(element.querySelector('[data-hint="team-size"]')?.textContent?.trim()).toBe('Los equipos deben tener entre 2 y 3 integrantes.');
+      expect(saveButton().disabled).toBeTrue();
+      expect(element.querySelector('[data-hint="save-disabled"]')?.textContent?.trim()).toBe(i18n.translate('registrations.team.saveDisabledHint'));
+    });
+
+    it('names the size hint with one bound and leaves it out without bounds', async () => {
+      await renderTeams();
+      fixture.componentRef.setInput('tournament', { ...teamsTournament, teamMaxMembers: null });
+      fixture.detectChanges();
+      expect(element.querySelector('[data-hint="team-size"]')?.textContent?.trim()).toBe('Los equipos deben tener al menos 2 integrantes.');
+      fixture.componentRef.setInput('tournament', { ...teamsTournament, teamMinMembers: null, teamMaxMembers: null });
+      fixture.detectChanges();
+      expect(element.querySelector('[data-hint="team-size"]')).toBeNull();
+    });
+
+    it('searches teams of the tournament sport and disables the ones the API would refuse, saying why', async () => {
+      facade.searchTeams.and.resolveTo([available, registered, inactive, tooSmall, busyMember]);
+      await renderTeams();
+      await searchTeams('o');
+      expect(facade.searchTeams).not.toHaveBeenCalled();
+
+      await searchTeams('os');
+      expect(facade.searchTeams).toHaveBeenCalledOnceWith('s-fut', 'os');
+      expect(option('Tigres').disabled).toBeFalse();
+      expect(option('Tigres').textContent).toContain(i18n.translate('registrations.team.pendingBadge'));
+      const states = ['Leones', 'Pumas', 'Gatos', 'Lobos'].map(id => [option(id).disabled, option(id).dataset['state']]);
+      expect(states).toEqual([
+        [true, 'alreadyRegistered'], [true, 'inactive'], [true, 'sizeOutOfRange'], [true, 'memberAlreadyRegistered']
+      ]);
+      expect(option('Gatos').textContent).toContain(i18n.translate('registrations.team.state.sizeOutOfRange'));
+    });
+
+    it('explains an empty and a failed search', async () => {
+      await renderTeams();
+      await searchTeams('zz');
+      expect(element.querySelector('[data-state="team-no-results"]')?.textContent?.trim()).toBe(i18n.translate('registrations.team.noResults'));
+
+      facade.searchTeams.and.rejectWith(new Error('common.networkUnavailable'));
+      await searchTeams('zzz');
+      expect(element.querySelector('[data-state="team-search-error"]')?.textContent?.trim()).toBe(i18n.translate('registrations.team.searchError'));
+    });
+
+    it('registers the chosen team with no participants', async () => {
+      facade.searchTeams.and.resolveTo([available]);
+      await renderTeams();
+      await searchTeams('tig');
+      option('Tigres').click();
+      await settle(fixture);
+
+      expect(element.querySelector('[data-field="selected-team"]')?.textContent).toContain('Tigres');
+      expect(element.querySelector('[data-hint="team-pending"]')).not.toBeNull();
+      saveButton().click();
+      await settle(fixture);
+
+      expect(facade.create).toHaveBeenCalledOnceWith(jasmine.objectContaining({ participants: [], teamId: 'Tigres', status: 'pending' }));
+    });
+
+    it('changes the chosen team', async () => {
+      facade.searchTeams.and.resolveTo([available]);
+      await renderTeams();
+      await searchTeams('tig');
+      option('Tigres').click();
+      await settle(fixture);
+      (element.querySelector('[data-action="change-team"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(element.querySelector('[data-field="selected-team"]')).toBeNull();
+      expect(saveButton().disabled).toBeTrue();
+    });
+  });
+
+  it('sends no team for a pairs tournament', async () => {
+    await render();
+    await pick(1, ana);
+    await pick(2, bea);
+    saveButton().click();
+    await settle(fixture);
+    expect(Object.keys(facade.create.calls.mostRecent().args[0])).not.toContain('teamId');
   });
 
   it('emits cancelled', async () => {
