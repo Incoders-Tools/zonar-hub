@@ -1,8 +1,13 @@
 <div class="filter-panel" [class.filter-panel--collapsible]="collapsible()">
   @if (collapsible()) {
-    <button class="filter-panel__toggle" (click)="toggleCollapsed()">
-      <span class="filter-panel__toggle-icon" [class.filter-panel__toggle-icon--open]="!collapsed()">▸</span>
+    <button
+      type="button"
+      class="filter-panel__toggle"
+      [attr.aria-expanded]="!collapsed()"
+      (click)="toggleCollapsed()">
+      <mat-icon class="filter-panel__toggle-lead" aria-hidden="true">tune</mat-icon>
       <span class="filter-panel__toggle-label">{{ 'filter.title' | t }}</span>
+      <mat-icon class="filter-panel__toggle-icon" [class.filter-panel__toggle-icon--open]="!collapsed()" aria-hidden="true">expand_more</mat-icon>
     </button>
   }
 
@@ -10,45 +15,66 @@
     <div class="filter-panel__body">
       <div class="filter-panel__fields">
         @for (field of fields(); track field.key) {
-          <div class="filter-panel__field">
-            <label class="filter-panel__label" [for]="'filter-' + field.key">{{ field.labelKey | t }}</label>
+          <div class="filter-panel__field" [class.filter-panel__field--search]="field.type === 'text'">
             @if (field.type === 'text') {
-              <input
-                class="filter-panel__input"
-                [id]="'filter-' + field.key"
-                type="text"
-                [placeholder]="'filter.search' | t"
-                [(ngModel)]="values[field.key]" />
+              <label class="filter-panel__label" [for]="'filter-' + field.key">{{ field.labelKey | t }}</label>
+              <!-- Enter applies every filter; the clear button empties the field and applies again (S12) -->
+              <div class="filter-panel__search">
+                <mat-icon class="filter-panel__search-icon" aria-hidden="true">search</mat-icon>
+                <input
+                  class="filter-panel__input"
+                  [id]="'filter-' + field.key"
+                  type="search"
+                  enterkeyhint="search"
+                  autocomplete="off"
+                  [placeholder]="'filter.search' | t"
+                  [(ngModel)]="values[field.key]"
+                  (keydown.enter)="applyFromKeyboard($event)" />
+                @if (values[field.key]) {
+                  <button
+                    type="button"
+                    class="filter-panel__search-clear"
+                    [attr.aria-label]="'filter.clearSearch' | t"
+                    [title]="'filter.clearSearch' | t"
+                    (click)="clearField(field.key)">
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                }
+              </div>
             }
             @if (field.type === 'select' && field.options) {
-              <select
+              <zh-select
                 class="filter-panel__select"
-                [id]="'filter-' + field.key"
+                [label]="field.labelKey | t"
+                [inputId]="'filter-' + field.key"
+                [placeholder]="'common.viewAll' | t"
+                [options]="selectOptions()[field.key] ?? []"
                 [(ngModel)]="values[field.key]">
-                <option value="">{{ 'common.viewAll' | t }}</option>
-                @for (opt of field.options; track opt.value) {
-                  <option [value]="opt.value">{{ opt.labelKey | t }}</option>
-                }
-              </select>
+              </zh-select>
             }
           </div>
         }
       </div>
 
       <div class="filter-panel__actions">
-        <button class="filter-panel__clear" (click)="clear()">{{ 'filter.clear' | t }}</button>
-        <button class="filter-panel__apply" (click)="apply()">{{ 'filter.apply' | t }}</button>
+        <button type="button" class="filter-panel__clear" (click)="clear()">{{ 'filter.clear' | t }}</button>
+        <button type="button" class="filter-panel__apply" (click)="apply()">{{ 'filter.apply' | t }}</button>
       </div>
 
       <!-- Multi-criteria sort sub-panel -->
       @if (sortFields().length > 0) {
         <div class="sort-builder">
-          <button class="sort-builder__toggle" (click)="toggleSorts()">
+          <button
+            type="button"
+            class="sort-builder__toggle"
+            [attr.aria-expanded]="sortsOpen()"
+            (click)="toggleSorts()">
+            <mat-icon class="sort-builder__toggle-lead" aria-hidden="true">sort</mat-icon>
             <span class="sort-builder__toggle-label">{{ 'filter.sorts' | t }}</span>
             @if (sortRules.length > 0) {
               <span class="sort-builder__count">{{ sortRules.length }}</span>
             }
-            <span class="sort-builder__toggle-icon" [class.sort-builder__toggle-icon--open]="sortsOpen()">▸</span>
+            <mat-icon class="sort-builder__toggle-icon" [class.sort-builder__toggle-icon--open]="sortsOpen()" aria-hidden="true">expand_more</mat-icon>
           </button>
 
           @if (sortsOpen()) {
@@ -59,36 +85,41 @@
 
               @for (rule of sortRules; track $index; let i = $index) {
                 <div class="sort-builder__rule" cdkDrag>
-                  <span class="sort-builder__drag-handle" cdkDragHandle>⠿</span>
-                  <select
+                  <span class="sort-builder__drag-handle" cdkDragHandle [title]="'filter.dragSortRule' | t">
+                    <mat-icon aria-hidden="true">drag_indicator</mat-icon>
+                  </span>
+                  <span class="sort-builder__position" aria-hidden="true">{{ i + 1 }}</span>
+                  <zh-select
                     class="sort-builder__field-select"
+                    [ariaLabel]="'filter.sortField' | t"
+                    [options]="ruleFieldOptions()[i] ?? []"
                     [ngModel]="rule.field"
                     (ngModelChange)="updateSortField(i, $event)">
-                    @for (opt of availableFieldsForRule(rule.field); track opt.key) {
-                      <option [value]="opt.key">{{ opt.labelKey | t }}</option>
-                    }
-                  </select>
+                  </zh-select>
 
-                  <select
+                  <zh-select
                     class="sort-builder__dir-select"
+                    [ariaLabel]="'filter.sortDirection' | t"
+                    [options]="directionOptions()"
                     [ngModel]="rule.dir"
                     (ngModelChange)="updateSortDir(i, $event)">
-                    <option value="asc">{{ 'filter.sortAsc' | t }}</option>
-                    <option value="desc">{{ 'filter.sortDesc' | t }}</option>
-                  </select>
+                  </zh-select>
 
                   <button
+                    type="button"
                     class="sort-builder__remove"
                     (click)="removeSortRule(i)"
+                    [title]="'common.remove' | t"
                     [attr.aria-label]="'common.remove' | t">
-                    ✕
+                    <mat-icon aria-hidden="true">close</mat-icon>
                   </button>
                 </div>
               }
 
               @if (canAddSortRule()) {
-                <button class="sort-builder__add" (click)="addSortRule()">
-                  + {{ 'filter.addSortRule' | t }}
+                <button type="button" class="sort-builder__add" (click)="addSortRule()">
+                  <mat-icon aria-hidden="true">add</mat-icon>
+                  {{ 'filter.addSortRule' | t }}
                 </button>
               }
             </div>

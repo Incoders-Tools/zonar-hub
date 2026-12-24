@@ -8,18 +8,19 @@ Panel compartido para filtros simples y construcción de reglas de ordenamiento 
 ### Inputs
 | Input | Tipo | Default | Uso real |
 |---|---:|---:|---|
-| `fields` | `FilterField[]` | requerido | Campos renderizados como texto o select. |
+| `fields` | `FilterField[]` | requerido | Campos renderizados como búsqueda (texto) o `zh-select`. |
 | `sortFields` | `SortOption[]` | `[]` | Campos disponibles para reglas de ordenamiento. |
-| `defaultSortRules` | `SortRule[]` | `[]` | Copiadas a `sortRules` en `ngOnInit`. |
+| `defaultSortRules` | `SortRule[]` | `[]` | Copiadas a `sortRules` en `ngOnInit` (si no hay `activeSortRules`). |
+| `activeSortRules` | `SortRule[] \| null` | `null` | Reglas que el host aplicó por otra vía (click en un encabezado): el builder las muestra sin volver a emitir `sortRulesChanged`. `null` deja al builder a cargo de sus reglas. |
 | `collapsible` | `boolean` | `false` | Muestra botón de colapsar/expandir. |
 | `defaultCollapsed` | `boolean` | `false` | Inicializa el panel colapsado en `ngOnInit`. |
 
 ### Outputs
 | Output | Payload | Cuándo emite |
 |---|---|---|
-| `filtersApplied` | `Record<string, string>` | Al hacer click en aplicar. |
+| `filtersApplied` | `Record<string, string>` | Al hacer click en aplicar, al presionar Enter en un campo de texto, o al borrar un campo de texto con su botón (con ese campo vacío). |
 | `filtersCleared` | `void` | Al limpiar filtros. |
-| `sortRulesChanged` | `SortRule[]` | Al agregar, remover, cambiar o reordenar reglas; también emite `[]` al limpiar. |
+| `sortRulesChanged` | `SortRule[]` | Al agregar, remover, cambiar o reordenar reglas; también emite `[]` al limpiar. No emite cuando el valor elegido es el mismo. |
 
 ### Modelos auxiliares
 | Modelo | Campos |
@@ -31,50 +32,59 @@ Panel compartido para filtros simples y construcción de reglas de ordenamiento 
 ## Dependencias
 | Tipo | Dependencia |
 |---|---|
-| Angular | `input`, `output`, `signal`, `FormsModule` con `ngModel` |
+| Angular | `input`, `output`, `signal`, `computed`, `effect`, `FormsModule` con `ngModel` |
 | CDK | `CdkDropList`, `CdkDrag`, `CdkDragHandle`, `moveItemInArray` |
-| Pipes | `TranslatePipe` |
+| Material | `MatIcon` (Material Symbols) |
+| Componentes | `ZhSelectComponent` (selects del filtro y del sort builder) |
+| Servicios / pipes | `I18nService` (opciones traducidas), `TranslatePipe` |
 
 ## Comportamiento de template / estructura UI
-- Renderiza un contenedor `.filter-panel` con cuerpo de campos y acciones.
-- Soporta campos `text` y `select`; no soporta fechas, multiselect ni autocomplete en el estado actual.
-- El subpanel `sort-builder` permite abrir/cerrar reglas, agregar reglas sin repetir campo, cambiar dirección, remover y reordenar por drag/drop.
-- `values` y `sortRules` son estado mutable público del componente; filtros no se aplican automáticamente al tipear.
+- Cabecera colapsable (`tune` + "Filtros" + chevron que gira) con `aria-expanded`.
+- Campo `text` = buscador (S12): ícono de lupa dentro del control, `type="search"`, `enterkeyhint="search"`, botón de
+  borrar (solo con texto) y los tokens `--zh-control-*` (mixin `form-control`) para reposo, hover y foco. **Enter aplica
+  todos los filtros**, igual que el botón; borrar con la X vacía el campo y vuelve a aplicar.
+- Campo `select` = `zh-select` con fila "Ver todos" (`common.viewAll`, valor `''`) y opciones traducidas.
+- El subpanel `sort-builder` es el contenedor de ordenamientos custom: cada regla tiene prioridad numerada, campo
+  (`zh-select`, sin repetir campos entre reglas) y dirección (`zh-select` asc/desc), se reordena por drag/drop
+  (`drag_indicator`) y se quita con su botón.
+- `values` y `sortRules` son estado público del componente (`sortRules` vive en un signal con getter/setter).
 
 ## Estados y variantes
 - Collapsed/expanded por `collapsible` + `collapsed`.
-- Sort panel abierto/cerrado por `sortsOpen`.
+- Sort panel abierto/cerrado por `sortsOpen`; badge con la cantidad de reglas.
 - Empty de sort rules: muestra `filter.noSortRules`.
-- Active filters: getter `hasActiveFilters`, actualmente no usado visualmente en template.
-- Disabled: no hay inputs/buttons disabled salvo que no haya campos disponibles para agregar regla.
+- Búsqueda con texto: aparece el botón de borrar.
 - Loading/error/success: no forman parte de este primitivo.
 
 ## Accesibilidad
-- Labels asociados con `for="filter-{key}"`.
-- Botón remover sort rule usa `aria-label` traducido.
-- Botones de toggle no declaran `aria-expanded` ni `type="button"`.
-- Drag handle no tiene texto/instrucciones accesibles.
+- Labels asociados con `for="filter-{key}"` (texto) o el label de `zh-select` (`inputId` = `filter-{key}`).
+- Toggles con `type="button"` y `aria-expanded`.
+- Botón de borrar búsqueda con `aria-label`/`title` `filter.clearSearch`; selects de cada regla con `aria-label`
+  `filter.sortField` y `filter.sortDirection`; quitar regla con `common.remove`.
+- Íconos `aria-hidden`; la prioridad numerada es visual (`aria-hidden`), el orden del DOM ya es el de prioridad.
+- Drag handle con `title` `filter.dragSortRule`; el reordenamiento por teclado no está disponible.
 
 ## i18n
-- Usa keys para labels de campos/opciones y acciones (`filter.title`, `filter.search`, `common.viewAll`, `filter.clear`, etc.).
-- Textos/símbolos hardcodeados observados: iconos visuales `▸`, `✕`, `⠿` y prefijo `+`; son símbolos, no copias traducibles completas.
-- El spec usa labelKeys de ejemplo como `Name`, `Level`, `Date`, pero eso no afecta runtime.
+`filter.title`, `filter.search`, `filter.clearSearch`, `filter.apply`, `filter.clear`, `filter.sorts`,
+`filter.noSortRules`, `filter.sortAsc`, `filter.sortDesc`, `filter.sortField`, `filter.sortDirection`,
+`filter.dragSortRule`, `filter.addSortRule`, `common.viewAll`, `common.remove`; labelKeys de campos/opciones del host.
+Las opciones de los `zh-select` se traducen en `computed` y siguen el cambio de idioma.
 
 ## Theming
-- SCSS usa tokens `--zh-*` para superficies, texto, bordes, spacing, radio y estados.
-- Se observan tamaños fijos y símbolos; revisar SCSS si se requiere densidad configurable global.
+Solo tokens `--zh-*` (controles `--zh-control-*`, foco con el mixin `focus-ring`, movimiento `--zh-motion-*`).
 
 ## Testing
-- `filter-panel.component.spec.ts` cubre creación y lógica del sort builder: agregar/remover reglas, emisión, no exceder campos, campos disponibles, clear, defaults y toggle.
-- Faltan pruebas de template para filtros text/select, aplicar, colapsable, drag/drop real y accesibilidad.
+`filter-panel.component.spec.ts`: Enter en la búsqueda aplica; ícono, placeholder y `enterkeyhint`; botón de borrar
+(visible solo con texto, vacía y re-aplica); `zh-select` con "Ver todos" y opciones traducidas; valor del select al
+aplicar; aplicar/limpiar; `aria-expanded`; sort builder (agregar, quitar, cambiar campo y dirección vía `zh-select`,
+campos disponibles por regla, límite, defaults, `activeSortRules` sin re-emitir, toggle).
 
 ## Guía de reutilización
-- Usar como panel estándar de filtros en CRUD/listados antes de crear filtros locales.
-- Mantenerlo para filtros simples. Si la pantalla requiere fechas/rangos, autocomplete o multiselect, extender este primitivo o un componente compartido relacionado en vez de crear un patrón paralelo.
-- El consumidor es responsable de ejecutar la consulta o filtrar datos al recibir `filtersApplied`/`sortRulesChanged`.
+- Panel estándar de filtros en CRUD/listados; no crear filtros locales.
+- Para ordenar en el navegador las filas visibles, combinar `sortRulesChanged`/`activeSortRules` con `sortRows`
+  (`shared/components/data-table/data-table-sort.ts`) y el `sortState` de la tabla (ejemplo: `admin-players-page`).
+- El consumidor ejecuta la consulta o filtra datos al recibir `filtersApplied`/`sortRulesChanged`.
 
 ## Compliance gaps
-- No cubre loading/empty/error/success porque es un panel de control, pero las pantallas consumidoras sí deben cubrir esos estados.
-- Falta soporte actual para rangos de fechas y validación cruzada global de date ranges.
-- Accesibilidad de colapsado y drag/drop incompleta.
-- Tests aún no cubren interacciones DOM principales.
+- Sin rangos de fechas, autocomplete ni multiselect.
+- Reordenar reglas por teclado no está soportado.

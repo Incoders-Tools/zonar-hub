@@ -1,15 +1,45 @@
 <div class="admin-dashboard">
-  <div class="admin-dashboard__header">
-    <h1 class="admin-dashboard__title">{{ 'admin.dashboard' | t }}</h1>
-    @if (activeOrg.activeOrganizationName()) {
-      <p class="admin-dashboard__org-context">{{ activeOrg.activeOrganizationName() }}</p>
+  <!-- Match-day header (S14): the floodlit court of the public pages, the organization and its live signals -->
+  <header class="dash-hero">
+    <div class="dash-hero__court" aria-hidden="true"></div>
+    <div class="dash-hero__content">
+      <p class="dash-hero__date">{{ todayLabel() }}</p>
+      <h1 class="dash-hero__title">{{ activeOrg.activeOrganizationName() || ('admin.dashboard' | t) }}</h1>
+      @if (activeOrg.activeOrganizationName()) {
+        <p class="dash-hero__context">{{ 'admin.dashboard' | t }}</p>
+      }
+
+      @if (activeOrg.activeOrganizationId() && !agendaLoading() && !agendaError()) {
+        <ul class="dash-hero__signals" data-testid="dashboard-signals">
+          @if (liveCount() > 0) {
+            <li class="dash-signal dash-signal--live" data-signal="live">{{ 'dashboard.signal.live' | tp: liveCount() }}</li>
+          }
+          @if (openCount() > 0) {
+            <li class="dash-signal dash-signal--open" data-signal="open">{{ 'dashboard.signal.open' | tp: openCount() }}</li>
+          }
+          @if (liveCount() === 0 && openCount() === 0) {
+            <li class="dash-signal dash-signal--quiet" data-signal="quiet">{{ 'dashboard.signal.quiet' | t }}</li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (actions().length > 0) {
+      <nav class="dash-hero__actions" [attr.aria-label]="'dashboard.actions.label' | t">
+        @for (action of actions(); track action.routerLink; let first = $first) {
+          <a class="dash-hero__action" [class.dash-hero__action--primary]="first" [routerLink]="action.routerLink">
+            <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+            <span>{{ action.labelKey | t }}</span>
+          </a>
+        }
+      </nav>
     }
-  </div>
+  </header>
 
   @if (showSetupPrompt()) {
     <div class="setup-banner">
       <div class="setup-banner__content">
-        <span class="setup-banner__icon">🚀</span>
+        <mat-icon class="setup-banner__icon" aria-hidden="true">rocket_launch</mat-icon>
         <div>
           <h2 class="setup-banner__title">{{ 'onboarding.banner.title' | t }}</h2>
           <p class="setup-banner__desc">{{ 'onboarding.banner.desc' | t }}</p>
@@ -38,187 +68,231 @@
 
   <!-- Without an active organization only the organization step is known; no summary counts are shown -->
   @if (showSetupGuidance() && !activeOrg.activeOrganizationId()) {
-    <div class="setup-checklist">
+    <section class="setup-checklist">
       <div class="setup-checklist__header">
         <h2 class="setup-checklist__title">{{ 'dashboard.checklist.title' | t }}</h2>
       </div>
       <ul class="setup-checklist__list">
         <li class="setup-checklist__item">
-          <span class="setup-checklist__icon">🏛️</span>
-          <span class="setup-checklist__check">⬜</span>
+          <mat-icon class="setup-checklist__check" aria-hidden="true">radio_button_unchecked</mat-icon>
+          <mat-icon class="setup-checklist__icon" aria-hidden="true">corporate_fare</mat-icon>
           <a class="setup-checklist__label setup-checklist__label--link" routerLink="/admin/system/organizations">{{ 'dashboard.checklist.organization' | t }}</a>
         </li>
       </ul>
-    </div>
+    </section>
   }
 
-  <!-- Setup Progress Checklist -->
-  @if (showSetupGuidance() && summary() && !isSetupComplete()) {
-    <div class="setup-checklist">
-      <div class="setup-checklist__header">
-        <h2 class="setup-checklist__title">{{ 'dashboard.checklist.title' | t }}</h2>
-        <span class="setup-checklist__progress">{{ setupProgress().done }}/{{ setupProgress().total }}</span>
-      </div>
-      <div class="setup-checklist__bar">
-        <div class="setup-checklist__fill" [style.width.%]="setupProgress().percent"></div>
-      </div>
-      <ul class="setup-checklist__list">
-        @for (item of setupChecklist(); track item.labelKey) {
-          <li class="setup-checklist__item" [class.setup-checklist__item--done]="item.done">
-            <span class="setup-checklist__icon">{{ item.icon }}</span>
-            <span class="setup-checklist__check">{{ item.done ? '✅' : '⬜' }}</span>
-            @if (item.routerLink && !item.done) {
-              <a class="setup-checklist__label setup-checklist__label--link" [routerLink]="item.routerLink">{{ item.labelKey | t }}</a>
-            } @else {
-              <span class="setup-checklist__label">{{ item.labelKey | t }}</span>
-            }
-          </li>
-        }
-      </ul>
-    </div>
-  }
-
+  <!-- Key figures: two primary tiles, the rest as compact facts (S7 singular/plural labels) -->
   @if (summary()) {
-    <div class="stats-grid">
-      <div class="stat-card stat-card--primary">
-        <div class="stat-card__icon">🏆</div>
-        <span class="stat-card__value">{{ totalTournaments() }}</span>
-        <span class="stat-card__label">{{ 'admin.tournaments' | t }}</span>
+    <section class="dash-kpis" [attr.aria-label]="'dashboard.kpi.label' | t">
+      <div class="dash-kpi dash-kpi--primary" data-kpi="tournaments">
+        <mat-icon class="dash-kpi__icon" aria-hidden="true">emoji_events</mat-icon>
+        <p class="dash-kpi__figure">
+          <span class="dash-kpi__value">{{ activeTournaments() }}</span>
+          <span class="dash-kpi__label">{{ 'dashboard.kpi.activeTournaments' | tp: activeTournaments() }}</span>
+        </p>
+        <p class="dash-kpi__context">
+          {{ 'dashboard.kpi.totalTournaments' | tp: totalTournaments() }}, {{ 'dashboard.kpi.finishedTournaments' | tp: finishedTournaments() }}
+        </p>
       </div>
-      <div class="stat-card stat-card--success">
-        <div class="stat-card__icon">▶️</div>
-        <span class="stat-card__value">{{ activeTournaments() }}</span>
-        <span class="stat-card__label">{{ 'dashboard.activeTournaments' | t }}</span>
+
+      <div class="dash-kpi dash-kpi--primary" data-kpi="registrations">
+        <mat-icon class="dash-kpi__icon" aria-hidden="true">how_to_reg</mat-icon>
+        <p class="dash-kpi__figure">
+          <span class="dash-kpi__value">{{ totalRegistrations() }}</span>
+          <span class="dash-kpi__label">{{ 'dashboard.kpi.registrations' | tp: totalRegistrations() }}</span>
+        </p>
+        <p class="dash-kpi__context">
+          @if (openCount() > 0) {
+            {{ 'dashboard.signal.open' | tp: openCount() }}
+          } @else {
+            {{ 'dashboard.kpi.registrationsClosed' | t }}
+          }
+        </p>
       </div>
-      <div class="stat-card stat-card--info">
-        <div class="stat-card__icon">✅</div>
-        <span class="stat-card__value">{{ finishedTournaments() }}</span>
-        <span class="stat-card__label">{{ 'dashboard.finishedTournaments' | t }}</span>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card__icon">👥</div>
-        <span class="stat-card__value">{{ totalPlayers() }}</span>
-        <span class="stat-card__label">{{ 'admin.players' | t }}</span>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card__icon">📋</div>
-        <span class="stat-card__value">{{ totalRegistrations() }}</span>
-        <span class="stat-card__label">{{ 'admin.registrations' | t }}</span>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card__icon">🏟️</div>
-        <span class="stat-card__value">{{ complexCount() }}</span>
-        <span class="stat-card__label">{{ 'admin.complexes' | t }}</span>
-      </div>
-    </div>
+
+      <ul class="dash-facts">
+        <li class="dash-fact" data-kpi="players">
+          <mat-icon class="dash-fact__icon" aria-hidden="true">groups</mat-icon>
+          <span class="dash-kpi__value dash-fact__value">{{ totalPlayers() }}</span>
+          <span class="dash-fact__label">{{ 'dashboard.kpi.players' | tp: totalPlayers() }}</span>
+        </li>
+        <li class="dash-fact" data-kpi="complexes">
+          <mat-icon class="dash-fact__icon" aria-hidden="true">stadium</mat-icon>
+          <span class="dash-kpi__value dash-fact__value">{{ complexCount() }}</span>
+          <span class="dash-fact__label">
+            {{ 'dashboard.kpi.complexes' | tp: complexCount() }}
+            <span class="dash-fact__extra">{{ 'dashboard.kpi.courts' | tp: courtCount() }}</span>
+          </span>
+        </li>
+        <li class="dash-fact" data-kpi="sports">
+          <mat-icon class="dash-fact__icon" aria-hidden="true">sports</mat-icon>
+          <span class="dash-kpi__value dash-fact__value">{{ activeSportsCount() }}</span>
+          <span class="dash-fact__label">{{ 'dashboard.kpi.sports' | tp: activeSportsCount() }}</span>
+        </li>
+      </ul>
+    </section>
   }
 
-  <!-- Usage Progress Section -->
-  @if (summary() && currentPlan()) {
-    <div class="dashboard-section">
-      <h2 class="dashboard-section__title">{{ 'dashboard.planUsage' | t }}</h2>
-      <div class="usage-grid">
-        <!-- Tournaments usage -->
-        @if (tournamentUsage().max !== null) {
-          <div class="usage-card">
-            <div class="usage-card__header">
-              <span class="usage-card__label">{{ 'admin.tournaments' | t }}</span>
-              <span class="usage-card__count">{{ tournamentUsage().current }} / {{ tournamentUsage().max }}</span>
-            </div>
-            <div class="usage-card__bar">
-              <div class="usage-card__fill"
-                   [class.usage-card__fill--warning]="tournamentUsage().percent >= 80"
-                   [class.usage-card__fill--danger]="tournamentUsage().percent >= 100"
-                   [style.width.%]="tournamentUsage().percent"></div>
-            </div>
-          </div>
-        }
-        <!-- Registrations usage (data scoped to active organization) -->
-        @if (registrationUsage().max !== null) {
-          <div class="usage-card">
-            <div class="usage-card__header">
-              <span class="usage-card__label">{{ 'admin.registrations' | t }}</span>
-              <span class="usage-card__count">{{ registrationUsage().current }} / {{ registrationUsage().max }}</span>
-            </div>
-            <div class="usage-card__bar">
-              <div class="usage-card__fill"
-                   [class.usage-card__fill--warning]="registrationUsage().percent >= 80"
-                   [class.usage-card__fill--danger]="registrationUsage().percent >= 100"
-                   [style.width.%]="registrationUsage().percent"></div>
-            </div>
-          </div>
-        }
-        <!-- Admins usage -->
-        <div class="usage-card">
-          <div class="usage-card__header">
-            <span class="usage-card__label">{{ 'admin.users' | t }}</span>
-            <span class="usage-card__count">{{ adminUsage().current }} / {{ adminUsage().max }}</span>
-          </div>
-          <div class="usage-card__bar">
-            <div class="usage-card__fill"
-                 [class.usage-card__fill--warning]="adminUsage().percent >= 80"
-                 [class.usage-card__fill--danger]="adminUsage().percent >= 100"
-                 [style.width.%]="adminUsage().percent"></div>
-          </div>
+  <div class="dash-columns">
+    <!-- Agenda: what is happening now and next, each with its own shortcuts -->
+    @if (activeOrg.activeOrganizationId()) {
+      <section class="dash-agenda" data-testid="dashboard-agenda">
+        <div class="dash-section-head">
+          <h2 class="dash-section-head__title">{{ 'dashboard.agenda.title' | t }}</h2>
+          @if (canOpenTournaments() && agenda().length > 0) {
+            <a class="dash-section-head__link" routerLink="/admin/tournaments">{{ 'dashboard.agenda.viewAll' | t }}</a>
+          }
         </div>
-        <!-- Complexes usage -->
-        <div class="usage-card">
-          <div class="usage-card__header">
-            <span class="usage-card__label">{{ 'admin.complexes' | t }}</span>
-            <span class="usage-card__count">{{ complexUsage().current }} / {{ complexUsage().max }}</span>
-          </div>
-          <div class="usage-card__bar">
-            <div class="usage-card__fill"
-                 [class.usage-card__fill--warning]="complexUsage().percent >= 80"
-                 [class.usage-card__fill--danger]="complexUsage().percent >= 100"
-                 [style.width.%]="complexUsage().percent"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  }
 
-  @if (!showSetupPrompt()) {
-    <div class="dashboard-section">
-      <h2 class="dashboard-section__title">{{ 'dashboard.overview' | t }}</h2>
-      <div class="dashboard-charts">
-        <!-- Summary charts only render real data; quick actions stay available on loading or error -->
-        @if (summary()) {
-          <div class="chart-card" data-testid="dashboard-summary-charts">
-            <h3 class="chart-card__title">{{ 'dashboard.tournamentsByStatus' | t }}</h3>
-            <div class="chart-card__body">
-              <div class="chart-bar-group">
-                <div class="chart-bar">
-                  <div class="chart-bar__fill chart-bar__fill--primary" [style.width.%]="totalTournaments() > 0 ? (activeTournaments() / totalTournaments()) * 100 : 0"></div>
-                  <span class="chart-bar__label">{{ 'dashboard.active' | t }} ({{ activeTournaments() }})</span>
+        @if (agendaLoading()) {
+          <p class="dash-agenda__status" role="status">{{ 'common.loading' | t }}</p>
+        } @else if (agendaError()) {
+          <div class="dash-agenda__status dash-agenda__status--error" role="alert" data-testid="dashboard-agenda-error">
+            <span>{{ 'dashboard.agenda.error' | t }}</span>
+            <app-async-button type="button" variant="secondary" (clicked)="retryAgenda()">{{ 'common.retry' | t }}</app-async-button>
+          </div>
+        } @else if (agenda().length === 0) {
+          <div class="dash-agenda__empty" data-testid="dashboard-agenda-empty">
+            <mat-icon class="dash-agenda__empty-icon" aria-hidden="true">event_available</mat-icon>
+            <h3 class="dash-agenda__empty-title">{{ 'dashboard.agenda.empty.title' | t }}</h3>
+            <p class="dash-agenda__empty-body">{{ 'dashboard.agenda.empty.body' | t }}</p>
+            @if (canOpenTournaments()) {
+              <a class="dash-agenda__empty-cta" routerLink="/admin/tournaments">{{ 'dashboard.agenda.empty.cta' | t }}</a>
+            }
+          </div>
+        } @else {
+          <ol class="dash-agenda__list">
+            @for (item of agenda(); track item.id) {
+              <li class="dash-match" [attr.data-phase]="item.phase">
+                <div class="dash-match__date" aria-hidden="true">
+                  <span class="dash-match__day">{{ item.day }}</span>
+                  <span class="dash-match__month">{{ item.month }}</span>
                 </div>
-                <div class="chart-bar">
-                  <div class="chart-bar__fill chart-bar__fill--muted" [style.width.%]="totalTournaments() > 0 ? (finishedTournaments() / totalTournaments()) * 100 : 0"></div>
-                  <span class="chart-bar__label">{{ 'dashboard.finished' | t }} ({{ finishedTournaments() }})</span>
+                <div class="dash-match__body">
+                  <div class="dash-match__heading">
+                    <h3 class="dash-match__name">{{ item.name }}</h3>
+                    <span class="dash-match__phase" [attr.data-phase]="item.phase">{{ phaseLabelKey(item.phase) | t }}</span>
+                  </div>
+                  <p class="dash-match__meta">
+                    <span class="dash-match__dates">{{ item.startDate | formatDate }}@if (item.endDate && item.endDate !== item.startDate) { – {{ item.endDate | formatDate }}}</span>
+                    @for (detail of item.details; track $index) {
+                      <span class="dash-match__detail">{{ detail }}</span>
+                    }
+                  </p>
+                  <div class="dash-match__links">
+                    @if (canOpenRegistrations()) {
+                      <a class="dash-match__link" data-link="registrations" routerLink="/admin/registrations" [queryParams]="{ tournamentId: item.id }">
+                        <mat-icon aria-hidden="true">how_to_reg</mat-icon>{{ 'dashboard.agenda.registrations' | t }}
+                      </a>
+                    }
+                    @if (canOpenDraw()) {
+                      <a class="dash-match__link" data-link="draw" [routerLink]="['/admin/tournaments', item.id, 'draw']">
+                        <mat-icon aria-hidden="true">account_tree</mat-icon>{{ 'dashboard.agenda.draw' | t }}
+                      </a>
+                      @if (item.phase === 'in_progress') {
+                        <a class="dash-match__link" data-link="results" [routerLink]="['/admin/results', item.id]">
+                          <mat-icon aria-hidden="true">scoreboard</mat-icon>{{ 'dashboard.agenda.results' | t }}
+                        </a>
+                      }
+                    }
+                  </div>
                 </div>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    }
+
+    <aside class="dash-side">
+      <!-- Setup Progress Checklist -->
+      @if (showSetupGuidance() && summary() && !isSetupComplete()) {
+        <section class="setup-checklist">
+          <div class="setup-checklist__header">
+            <h2 class="setup-checklist__title">{{ 'dashboard.checklist.title' | t }}</h2>
+            <span class="setup-checklist__progress">{{ setupProgress().done }}/{{ setupProgress().total }}</span>
+          </div>
+          <div class="setup-checklist__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="setupProgress().percent" [attr.aria-label]="'dashboard.checklist.title' | t">
+            <div class="setup-checklist__fill" [style.width.%]="setupProgress().percent"></div>
+          </div>
+          <ul class="setup-checklist__list">
+            @for (item of setupChecklist(); track item.labelKey) {
+              <li class="setup-checklist__item" [class.setup-checklist__item--done]="item.done">
+                <mat-icon class="setup-checklist__check" aria-hidden="true">{{ item.done ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+                <mat-icon class="setup-checklist__icon" aria-hidden="true">{{ item.icon }}</mat-icon>
+                @if (item.routerLink && !item.done) {
+                  <a class="setup-checklist__label setup-checklist__label--link" [routerLink]="item.routerLink">{{ item.labelKey | t }}</a>
+                } @else {
+                  <span class="setup-checklist__label">{{ item.labelKey | t }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Usage Progress Section -->
+      @if (summary() && currentPlan()) {
+        <section class="dashboard-section">
+          <h2 class="dash-section-head__title">{{ 'dashboard.planUsage' | t }}</h2>
+          <div class="usage-grid">
+            @if (tournamentUsage().max !== null) {
+              <div class="usage-card">
+                <div class="usage-card__header">
+                  <span class="usage-card__label">{{ 'admin.tournaments' | t }}</span>
+                  <span class="usage-card__count">{{ tournamentUsage().current }} / {{ tournamentUsage().max }}</span>
+                </div>
+                <div class="usage-card__bar">
+                  <div class="usage-card__fill"
+                       [class.usage-card__fill--warning]="tournamentUsage().percent >= 80"
+                       [class.usage-card__fill--danger]="tournamentUsage().percent >= 100"
+                       [style.width.%]="tournamentUsage().percent"></div>
+                </div>
+              </div>
+            }
+            <!-- Registrations usage (data scoped to active organization) -->
+            @if (registrationUsage().max !== null) {
+              <div class="usage-card">
+                <div class="usage-card__header">
+                  <span class="usage-card__label">{{ 'admin.registrations' | t }}</span>
+                  <span class="usage-card__count">{{ registrationUsage().current }} / {{ registrationUsage().max }}</span>
+                </div>
+                <div class="usage-card__bar">
+                  <div class="usage-card__fill"
+                       [class.usage-card__fill--warning]="registrationUsage().percent >= 80"
+                       [class.usage-card__fill--danger]="registrationUsage().percent >= 100"
+                       [style.width.%]="registrationUsage().percent"></div>
+                </div>
+              </div>
+            }
+            <div class="usage-card">
+              <div class="usage-card__header">
+                <span class="usage-card__label">{{ 'admin.users' | t }}</span>
+                <span class="usage-card__count">{{ adminUsage().current }} / {{ adminUsage().max }}</span>
+              </div>
+              <div class="usage-card__bar">
+                <div class="usage-card__fill"
+                     [class.usage-card__fill--warning]="adminUsage().percent >= 80"
+                     [class.usage-card__fill--danger]="adminUsage().percent >= 100"
+                     [style.width.%]="adminUsage().percent"></div>
+              </div>
+            </div>
+            <div class="usage-card">
+              <div class="usage-card__header">
+                <span class="usage-card__label">{{ 'admin.complexes' | t }}</span>
+                <span class="usage-card__count">{{ complexUsage().current }} / {{ complexUsage().max }}</span>
+              </div>
+              <div class="usage-card__bar">
+                <div class="usage-card__fill"
+                     [class.usage-card__fill--warning]="complexUsage().percent >= 80"
+                     [class.usage-card__fill--danger]="complexUsage().percent >= 100"
+                     [style.width.%]="complexUsage().percent"></div>
               </div>
             </div>
           </div>
-          <div class="chart-card" data-testid="dashboard-summary-charts">
-            <h3 class="chart-card__title">{{ 'dashboard.registrationRate' | t }}</h3>
-            <div class="chart-card__body">
-              <div class="metric-ring">
-                <span class="metric-ring__value">{{ registrationFillRate() }}%</span>
-                <span class="metric-ring__label">{{ 'dashboard.registrationFillRate' | t }}</span>
-              </div>
-            </div>
-          </div>
-        }
-        <div class="chart-card">
-          <h3 class="chart-card__title">{{ 'dashboard.quickActions' | t }}</h3>
-          <div class="chart-card__body chart-card__body--actions">
-            <a class="quick-action" routerLink="/admin/tournaments">{{ 'admin.tournaments' | t }}</a>
-            <a class="quick-action" routerLink="/admin/players">{{ 'admin.players' | t }}</a>
-            <a class="quick-action" routerLink="/admin/registrations">{{ 'admin.registrations' | t }}</a>
-            <a class="quick-action" routerLink="/admin/catalogs/complexes">{{ 'admin.complexes' | t }}</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  }
+        </section>
+      }
+    </aside>
+  </div>
 </div>

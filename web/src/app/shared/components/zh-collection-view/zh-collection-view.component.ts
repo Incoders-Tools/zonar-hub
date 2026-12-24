@@ -14,7 +14,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { DataTableComponent, DataTableColumn } from '../data-table/data-table.component';
+import { DataTableComponent, DataTableColumn, DataTableSort } from '../data-table/data-table.component';
 import { DataTablePaginatorComponent } from '../data-table-paginator/data-table-paginator.component';
 import { LoadingStateComponent } from '../loading-state/loading-state.component';
 import { EmptyStateComponent } from '../empty-state/empty-state.component';
@@ -90,6 +90,8 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
   readonly totalCount = input<number | null>(null);
   /** Non-destructive actions shown as labelled buttons on each card; the rest go to the "more" menu. */
   readonly cardInlineActions = input(2);
+  /** Sort the host applies to `items`, shown on the table headers (see `app-data-table` `sortState`). */
+  readonly sortState = input<DataTableSort | null | undefined>(undefined);
 
   readonly rowAction = output<{ action: string; row: T }>();
   readonly selectionChanged = output<T[]>();

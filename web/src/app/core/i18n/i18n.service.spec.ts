@@ -48,6 +48,33 @@ describe('I18nService', () => {
     expect(service.translate('missing.key')).toBe('missing.key');
   });
 
+  describe('plural', () => {
+    const es = (key: string) => ES_TRANSLATIONS[key];
+
+    it('uses the .one form for 1 and the .other form for 0 and 2, with the count in place', () => {
+      expect(service.plural('confirmedPairs.count', 1)).toBe(es('confirmedPairs.count.one').replace('{count}', '1'));
+      expect(service.plural('confirmedPairs.count', 0)).toBe(es('confirmedPairs.count.other').replace('{count}', '0'));
+      expect(service.plural('confirmedPairs.count', 2)).toBe(es('confirmedPairs.count.other').replace('{count}', '2'));
+    });
+
+    it('formats the count with the locale grouping', () => {
+      expect(service.plural('confirmedPairs.count', 12345)).toBe(es('confirmedPairs.count.other').replace('{count}', '12.345'));
+    });
+
+    it('follows the rendered locale', async () => {
+      const switched = service.setLocale('en');
+      pending[0].resolve(EN_TRANSLATIONS);
+      await switched;
+
+      expect(service.plural('confirmedPairs.count', 1)).toBe(EN_TRANSLATIONS['confirmedPairs.count.one'].replace('{count}', '1'));
+      expect(service.plural('confirmedPairs.count', 3)).toBe(EN_TRANSLATIONS['confirmedPairs.count.other'].replace('{count}', '3'));
+    });
+
+    it('falls back to the .other form, then to the key, when a form is missing', () => {
+      expect(service.plural('missing.key', 1)).toBe('missing.key.other');
+    });
+  });
+
   it('loads English on first selection and then switches to it', async () => {
     const switched = service.setLocale('en');
 

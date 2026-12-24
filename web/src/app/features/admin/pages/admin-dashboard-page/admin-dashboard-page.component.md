@@ -2,15 +2,33 @@
 
 ## Purpose
 
-Main admin dashboard showing key metrics, quick actions, and system health at a glance.
+Landing page of the backoffice: what is happening in the organization today, its key figures and the shortcuts an
+organizer needs next (S14).
 
 ## Business context
 
-- Landing page for admin users after login
-- Shows active tournaments, registrations, players, sports, complexes, and admin user counts
-- Metrics are organization-scoped using the active organization selected in the sidebar
-- Displays the onboarding banner while the onboarding wizard is not completed
-- Links to key admin management screens
+- Landing page for admin users after login; figures are scoped to the active organization selected in the sidebar
+- Shows the onboarding banner while the onboarding wizard is not completed, and the setup checklist until it is done
+- Every count is named in the singular when it is 1 and in the plural otherwise (S7)
+
+## Layout
+
+1. **Match-day header** — the floodlit court of the public pages (`--zh-public-hero-*`, faint court lines): today's date,
+   the organization name (`admin.dashboard` without one), live signals and the shortcuts. Signals use the public
+   status colors: amber "N torneos en curso", lime "N torneos con inscripción abierta", or a quiet line when neither.
+   Shortcuts: Torneos (primary, lime), Inscripciones, Jugadores, each only with its tool (`PermissionService.hasTool`).
+2. **Key figures** — two primary tiles (active tournaments with "N en total, N finalizados"; registrations with the
+   tournaments open for registration) and a compact facts list (players, complexes with their courts, active sports).
+   Material Symbols icons, no emoji.
+3. **Agenda "Próximos y en curso"** — up to five tournaments of the organization that have not ended (cancelled ones
+   left out): in progress first, then by start date. Each row: a calendar block with the start day, name, phase chip
+   (En curso, Inscripción abierta, Próximo), dates, sport, category and complex, and links to its registrations
+   (`/admin/registrations?tournamentId=…`, tool `registrations`), draw (`/admin/tournaments/:id/draw`) and, once it
+   started, results (`/admin/results/:id`), both with the `draw-planner` tool. "Ver todos los torneos" opens the list.
+4. **Side column** — setup checklist (until complete) and plan usage.
+
+The old "Accesos rápidos" list, the "Torneos por estado" bars and the "Tasa de inscripción" ring are gone: the header
+shortcuts and the agenda links replace them, and the agenda and KPIs replace the charts.
 
 ## Inputs / Outputs
 
@@ -18,49 +36,57 @@ Routed page. No inputs or outputs.
 
 ## Dependencies
 
-- `AdminDashboardService` — loads summary cards from `/api/admin/dashboard/summary`; exposes `summary`, `summaryOrganizationId`, `loading`, and `error` (a translation key, never a raw API message)
-- `ActiveOrganizationService` — organization context and change signal for reload
-- `OnboardingStateService` — onboarding progress that drives the setup banner
-- `TenantContextService` and `ApiPlanRepository` — plan limits for usage widgets
-- `AsyncButtonComponent` — shared secondary retry button
+- `AdminDashboardService` — summary from `/api/admin/dashboard/summary` (`summary`, `summaryOrganizationId`, `loading`,
+  `error` as a translation key). `totalPlayers` counts the organization's active players (contract "Dashboard").
+- `TournamentService` — tournaments of the active organization (`loadTournaments` on every organization change) for
+  the agenda and the live signals
+- `PermissionService` — which shortcuts the user may open
+- `ActiveOrganizationService`, `OnboardingStateService`, `TenantContextService` + `ApiPlanRepository` (plan limits)
+- `I18nService` (date format, month names), `TranslatePipe`, `TranslatePluralPipe`, `FormatDatePipe`, `MatIcon`,
+  `AsyncButtonComponent`
 
 ## States
 
 | State | Description |
 |-------|-------------|
 | Onboarding banner | Driven only by `onboarding.progress` (wizard not completed); independent of the summary request |
-| Loading summary | Active organization set but no summary for it yet; compact `role="status"` text. Checklist, stats, plan usage, and overview charts are hidden; quick actions stay available |
-| Summary error | Compact `role="alert"` with a translated message and a `type="button"` retry for the current active organization. Checklist, stats, plan usage, and overview charts are hidden so a failure never looks like zero progress; quick actions stay available |
-| Dashboard | Summary loaded for the active organization: checklist (until complete), metric cards, plan usage, overview charts, quick actions |
+| Loading summary | Compact `role="status"` text; checklist, figures and plan usage are hidden; header shortcuts stay |
+| Summary error | `role="alert"` with a translated message and a `type="button"` retry; checklist, figures and plan usage are hidden so a failure never looks like zero progress; header shortcuts stay |
+| Agenda loading / error / empty | Loading text; `role="alert"` with retry (`loadTournaments`) and no live signals; empty state inviting to create a tournament with a link to Torneos |
+| Dashboard | Summary loaded: figures, agenda, checklist (until complete), plan usage |
 | Zero data | A successful all-zero summary is real data and renders as zero progress |
-| No organization | No request is made; the checklist shows only the pending "create organization" step linking to organizations, without a progress count. Stats, usage, and charts are hidden |
-
-Quick actions are hidden only while the onboarding setup prompt is shown, independent of the summary state.
+| No organization | No request is made; the checklist shows only the "create organization" step; no figures, agenda or signals |
 
 ## Data consistency
 
-- The page only renders a summary whose `summaryOrganizationId` matches the active organization, so a previous organization's data is never shown after a switch.
-- The service tracks a request sequence: late successes or failures from superseded requests (including after the organization is cleared) are ignored.
-- A same-organization refresh keeps the current summary visible while it reloads.
+- Only a summary whose `summaryOrganizationId` matches the active organization renders; tournaments of another
+  organization are filtered out of the agenda.
+- Phases use the user's local date: in progress when today is between start and end, registration open when today is
+  inside the registration window, upcoming otherwise.
 
 ## Accessibility
 
-- Loading text uses `role="status"`; the error uses `role="alert"`.
-- Retry is a real non-submitting button (`type="button"`). Starting a retry clears the error, so the alert is replaced by the loading status while the request is in flight.
+- One `h1` (organization), `h2` per section, `h3` per agenda row; shortcuts in a labelled `nav`.
+- Icons are `aria-hidden`; the calendar block is `aria-hidden` because the dates are also written in the row.
+- Loading uses `role="status"`, errors `role="alert"`; the checklist bar is a labelled `progressbar`.
 
 ## i18n keys
 
-Dashboard keys under `dashboard.*`, including `dashboard.summaryError`; shared `common.loading` and `common.retry`.
+`dashboard.signal.*`, `dashboard.kpi.*`, `dashboard.agenda.*`, `dashboard.actions.label`, `dashboard.checklist.*`,
+`dashboard.planUsage`, `dashboard.summaryError`; counts use `.one`/`.other` keys through `I18nService.plural`
+(`tp` pipe). Shared `admin.*` labels and `admin.tournaments.status.in_progress|upcoming`.
 
 ## Theming
 
-All tokens via `--zh-*`; the error block uses `--zh-danger` and `--zh-danger-soft`, matching other inline alerts.
+Tokens only. The header uses `--zh-public-hero-base/-glow/-ink/-court-line/-glass*` and `--zh-public-ball*`, so each
+theme keeps its hue; the rest uses surface, border, primary and status tokens.
 
 ## Test expectations
 
-- Loads the summary for the active organization and reloads on organization change
-- Loading and error states hide checklist, stats, usage, and overview charts but keep quick-action links
-- Retry calls the service for the current active organization and the alert gives way to the loading status
-- No active organization shows only the create-organization step with its link
-- Legitimate zero summaries render as zero progress
-- Onboarding banner stays driven by onboarding progress during summary loading or failure
+- Loads summary and tournaments for the active organization and reloads both on organization change
+- Primary vs secondary figures; singular for 1 and plural otherwise (es and en)
+- Header: organization, date, shortcuts filtered by tool, live/open signals with plurals, quiet line
+- Agenda: filtering, order, limit, phase chips, links per tool and phase, empty state, error with retry
+- No emoji and no quick-access list
+- Loading and error states hide figures but keep the shortcuts; retry; no-organization step; onboarding banner; plan
+  usage

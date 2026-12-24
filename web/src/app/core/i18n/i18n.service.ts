@@ -73,6 +73,19 @@ export class I18nService {
     return value;
   }
 
+  /**
+   * Count-dependent text: `${baseKey}.one` or `${baseKey}.other`, chosen by the plural rules of the rendered locale
+   * (a missing form falls back to `.other`), with `{count}` replaced by the count in the locale's number format.
+   * "1 torneo" / "2 torneos" without the caller choosing the form.
+   */
+  plural(baseKey: string, count: number): string {
+    const locale = this.localeState();
+    const dictionary = this.dictionary();
+    const category = new Intl.PluralRules(locale).select(count);
+    const value = dictionary[`${baseKey}.${category}`] || dictionary[`${baseKey}.other`] || `${baseKey}.other`;
+    return value.replaceAll('{count}', new Intl.NumberFormat(locale).format(count));
+  }
+
   private load(locale: AppLocale): Promise<TranslationDictionary> {
     let load = this.loads.get(locale);
 

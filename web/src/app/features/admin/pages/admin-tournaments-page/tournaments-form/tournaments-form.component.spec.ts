@@ -124,6 +124,23 @@ describe('TournamentsFormComponent public visibility', () => {
     expect(sharePending()).toBeNull();
   });
 
+  it('invites to share the link so competitors can register and follow the tournament live (S8)', async () => {
+    await render({ ...baseTournament, isPublic: true, publicSlug: 'copa-verano-a1b2c3' });
+    const i18n = TestBed.inject(I18nService);
+    const hint = () => host().querySelector('.tournaments-form__share .field-hint__text')?.textContent?.trim();
+
+    expect(hint()).toBe('Compartilo con los competidores: pueden ver el torneo, inscribirse mientras las inscripciones estén abiertas y seguir cuadros y resultados en vivo.');
+
+    await i18n.setLocale('en');
+    fixture.detectChanges();
+    expect(hint()).toBe('Share it with competitors: they can see the tournament, register while registration is open and follow draws and results live.');
+
+    await i18n.setLocale('pt');
+    fixture.detectChanges();
+    expect(hint()).toBe('Compartilhe com os competidores: eles podem ver o torneio, se inscrever enquanto as inscrições estiverem abertas e acompanhar chaves e resultados ao vivo.');
+    await i18n.setLocale('es');
+  });
+
   it('shows the generated-on-save note for a public tournament that has no slug yet', async () => {
     await render({ ...baseTournament, isPublic: true });
 
