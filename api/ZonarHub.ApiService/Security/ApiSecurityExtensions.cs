@@ -18,6 +18,7 @@ internal static class ApiSecurityExtensions
             .Validate(options => options.GlobalPermitLimit > 0, "Security:GlobalPermitLimit must be greater than zero.")
             .Validate(options => options.AnonymousAuthPermitLimit > 0, "Security:AnonymousAuthPermitLimit must be greater than zero.")
             .Validate(options => options.PublicRegistrationCodePermitLimit > 0, "Security:PublicRegistrationCodePermitLimit must be greater than zero.")
+            .Validate(options => options.PublicPlayerSearchPermitLimit > 0, "Security:PublicPlayerSearchPermitLimit must be greater than zero.")
             .Validate(options => options.IntegrationPermitLimit > 0, "Security:IntegrationPermitLimit must be greater than zero.")
             .Validate(options => options.WindowSeconds > 0, "Security:WindowSeconds must be greater than zero.")
             .ValidateOnStart();
@@ -43,6 +44,7 @@ internal static class ApiSecurityExtensions
 
             options.AddPolicy(ApiRateLimitPolicies.AnonymousAuth, context => PolicyPartition(ApiRateLimitPolicies.AnonymousAuth, context));
             options.AddPolicy(ApiRateLimitPolicies.PublicRegistrationCode, context => PolicyPartition(ApiRateLimitPolicies.PublicRegistrationCode, context));
+            options.AddPolicy(ApiRateLimitPolicies.PublicPlayerSearch, context => PolicyPartition(ApiRateLimitPolicies.PublicPlayerSearch, context));
         });
 
         return services;
@@ -55,9 +57,12 @@ internal static class ApiSecurityExtensions
     internal static RateLimitPartition<string> PolicyPartition(string policy, HttpContext context)
     {
         var security = context.RequestServices.GetRequiredService<IOptions<ApiSecurityOptions>>().Value;
-        var permitLimit = policy == ApiRateLimitPolicies.PublicRegistrationCode
-            ? security.PublicRegistrationCodePermitLimit
-            : security.AnonymousAuthPermitLimit;
+        var permitLimit = policy switch
+        {
+            ApiRateLimitPolicies.PublicRegistrationCode => security.PublicRegistrationCodePermitLimit,
+            ApiRateLimitPolicies.PublicPlayerSearch => security.PublicPlayerSearchPermitLimit,
+            _ => security.AnonymousAuthPermitLimit,
+        };
         return RateLimitPartition.GetFixedWindowLimiter(
             GetPartitionKey(context),
             _ => new FixedWindowRateLimiterOptions
@@ -111,6 +116,9 @@ internal sealed class ApiSecurityOptions
 
     /// <summary>Public registration code requests per caller and window; each one may send an email.</summary>
     public int PublicRegistrationCodePermitLimit { get; init; } = 10;
+
+    /// <summary>Public player searches per caller and window (<c>GET /api/public/tournaments/{slug}/players</c>).</summary>
+    public int PublicPlayerSearchPermitLimit { get; init; } = 30;
 
     /// <summary>Integration API calls per API key and window (<c>/api/integrations/v1</c>, after authentication).</summary>
     public int IntegrationPermitLimit { get; init; } = 60;

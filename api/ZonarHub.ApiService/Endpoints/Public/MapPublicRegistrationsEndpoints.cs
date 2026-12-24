@@ -10,8 +10,9 @@ namespace ZonarHub.ApiService.Endpoints.Public;
 /// <summary>
 /// Anonymous registration of a public tournament by its share slug (S2, S4, D4). The group is explicitly opened
 /// (<c>AllowAnonymous</c>). Tournaments the public page does not show (not public, inactive, cancelled, unknown or
-/// malformed slug) are 404 <c>public_tournaments.not_found</c> on every route. No response carries player or
-/// organization ids, emails, phones or documents.
+/// malformed slug) are 404 <c>public_tournaments.not_found</c> on every route. No response carries organization ids,
+/// emails, phones, documents or birth dates; only the player search returns player ids, of active approved players, to
+/// send back as a participant's <c>playerId</c>.
 /// </summary>
 public static class PublicRegistrationsEndpointsExtensions
 {
@@ -23,6 +24,9 @@ public static class PublicRegistrationsEndpointsExtensions
 
     private const string ConfirmedPairsCacheControl = "public, max-age=60";
 
+    /// <summary>Player names change and must not linger in shared caches.</summary>
+    private const string PlayerSearchCacheControl = "no-store";
+
     public static IEndpointRouteBuilder MapPublicRegistrationsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup(RoutePrefix)
@@ -32,7 +36,7 @@ public static class PublicRegistrationsEndpointsExtensions
         group.MapGet("/registration", GetInfoAsync)
             .WithName("GetPublicTournamentRegistration")
             .WithSummary("Get the registration form data of a public tournament")
-            .WithDescription("Anonymous. Returns { slug, state open|notStarted|ended|closed, isOpen, opensOn, closesOn, capacity: { maxPairs, placesLeft, waitlistOnly }, fee: { amountPerPair, required }, slots: [{ slotNumber, label, required, genderId, categoryId, minAge, maxAge }], categoryTolerance, consentTextKey }. The window is registrationStartDate..registrationEndDate inclusive, today in UTC; a missing date does not restrict. state is closed (isOpen false) while the organizer keeps the registrations closed, whatever the dates. placesLeft counts confirmed and pending registrations; waitlistOnly means a new registration is waitlisted. Slots come from the tournament's active eligibility profile, else from its modality, gender and category (an inactive profile is ignored); genderId and categoryId are ids of the anonymous catalogs /api/catalog/genders and /api/catalog/categories, null means no rule, the mixed gender admits any, and the unspecified gender passes a female or male slot pending the organizer's review. 404 eligibility_profiles.not_found when the referenced profile is not the organization's. Cacheable for 15 seconds.")
+            .WithDescription("Anonymous. Returns { slug, state open|notStarted|ended|closed, isOpen, opensOn, closesOn, capacity: { maxPairs, placesLeft, waitlistOnly }, fee: { amountPerPair, required }, slots: [{ slotNumber, label, required, genderId, categoryId, minAge, maxAge }], categoryTolerance, consentTextKey }. categoryTolerance is the tournament's setting (0 to 3, 0 by default): the levels a player's category may differ from a slot's categoryId. The window is registrationStartDate..registrationEndDate inclusive, today in UTC; a missing date does not restrict. state is closed (isOpen false) while the organizer keeps the registrations closed, whatever the dates. placesLeft counts confirmed and pending registrations; waitlistOnly means a new registration is waitlisted. Slots come from the tournament's active eligibility profile, else from its modality, gender and category (an inactive profile is ignored); genderId and categoryId are ids of the anonymous catalogs /api/catalog/genders and /api/catalog/categories, null means no rule, the mixed gender admits any, and the unspecified gender passes a female or male slot pending the organizer's review. 404 eligibility_profiles.not_found when the referenced profile is not the organization's. Cacheable for 15 seconds.")
             .Produces<PublicRegistrationInfoResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -50,13 +54,23 @@ public static class PublicRegistrationsEndpointsExtensions
         group.MapPost("/registration", SubmitAsync)
             .WithName("SubmitPublicTournamentRegistration")
             .WithSummary("Register a pair with the emailed code")
-            .WithDescription("Anonymous. Body { contactEmail, code, participants: [{ slotNumber, firstName, lastName, email?, phone?, documentId?, birthDate?, genderId?, categoryId?, club? }], publicNameConsent }. Each participant is the organization's player with that email (any case), else with that document, else a new player; an existing player is reused as stored and never written from the public form, and its stored data is what the eligibility rules read. Returns 201 { reference, status pending|waitlisted, payment: { status notRequired|pending, amount } } (waitlisted when confirmed plus pending registrations reach maxPairs); the organizer confirms or rejects it. A participant with the unspecified gender in a female or male slot is accepted and flags the registration for the organizer's gender review. Nothing is written on an error and the code stays usable: 400 public_registrations.invalid_code (missing, wrong, expired, used, of another address or tournament; 5 wrong attempts remove the code), 400 players.* (including players.gender_not_allowed for a gender without appliesToPlayers) and registrations.* for invalid typed participants, duplicate_player, slot errors and eligibility errors of new participants (gender_mismatch, category_out_of_range, age_out_of_range; missing data fails the rule that needs it), 404 eligibility_profiles.not_found, 409 public_registrations.closed (outside the window or closed by the organizer), 409 public_registrations.participant_unavailable whenever a participant matches a stored player who cannot join (any cause, never detailed). Rate limited per caller (policy anonymous-auth).")
+            .WithDescription("Anonymous. Body { contactEmail, code, participants: [{ slotNumber, playerId? } or { slotNumber, firstName, lastName, email?, phone?, documentId?, birthDate?, genderId?, categoryId?, club? }], publicNameConsent }. A participant with playerId is the player chosen from GET …/players (its typed fields are ignored); it must be an active, approved player of the tournament's organization. Any other participant is the organization's player with that email (any case), else with that document, else a new player created with status pending_approval from the typed data; an existing player is reused as stored and never written from the public form, and its stored data is what the eligibility rules read (with the tournament's categoryTolerance). Returns 201 { reference, status pending|waitlisted, payment: { status notRequired|pending, amount } } (waitlisted when confirmed plus pending registrations reach maxPairs); the organizer confirms or rejects it. A participant with the unspecified gender in a female or male slot is accepted and flags the registration for the organizer's gender review. Nothing is written on an error and the code stays usable: 400 public_registrations.invalid_code (missing, wrong, expired, used, of another address or tournament; 5 wrong attempts remove the code), 400 players.* (including players.gender_not_allowed for a gender without appliesToPlayers) and registrations.* for invalid typed participants, duplicate_player (also the same playerId twice), slot errors and eligibility errors of new participants (gender_mismatch, category_out_of_range, age_out_of_range; missing data fails the rule that needs it), 404 eligibility_profiles.not_found, 409 public_registrations.closed (outside the window or closed by the organizer), 409 public_registrations.participant_unavailable whenever a participant matches a stored player who cannot join, including a playerId that is unknown, of another organization, inactive, pending approval or rejected, and a typed match of a rejected player (any cause, never detailed). Rate limited per caller (policy anonymous-auth).")
             .Produces<PublicRegistrationSubmittedResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(ApiRateLimitPolicies.AnonymousAuth);
+
+        group.MapGet("/players", SearchPlayersAsync)
+            .WithName("SearchPublicTournamentPlayers")
+            .WithSummary("Search the players a public registration may pick")
+            .WithDescription("Anonymous. Query q: at least 3 characters once trimmed (400 public_registrations.search_too_short), matched case- and accent-insensitively against first name, last name and display name. Returns 200 { items: [{ id, displayName, clubName, categoryName, genderKey }] } with at most 8 active, approved players of the tournament's organization, ordered by last name and first name; clubName and categoryName may be null, genderKey is the genders catalog key or null. Players pending approval, rejected or inactive players and players of other organizations are never returned, nor any email, phone, document or birth date. Send id back as the participant's playerId on submit. Rate limited per caller (policy public-player-search, Security:PublicPlayerSearchPermitLimit per Security:WindowSeconds): 429 without body when exceeded. Not cached (Cache-Control: no-store).")
+            .Produces<PublicPlayerSearchResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(ApiRateLimitPolicies.PublicPlayerSearch);
 
         group.MapGet("/confirmed-pairs", GetConfirmedPairsAsync)
             .WithName("GetPublicTournamentConfirmedPairs")
@@ -95,6 +109,17 @@ public static class PublicRegistrationsEndpointsExtensions
     {
         var result = await sender.Send(new SubmitPublicRegistrationCommand(slug, body), cancellationToken);
         return result.Match(submitted => TypedResults.Created((string?)null, submitted));
+    }
+
+    internal static async Task<IResult> SearchPlayersAsync(
+        string slug,
+        [FromQuery] string? q,
+        HttpContext httpContext,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SearchPublicPlayersQuery(slug, q), cancellationToken);
+        return result.Match(players => Cached(httpContext, TypedResults.Ok(players), PlayerSearchCacheControl));
     }
 
     internal static async Task<IResult> GetConfirmedPairsAsync(string slug, HttpContext httpContext, ISender sender, CancellationToken cancellationToken)

@@ -51,6 +51,23 @@ public class ApiRateLimitPolicyTests
         Assert.Contains("Security:PublicRegistrationCodePermitLimit must be greater than zero.", error.Failures);
     }
 
+    [Fact]
+    public void PublicPlayerSearch_AllowsItsOwnPermitsPerCaller_ThirtyByDefault_AndRejectsANonPositiveLimit()
+    {
+        var provider = Provider(new() { ["Security:PublicPlayerSearchPermitLimit"] = "1", ["Security:AnonymousAuthPermitLimit"] = "5" });
+
+        var partition = ApiSecurityExtensions.PolicyPartition(ApiRateLimitPolicies.PublicPlayerSearch, Context(provider, "10.0.0.1"));
+        using var limiter = partition.Factory(partition.PartitionKey);
+
+        Assert.Equal("public-player-search", ApiRateLimitPolicies.PublicPlayerSearch);
+        Assert.True(limiter.AttemptAcquire().IsAcquired);
+        Assert.False(limiter.AttemptAcquire().IsAcquired);
+        Assert.Equal(30, Provider([]).GetRequiredService<IOptions<ApiSecurityOptions>>().Value.PublicPlayerSearchPermitLimit);
+        var invalid = Provider(new() { ["Security:PublicPlayerSearchPermitLimit"] = "0" });
+        var error = Assert.Throws<OptionsValidationException>(() => invalid.GetRequiredService<IOptions<ApiSecurityOptions>>().Value);
+        Assert.Contains("Security:PublicPlayerSearchPermitLimit must be greater than zero.", error.Failures);
+    }
+
     private static ServiceProvider Provider(Dictionary<string, string?> settings)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();

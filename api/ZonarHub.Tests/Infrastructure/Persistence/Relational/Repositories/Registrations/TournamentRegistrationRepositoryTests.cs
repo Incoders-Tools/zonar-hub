@@ -391,6 +391,34 @@ public sealed class TournamentRegistrationRepositoryTests(PostgreSqlFixture fixt
         Assert.Empty(await repository.ListByTournamentAsync(Guid.NewGuid()));
     }
 
+    [Fact]
+    public async Task ListByPlayer_ReturnsThePlayersRegistrationsInTheStatuses_AcrossTournamentsOfTheOrganization()
+    {
+        var s = await ScenarioAsync();
+        await using var context = Context(s.Db);
+        var clock = new TestClock(Now);
+        var repository = Repository(context, clock);
+        var first = await repository.CreateAsync(s.Pair(s.Unlimited, 1, 2));
+        clock.UtcNow = Now.AddMinutes(1);
+        await repository.CreateAsync(s.Pair(s.SinglePlace, 4, 5));
+        clock.UtcNow = Now.AddMinutes(2);
+        var second = await repository.CreateAsync(s.Pair(s.SinglePlace, 3, 1));
+        var rejected = s.Row(s.Limited, "rejected", 1);
+        await s.SeedAsync(rejected);
+        var player = new PlayerId(s.Players[1]);
+
+        var open = await repository.ListByPlayerAsync(s.Organization, player, [RegistrationStatus.Pending, RegistrationStatus.Waitlisted]);
+        var closed = await repository.ListByPlayerAsync(s.Organization, player, [RegistrationStatus.Rejected]);
+        var foreign = await repository.ListByPlayerAsync(Guid.NewGuid(), player, [RegistrationStatus.Pending, RegistrationStatus.Waitlisted]);
+
+        Assert.Equal([first.Registration.Id, second.Registration.Id], open.Select(d => d.Registration.Id));
+        Assert.Equal([RegistrationStatus.Pending, RegistrationStatus.Waitlisted], open.Select(d => d.Registration.Status));
+        Assert.Equal([2, 2], open.Select(d => d.Participants.Count));
+        Assert.Equal(rejected.Id, Assert.Single(closed).Registration.Id.Value);
+        Assert.Empty(foreign);
+        Assert.Empty(await repository.ListByPlayerAsync(s.Organization, player, []));
+    }
+
     [Theory]
     [InlineData(RegistrationStatus.Pending, "pending")]
     [InlineData(RegistrationStatus.Confirmed, "confirmed")]

@@ -6,6 +6,9 @@ namespace ZonarHub.Application.Features.AdminTournaments;
 /// dates; read-only here, changed by the close and reopen endpoints.
 /// </param>
 /// <param name="RegistrationsClosedAtUtc">When the registrations were closed; null while they are not.</param>
+/// <param name="CategoryTolerance">
+/// Levels a player's category may differ from the tournament's (or a profile slot's) category: 0 (default) to 3.
+/// </param>
 public sealed record TournamentResponse(
     Guid Id,
     Guid OrganizationId,
@@ -40,6 +43,7 @@ public sealed record TournamentResponse(
     bool IsPublic,
     string? PublicSlug,
     bool RegistrationsClosed,
-    DateTime? RegistrationsClosedAtUtc);
+    DateTime? RegistrationsClosedAtUtc,
+    int CategoryTolerance);
 
 public sealed record TournamentListResponse(IReadOnlyList<TournamentResponse> Items);

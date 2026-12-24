@@ -175,9 +175,31 @@
   // One size for zh-select and every native input, select and textarea (mixins `form-control*`), so fields that
   // sit side by side line up
   --zh-control-height: 40px;
-  --zh-control-radius: var(--zh-radius-sm);
+  --zh-control-radius: var(--zh-radius-md);
   --zh-control-font-size: var(--zh-font-size-sm);
   --zh-control-padding-inline: var(--zh-space-md);
+  // Colors of a control. The border keeps 3:1 against the control background and the placeholder 4.5:1 (WCAG AA,
+  // remapped per theme in _themes.scss); the focus ring is the brand color with a soft glow of the same hue.
+  --zh-control-bg: var(--zh-surface-input);
+  --zh-control-bg-disabled: var(--zh-surface-muted);
+  --zh-control-text: var(--zh-text-primary);
+  --zh-control-text-disabled: var(--zh-text-muted);
+  --zh-control-border: #83998a;
+  --zh-control-border-hover: color-mix(in srgb, var(--zh-control-border) 55%, var(--zh-text-primary));
+  --zh-control-border-focus: var(--zh-border-focus);
+  --zh-control-placeholder: #617a60;
+  --zh-control-focus-ring: 0 0 0 3px color-mix(in srgb, var(--zh-border-focus) 22%, transparent);
+  --zh-control-invalid: var(--zh-danger);
+  --zh-control-invalid-ring: 0 0 0 3px color-mix(in srgb, var(--zh-danger) 20%, transparent);
+  --zh-control-label-size: var(--zh-font-size-sm);
+  --zh-control-label-weight: 600;
+  --zh-control-message-size: var(--zh-font-size-xs);
+  // Listbox popover of zh-select (lives in the CDK overlay container, outside any dialog)
+  --zh-popover-bg: var(--zh-surface-elevated);
+  --zh-popover-border: var(--zh-border-subtle);
+  --zh-popover-radius: var(--zh-radius-lg);
+  --zh-popover-shadow: 0 18px 40px -12px rgba(15, 35, 20, 0.28), 0 2px 6px rgba(15, 35, 20, 0.08);
+  --zh-z-popover: 10000;
 
   // ---- Typography ----
   --zh-font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -192,8 +214,20 @@
   --zh-font-size-3xl: 2rem;
   --zh-font-size-hero: clamp(2rem, 4vw, 3.5rem);
 
+  // ---- Motion ----
+  // Durations and easings for motion that answers a person's action (open, select, focus). Under
+  // `prefers-reduced-motion: reduce` every duration collapses (below), and so does every `--zh-transition-*`.
+  --zh-motion-duration-instant: 90ms;
+  --zh-motion-duration-fast: 150ms;
+  --zh-motion-duration-base: 200ms;
+  --zh-motion-duration-slow: 320ms;
+  // Standard: on-screen changes; decelerate: things that enter; accelerate: things that leave
+  --zh-motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --zh-motion-ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --zh-motion-ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
   // ---- Transition ----
-  --zh-transition-fast: 150ms ease;
+  --zh-transition-fast: var(--zh-motion-duration-fast) ease;
   --zh-transition-normal: 250ms ease;
   --zh-transition-slow: 400ms ease;
 
@@ -216,4 +250,15 @@
   --banner-impersonation-bg: #7c5500;
   --banner-impersonation-fg: #ffffff;
   --banner-impersonation-accent: #f5c842;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --zh-motion-duration-instant: 1ms;
+    --zh-motion-duration-fast: 1ms;
+    --zh-motion-duration-base: 1ms;
+    --zh-motion-duration-slow: 1ms;
+    --zh-transition-normal: 1ms linear;
+    --zh-transition-slow: 1ms linear;
+  }
 }

@@ -182,6 +182,77 @@ public class PlayerTests
     }
 
     [Fact]
+    public void Create_IsApprovedWithoutPendingSince()
+    {
+        var player = Player.Create(PlayerId.New(), Organization, null, Details(), Now).Value;
+
+        Assert.Equal((PlayerStatus.Active, (DateTime?)null), (player.Status, player.PendingSinceUtc));
+    }
+
+    [Fact]
+    public void CreatePendingApproval_KeepsTheTypedDetails_AndWaitsSinceNow()
+    {
+        var player = Player.CreatePendingApproval(PlayerId.New(), Organization, Details(firstName: " Eva "), Now).Value;
+
+        Assert.Equal((PlayerStatus.PendingApproval, (DateTime?)Now, true, "Eva"), (player.Status, player.PendingSinceUtc, player.IsActive, player.FirstName));
+        Assert.Equal(PlayerErrors.FirstNameRequired, Player.CreatePendingApproval(PlayerId.New(), Organization, Details(firstName: " "), Now).Error);
+    }
+
+    [Theory]
+    [InlineData(PlayerStatus.PendingApproval)]
+    [InlineData(PlayerStatus.Rejected)]
+    public void Approve_PendingOrRejected_BecomesActive_AndClearsPendingSince(PlayerStatus from)
+    {
+        var player = Player.Reconstitute(PlayerId.New(), Organization, null, Details(), true, Now, Now, from, Now);
+
+        Assert.True(player.Approve(Now.AddDays(1)).IsSuccess);
+
+        Assert.Equal((PlayerStatus.Active, (DateTime?)null, Now.AddDays(1)), (player.Status, player.PendingSinceUtc, player.UpdatedAtUtc));
+    }
+
+    [Fact]
+    public void Approve_ActivePlayer_ChangesNothing()
+    {
+        var player = Player.Reconstitute(PlayerId.New(), Organization, null, Details(), true, Now, Now);
+
+        Assert.True(player.Approve(Now.AddDays(1)).IsSuccess);
+
+        Assert.Equal((PlayerStatus.Active, Now), (player.Status, player.UpdatedAtUtc));
+    }
+
+    [Fact]
+    public void Reject_PendingPlayer_BecomesRejected_AndClearsPendingSince_RejectedAgainChangesNothing()
+    {
+        var player = Player.Reconstitute(PlayerId.New(), Organization, null, Details(), true, Now, Now, PlayerStatus.PendingApproval, Now);
+
+        Assert.True(player.Reject(Now.AddDays(1)).IsSuccess);
+        Assert.Equal((PlayerStatus.Rejected, (DateTime?)null, Now.AddDays(1)), (player.Status, player.PendingSinceUtc, player.UpdatedAtUtc));
+
+        Assert.True(player.Reject(Now.AddDays(2)).IsSuccess);
+        Assert.Equal((PlayerStatus.Rejected, Now.AddDays(1)), (player.Status, player.UpdatedAtUtc));
+    }
+
+    [Fact]
+    public void Reject_ActivePlayer_IsRefused_AndChangesNothing()
+    {
+        var player = Player.Reconstitute(PlayerId.New(), Organization, null, Details(), true, Now, Now);
+
+        Assert.Equal(PlayerErrors.InvalidStatusTransition, player.Reject(Now.AddDays(1)).Error);
+        Assert.Equal("players.invalid_status_transition", PlayerErrors.InvalidStatusTransition.Code);
+        Assert.Equal((PlayerStatus.Active, Now), (player.Status, player.UpdatedAtUtc));
+    }
+
+    [Fact]
+    public void Update_KeepsTheStatus()
+    {
+        var player = Player.Reconstitute(PlayerId.New(), Organization, null, Details(), true, Now, Now, PlayerStatus.PendingApproval, Now);
+
+        Assert.True(player.Update(Details(firstName: "Eva"), true, null, Now.AddDays(1)).IsSuccess);
+
+        Assert.Equal((PlayerStatus.PendingApproval, (DateTime?)Now), (player.Status, player.PendingSinceUtc));
+    }
+
+    [Fact]
     public void NormalizeEmail_TrimsAndLowercases_AndBlankIsNull()
     {
         Assert.Equal("ana@example.com", Player.NormalizeEmail("  ANA@Example.com "));

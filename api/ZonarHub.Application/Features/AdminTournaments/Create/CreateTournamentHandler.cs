@@ -2,6 +2,7 @@ using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Registrations;
 using ZonarHub.Domain.Users;
 
 namespace ZonarHub.Application.Features.AdminTournaments.Create;
@@ -58,6 +59,12 @@ public sealed class CreateTournamentHandler
             return Result.Failure<TournamentResponse>(AdminTournamentErrors.InvalidDateRange);
         }
 
+        var tolerance = request.CategoryTolerance ?? RegistrationEligibility.DefaultCategoryTolerance;
+        if (!RegistrationEligibility.IsValidCategoryTolerance(tolerance))
+        {
+            return Result.Failure<TournamentResponse>(AdminTournamentErrors.InvalidCategoryTolerance);
+        }
+
         var gender = await TournamentGenderRule.CheckAsync(_genders, request.GenderId, cancellationToken);
         if (gender.IsFailure)
         {
@@ -96,7 +103,8 @@ public sealed class CreateTournamentHandler
             request.SelectedCourtIds ?? [],
             nowUtc,
             nowUtc,
-            request.IsPublic);
+            request.IsPublic,
+            CategoryTolerance: tolerance);
 
         var inserted = await TournamentPublicSlugGeneration.SaveAsync(
             dto,

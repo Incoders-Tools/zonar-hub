@@ -16,7 +16,7 @@ Apply pending migrations before a release starts the new version:
 dotnet ZonarHub.ApiService.dll --migrate
 ```
 
-The command reads the same configuration as the API, applies the pending migrations, prints how many it applied and exits with `0`; on failure it prints the reason and exits with `1`. It never starts the web host. After the migrations succeed it creates the system administrator configured in `Bootstrap:SystemAdmin` when it does not exist yet; see [Deployment on Railway](../deployment/railway.md#system-administrator).
+The command reads the same configuration as the API, applies the pending migrations, prints how many it applied and exits with `0`; on failure it prints the reason and exits with `1`. It never starts the web host. After the migrations succeed it creates the system administrator configured in `Bootstrap:SystemAdmin` when it does not exist yet; see [Deployment on Railway](../deployment/railway.md#system-administrator). Then, only on a development environment where `DemoData:TournamentSlug` is set, it seeds that tournament's demo data once; see [Demo data](../deployment/railway.md#demo-data).
 
 ## How the model stays portable
 

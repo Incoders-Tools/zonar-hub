@@ -32,6 +32,12 @@ public sealed class PlayerRow
 
     public bool IsActive { get; set; }
 
+    /// <summary>Approval: <c>active</c>, <c>pending_approval</c> or <c>rejected</c> (<c>PlayerWireNames</c>).</summary>
+    public string Status { get; set; } = "active";
+
+    /// <summary>When the player started waiting for approval; null unless <c>pending_approval</c>.</summary>
+    public DateTime? PendingSinceUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }

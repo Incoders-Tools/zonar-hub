@@ -3,11 +3,12 @@ using ZonarHub.Domain.Registrations;
 namespace ZonarHub.Tests.Domain.Registrations;
 
 /// <summary>
-/// D3 server-side eligibility: participants per modality, required and unknown slots, gender, category within one level
-/// and age in whole years, checked slot by slot.
+/// D3 server-side eligibility: participants per modality, required and unknown slots, gender, category within the
+/// tournament's tolerance and age in whole years, checked slot by slot.
 /// </summary>
 public class RegistrationEligibilityTests
 {
+    private const int OneLevel = 1;
     private static readonly DateOnly Today = new(2026, 11, 11);
     private static readonly Guid Male = Guid.NewGuid();
     private static readonly Guid Female = Guid.NewGuid();
@@ -49,7 +50,7 @@ public class RegistrationEligibilityTests
         var slots = RegistrationEligibility.TournamentSlots("doubles", Male, Fourth);
 
         var result = RegistrationEligibility.Check(
-            slots, [Candidate(1, Male, Third), Candidate(2, Male, Fifth)], Catalog, Today);
+            slots, [Candidate(1, Male, Third), Candidate(2, Male, Fifth)], Catalog, Today, OneLevel);
 
         Assert.True(result.IsSuccess);
     }
@@ -59,7 +60,7 @@ public class RegistrationEligibilityTests
     {
         var slots = RegistrationEligibility.TournamentSlots("doubles", null, null);
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1)], Catalog, Today, OneLevel);
 
         Assert.Equal(RegistrationErrors.RequiredSlotMissing, result.Error);
     }
@@ -69,7 +70,7 @@ public class RegistrationEligibilityTests
     {
         var slots = RegistrationEligibility.TournamentSlots("teams", null, null);
 
-        Assert.True(RegistrationEligibility.Check(slots, [Candidate(1), Candidate(4)], Catalog, Today).IsSuccess);
+        Assert.True(RegistrationEligibility.Check(slots, [Candidate(1), Candidate(4)], Catalog, Today, OneLevel).IsSuccess);
     }
 
     [Fact]
@@ -77,7 +78,7 @@ public class RegistrationEligibilityTests
     {
         var slots = RegistrationEligibility.TournamentSlots("single", null, null);
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1), Candidate(2)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1), Candidate(2)], Catalog, Today, OneLevel);
 
         Assert.Equal(RegistrationErrors.InvalidSlot, result.Error);
     }
@@ -90,7 +91,7 @@ public class RegistrationEligibilityTests
         var slots = RegistrationEligibility.TournamentSlots("single", Male, null);
         var gender = playerGender == "female" ? Female : (Guid?)null;
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1, gender)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, gender)], Catalog, Today, OneLevel);
 
         Assert.Equal(RegistrationErrors.GenderMismatch, result.Error);
     }
@@ -100,7 +101,7 @@ public class RegistrationEligibilityTests
     {
         var slots = RegistrationEligibility.TournamentSlots("doubles", Mixed, null);
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1, Male), Candidate(2, Female)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, Male), Candidate(2, Female)], Catalog, Today, OneLevel);
 
         Assert.True(result.IsSuccess);
     }
@@ -111,7 +112,7 @@ public class RegistrationEligibilityTests
     [InlineData("fifth", true)]
     [InlineData("none", false)]
     [InlineData("unknown", false)]
-    public void Check_Category_AllowsOneLevelOfTolerance(string playerCategory, bool eligible)
+    public void Check_Category_WithAToleranceOfOne_AllowsOneLevel(string playerCategory, bool eligible)
     {
         var slots = RegistrationEligibility.TournamentSlots("single", null, Fourth);
         Guid? category = playerCategory switch
@@ -123,7 +124,7 @@ public class RegistrationEligibilityTests
             _ => null,
         };
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1, category: category)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, category: category)], Catalog, Today, OneLevel);
 
         Assert.Equal(eligible, result.IsSuccess);
         if (!eligible)
@@ -137,9 +138,57 @@ public class RegistrationEligibilityTests
         var catalog = Catalog with { CategoryLevels = new Dictionary<Guid, int> { [second] = 2, [Fourth] = 4 } };
         var slots = RegistrationEligibility.TournamentSlots("single", null, Fourth);
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1, category: second)], catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, category: second)], catalog, Today, OneLevel);
 
         Assert.Equal(RegistrationErrors.CategoryOutOfRange, result.Error);
+    }
+
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(0, 1, false)]
+    [InlineData(0, -1, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(1, -1, true)]
+    [InlineData(1, 2, false)]
+    [InlineData(3, 3, true)]
+    [InlineData(3, -3, true)]
+    [InlineData(3, 4, false)]
+    public void Check_Category_AllowsExactlyTheTournamentsTolerance(int tolerance, int levelsAway, bool eligible)
+    {
+        // The tournament asks for the 4th category; the player is levelsAway levels from it (catalog levels 0..8).
+        var levels = Enumerable.Range(0, 9).ToDictionary(level => Guid.NewGuid(), level => level);
+        var required = levels.Single(l => l.Value == 4).Key;
+        var player = levels.Single(l => l.Value == 4 + levelsAway).Key;
+        var catalog = Catalog with { CategoryLevels = levels };
+        var slots = RegistrationEligibility.TournamentSlots("doubles", null, required);
+
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, category: player), Candidate(2, category: required)], catalog, Today, tolerance);
+
+        Assert.Equal(eligible, result.IsSuccess);
+        if (!eligible)
+            Assert.Equal(RegistrationErrors.CategoryOutOfRange, result.Error);
+    }
+
+    [Fact]
+    public void Check_ProfileSlotCategory_UsesTheGivenTolerance()
+    {
+        EligibilitySlot[] slots = [new(1, null, Fourth, null, null, "Drive", true)];
+
+        Assert.Equal(
+            RegistrationErrors.CategoryOutOfRange,
+            RegistrationEligibility.Check(slots, [Candidate(1, category: Fifth)], Catalog, Today, 0).Error);
+        Assert.True(RegistrationEligibility.Check(slots, [Candidate(1, category: Fifth)], Catalog, Today, 1).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(3, true)]
+    [InlineData(-1, false)]
+    [InlineData(4, false)]
+    public void IsValidCategoryTolerance_IsZeroToThree(int tolerance, bool valid)
+    {
+        Assert.Equal((0, 3), (RegistrationEligibility.DefaultCategoryTolerance, RegistrationEligibility.MaxCategoryTolerance));
+        Assert.Equal(valid, RegistrationEligibility.IsValidCategoryTolerance(tolerance));
     }
 
     [Theory]
@@ -153,7 +202,7 @@ public class RegistrationEligibilityTests
         EligibilitySlot[] slots = [new(1, null, null, MinAge: 18, MaxAge: 39, Label: null, Required: true)];
         var born = birthDate is null ? (DateOnly?)null : DateOnly.Parse(birthDate, System.Globalization.CultureInfo.InvariantCulture);
 
-        var result = RegistrationEligibility.Check(slots, [Candidate(1, birthDate: born)], Catalog, Today);
+        var result = RegistrationEligibility.Check(slots, [Candidate(1, birthDate: born)], Catalog, Today, OneLevel);
 
         Assert.Equal(eligible, result.IsSuccess);
         if (!eligible)
@@ -169,10 +218,10 @@ public class RegistrationEligibilityTests
             new(2, Female, null, null, null, "Revés", true),
         ];
 
-        Assert.True(RegistrationEligibility.Check(slots, [Candidate(1, Male), Candidate(2, Female)], Catalog, Today).IsSuccess);
+        Assert.True(RegistrationEligibility.Check(slots, [Candidate(1, Male), Candidate(2, Female)], Catalog, Today, OneLevel).IsSuccess);
         Assert.Equal(
             RegistrationErrors.GenderMismatch,
-            RegistrationEligibility.Check(slots, [Candidate(1, Female), Candidate(2, Male)], Catalog, Today).Error);
+            RegistrationEligibility.Check(slots, [Candidate(1, Female), Candidate(2, Male)], Catalog, Today, OneLevel).Error);
     }
 
     [Theory]
@@ -186,7 +235,7 @@ public class RegistrationEligibilityTests
         var slots = RegistrationEligibility.TournamentSlots("doubles", gender, null);
         IReadOnlyList<EligibilityCandidate> candidates = [Candidate(1, Unspecified), Candidate(2, Unspecified)];
 
-        Assert.True(RegistrationEligibility.Check(slots, candidates, Catalog, Today).IsSuccess);
+        Assert.True(RegistrationEligibility.Check(slots, candidates, Catalog, Today, OneLevel).IsSuccess);
         Assert.Equal(review, RegistrationEligibility.RequiresGenderReview(slots, candidates, Catalog));
     }
 
@@ -210,7 +259,7 @@ public class RegistrationEligibilityTests
     {
         var slots = RegistrationEligibility.TournamentSlots("single", tournamentGender == "female" ? Female : Male, null);
 
-        Assert.Equal(RegistrationErrors.GenderMismatch, RegistrationEligibility.Check(slots, [Candidate(1)], Catalog, Today).Error);
+        Assert.Equal(RegistrationErrors.GenderMismatch, RegistrationEligibility.Check(slots, [Candidate(1)], Catalog, Today, OneLevel).Error);
         Assert.False(RegistrationEligibility.RequiresGenderReview(slots, [Candidate(1)], Catalog));
     }
 

@@ -80,15 +80,58 @@ h1, h2, h3, h4, h5, h6, p {
   --elevation-hero: var(--zh-elevation-hero);
 }
 
-// ── Global select modernization ──
-// Chevron is built with two diagonal CSS gradients that consume
+// ── Form controls (see docs/architecture/design-system.md, "Form controls") ──
+// Zero-specificity base for native inputs, textareas and selects that no component styles: any component rule wins,
+// so this only lifts unstyled fields to the shared colors, border, radius and focus ring (tokens `--zh-control-*`).
+// It sets no size, so compact controls keep their own height and padding.
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden'],
+    [type='button'], [type='submit'], [type='reset'], [type='image']),
+  textarea,
+  select
+) {
+  font-family: inherit;
+  font-size: var(--zh-control-font-size);
+  color: var(--zh-control-text);
+  background-color: var(--zh-control-bg);
+  border: 1px solid var(--zh-control-border);
+  border-radius: var(--zh-control-radius);
+  @include mixins.control-transition;
+
+  &::placeholder {
+    color: var(--zh-control-placeholder);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled, :focus) {
+    border-color: var(--zh-control-border-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--zh-control-border-focus);
+    box-shadow: var(--zh-control-focus-ring);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--zh-control-invalid);
+  }
+
+  &:disabled {
+    background-color: var(--zh-control-bg-disabled);
+    color: var(--zh-control-text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+// Native selects that are not zh-select yet. The chevron is two diagonal CSS gradients that consume
 // `--zh-text-secondary`, so it adapts per theme (no hardcoded SVG fill).
 select {
   appearance: none;
   font-family: inherit;
-  font-size: var(--zh-font-size-sm);
-  color: var(--zh-text-primary);
-  background-color: var(--zh-surface-input);
+  font-size: var(--zh-control-font-size);
+  color: var(--zh-control-text);
+  background-color: var(--zh-control-bg);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--zh-text-secondary) 50%),
     linear-gradient(135deg, var(--zh-text-secondary) 50%, transparent 50%);
@@ -99,25 +142,26 @@ select {
     6px 6px,
     6px 6px;
   background-repeat: no-repeat;
-  border: 1px solid var(--zh-border-subtle);
-  border-radius: var(--zh-radius-sm);
+  border: 1px solid var(--zh-control-border);
+  border-radius: var(--zh-control-radius);
   padding: 0 32px 0 var(--zh-space-sm);
-  height: 40px;
+  height: var(--zh-control-height);
   cursor: pointer;
-  transition: border-color var(--zh-transition-fast), box-shadow var(--zh-transition-fast);
+  @include mixins.control-transition;
 
   &:focus {
     outline: none;
-    border-color: var(--zh-border-focus);
-    box-shadow: 0 0 0 3px var(--zh-primary-soft);
+    border-color: var(--zh-control-border-focus);
+    box-shadow: var(--zh-control-focus-ring);
   }
 
-  &:hover {
-    border-color: var(--zh-border-strong);
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--zh-control-border-hover);
   }
 
   &:disabled {
-    opacity: 0.5;
+    background-color: var(--zh-control-bg-disabled);
+    color: var(--zh-control-text-disabled);
     cursor: not-allowed;
   }
 
@@ -133,6 +177,88 @@ select {
       color: var(--zh-text-muted);
     }
   }
+}
+
+// Customizable select (Chromium 135+): the open list of a native single select gets the zh-select listbox look
+// (rounded popover, roomy rows, brand check mark). Other engines keep their native list with the colors above.
+@supports (appearance: base-select) {
+  select:not([multiple], [size]) {
+    appearance: base-select;
+
+    &::picker-icon {
+      display: none;
+    }
+
+    &::picker(select) {
+      appearance: base-select;
+      margin-block: 6px;
+      padding: var(--zh-space-xs);
+      border: 1px solid var(--zh-popover-border);
+      border-radius: var(--zh-popover-radius);
+      background: var(--zh-popover-bg);
+      box-shadow: var(--zh-popover-shadow);
+      max-height: min(320px, 60vh);
+      opacity: 1;
+      transform: translateY(0);
+      transition:
+        opacity var(--zh-motion-duration-fast) var(--zh-motion-ease-decelerate),
+        transform var(--zh-motion-duration-fast) var(--zh-motion-ease-decelerate),
+        overlay var(--zh-motion-duration-fast) allow-discrete,
+        display var(--zh-motion-duration-fast) allow-discrete;
+
+      @starting-style {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+    }
+
+    &:not(:open)::picker(select) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+
+    option {
+      display: flex;
+      align-items: center;
+      gap: var(--zh-space-sm);
+      min-height: 36px;
+      padding: var(--zh-space-sm) var(--zh-space-md) var(--zh-space-sm) var(--zh-space-sm);
+      border-radius: var(--zh-radius-sm);
+      background: transparent;
+      color: var(--zh-text-primary);
+      font-size: var(--zh-control-font-size);
+      cursor: pointer;
+
+      &::checkmark {
+        order: 1;
+        margin-inline-start: auto;
+        color: var(--zh-primary);
+        font-weight: 700;
+      }
+
+      &:hover,
+      &:focus-visible {
+        outline: none;
+        background: var(--zh-surface-hover);
+      }
+
+      &:checked {
+        background: var(--zh-surface-selected);
+        font-weight: 600;
+      }
+
+      &:disabled {
+        color: var(--zh-text-muted);
+        cursor: not-allowed;
+      }
+    }
+  }
+}
+
+// The CDK overlay container hosts the zh-select listbox: above the app's fixed dialogs and side sheets (z-index
+// 1000) and their 9999 blocking layers. `html` outranks the overlay structural styles the CDK injects at runtime.
+html .cdk-overlay-container {
+  z-index: var(--zh-z-popover);
 }
 
 // Collection cards: <zh-list-card> (shared/components/zh-list-card) styles the

@@ -3,6 +3,7 @@ import {
   Category,
   Gender,
   Player,
+  PublicPlayerMatch,
   PublicRegistrationInfo,
   PublicRegistrationParticipant,
   PublicRegistrationResult,
@@ -26,9 +27,13 @@ import { ApiGenderRepository } from '../../../../core/repositories/api/api-gende
 
 export type WizardState = 'loading' | 'ready' | 'closed' | 'notFound' | 'error';
 
-/** One slot of the form as typed; empty fields are `''`. */
+/**
+ * One slot of the form: a player chosen from the circuit search (`chosen`, its typed fields ignored), or the data as
+ * typed; empty fields are `''`.
+ */
 export interface ParticipantDraft {
   slotNumber: number;
+  chosen: PublicPlayerMatch | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -70,9 +75,10 @@ export interface ContactCandidate {
 export const CODE_RESEND_FALLBACK_SECONDS = 60;
 
 /**
- * Orchestrates the anonymous public registration of one tournament by its share slug (S2, D4): form data, typed
- * participants checked against the slot rules as a pre-check only (D3, L8), the emailed code with its resend wait,
- * and the single submission. It reads only the public API and the anonymous catalogs.
+ * Orchestrates the anonymous public registration of one tournament by its share slug (S2, D4): form data, the circuit
+ * player search, chosen and typed participants checked against the slot rules as a pre-check only (D3, L8), the
+ * emailed code with its resend wait, and the single submission. It reads only the public API and the anonymous
+ * catalogs.
  */
 @Injectable()
 export class WizardFacadeService {
@@ -166,12 +172,14 @@ export class WizardFacadeService {
 
     for (const draft of filled) {
       const slot = slots.find(s => s.slotNumber === draft.slotNumber) ?? null;
+      const player = draft.chosen ? this.chosenPlayer(draft) : toPlayer(draft);
       const check = this.eligibility.validateParticipantForSlot(
-        toPlayer(draft), slot, this.config(), this.categories(), this.genders());
+        player, draft.chosen ? checkableSlot(slot, player) : slot, this.config(), this.categories(), this.genders());
       const errors = [...check.errors];
       if (check.genderReview) genderReviewSlots.push(draft.slotNumber);
-      // Mirror of `registrations.duplicate_player`: an email or document repeated across the participants.
-      const keys = [draft.email, draft.documentId].map(v => v.trim().toLowerCase()).filter(v => v !== '');
+      // Mirror of `registrations.duplicate_player`: the same chosen player, email or document in two slots.
+      const keys = draft.chosen ? [`player:${draft.chosen.id}`]
+        : [draft.email, draft.documentId].map(v => v.trim().toLowerCase()).filter(v => v !== '');
       if (keys.some(k => seen.has(k))) errors.push('registrations.errors.duplicate_player');
       keys.forEach(k => seen.add(k));
       if (errors.length > 0) slotErrors[draft.slotNumber] = errors;
@@ -215,12 +223,20 @@ export class WizardFacadeService {
     return this.categories().filter(c => Math.abs(c.level - required.level) <= tolerance);
   }
 
-  /** Distinct emails typed for the participants, in slot order, to offer as the contact email (S8). */
+  /** Players of the tournament's organization matching `query`, from the public search (S2). */
+  searchPlayers(query: string): Promise<PublicPlayerMatch[]> {
+    return this.repository.searchPlayers(this.slug, query);
+  }
+
+  /**
+   * Distinct emails typed for the participants, in slot order, to offer as the contact email (S8). A player chosen
+   * from the search has no public email, so it offers none.
+   */
   contactCandidates(drafts: ParticipantDraft[]): ContactCandidate[] {
     const candidates: ContactCandidate[] = [];
     for (const draft of [...drafts].sort((a, b) => a.slotNumber - b.slotNumber)) {
       const email = draft.email.trim().toLowerCase();
-      if (email === '' || !isFilled(draft) || candidates.some(c => c.email === email)) continue;
+      if (draft.chosen || email === '' || !isFilled(draft) || candidates.some(c => c.email === email)) continue;
       candidates.push({ email, name: `${draft.firstName.trim()} ${draft.lastName.trim()}`.trim() });
     }
     return candidates;
@@ -270,6 +286,18 @@ export class WizardFacadeService {
     }
   }
 
+  /** A chosen player in the shape of the eligibility rules, from its public gender key and category name. */
+  private chosenPlayer(draft: ParticipantDraft): Player {
+    const match = draft.chosen!;
+    return {
+      ...toPlayer(draft),
+      id: match.id,
+      genderId: this.genders().find(g => g.key === match.genderKey)?.id ?? '',
+      categoryId: this.categories().find(c => c.name === match.categoryName)?.id ?? '',
+      birthDate: ''
+    };
+  }
+
   /** The window closed or the tournament stopped being public meanwhile: leave the form for that state. */
   private handleClosing(key: string): boolean {
     if (key === PUBLIC_REGISTRATION_ERRORS.closed) {
@@ -307,12 +335,29 @@ function errorKey(error: unknown): string {
   return error instanceof Error ? error.message : 'common.unexpectedError';
 }
 
-/** A slot counts as filled once a name is typed; required names are enforced by the form. */
-function isFilled(draft: ParticipantDraft): boolean {
-  return draft.firstName.trim() !== '' || draft.lastName.trim() !== '';
+/**
+ * The rules the public data of a chosen player can be checked against: the search does not return the birth date,
+ * and a player without gender or category in the result is left to the server, which reads the stored record.
+ */
+function checkableSlot(slot: PublicRegistrationSlot | null, player: Player): PublicRegistrationSlot | null {
+  if (!slot) return null;
+  return {
+    ...slot,
+    genderId: player.genderId ? slot.genderId : null,
+    categoryId: player.categoryId ? slot.categoryId : null,
+    minAge: null,
+    maxAge: null
+  };
 }
 
+/** A slot counts as filled once a player is chosen or a name is typed; required names are enforced by the form. */
+function isFilled(draft: ParticipantDraft): boolean {
+  return draft.chosen !== null || draft.firstName.trim() !== '' || draft.lastName.trim() !== '';
+}
+
+/** A chosen player travels as its id only (S2); a typed one with its data, and the API may create it pending. */
 function toParticipant(draft: ParticipantDraft): PublicRegistrationParticipant {
+  if (draft.chosen) return { slotNumber: draft.slotNumber, playerId: draft.chosen.id };
   const optional = (value: string) => value.trim() === '' ? null : value.trim();
   return {
     slotNumber: draft.slotNumber,

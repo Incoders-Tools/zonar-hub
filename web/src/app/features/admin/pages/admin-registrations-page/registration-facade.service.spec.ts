@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { RegistrationFacadeService } from './registration-facade.service';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
+import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
+import { Player } from '../../../../core/models';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { buildCapacity, buildRegistration } from '../../../../core/models/tournament-registration.testing';
@@ -11,6 +13,8 @@ describe('RegistrationFacadeService', () => {
   let facade: RegistrationFacadeService;
   let repo: jasmine.SpyObj<ApiRegistrationRepository>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let playerRepo: jasmine.SpyObj<ApiPlayerRepository>;
+  const pendingPlayer = { id: 'p-2', firstName: 'Bea', lastName: 'Paz', status: 'pending_approval' } as Player;
 
   const pending = buildRegistration();
   const waitlisted = buildRegistration({
@@ -23,10 +27,13 @@ describe('RegistrationFacadeService', () => {
       ['list', 'getById', 'create', 'transition', 'setPayment', 'getDrawParticipants', 'close', 'reopen', 'saveSeeds']);
     repo.list.and.resolveTo({ items: [pending, waitlisted], capacity: openCapacity });
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'warning', 'info']);
+    playerRepo = jasmine.createSpyObj<ApiPlayerRepository>('ApiPlayerRepository', ['getPage']);
+    playerRepo.getPage.and.resolveTo({ items: [], page: 1, pageSize: 200, totalCount: 0 });
     TestBed.configureTestingModule({
       providers: [
         RegistrationFacadeService,
         { provide: ApiRegistrationRepository, useValue: repo },
+        { provide: ApiPlayerRepository, useValue: playerRepo },
         { provide: NotificationService, useValue: notifications },
         { provide: I18nService, useValue: { translate: (key: string) => `t:${key}` } }
       ]
@@ -48,6 +55,37 @@ describe('RegistrationFacadeService', () => {
     expect(facade.capacity()).toEqual(openCapacity);
     expect(facade.loading()).toBeFalse();
     expect(facade.error()).toBeNull();
+  });
+
+  describe('pending players (registration-experience S2)', () => {
+    it('reads the organization pending players with every load and lists them per registration', async () => {
+      playerRepo.getPage.and.resolveTo({ items: [pendingPlayer], page: 1, pageSize: 200, totalCount: 1 });
+      await facade.selectTournament('t-1');
+
+      expect(playerRepo.getPage).toHaveBeenCalledOnceWith({ page: 1, pageSize: 200, status: 'pending_approval' });
+      expect([...facade.pendingPlayerIds()]).toEqual(['p-2']);
+      expect(facade.pendingParticipants(pending).map(p => p.displayName)).toEqual(['Bea Paz']);
+      expect(facade.pendingParticipants(waitlisted)).toEqual([]);
+    });
+
+    it('reads them again after a confirm, so approved players lose the mark', async () => {
+      playerRepo.getPage.and.resolveTo({ items: [pendingPlayer], page: 1, pageSize: 200, totalCount: 1 });
+      await facade.selectTournament('t-1');
+      repo.transition.and.resolveTo({ ...pending, status: 'confirmed' });
+      playerRepo.getPage.and.resolveTo({ items: [], page: 1, pageSize: 200, totalCount: 0 });
+
+      await facade.transition(pending, 'confirm');
+      expect(playerRepo.getPage).toHaveBeenCalledTimes(2);
+      expect(facade.pendingParticipants(pending)).toEqual([]);
+    });
+
+    it('keeps the list without marks when the pending players cannot be read', async () => {
+      playerRepo.getPage.and.rejectWith(new Error('common.forbidden'));
+      await facade.selectTournament('t-1');
+      expect(facade.error()).toBeNull();
+      expect(facade.registrations().length).toBe(2);
+      expect(facade.pendingPlayerIds().size).toBe(0);
+    });
   });
 
   it('keeps the translation key of a failed load as the error state', async () => {

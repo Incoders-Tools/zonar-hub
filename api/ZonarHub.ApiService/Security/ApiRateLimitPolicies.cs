@@ -6,4 +6,7 @@ internal static class ApiRateLimitPolicies
 
     /// <summary>Requests of a public registration email code (each one sends an email), stricter than <see cref="AnonymousAuth"/>.</summary>
     public const string PublicRegistrationCode = "public-registration-code";
+
+    /// <summary>Anonymous player searches of a public registration form (typed as the user writes a name).</summary>
+    public const string PublicPlayerSearch = "public-player-search";
 }

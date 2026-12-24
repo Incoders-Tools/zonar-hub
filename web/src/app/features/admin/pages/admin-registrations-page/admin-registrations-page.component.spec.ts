@@ -10,6 +10,7 @@ import { ApiTournamentAdminRepository } from '../../../../core/repositories/api/
 import { ApiEligibilityProfileRepository } from '../../../../core/repositories/api/api-eligibility-profile.repository';
 import { ApiCategoryRepository } from '../../../../core/repositories/api/api-category.repository';
 import { ApiGenderRepository } from '../../../../core/repositories/api/api-gender.repository';
+import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
 import { TournamentService } from '../../../../core/services/tournament.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -64,6 +65,7 @@ describe('AdminRegistrationsPageComponent', () => {
   let tournaments: ReturnType<typeof signal<Tournament[]>>;
   let saveTournament: jasmine.Spy;
   let refreshTournament: jasmine.Spy;
+  let pendingPlayerIds: string[];
   const organizationChanged = signal(0);
 
   beforeEach(async () => {
@@ -85,6 +87,7 @@ describe('AdminRegistrationsPageComponent', () => {
       return updated;
     });
     refreshTournament = jasmine.createSpy('refreshTournament').and.resolveTo(undefined);
+    pendingPlayerIds = [];
 
     await TestBed.configureTestingModule({
       imports: [AdminRegistrationsPageComponent],
@@ -109,7 +112,13 @@ describe('AdminRegistrationsPageComponent', () => {
         { provide: ApiTournamentAdminRepository, useValue: { getEligibilityProfileId: () => Promise.resolve(null) } },
         { provide: ApiEligibilityProfileRepository, useValue: { getById: () => Promise.resolve(undefined) } },
         { provide: ApiCategoryRepository, useValue: { getAll: () => Promise.resolve([]) } },
-        { provide: ApiGenderRepository, useValue: { getAll: () => Promise.resolve([]) } }
+        { provide: ApiGenderRepository, useValue: { getAll: () => Promise.resolve([]) } },
+        {
+          provide: ApiPlayerRepository,
+          useValue: {
+            getPage: async () => ({ items: pendingPlayerIds.map(id => ({ id })), page: 1, pageSize: 200, totalCount: pendingPlayerIds.length })
+          }
+        }
       ]
     }).compileComponents();
 
@@ -481,6 +490,31 @@ describe('AdminRegistrationsPageComponent', () => {
 
       expect(card('Ana Gil').textContent).toContain(badge);
       expect(card('Caro Ruiz').textContent).not.toContain(badge);
+    });
+
+    it('marks the participants pending approval and explains that confirming approves them (S2)', async () => {
+      pendingPlayerIds = ['p-2'];
+      await selectTournament();
+      const badge = i18n.translate('registrations.pendingPlayer.badge');
+
+      expect(rowOf('Ana Gil').textContent).toContain(badge);
+      expect(rowOf('Caro Ruiz').textContent).not.toContain(badge);
+      expect(element.querySelector('[data-hint="pending-players"]')!.textContent)
+        .toContain(i18n.translate('registrations.pendingPlayer.hint'));
+      expect(component.helpSections.some(s => s.titleKey === 'registrations.help.pendingPlayersTitle')).toBeTrue();
+
+      fixture.debugElement.query(By.directive(ZhCollectionViewComponent)).componentInstance.setMode('cards');
+      await settle(fixture);
+      const card = (name: string) => Array.from(element.querySelectorAll<HTMLElement>('zh-list-card'))
+        .find(c => c.textContent?.includes(name))!;
+      expect(card('Ana Gil').querySelector('[data-field="pending-players"]')!.textContent).toContain('Bea Paz');
+      expect(card('Caro Ruiz').querySelector('[data-field="pending-players"]')).toBeNull();
+    });
+
+    it('shows no pending-player hint when every participant is an approved player', async () => {
+      await selectTournament();
+      expect(element.querySelector('[data-hint="pending-players"]')).toBeNull();
+      expect(rowOf('Ana Gil').textContent).not.toContain(i18n.translate('registrations.pendingPlayer.badge'));
     });
 
     it('shows the seed of a seeded registration', async () => {

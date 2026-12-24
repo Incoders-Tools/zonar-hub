@@ -69,7 +69,7 @@ public sealed class GetPublicRegistrationInfoHandler
             slots.Value
                 .Select(s => new PublicRegistrationSlotResponse(s.SlotNumber, s.Label, s.Required, s.GenderId, s.CategoryId, s.MinAge, s.MaxAge))
                 .ToList(),
-            RegistrationEligibility.CategoryTolerance,
+            tournament.CategoryTolerance,
             PublicRegistrationKeys.ConsentText));
     }
 

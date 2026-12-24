@@ -1,7 +1,6 @@
-using System.Globalization;
-using System.Text;
 using MediatR;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Common.Text;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Sports;
@@ -90,10 +89,10 @@ public sealed class ListIntegrationMatchesHandler(ITournamentAdminRepository tou
             return Result.Failure<IntegrationMatchListResponse>(TournamentDrawErrors.NotFound);
 
         var draw = TournamentDrawScope.ToAdminResponse(snapshot.Draw, snapshot.Results);
-        var needle = IntegrationMatches.Fold(request.Participant);
+        var needle = TextFolding.Fold(request.Participant);
         var members = draw.Participants.ToDictionary(
             participant => participant.Id,
-            participant => participant.Members.Append(participant.DisplayName).Select(IntegrationMatches.Fold).ToList());
+            participant => participant.Members.Append(participant.DisplayName).Select(TextFolding.Fold).ToList());
 
         var items = IntegrationMatches.Playable(draw)
             .Where(entry => filter is null or "" or "all" || entry.Match.Status == filter)
@@ -155,22 +154,5 @@ internal static class IntegrationMatches
                     sides.Select(side => side.Item2!).ToList());
             }
         }
-    }
-
-    /// <summary>Lowercase text without diacritics (<c>José</c> → <c>jose</c>), trimmed; null for blank input.</summary>
-    public static string? Fold(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        var decomposed = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var folded = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-                folded.Append(character);
-        }
-
-        return folded.ToString().Normalize(NormalizationForm.FormC);
     }
 }

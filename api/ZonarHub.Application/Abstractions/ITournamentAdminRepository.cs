@@ -34,6 +34,10 @@ public interface ITournamentAdminRepository
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
+/// <param name="CategoryTolerance">
+/// Levels a player's category may differ from the required one in the D3 eligibility check (0 to
+/// <see cref="ZonarHub.Domain.Registrations.RegistrationEligibility.MaxCategoryTolerance"/>).
+/// </param>
 public sealed record TournamentAdminDto(
     Guid Id,
     Guid OrganizationId,
@@ -68,7 +72,8 @@ public sealed record TournamentAdminDto(
     bool IsPublic = false,
     string? PublicSlug = null,
     bool RegistrationsClosed = false,
-    DateTime? RegistrationsClosedAtUtc = null);
+    DateTime? RegistrationsClosedAtUtc = null,
+    int CategoryTolerance = 0);
 
 /// <summary>
 /// Raised by <see cref="ITournamentAdminRepository"/> when a save hits the unique public slug index, so the

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ComplexCourtsPanelComponent } from './complex-courts-panel.component';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Court, Sport } from '../../../../../core/models';
+import { chooseZhSelectOption, zhSelectOptions, zhSelectTrigger } from '../../../../../shared/components/zh-select/zh-select.testing';
 
 describe('ComplexCourtsPanelComponent', () => {
   let component: ComplexCourtsPanelComponent;
@@ -167,7 +168,7 @@ describe('ComplexCourtsPanelComponent court form controls', () => {
     openEdit();
 
     expect(sportInputs().map(input => input.checked)).toEqual([false, true]);
-    expect((host().querySelector('#court-surface-type') as HTMLSelectElement).value).toBe('cement');
+    expect(zhSelectTrigger(host(), '#court-surface-type').value).toBe('cement');
     expect((host().querySelector('#court-is-indoor') as HTMLInputElement).checked).toBe(true);
   });
 
@@ -179,9 +180,7 @@ describe('ComplexCourtsPanelComponent court form controls', () => {
 
     sportInputs()[1].click();
     sportInputs()[0].click();
-    const surface = host().querySelector('#court-surface-type') as HTMLSelectElement;
-    surface.value = 'clay';
-    surface.dispatchEvent(new Event('change'));
+    chooseZhSelectOption(fixture, zhSelectTrigger(host(), '#court-surface-type'), 'clay');
     (host().querySelector('#court-is-indoor') as HTMLInputElement).click();
     fixture.detectChanges();
     component.saveCourt();
@@ -201,9 +200,9 @@ describe('ComplexCourtsPanelComponent court form controls', () => {
     fixture.detectChanges();
     openEdit();
 
-    const surface = host().querySelector('#court-surface-type') as HTMLSelectElement;
+    const surface = zhSelectTrigger(host(), '#court-surface-type');
     expect(surface.value).toBe('hard');
-    expect(Array.from(surface.options).map(option => option.value)).toEqual(['synthetic', 'cement', 'grass', 'clay', 'hard']);
+    expect(zhSelectOptions(fixture, surface).map(option => option.value)).toEqual(['synthetic', 'cement', 'grass', 'clay', 'hard']);
   });
 
   it('disables the sports, the surface and the roof switch while mutations are blocked', () => {
@@ -212,7 +211,7 @@ describe('ComplexCourtsPanelComponent court form controls', () => {
     fixture.detectChanges();
 
     expect(sportInputs().every(input => input.disabled)).toBe(true);
-    expect((host().querySelector('#court-surface-type') as HTMLSelectElement).disabled).toBe(true);
+    expect(zhSelectTrigger(host(), '#court-surface-type').disabled).toBe(true);
     expect((host().querySelector('#court-is-indoor') as HTMLInputElement).disabled).toBe(true);
     expect((host().querySelector('#court-name') as HTMLInputElement).disabled).toBe(true);
 

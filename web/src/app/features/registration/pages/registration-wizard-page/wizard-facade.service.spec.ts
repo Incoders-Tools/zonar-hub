@@ -7,7 +7,7 @@ import {
 } from '../../../../core/repositories/api/api-public-registration.repository';
 import { ApiCategoryRepository } from '../../../../core/repositories/api/api-category.repository';
 import { ApiGenderRepository } from '../../../../core/repositories/api/api-gender.repository';
-import { Category, Gender, PublicRegistrationInfo, PublicRegistrationResult, PublicTournament } from '../../../../core/models';
+import { Category, Gender, PublicPlayerMatch, PublicRegistrationInfo, PublicRegistrationResult, PublicTournament } from '../../../../core/models';
 import { buildPublicTournament } from '../../../../core/models/public-tournament.testing';
 import { buildPublicRegistrationInfo } from '../../../../core/models/public-registration.testing';
 
@@ -21,8 +21,14 @@ const genders: Gender[] = ([
   ({ id, name: key, key, isActive: true, sortOrder: 1, appliesToPlayers, appliesToTournaments, createdAt: '', updatedAt: '' }));
 
 const draft = (overrides: Partial<ParticipantDraft> = {}): ParticipantDraft => ({
-  slotNumber: 1, firstName: 'Ana', lastName: 'Gil', email: '', phone: '', documentId: '', birthDate: '',
+  slotNumber: 1, chosen: null, firstName: 'Ana', lastName: 'Gil', email: '', phone: '', documentId: '', birthDate: '',
   genderId: 'g-female', categoryId: 'c-4', club: '', ...overrides
+});
+
+/** A player chosen from the public search: its typed fields stay empty. */
+const chosen = (slotNumber: number, match: Partial<PublicPlayerMatch> = {}): ParticipantDraft => ({
+  ...draft({ slotNumber, firstName: '', lastName: '', genderId: '', categoryId: '' }),
+  chosen: { id: `p-${slotNumber}`, displayName: `Player ${slotNumber}`, clubName: null, categoryName: 'Level 4', genderKey: 'female', ...match }
 });
 
 const pending: PublicRegistrationResult = { reference: 'reg-1', status: 'pending', payment: { status: 'pending', amount: 20000 } };
@@ -40,10 +46,11 @@ describe('WizardFacadeService', () => {
     tournament = buildPublicTournament();
     info = buildPublicRegistrationInfo({ slots: slots('g-female', 'c-4') });
     repository = jasmine.createSpyObj<ApiPublicRegistrationRepository>('ApiPublicRegistrationRepository',
-      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs']);
+      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs', 'searchPlayers']);
     repository.getInfo.and.callFake(() => Promise.resolve(info));
     repository.requestCode.and.resolveTo({ expiresInSeconds: 900, resendAfterSeconds: 60 });
     repository.submit.and.resolveTo(pending);
+    repository.searchPlayers.and.resolveTo([]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -152,6 +159,37 @@ describe('WizardFacadeService', () => {
       expect(facade.validate([draft({ genderId: 'g-unspecified' }), draft({ slotNumber: 2 })]).genderReviewSlots).toEqual([]);
     });
 
+    it('uses the tournament category tolerance of the registration info: 0 admits only the slot category', async () => {
+      info = buildPublicRegistrationInfo({ slots: slots('g-female', 'c-4'), categoryTolerance: 0 });
+      await facade.load('open-norte-abc123');
+
+      const result = facade.validate([draft(), draft({ slotNumber: 2, firstName: 'Bea', categoryId: 'c-3' })]);
+      expect(result.slotErrors[1]).toBeUndefined();
+      expect(result.slotErrors[2]).toEqual(['validation.eligibility.categoryOutOfRange']);
+      expect(facade.categoryOptions(info.slots[0]).map(c => c.id)).toEqual(['c-4']);
+    });
+
+    it('checks a chosen player by its public gender key and category name', () => {
+      expect(facade.validate([chosen(1), chosen(2)]).valid).toBeTrue();
+
+      const result = facade.validate([chosen(1, { genderKey: 'male' }), chosen(2, { categoryName: 'Level 6' })]);
+      expect(result.slotErrors[1]).toEqual(['validation.eligibility.genderMismatch']);
+      expect(result.slotErrors[2]).toEqual(['validation.eligibility.categoryOutOfRange']);
+    });
+
+    it('leaves to the server the rules the public data of a chosen player cannot prove', async () => {
+      info = buildPublicRegistrationInfo({ slots: slots('g-female', 'c-4', { minAge: 40 }) });
+      await facade.load('open-norte-abc123');
+
+      const result = facade.validate([chosen(1, { genderKey: null, categoryName: null }), chosen(2, { categoryName: 'Unknown' })]);
+      expect(result.valid).toBeTrue();
+    });
+
+    it('flags the same chosen player in two slots', () => {
+      const result = facade.validate([chosen(1, { id: 'p-9' }), chosen(2, { id: 'p-9' })]);
+      expect(result.slotErrors[2]).toEqual(['registrations.errors.duplicate_player']);
+    });
+
     it('flags a repeated email or document across participants', () => {
       const result = facade.validate([
         draft({ email: 'ana@club.test' }),
@@ -218,6 +256,24 @@ describe('WizardFacadeService', () => {
         draft({ slotNumber: 3, firstName: 'Cora', lastName: 'Sol', email: 'cora@club.test' }),
         draft({ slotNumber: 4, firstName: 'Dana', lastName: 'Ruiz', email: '' })
       ])).toEqual([{ email: 'ana@club.test', name: 'Ana Gil' }, { email: 'cora@club.test', name: 'Cora Sol' }]);
+    });
+  });
+
+  describe('player search (S2)', () => {
+    it('searches the players of this tournament by slug', async () => {
+      const match: PublicPlayerMatch = { id: 'p-1', displayName: 'Juan Pérez', clubName: 'Norte', categoryName: '7ª', genderKey: 'male' };
+      repository.searchPlayers.and.resolveTo([match]);
+      await facade.load('open-norte-abc123');
+
+      expect(await facade.searchPlayers('pér')).toEqual([match]);
+      expect(repository.searchPlayers).toHaveBeenCalledOnceWith('open-norte-abc123', 'pér');
+    });
+
+    it('offers no contact email for a chosen player, whose email is not public', async () => {
+      await facade.load('open-norte-abc123');
+
+      expect(facade.contactCandidates([chosen(1), draft({ slotNumber: 2, email: 'bea@club.test', firstName: 'Bea' })]))
+        .toEqual([{ email: 'bea@club.test', name: 'Bea Gil' }]);
     });
   });
 
@@ -288,6 +344,16 @@ describe('WizardFacadeService', () => {
         ]
       });
       expect(facade.result()).toEqual(pending);
+    });
+
+    it('posts a chosen player as { slotNumber, playerId } next to a typed one', async () => {
+      await facade.submit('contact@club.test', '123456', [chosen(1, { id: 'p-7' }), drafts[1]], false);
+
+      expect(repository.submit.calls.mostRecent().args[1].participants).toEqual([
+        { slotNumber: 1, playerId: 'p-7' },
+        { slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: null, phone: null, documentId: null,
+          birthDate: null, genderId: 'g-female', categoryId: 'c-4', club: null }
+      ]);
     });
 
     it('sends a single request when submit is triggered twice', async () => {

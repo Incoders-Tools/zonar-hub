@@ -22,6 +22,7 @@ import {
 } from '../../../../core/models/tournament-draw.testing';
 import { TournamentBracketComponent } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
 import { By } from '@angular/platform-browser';
+import { zhSelectOptions, zhSelectTrigger } from '../../../../shared/components/zh-select/zh-select.testing';
 
 const tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -942,7 +943,7 @@ describe('AdminDrawPlannerPageComponent', () => {
 
       matchCard('KO-R1-M1')!.click();
       await settle(fixture);
-      const options = Array.from(element.querySelectorAll('#match-result-court-choice option')).map(option => option.textContent?.trim());
+      const options = zhSelectOptions(fixture, zhSelectTrigger(element, '#match-result-court-choice')).map(option => option.label);
       expect(options).toEqual(['Sin cancha asignada', 'Central', 'Lateral', 'Otra cancha']);
 
       (element.querySelector('[data-action="cancel-result"] button') as HTMLButtonElement).click();
@@ -969,7 +970,8 @@ describe('AdminDrawPlannerPageComponent', () => {
 
       expect(drawRepo.getCourts).toHaveBeenCalledTimes(2);
       expect(element.querySelector('[data-hint="courts-error"]')).toBeNull();
-      expect(element.querySelector('#match-result-court-choice option[value="court-1"]')).not.toBeNull();
+      expect(zhSelectOptions(fixture, zhSelectTrigger(element, '#match-result-court-choice')).map(option => option.value))
+        .toContain('court-1');
     });
 
     it('closes the dialog, explains and reloads the draw when someone else changed it meanwhile', async () => {

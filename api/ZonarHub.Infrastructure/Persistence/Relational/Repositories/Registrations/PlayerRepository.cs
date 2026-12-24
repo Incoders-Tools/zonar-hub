@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Common.Pagination;
+using ZonarHub.Application.Common.Text;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Players;
@@ -13,8 +14,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Registrati
 /// EF Core store of players. Every query carries the organization filter. Writes are immediate; a violation of one of
 /// the unique indexes becomes <see cref="PersistenceConflictException"/> with the matching <see cref="PlayerErrors"/>;
 /// other store failures keep their provider exception. Email is stored trimmed and lowercase, so
-/// <c>ux_players_organization_email</c> is case-insensitive. Timestamps are written and read as UTC.
+/// <c>ux_players_organization_email</c> is case-insensitive. Timestamps are written and read as UTC; the status uses
+/// <see cref="PlayerWireNames"/>.
 /// </summary>
+/// <remarks>
+/// <see cref="SearchApprovedAsync"/> ignores accents, which portable SQL cannot do: the store narrows the rows to the
+/// organization's active, approved players and reads only their names, club, gender and category; the accent- and
+/// case-insensitive match (<see cref="TextFolding.Fold"/>) runs on those rows.
+/// </remarks>
 internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseErrorClassifier errors) : IPlayerRepository
 {
     private static readonly Dictionary<string, Error> UniqueIndexes = new(StringComparer.Ordinal)
@@ -63,6 +70,12 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
         if (search.IsActive is { } isActive)
             query = query.Where(p => p.IsActive == isActive);
 
+        if (search.Statuses is { } statuses)
+        {
+            var wires = statuses.Select(s => s.ToWireName()).ToList();
+            query = query.Where(p => wires.Contains(p.Status));
+        }
+
         var total = await query.CountAsync(cancellationToken);
         var rows = await query
             .OrderBy(p => p.LastName)
@@ -72,6 +85,46 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
             .Take(paging.PageSize)
             .ToListAsync(cancellationToken);
         return new PageResult<Player>(rows.Select(ToDomain).ToList(), paging.Page, paging.PageSize, total);
+    }
+
+    public async Task<IReadOnlyList<Player>> SearchApprovedAsync(
+        OrganizationId organizationId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        if (TextFolding.Fold(text) is not { } needle)
+            return [];
+
+        var active = PlayerStatus.Active.ToWireName();
+        var candidates = await Scoped(organizationId)
+            .Where(p => p.IsActive && p.Status == active)
+            .Select(p => new PlayerRow
+            {
+                Id = p.Id,
+                OrganizationId = p.OrganizationId,
+                FirstName = p.FirstName,
+                LastName = p.LastName,
+                Club = p.Club,
+                GenderId = p.GenderId,
+                CategoryId = p.CategoryId,
+                IsActive = p.IsActive,
+                Status = p.Status,
+                CreatedAtUtc = p.CreatedAtUtc,
+                UpdatedAtUtc = p.UpdatedAtUtc,
+            })
+            .ToListAsync(cancellationToken);
+
+        return candidates
+            .Where(p => Matches(p.FirstName) || Matches(p.LastName) || Matches($"{p.FirstName} {p.LastName}"))
+            .OrderBy(p => p.LastName, StringComparer.Ordinal)
+            .ThenBy(p => p.FirstName, StringComparer.Ordinal)
+            .ThenBy(p => p.Id)
+            .Take(limit)
+            .Select(ToDomain)
+            .ToList();
+
+        bool Matches(string value) => TextFolding.Fold(value)?.Contains(needle, StringComparison.Ordinal) == true;
     }
 
     public async Task<Player?> FindByEmailAsync(OrganizationId organizationId, string email, CancellationToken cancellationToken = default)
@@ -147,6 +200,23 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
             throw new PersistenceConflictException(PlayerErrors.NotFound);
     }
 
+    public async Task SetStatusAsync(Player player, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        var row = ToRow(player);
+        var updated = await context.Players
+            .Where(p => p.Id == row.Id && p.OrganizationId == row.OrganizationId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, row.Status)
+                    .SetProperty(p => p.PendingSinceUtc, row.PendingSinceUtc)
+                    .SetProperty(p => p.UpdatedAtUtc, row.UpdatedAtUtc),
+                cancellationToken);
+        if (updated == 0)
+            throw new PersistenceConflictException(PlayerErrors.NotFound);
+    }
+
     private IQueryable<PlayerRow> Scoped(OrganizationId organizationId) =>
         context.Players.AsNoTracking().Where(p => p.OrganizationId == organizationId.Value);
 
@@ -163,7 +233,9 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
         new PlayerDetails(row.FirstName, row.LastName, row.Email, row.Phone, row.DocumentId, row.BirthDate, row.GenderId, row.CategoryId, row.Club),
         row.IsActive,
         DateTime.SpecifyKind(row.CreatedAtUtc, DateTimeKind.Utc),
-        DateTime.SpecifyKind(row.UpdatedAtUtc, DateTimeKind.Utc));
+        DateTime.SpecifyKind(row.UpdatedAtUtc, DateTimeKind.Utc),
+        PlayerWireNames.Parse(row.Status),
+        row.PendingSinceUtc is { } pending ? DateTime.SpecifyKind(pending, DateTimeKind.Utc) : null);
 
     private static PlayerRow ToRow(Player player) => new()
     {
@@ -180,6 +252,8 @@ internal sealed class PlayerRepository(ZonarHubDbContext context, IDatabaseError
         CategoryId = player.CategoryId,
         Club = player.Club,
         IsActive = player.IsActive,
+        Status = player.Status.ToWireName(),
+        PendingSinceUtc = player.PendingSinceUtc is { } pending ? DateTime.SpecifyKind(pending, DateTimeKind.Utc) : null,
         CreatedAtUtc = DateTime.SpecifyKind(player.CreatedAtUtc, DateTimeKind.Utc),
         UpdatedAtUtc = DateTime.SpecifyKind(player.UpdatedAtUtc, DateTimeKind.Utc),
     };

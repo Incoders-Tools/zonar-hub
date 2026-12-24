@@ -6,7 +6,7 @@ namespace ZonarHub.Domain.Registrations;
 /// </summary>
 /// <param name="SlotNumber">1-based slot, matching <see cref="RegistrationParticipant.SlotNumber"/>.</param>
 /// <param name="GenderId">Required gender (<c>genders</c> catalog).</param>
-/// <param name="CategoryId">Required category (<c>categories</c> catalog), compared with the level tolerance rule.</param>
+/// <param name="CategoryId">Required category (<c>categories</c> catalog), compared with the tournament's category tolerance.</param>
 /// <param name="Label">Display label of the slot (e.g. "Player 1").</param>
 /// <param name="Required">False when the slot may stay empty.</param>
 public sealed record EligibilitySlot(

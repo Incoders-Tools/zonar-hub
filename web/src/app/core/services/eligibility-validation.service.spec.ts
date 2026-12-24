@@ -103,6 +103,23 @@ describe('EligibilityValidationService (D3 mirror, L8)', () => {
       expect(check(player({ categoryId: 'c-unknown' }), slot({ categoryId: 'c-4' })).errors)
         .toEqual(['validation.eligibility.categoryOutOfRange']);
     });
+
+    it('uses the tournament tolerance of the config: 0 admits only the same category', () => {
+      const strict = { ...config, categoryToleranceLevels: 0 };
+      const checkStrict = (p: Player) => service.validateParticipantForSlot(p, slot({ categoryId: 'c-4' }), strict, categories, genders);
+
+      expect(checkStrict(player({ categoryId: 'c-4' })).valid).toBeTrue();
+      expect(checkStrict(player({ categoryId: 'c-3' })).errors).toEqual(['validation.eligibility.categoryOutOfRange']);
+    });
+
+    it('uses the tournament tolerance of the options when validating all participants, else one level', () => {
+      const tournament = { genderId: null, categoryId: 'c-4' };
+      const near = [{ slotNumber: 1, player: player({ categoryId: 'c-3' }) }];
+
+      expect(service.validateAllParticipants(near, null, config, categories, { tournament })[0].valid).toBeTrue();
+      expect(service.validateAllParticipants(near, null, config, categories, { tournament, categoryTolerance: 0 })[0].valid)
+        .toBeFalse();
+    });
   });
 
   describe('age rule', () => {

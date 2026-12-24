@@ -22,6 +22,18 @@ public interface IPlayerRepository
     /// <summary>One page of the organization's players ordered by last name, first name and id.</summary>
     Task<PageResult<Player>> SearchAsync(PlayerSearch search, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Up to <paramref name="limit"/> of the organization's active players with <see cref="PlayerStatus.Active"/> whose first
+    /// name, last name or display name contains <paramref name="text"/>, ignoring case and accents
+    /// (<see cref="Common.Text.TextFolding.Fold"/>), ordered by last name, first name and id. Pending, rejected and inactive
+    /// players are never returned.
+    /// </summary>
+    Task<IReadOnlyList<Player>> SearchApprovedAsync(
+        OrganizationId organizationId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The organization's player with this email (compared trimmed and lowercase), or null.</summary>
     Task<Player?> FindByEmailAsync(OrganizationId organizationId, string email, CancellationToken cancellationToken = default);
 
@@ -35,21 +47,30 @@ public interface IPlayerRepository
     /// </exception>
     Task AddAsync(Player player, CancellationToken cancellationToken = default);
 
-    /// <summary>Writes every editable column of the organization's player.</summary>
+    /// <summary>Writes every editable column of the organization's player; its status and pending time are not editable here.</summary>
     /// <exception cref="PersistenceConflictException">
     /// The unique errors of <see cref="AddAsync"/>, or <see cref="PlayerErrors.NotFound"/> when no player of the
     /// organization has this id.
     /// </exception>
     Task UpdateAsync(Player player, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes the <see cref="Player.Status"/>, <see cref="Player.PendingSinceUtc"/> and update time of the organization's
+    /// player, nothing else.
+    /// </summary>
+    /// <exception cref="PersistenceConflictException"><see cref="PlayerErrors.NotFound"/> when no player of the organization has this id.</exception>
+    Task SetStatusAsync(Player player, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Filter and page of <see cref="IPlayerRepository.SearchAsync"/>.</summary>
 /// <param name="Text">Matches first name, last name, email or document (contains, case-insensitive); blank matches all.</param>
 /// <param name="IsActive">Only active or inactive players; null for both.</param>
 /// <param name="Page">1-based page.</param>
+/// <param name="Statuses">Only players in these statuses; null for any.</param>
 public sealed record PlayerSearch(
     OrganizationId OrganizationId,
     string? Text,
     bool? IsActive,
     int Page,
-    int PageSize);
+    int PageSize,
+    IReadOnlyCollection<PlayerStatus>? Statuses = null);

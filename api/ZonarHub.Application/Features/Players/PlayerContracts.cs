@@ -31,6 +31,11 @@ public sealed record PlayerBody(
 /// <summary>A player of the organization. Timestamps are UTC.</summary>
 /// <param name="UserId">Linked user account, when the player claimed one.</param>
 /// <param name="DisplayName">First and last name separated by a space.</param>
+/// <param name="Status">
+/// <c>active</c> (approved), <c>pending_approval</c> (typed on the public registration form, waiting for the organizer) or
+/// <c>rejected</c>; see <see cref="PlayerApiNames"/>.
+/// </param>
+/// <param name="PendingSince">When the player started waiting for approval; null unless <c>pending_approval</c>.</param>
 public sealed record PlayerResponse(
     Guid Id,
     Guid OrganizationId,
@@ -47,7 +52,37 @@ public sealed record PlayerResponse(
     string? Club,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string Status,
+    DateTime? PendingSince);
+
+/// <summary>The API spelling of <see cref="PlayerStatus"/>; parsing is exact (ordinal, case-sensitive).</summary>
+public static class PlayerApiNames
+{
+    private static readonly Dictionary<PlayerStatus, string> Statuses = new()
+    {
+        [PlayerStatus.Active] = "active",
+        [PlayerStatus.PendingApproval] = "pending_approval",
+        [PlayerStatus.Rejected] = "rejected",
+    };
+
+    public static string Name(PlayerStatus value) => Statuses[value];
+
+    public static bool TryParse(string? name, out PlayerStatus value)
+    {
+        foreach (var (candidate, wire) in Statuses)
+        {
+            if (string.Equals(wire, name, StringComparison.Ordinal))
+            {
+                value = candidate;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+}
 
 internal static class PlayerMapper
 {
@@ -67,7 +102,9 @@ internal static class PlayerMapper
         player.Club,
         player.IsActive,
         player.CreatedAtUtc,
-        player.UpdatedAtUtc);
+        player.UpdatedAtUtc,
+        PlayerApiNames.Name(player.Status),
+        player.PendingSinceUtc);
 
     public static PlayerDetails ToDetails(PlayerBody body) => new(
         body.FirstName!,

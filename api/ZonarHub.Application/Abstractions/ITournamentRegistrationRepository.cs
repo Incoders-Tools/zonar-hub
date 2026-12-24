@@ -25,6 +25,16 @@ public interface ITournamentRegistrationRepository
         RegistrationStatus? status = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The organization's registrations (of any tournament) in <paramref name="statuses"/> that have the player as a
+    /// participant, ordered by creation time (then id), each with its participants; none for an empty set of statuses.
+    /// </summary>
+    Task<IReadOnlyList<TournamentRegistrationDetails>> ListByPlayerAsync(
+        Guid organizationId,
+        PlayerId playerId,
+        IReadOnlyCollection<RegistrationStatus> statuses,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The tournament's registration with its participants, or null (also when it belongs to another tournament).</summary>
     Task<TournamentRegistrationDetails?> GetAsync(
         Guid tournamentId,

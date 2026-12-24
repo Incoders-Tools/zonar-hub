@@ -227,6 +227,14 @@
           <p class="admin-registrations__load-error" role="alert">{{ errorKey | t }}</p>
         }
 
+        <!-- Players typed in a public registration wait for approval; confirming the registration approves them (S2) -->
+        @if (hasPendingPlayers()) {
+          <p class="admin-registrations__notice admin-registrations__notice--info" role="status" data-hint="pending-players">
+            <mat-icon aria-hidden="true">how_to_reg</mat-icon>
+            {{ 'registrations.pendingPlayer.hint' | t }}
+          </p>
+        }
+
         <zh-collection-view
           viewKey="admin-registrations"
           [items]="tableData()"
@@ -251,6 +259,9 @@
               [badge]="row.genderReviewLabel ? (row.genderReviewLabel | t) : null"
               badgeVariant="warning">
               <zh-list-card-fact icon="payments" [label]="'registrations.column.payment' | t">{{ row.paymentLabel | t }}</zh-list-card-fact>
+              @if (row.pendingPlayerNames) {
+                <zh-list-card-fact icon="how_to_reg" [label]="'registrations.pendingPlayer.badge' | t" data-field="pending-players">{{ row.pendingPlayerNames }}</zh-list-card-fact>
+              }
               @if (row.seedDisplay) {
                 <zh-list-card-fact icon="military_tech" [label]="'registrations.column.seed' | t">{{ row.seedDisplay }}</zh-list-card-fact>
               }

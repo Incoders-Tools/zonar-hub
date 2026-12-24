@@ -13,6 +13,7 @@ import {
   isRegistrationCapacityFull
 } from '../../../../core/models';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
+import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 
@@ -44,6 +45,9 @@ function inGroup(status: TournamentRegistrationStatus, group: RegistrationStatus
 /** D2: another user changed the registration since it was read; the list is read again. */
 const CONCURRENT_MODIFICATION_KEY = 'registrations.errors.concurrent_modification';
 
+/** Largest player page of the API: the pending players of an organization are read in one request. */
+const PENDING_PLAYERS_PAGE_SIZE = 200;
+
 /**
  * Registrations of one tournament (S4) on the admin API. The page picks the tournament; the API owns the D2
  * transitions, the capacity and the D3 eligibility, and this facade only offers what D2 allows for each status
@@ -53,10 +57,14 @@ const CONCURRENT_MODIFICATION_KEY = 'registrations.errors.concurrent_modificatio
  *
  * S1: the list is read whole and split client side into status segments with their counts; the facade also closes and
  * reopens public sign-ups and saves the seed ranks of the confirmed registrations.
+ *
+ * Registration-experience S2: the participants have no review state of their own, so every load also reads the
+ * organization's `pending_approval` players and marks them; confirming a registration approves them on the API.
  */
 @Injectable()
 export class RegistrationFacadeService {
   private readonly repo = inject(ApiRegistrationRepository);
+  private readonly playerRepo = inject(ApiPlayerRepository);
   private readonly notification = inject(NotificationService);
   private readonly i18n = inject(I18nService);
 
@@ -76,6 +84,8 @@ export class RegistrationFacadeService {
   private readonly seedsErrorState = signal<string | null>(null);
   /** Close or reopen of public sign-ups is running. */
   private readonly windowBusyState = signal(false);
+  /** Ids of the organization's players still pending approval. */
+  private readonly pendingPlayerIdsState = signal<ReadonlySet<string>>(new Set());
 
   readonly tournamentId = this.tournamentIdState.asReadonly();
   readonly registrations = this.registrationsState.asReadonly();
@@ -89,6 +99,7 @@ export class RegistrationFacadeService {
   readonly seedsSaving = this.seedsSavingState.asReadonly();
   readonly seedsError = this.seedsErrorState.asReadonly();
   readonly windowBusy = this.windowBusyState.asReadonly();
+  readonly pendingPlayerIds = this.pendingPlayerIdsState.asReadonly();
 
   /** Confirmed registrations already reach `maxPairs`: confirm is refused until a place frees. */
   readonly capacityFull = computed(() => isRegistrationCapacityFull(this.capacityState()));
@@ -137,9 +148,13 @@ export class RegistrationFacadeService {
     }
     this.loadingState.set(true);
     try {
-      const list = await this.repo.list(tournamentId, this.filtersState().status);
+      const [list, pendingPlayerIds] = await Promise.all([
+        this.repo.list(tournamentId, this.filtersState().status),
+        this.loadPendingPlayerIds()
+      ]);
       if (requestId !== this.loadRequestId) return;
       this.registrationsState.set(list.items);
+      this.pendingPlayerIdsState.set(pendingPlayerIds);
       this.capacityState.set(list.capacity);
     } catch (error) {
       if (requestId !== this.loadRequestId) return;
@@ -160,6 +175,12 @@ export class RegistrationFacadeService {
 
   clearFilters(): Promise<void> {
     return this.applyFilters({});
+  }
+
+  /** Participants of the registration whose player is still pending approval, in slot order. */
+  pendingParticipants(registration: TournamentRegistration): TournamentRegistration['participants'] {
+    const pending = this.pendingPlayerIdsState();
+    return registration.participants.filter(p => pending.has(p.playerId));
   }
 
   selectStatusGroup(group: RegistrationStatusGroup): void {
@@ -204,6 +225,12 @@ export class RegistrationFacadeService {
     }
     await this.load();
     return true;
+  }
+
+  /** The marks are a convenience: a failed read leaves them out and never fails the list. */
+  private loadPendingPlayerIds(): Promise<ReadonlySet<string>> {
+    return this.playerRepo.getPage({ page: 1, pageSize: PENDING_PLAYERS_PAGE_SIZE, status: 'pending_approval' })
+      .then(page => new Set(page.items.map(p => p.id)), () => new Set<string>());
   }
 
   private async change(

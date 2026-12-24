@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api-base-url.token';
-import { Player } from '../../models/player.model';
+import { Player, PlayerStatus } from '../../models/player.model';
 import { ActiveOrganizationService } from '../../services/active-organization.service';
 import { PlayerPage, PlayerPageQuery, PlayerRepository, PlayerSearchFilters, PlayerWrite } from '../player.repository';
 import { extractApiErrorCode } from './api-error.util';
@@ -22,6 +22,9 @@ interface PlayerApiDto {
   categoryId: string | null;
   club: string | null;
   isActive: boolean;
+  /** Review state (registration-experience S2); older responses without it are active players. */
+  status?: PlayerStatus;
+  pendingSince?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,7 +55,7 @@ const PLAYER_ERROR_CODES = new Set([
   'players.first_name_required', 'players.last_name_required', 'players.name_too_long', 'players.invalid_email',
   'players.field_too_long', 'players.birth_date_in_future', 'players.unknown_gender', 'players.gender_not_allowed', 'players.unknown_category',
   'players.email_taken', 'players.document_taken', 'players.user_taken', 'players.not_found',
-  'players.organization_id_required'
+  'players.organization_id_required', 'players.invalid_status_transition'
 ]);
 
 /** Largest page the API serves; used to read every player in as few requests as possible. */
@@ -67,6 +70,7 @@ export function playerErrorKey(error: unknown): string {
   const code = extractApiErrorCode(error);
   if (PLAYER_ERROR_CODES.has(code)) return code.replace('players.', 'players.errors.');
   if (code === 'tournaments.forbidden') return 'common.forbidden';
+  if (code === 'registrations.concurrent_modification') return 'registrations.errors.concurrent_modification';
   return code.startsWith('common.') ? code : 'common.unexpectedError';
 }
 
@@ -152,6 +156,16 @@ export class ApiPlayerRepository implements PlayerRepository {
     return this.update(id, { isActive });
   }
 
+  /** `POST .../players/{playerId}/approve` → 204: the pending player becomes active. */
+  approve(id: string): Promise<void> {
+    return this.review(id, 'approve');
+  }
+
+  /** `POST .../players/{playerId}/reject` → 204: the player becomes rejected and its pending registrations are cancelled. */
+  reject(id: string): Promise<void> {
+    return this.review(id, 'reject');
+  }
+
   /** The API has no habitual partner yet. */
   async getByHabitualPartner(_playerId: string): Promise<Player | undefined> {
     return undefined;
@@ -166,8 +180,18 @@ export class ApiPlayerRepository implements PlayerRepository {
     const search = query.search?.trim();
     if (search) params = params.set('search', search);
     if (query.isActive !== undefined) params = params.set('isActive', query.isActive);
+    if (query.status) params = params.set('status', query.status);
     try {
       return await firstValueFrom(this.http.get<PlayerPageApiDto>(this.endpoint(organizationId), { params }));
+    } catch (error) {
+      throw new Error(playerErrorKey(error));
+    }
+  }
+
+  private async review(id: string, decision: 'approve' | 'reject'): Promise<void> {
+    const organizationId = this.requireOrganization();
+    try {
+      await firstValueFrom(this.http.post<void>(`${this.endpoint(organizationId)}/${id}/${decision}`, null));
     } catch (error) {
       throw new Error(playerErrorKey(error));
     }
@@ -211,6 +235,8 @@ export class ApiPlayerRepository implements PlayerRepository {
       categoryName: '',
       club: dto.club ?? undefined,
       isActive: dto.isActive,
+      status: dto.status ?? 'active',
+      pendingSince: dto.pendingSince ?? null,
       createdAt: dto.createdAt,
       updatedAt: dto.updatedAt
     };

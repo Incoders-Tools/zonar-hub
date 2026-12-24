@@ -3,6 +3,8 @@
 ## Purpose
 
 Shared phone number input with country code selector. Implements `ControlValueAccessor` for seamless Reactive Forms integration.
+The country code is a shared `zh-select`: the closed control shows `AR +54`, the listbox lists every country by name with its
+dial code at the end of the row, and its search box (12 countries > 8) finds a country by name or by code.
 
 ## Business context
 
@@ -32,7 +34,8 @@ Standalone usage alternative:
 
 ## Dependencies
 
-- `ReactiveFormsModule` — for `ControlValueAccessor`
+- `ReactiveFormsModule` — for `ControlValueAccessor` and the internal `countryControl`
+- `ZhSelectComponent` — the country code listbox
 - `TranslatePipe` — for i18n placeholder and labels
 - `I18nService` — for resolving placeholder translation
 
@@ -46,8 +49,8 @@ Extensible via `COUNTRY_CODES` constant.
 
 - **Default**: Argentina (+54) selected, empty input
 - **With value**: Parsed from full international string
-- **Disabled**: Both select and input disabled, reduced opacity
-- **Invalid**: Red border on both fields, error message shown below
+- **Disabled**: Country listbox and number input disabled (shared disabled look)
+- **Invalid**: Danger border on both fields, `aria-invalid` on the number, error message (`role="alert"`) below
 - **Touched**: Validation activates after first blur
 
 ## Validation rules
@@ -58,7 +61,7 @@ Extensible via `COUNTRY_CODES` constant.
 
 ## Accessibility notes
 
-- Country selector has `aria-label` via `phone.countryCode` translation key
+- Country selector is a `zh-select` combobox named by `phone.countryCode` (`ariaLabel` input); keyboard, type-ahead and search come from it
 - Number input has `aria-label` via `phone.number` translation key
 - `autocomplete="tel"` for browser autofill support
 
@@ -72,18 +75,17 @@ Uses keys:
 
 ## Theming notes
 
-Uses design tokens:
-- `--zh-border-default`, `--zh-danger`
-- `--zh-surface-bg`
-- `--zh-text-primary`, `--zh-text-muted`
-- `--zh-radius-md`
-- `--zh-space-*`, `--zh-font-size-*`
+The number field uses the shared `form-control` / `form-control-invalid` / `form-error` mixins (`--zh-control-*` tokens),
+so it has the height, border, radius, focus ring and error typography of every other control; the country code inherits
+the `zh-select` look. Layout uses `--zh-space-*`.
 
 ## Test expectations
 
 - Creates and renders country selector + number input
 - Defaults to Argentina (+54)
-- Updates on country change and number input
+- Updates on country change (chosen in the listbox) and number input
+- Shows the country as `ISO +code`, lists countries by name with the dial code, offers search
+- In a form: a written value is shown without being emitted back; a chosen country emits the full number; disabling the control disables the listbox
 - Computes full international value
 - Parses phone via `writeValue`
 - Resets on null value
