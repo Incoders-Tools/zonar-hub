@@ -39,8 +39,8 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `complexes` | Tenant | API | no | |
 | `courts` | Tenant | API | no | |
 | `court_sports` | Tenant | API | no | |
-| `tournaments` | Tenant | API | no | `selected_court_ids` is a JSON array stored as text. `registrations_closed` (false by default) and `registrations_closed_at_utc` (null while open) are the organizer's manual close, written only by the close and reopen endpoints. |
-| `players` | Tenant | API | no | `email` is stored lowercase. |
+| `tournaments` | Tenant | API | no | `selected_court_ids` is a JSON array stored as text. `registrations_closed` (false by default) and `registrations_closed_at_utc` (null while open) are the organizer's manual close, written only by the close and reopen endpoints. `category_tolerance` (0 to 3) is the levels a player's category may differ in eligibility; migration `AddCategoryToleranceAndPlayerApproval` set existing rows to 0. |
+| `players` | Tenant | API | no | `email` is stored lowercase. `status` is `active`, `pending_approval` (typed on the public registration form) or `rejected`; `pending_since_utc` is set only while `pending_approval`. Migration `AddCategoryToleranceAndPlayerApproval` made existing rows `active`. |
 | `tournament_eligibility_profiles` | Tenant | API | no | `name_normalized` (lowercase name) is unique per organization. |
 | `tournament_eligibility_profile_slots` | Tenant | API | no | |
 | `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. `seed_rank` (null when unseeded) is set only on confirmed registrations and cleared by the API when one leaves the confirmed status. `requires_gender_review` is set by the API when an `unspecified` player joins a `female` or `male` slot and cleared on confirmation. |

@@ -2,7 +2,7 @@
 
 Backoffice side of the registrations feature (S3, S4; D2, D3, D5 of `zonar-hub/odd/tasks/registrations.md`).
 Code: `ZonarHub.ApiService/Endpoints/Admin/Circuit/{Players,EligibilityProfiles,Tournaments}/`, `ZonarHub.Application/Features/{Players,EligibilityProfiles,TournamentRegistrations}/`, `ZonarHub.Domain/Registrations/RegistrationEligibility.cs`.
-Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`.
+Persistence and the SQL functions are those of migration `20261110100000_tournament_registrations`; the manual close and the seed ranks (S1 of `zonar-hub/odd/tasks/public-registrations.md`) add the columns of migration `AddRegistrationClosingAndSeedRanks`; the gender scopes and the gender review (S4 of `zonar-hub/odd/tasks/results-and-registration-polish.md`) those of migration `AddGenderScopesAndRegistrationGenderReview`; the category tolerance and the players pending approval (S2, S4 of `zonar-hub/odd/tasks/registration-experience.md`) those of migration `AddCategoryToleranceAndPlayerApproval`.
 
 ## Genders
 
@@ -30,14 +30,28 @@ The gender catalog (`GET /api/catalog/genders`, anonymous; writes under the same
 
 | Route | Result |
 | --- | --- |
-| `GET …/players?search=&isActive=&page=&pageSize=` | `200` page `{ items, page, pageSize, totalCount, totalPages, hasPreviousPage, hasNextPage }` |
+| `GET …/players?search=&isActive=&status=&page=&pageSize=` | `200` page `{ items, page, pageSize, totalCount, totalPages, hasPreviousPage, hasNextPage }`, `400 players.invalid_status` |
 | `GET …/players/{id}` | `200` player, `404 players.not_found` |
 | `POST …/players` | `201` player, `400 players.*`, `409 players.email_taken` or `players.document_taken` |
 | `PUT …/players/{id}` | `200` player, `400`, `404`, `409` as above |
+| `POST …/players/{id}/approve` | `204`, `404 players.not_found` |
+| `POST …/players/{id}/reject` | `204`, `404 players.not_found`, `409 players.invalid_status_transition` |
 
 - `search` is a case-insensitive contains match on first name, last name, email or document. Results are ordered by last name, first name and id. `page` defaults to 1, `pageSize` to 20 (at most 200).
 - Body: `{ firstName, lastName, email?, phone?, documentId?, birthDate?, genderId?, categoryId?, club?, isActive }`. `isActive` is only read on update. `genderId` and `categoryId` must exist in the catalogs (`players.unknown_gender`, `players.unknown_category`), and the gender must apply to players (`players.gender_not_allowed`, see [Genders](#genders)).
 - Players are never deleted, because their registrations keep referencing them. To retire a player, set `isActive: false`; new registrations then refuse that player. The user link (`userId`) is read-only here.
+- Every player carries `status` (`active`, `pending_approval` or `rejected`) and `pendingSince` (UTC, `null` unless `pending_approval`). The body does not carry them: a player created here is `active`, and an update keeps the status.
+- `status` filters the list to that status. Without it the list shows every status except `rejected`, so the participant pickers show approved and pending players. Any other value is `400 players.invalid_status`.
+
+### Players pending approval
+
+A participant typed on the public registration form who is not an existing player becomes a player with `status: pending_approval`, carrying the typed data (see [public-registrations.md](public-registrations.md#submit)).
+
+- **Approve.** `POST …/players/{id}/approve` makes a pending (or rejected) player `active` with that data and clears `pendingSince`. An `active` player is left as it is. `204`.
+- **Reject.** `POST …/players/{id}/reject` makes a pending player `rejected`. Its registrations still waiting for the organizer (`pending` or `waitlisted`, in any tournament of the organization) are cancelled first; confirmed, rejected and cancelled ones are left as they are. A `rejected` player is left as it is; an `active` one is `409 players.invalid_status_transition`. If a registration keeps changing meanwhile the request is `409 registrations.concurrent_modification` and the player stays pending, so it can be repeated. `204`.
+- **Confirming approves.** Confirming a registration (`…/confirm`, or creating it as `confirmed`) approves its pending players.
+- **Pickers.** The backoffice may register a pending player like an active one (it is shown with its status); a `rejected` player is refused like an inactive one (`404 registrations.player_not_found`).
+- Pending and rejected players never appear in the public player search, and a public submission cannot choose them by id.
 
 ## Eligibility profiles
 
@@ -78,8 +92,8 @@ The gender catalog (`GET /api/catalog/genders`, anonymous; writes under the same
 
 - Enum values are camelCase. `status` is one of `pending`, `confirmed`, `rejected`, `waitlisted`, `cancelled`. `source` is `public` or `admin`. `paymentStatus` is one of `notRequired`, `pending`, `paid`, `refunded`, `failed`.
 - `capacity` always counts every registration of the tournament, even when `status` filters the items.
-- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization (`404 registrations.player_not_found`). The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
-- **Status changes (D2).** `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
+- **Create.** The body is `{ participants: [{ slotNumber, playerId }], status: pending|confirmed, contactEmail?, notes?, publicNameConsent }`. Every player must be an active player of the tournament's organization that is not rejected (`404 registrations.player_not_found`); a player pending approval may be registered, and a registration stored as `confirmed` approves it. The D3 check comes next. A registration that needs a [gender review](#gender-review) is always created as pending, even when `confirmed` was requested. The store then decides the final status: a pending registration becomes `waitlisted` when confirmed plus pending already reach `maxPairs`. It refuses `409 registrations.player_already_registered`, and `409 registrations.capacity_reached` for a confirmed request without a place. `paymentStatus` starts as `pending` when the tournament has a fee, else `notRequired`.
+- **Status changes (D2).** A confirmation approves the registration's players pending approval. `pending` can move to `confirmed`, `rejected`, `waitlisted` or `cancelled`. `waitlisted` can move to `confirmed` or `cancelled`. `confirmed` can move to `cancelled`. Any other change is `409 registrations.invalid_transition`. Confirming beyond `maxPairs` is `409 registrations.capacity_reached`.
 - **Payment (D5).** The body `{ paymentStatus, revision? }` accepts `paid` (from `pending` or `failed`) or `refunded` (from `paid`), in any registration status. Any other value is `400 registrations.invalid_payment_status`. Any other origin is `409 registrations.invalid_payment_transition`.
 - **Seed rank.** Every registration carries `seedRank`: its seed for the draw (1 is the top seed), or `null` when unseeded. Only confirmed registrations have one; a move out of `confirmed` (for example a cancellation) clears it, and a newly confirmed registration starts unseeded.
 - **Gender review.** Every registration carries `requiresGenderReview`; see [Gender review](#gender-review).
@@ -113,6 +127,15 @@ The checks run per entry in order, then over the result. Each one returns `400` 
 
 The range is checked on the requested ranks only. The store applies the same rules again when it writes, so a status changed meanwhile returns the same errors; a write that loses a race with another writer is `409 registrations.concurrent_modification`.
 
+### Category tolerance
+
+Every tournament carries `categoryTolerance` (`GET`/`PUT /api/admin/tournaments[/{id}]`, also the create and update responses): the number of levels a player's category may differ from the tournament's category, or from a profile slot's category.
+
+- An integer from 0 to 3. Migration `AddCategoryToleranceAndPlayerApproval` set it to 0 on every existing tournament (it used to be the fixed constant 1).
+- The create body defaults it to 0 when omitted. The update body replaces it, and keeps the stored value when omitted.
+- A value outside 0..3 is `400 tournaments.invalid_category_tolerance` (detail `tournaments.errors.invalid_category_tolerance`), and nothing is written.
+- The public form reads it as `categoryTolerance` (see [public-registrations.md](public-registrations.md#form-data)).
+
 ### D3 eligibility
 
 The rules come from the slots of the tournament's active eligibility profile. Without a profile, or when the profile is inactive, they come from the modality:
@@ -129,7 +152,7 @@ Without a profile, each slot carries the tournament's gender and category and ha
 2. An empty required slot returns `400 registrations.required_slot_missing`.
 3. Then each slot, in slot order:
    - **Gender:** must be equal (`registrations.gender_mismatch`). The `mixed` gender admits any player. A player with the `unspecified` gender passes any gender rule; see [Gender review](#gender-review).
-   - **Category:** must be at most one level away (`registrations.category_out_of_range`).
+   - **Category:** must be at most the tournament's [category tolerance](#category-tolerance) levels away, also for a profile slot (`registrations.category_out_of_range`).
    - **Age:** whole years today (UTC) must fall within `minAge`..`maxAge` (`registrations.age_out_of_range`).
 
 Missing player data (gender, category or birth date) fails any rule that needs it: a player without any gender still fails a `female` or `male` slot.

@@ -76,4 +76,7 @@ public sealed class TournamentRow
 
     /// <summary>When the registrations were closed; null while they are not.</summary>
     public DateTime? RegistrationsClosedAtUtc { get; set; }
+
+    /// <summary>Levels a player's category may differ from the required one (0 to 3).</summary>
+    public int CategoryTolerance { get; set; }
 }

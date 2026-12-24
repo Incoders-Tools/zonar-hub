@@ -24,6 +24,8 @@ internal sealed class PlayerConfiguration : IEntityTypeConfiguration<PlayerRow>
         builder.Property(x => x.CategoryId).HasColumnName("category_id");
         builder.Property(x => x.Club).HasColumnName("club").HasMaxLength(120);
         builder.Property(x => x.IsActive).HasColumnName("is_active");
+        builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20);
+        builder.Property(x => x.PendingSinceUtc).HasColumnName("pending_since_utc");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
 

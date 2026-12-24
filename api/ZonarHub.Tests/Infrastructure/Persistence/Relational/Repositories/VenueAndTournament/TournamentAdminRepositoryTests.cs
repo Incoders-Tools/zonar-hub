@@ -43,6 +43,7 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
             SumValue = 7.5m,
             Observations = "Bring balls",
             SelectedCourtIds = courts,
+            CategoryTolerance = 2,
         };
         await using var context = VenueData.Context(connection);
 
@@ -167,6 +168,7 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
             PublicSlug = null,
             SelectedCourtIds = [Guid.NewGuid()],
             UpdatedAtUtc = later,
+            CategoryTolerance = 3,
         };
 
         var saved = await repository.UpdateAsync(changed);
@@ -175,7 +177,7 @@ public sealed class TournamentAdminRepositoryTests(PostgreSqlFixture fixture)
         Assert.Equal(changed.SelectedCourtIds, saved.SelectedCourtIds);
         await using var verify = VenueData.Context(connection);
         var read = await Repository(verify).GetByIdAsync(original.Id);
-        Assert.Equal(("Renamed", movedTo, (string?)null, later), (read!.Name, read.OrganizationId, read.PublicSlug, read.UpdatedAtUtc));
+        Assert.Equal(("Renamed", movedTo, (string?)null, later, 3), (read!.Name, read.OrganizationId, read.PublicSlug, read.UpdatedAtUtc, read.CategoryTolerance));
     }
 
     [Fact]

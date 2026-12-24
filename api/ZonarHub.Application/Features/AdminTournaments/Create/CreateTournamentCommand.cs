@@ -3,6 +3,7 @@ using ZonarHub.Domain.Common;
 
 namespace ZonarHub.Application.Features.AdminTournaments.Create;
 
+/// <param name="CategoryTolerance">0 to 3; null stores the default 0.</param>
 public sealed record CreateTournamentCommand(
     Guid OrganizationId,
     string Name,
@@ -31,5 +32,6 @@ public sealed record CreateTournamentCommand(
     string? Observations,
     bool IsActive,
     IReadOnlyList<Guid> SelectedCourtIds,
-    bool IsPublic = false)
+    bool IsPublic = false,
+    int? CategoryTolerance = null)
     : IRequest<Result<TournamentResponse>>;

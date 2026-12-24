@@ -18,11 +18,15 @@ public static class PublicRegistrationErrors
     /// <summary>A code for this address and tournament was sent less than the resend wait ago (HTTP 429).</summary>
     public static readonly Error CodeCooldown = Error.Conflict("public_registrations.code_cooldown", "public_registrations.errors.code_cooldown");
 
+    /// <summary>The player search text has fewer than <see cref="PublicPlayerSearch.MinLength"/> characters once trimmed.</summary>
+    public static readonly Error SearchTooShort = Error.Validation("public_registrations.search_too_short", "public_registrations.errors.search_too_short");
+
     /// <summary>
     /// The single public refusal of a participant that matches a stored player of the organization (L9), whatever the cause:
     /// email and document of two players, a deactivated player, one player in two slots, a player already in an active
-    /// registration of the tournament, or stored data failing the eligibility rules. It never tells which one, so the
-    /// public form cannot probe stored players.
+    /// registration of the tournament, stored data failing the eligibility rules, a rejected player, or a chosen
+    /// <c>playerId</c> that is not an active, approved player of the organization. It never tells which one, so the public
+    /// form cannot probe stored players.
     /// </summary>
     public static readonly Error ParticipantUnavailable = Error.Conflict("public_registrations.participant_unavailable", "public_registrations.errors.participant_unavailable");
 }
