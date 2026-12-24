@@ -39,5 +39,7 @@ internal static class TournamentMapper
         dto.PublicSlug,
         dto.RegistrationsClosed,
         dto.RegistrationsClosedAtUtc,
-        dto.CategoryTolerance);
+        dto.CategoryTolerance,
+        dto.TeamMinMembers,
+        dto.TeamMaxMembers);
 }

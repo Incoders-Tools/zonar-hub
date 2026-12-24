@@ -326,6 +326,23 @@ describe('TournamentDetailPageComponent', () => {
       expect(confirmedLink()?.getAttribute('href')).toBe('/tournaments/open-norte-abc123/confirmed-pairs');
     });
 
+    it('names the confirmed list, the places and the fee after teams for a teams tournament (teams S1)', async () => {
+      create();
+      http.expectOne(detailUrl).flush(buildPublicTournament({
+        modality: { key: 'teams', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Equipes' }, maxPairs: 12
+      }));
+      await settle();
+      http.expectOne(drawUrl).flush(...notFound('public_draws.not_found'));
+      http.expectOne(registrationUrl).flush(buildPublicRegistrationInfo({ slots: [], teamMinMembers: 5, teamMaxMembers: 11 }));
+      await settle();
+
+      expect(confirmedLink()?.getAttribute('href')).toBe('/tournaments/open-norte-abc123/confirmed-pairs');
+      expect(confirmedLink()?.textContent?.trim()).toContain(ES_TRANSLATIONS['confirmedPairs.teams.title']);
+      expect(text('.tournament-detail__info')).toContain(ES_TRANSLATIONS['publicTournaments.field.maxTeams']);
+      expect(text('.tournament-detail__info')).toContain(ES_TRANSLATIONS['publicTournaments.field.registrationFeePerTeam']);
+      expect(text('.tournament-detail__info')).not.toContain(ES_TRANSLATIONS['tournaments.maxPairs']);
+    });
+
     it('hides the registration block when the registration info cannot be read', async () => {
       await loadWith(request => request.flush(null, { status: 500, statusText: 'Server Error' }));
 

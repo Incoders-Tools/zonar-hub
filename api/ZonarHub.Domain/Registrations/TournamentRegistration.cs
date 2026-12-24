@@ -1,5 +1,6 @@
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Teams;
 using ZonarHub.Domain.Tournaments;
 
 namespace ZonarHub.Domain.Registrations;
@@ -36,6 +37,12 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
     /// <summary>When the participants can (or cannot) play; null when not given.</summary>
     public RegistrationAvailability? Availability { get; private set; }
 
+    /// <summary>
+    /// The registered team of a teams tournament, whose members (at registration time) are the <see cref="Participants"/>;
+    /// null for a registration of players.
+    /// </summary>
+    public TeamId? TeamId { get; private set; }
+
     /// <summary>Incremented by every write; the expected value of the next one (optimistic concurrency).</summary>
     public int Revision { get; private set; }
 
@@ -61,7 +68,8 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         DateTime updatedAtUtc,
         int? seedRank = null,
         bool requiresGenderReview = false,
-        RegistrationAvailability? availability = null) => new(id)
+        RegistrationAvailability? availability = null,
+        TeamId? teamId = null) => new(id)
     {
         TournamentId = tournamentId,
         OrganizationId = organizationId,
@@ -75,6 +83,7 @@ public sealed class TournamentRegistration : Entity<TournamentRegistrationId>
         SeedRank = seedRank,
         Participants = participants.OrderBy(p => p.SlotNumber).ToList(),
         Availability = availability,
+        TeamId = teamId,
         Revision = revision,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = updatedAtUtc,

@@ -1,6 +1,7 @@
 using MediatR;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.AdminTournaments;
+using ZonarHub.Application.Features.TournamentRegistrations;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Players;
@@ -61,13 +62,11 @@ public sealed class ApprovePlayerHandler : IRequestHandler<ApprovePlayerCommand,
 /// Tenant rule and <see cref="PlayerErrors.NotFound"/> as in <see cref="ApprovePlayerHandler"/>; an approved player is
 /// <see cref="PlayerErrors.InvalidStatusTransition"/> and a rejected one is left as it is, both without writing. The open
 /// registrations are cancelled before the player is marked rejected, so a refused cancellation leaves the player pending and
-/// the request can be repeated. A registration changed meanwhile is read again once and cancelled while still open.
+/// the request can be repeated. A registration changed meanwhile is read again once and cancelled while still open
+/// (<see cref="OpenRegistrationCancellation"/>).
 /// </remarks>
 public sealed class RejectPlayerHandler : IRequestHandler<RejectPlayerCommand, Result>
 {
-    /// <summary>The registrations a rejection cancels: those still waiting for the organizer.</summary>
-    internal static readonly RegistrationStatus[] OpenStatuses = [RegistrationStatus.Pending, RegistrationStatus.Waitlisted];
-
     private readonly TournamentOrganizationAccess _access;
     private readonly IPlayerRepository _players;
     private readonly ITournamentRegistrationRepository _registrations;
@@ -103,30 +102,14 @@ public sealed class RejectPlayerHandler : IRequestHandler<RejectPlayerCommand, R
         if (rejected.IsFailure)
             return rejected;
 
-        foreach (var registration in await _registrations.ListByPlayerAsync(request.OrganizationId, player.Id, OpenStatuses, cancellationToken))
-        {
-            var cancelled = await CancelAsync(registration, cancellationToken);
-            if (cancelled.IsFailure)
-                return cancelled;
-        }
+        var open = await _registrations.ListByPlayerAsync(
+            request.OrganizationId, player.Id, OpenRegistrationCancellation.OpenStatuses, cancellationToken);
+        var cancelled = await OpenRegistrationCancellation.CancelAllAsync(_registrations, open, cancellationToken);
+        if (cancelled.IsFailure)
+            return cancelled;
 
         return await PendingPlayerApprovals.WriteStatusAsync(_players, player, cancellationToken);
     }
-
-    private async Task<Result> CancelAsync(TournamentRegistrationDetails registration, CancellationToken cancellationToken)
-    {
-        var written = await CancelAtAsync(registration.Version, cancellationToken);
-        if (written.IsSuccess || written.Error != RegistrationErrors.ConcurrentModification)
-            return written;
-
-        var current = await _registrations.GetAsync(registration.Registration.TournamentId.Value, registration.Registration.Id, cancellationToken);
-        return current is not null && OpenStatuses.Contains(current.Registration.Status)
-            ? await CancelAtAsync(current.Version, cancellationToken)
-            : Result.Success();
-    }
-
-    private Task<Result> CancelAtAsync(TournamentRegistrationVersion version, CancellationToken cancellationToken) =>
-        PersistenceWrites.TryAsync(() => (Task)_registrations.TransitionAsync(version, RegistrationStatus.Cancelled, cancellationToken));
 }
 
 /// <summary>

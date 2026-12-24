@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ZonarHub.Application;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Application.Features.Players;
+using ZonarHub.Application.Features.Teams;
 using ZonarHub.Application.Features.TournamentRegistrations;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Registrations;
@@ -41,6 +42,9 @@ internal static class DemoDataSeeder
     internal const int SeededRegistrations = 4;
 
     internal const string Notes = "Demo: inscripción de ejemplo";
+
+    /// <summary>The notes of every demo team: the mark that tells it from a real one.</summary>
+    internal const string TeamNotes = "Demo: equipo de ejemplo";
 
     private const string SystemAdminRole = "system_admin";
 
@@ -165,9 +169,9 @@ internal static class DemoDataSeeder
     }
 
     /// <summary>
-    /// Creates the roster's players, then its registrations (each moved to its target status) and the seed ranks of the
-    /// first confirmed ones; returns the summary of what was written. A refused player throws, a refused registration is
-    /// reported and the others go on.
+    /// Creates the roster's players, then its registrations (each moved to its target status; an entry with a team creates
+    /// the team first and registers it) and the seed ranks of the first confirmed ones; returns the summary of what was
+    /// written. A refused player throws, a refused team or registration is reported and the others go on.
     /// </summary>
     internal static async Task<string> SeedAsync(
         ServiceProvider services,
@@ -191,10 +195,7 @@ internal static class DemoDataSeeder
         var refused = 0;
         foreach (var entry in roster.Entries)
         {
-            var registration = await CreateRegistrationAsync(services, tournamentId, entry, roster, playerIds, cancellationToken);
-            if (registration.IsSuccess)
-                registration = await MoveToTargetAsync(services, tournamentId, entry.Target, registration.Value, cancellationToken);
-
+            var registration = await RegisterEntryAsync(services, tournamentId, organizationId, entry, roster, playerIds, cancellationToken);
             if (registration.IsFailure)
             {
                 refused++;
@@ -210,34 +211,87 @@ internal static class DemoDataSeeder
         return Summary(roster.Players.Count, registrations, seeded, refused);
     }
 
-    /// <summary>Creates the registration as requested; a confirmation without a free place is requested pending instead.</summary>
-    private static async Task<Result<TournamentRegistrationResponse>> CreateRegistrationAsync(
+    /// <summary>Registers one roster entry: its players, or the team it creates from them.</summary>
+    private static async Task<Result<TournamentRegistrationResponse>> RegisterEntryAsync(
         ServiceProvider services,
         Guid tournamentId,
+        Guid organizationId,
         DemoEntry entry,
         DemoRoster roster,
         IReadOnlyList<Guid> playerIds,
         CancellationToken cancellationToken)
     {
-        var participants = entry.PlayerIndexes
-            .Select((index, slot) => new RegistrationParticipantBody(slot + 1, playerIds[index]))
-            .ToList();
-        var requested = entry.Target == RegistrationStatus.Confirmed ? RegistrationStatus.Confirmed : RegistrationStatus.Pending;
+        var members = entry.PlayerIndexes.Select(index => playerIds[index]).ToList();
+        Guid? teamId = null;
+        if (entry.Team is { } team)
+        {
+            var created = await CreateTeamAsync(services, organizationId, team, members, cancellationToken);
+            if (created.IsFailure)
+                return Result.Failure<TournamentRegistrationResponse>(created.Error);
 
-        Task<Result<TournamentRegistrationResponse>> Create(RegistrationStatus status) => SendAsync(
+            teamId = created.Value.Id;
+        }
+
+        // The first participant with an email is the contact; a registration whose players have none has no contact.
+        var contact = entry.PlayerIndexes.Select(index => roster.Players[index].Email).FirstOrDefault(email => email is not null);
+        return await RegisterAsync(
             services,
-            new CreateTournamentRegistrationCommand(tournamentId, new CreateRegistrationBody(
-                participants,
+            tournamentId,
+            entry.Target,
+            status => new CreateRegistrationBody(
+                // A team registration takes its participants from the team's members.
+                teamId is null ? members.Select((id, slot) => new RegistrationParticipantBody(slot + 1, id)).ToList() : null,
                 RegistrationApiNames.Name(status),
-                // The first participant with an email is the contact; a registration whose players have none has no contact.
-                entry.PlayerIndexes.Select(index => roster.Players[index].Email).FirstOrDefault(email => email is not null),
+                contact,
                 entry.Notes ?? Notes,
-                PublicNameConsent: true)),
+                PublicNameConsent: true,
+                TeamId: teamId),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates an active demo team of the organization (notes <see cref="TeamNotes"/>) whose captain is its first member,
+    /// through the backoffice use case.
+    /// </summary>
+    internal static Task<Result<TeamResponse>> CreateTeamAsync(
+        ServiceProvider services,
+        Guid organizationId,
+        DemoTeam team,
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken cancellationToken) =>
+        SendAsync(
+            services,
+            new CreateTeamCommand(organizationId, new TeamBody(
+                team.Name,
+                team.SportId,
+                Notes: TeamNotes,
+                MemberPlayerIds: memberIds,
+                CaptainPlayerId: memberIds.Count > 0 ? memberIds[0] : null)),
             cancellationToken);
 
+    /// <summary>
+    /// Creates a registration that should end in <paramref name="target"/>: a confirmed target is requested confirmed (and
+    /// pending instead when no place is free), any other pending; then it moves to a waitlisted or cancelled target.
+    /// </summary>
+    /// <param name="body">The request body for the requested status.</param>
+    internal static async Task<Result<TournamentRegistrationResponse>> RegisterAsync(
+        ServiceProvider services,
+        Guid tournamentId,
+        RegistrationStatus target,
+        Func<RegistrationStatus, CreateRegistrationBody> body,
+        CancellationToken cancellationToken)
+    {
+        var requested = target == RegistrationStatus.Confirmed ? RegistrationStatus.Confirmed : RegistrationStatus.Pending;
+
+        Task<Result<TournamentRegistrationResponse>> Create(RegistrationStatus status) => SendAsync(
+            services, new CreateTournamentRegistrationCommand(tournamentId, body(status)), cancellationToken);
+
         var created = await Create(requested);
-        return created.IsFailure && created.Error == RegistrationErrors.CapacityReached && requested == RegistrationStatus.Confirmed
-            ? await Create(RegistrationStatus.Pending)
+        if (created.IsFailure && created.Error == RegistrationErrors.CapacityReached && requested == RegistrationStatus.Confirmed)
+            created = await Create(RegistrationStatus.Pending);
+
+        return created.IsSuccess
+            ? await MoveToTargetAsync(services, tournamentId, target, created.Value, cancellationToken)
             : created;
     }
 

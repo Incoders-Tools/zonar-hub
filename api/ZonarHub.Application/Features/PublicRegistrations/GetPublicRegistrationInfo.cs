@@ -12,7 +12,8 @@ public sealed record GetPublicRegistrationInfoQuery(string Slug) : IRequest<Resu
 /// <remarks>
 /// The slots are those of <see cref="TournamentEligibilitySlots"/> (the active profile, else the tournament's own rules;
 /// a referenced profile of another organization is <see cref="EligibilityProfileErrors.NotFound"/>). Places left count
-/// confirmed and pending registrations, the ones a new submission waits behind (D2).
+/// confirmed and pending registrations, the ones a new submission waits behind (D2). The team size is the tournament's
+/// (stored only for teams tournaments, so null for any other).
 /// </remarks>
 public sealed class GetPublicRegistrationInfoHandler
     : IRequestHandler<GetPublicRegistrationInfoQuery, Result<PublicRegistrationInfoResponse>>
@@ -71,7 +72,9 @@ public sealed class GetPublicRegistrationInfoHandler
                 .ToList(),
             tournament.CategoryTolerance,
             PublicRegistrationKeys.ConsentText,
-            AvailabilityRequested: true));
+            AvailabilityRequested: true,
+            tournament.TeamMinMembers,
+            tournament.TeamMaxMembers));
     }
 
     private static string StateName(RegistrationWindowState state) => state switch

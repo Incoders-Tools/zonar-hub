@@ -28,7 +28,7 @@ public class RegistrationEligibilityTests
     [InlineData("doubles", 2, true)]
     [InlineData(null, 2, true)]
     [InlineData("unknown", 2, true)]
-    [InlineData("teams", RegistrationParticipant.MaxSlotNumber, false)]
+    [InlineData("teams", ZonarHub.Domain.Teams.Team.MaxMembers, false)]
     public void TournamentSlots_FollowTheModality(string? modalityKey, int count, bool required)
     {
         var slots = RegistrationEligibility.TournamentSlots(modalityKey, Male, Fourth);

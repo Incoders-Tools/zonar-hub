@@ -33,6 +33,8 @@ public sealed class DataClassTests
         ["court_sports"] = DataClass.Tenant,
         ["tournaments"] = DataClass.Tenant,
         ["players"] = DataClass.Tenant,
+        ["teams"] = DataClass.Tenant,
+        ["team_members"] = DataClass.Tenant,
         ["tournament_eligibility_profiles"] = DataClass.Tenant,
         ["tournament_eligibility_profile_slots"] = DataClass.Tenant,
         ["tournament_registrations"] = DataClass.Tenant,

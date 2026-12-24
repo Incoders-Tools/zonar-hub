@@ -38,6 +38,17 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - Hint (`admin.tournaments.form.categoryTolerance.hint`, through the shared `app-field-hint`): 0 = only that category, 1 = one category above or below, and so on. The API applies it to the tournament's category and to the category of each eligibility profile slot.
 - Saved as an integer in the tournament create/update request (`categoryTolerance`); a value outside 0–3 keeps the form invalid and nothing is sent. Before this field the public form showed a fixed "± 1" from an API constant (registration-experience L2).
 
+## Team size (teams S4)
+- "Integrantes mínimos" and "Integrantes máximos" (`admin.tournaments.form.teamMinMembers` / `teamMaxMembers`) show
+  next to the maximum only while the selected modality's key is `teams`; any other modality hides them and saves both
+  as `null` (the API refuses a team size there).
+- Both optional (empty = no limit), whole numbers 1–50, minimum ≤ maximum: the client mirror of
+  `tournaments.invalid_team_size` (`teamSizeIssue` in `core/models/team.model.ts`). A broken rule shows
+  `admin.tournaments.error.teamSizeRange` or `teamSizeOrder` under the fields once one of them was edited, and keeps the
+  save disabled. The API refusal is translated (`tournaments.errors.invalid_team_size`) in the facade toast.
+- Hint `admin.tournaments.form.teamSize.hint` through the shared `app-field-hint`.
+- Saved as `teamMinMembers` / `teamMaxMembers` of the tournament create/update request.
+
 ## Eligibility profile (R2b)
 - `zh-select` next to gender and category, listing the organization's profiles (`facade.eligibilityProfiles()`); inactive ones carry an "inactive" suffix and stay assignable.
 - Help text (`admin.tournaments.form.eligibilityProfileHint`): an active profile defines who may register in each place and replaces the tournament's category, gender and modality; an inactive profile is ignored and the tournament's own rules apply (L8).

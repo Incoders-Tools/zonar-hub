@@ -1,10 +1,11 @@
-import { Team } from '../models/team.model';
+import { Team, TeamPage, TeamPageQuery, TeamWrite } from '../models/team.model';
 
 export interface TeamRepository {
-  getAll(): Promise<Team[]>;
+  getPage(query: TeamPageQuery): Promise<TeamPage>;
   getById(id: string): Promise<Team | undefined>;
-  create(team: Omit<Team, 'id' | 'createdAt'>): Promise<Team>;
-  update(id: string, team: Partial<Team>): Promise<Team>;
+  create(team: TeamWrite): Promise<void>;
+  update(id: string, team: TeamWrite & { isActive: boolean }): Promise<void>;
   delete(id: string): Promise<void>;
-  bulkDelete(ids: string[]): Promise<void>;
+  approve(id: string): Promise<void>;
+  reject(id: string): Promise<void>;
 }

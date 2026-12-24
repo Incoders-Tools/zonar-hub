@@ -1,5 +1,6 @@
 using ZonarHub.Domain.Players;
 using ZonarHub.Domain.Registrations;
+using ZonarHub.Domain.Teams;
 
 namespace ZonarHub.Application.Abstractions;
 
@@ -35,6 +36,16 @@ public interface ITournamentRegistrationRepository
         IReadOnlyCollection<RegistrationStatus> statuses,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The organization's registrations (of any tournament) of the team in <paramref name="statuses"/>, ordered by creation
+    /// time (then id), each with its participants; none for an empty set of statuses.
+    /// </summary>
+    Task<IReadOnlyList<TournamentRegistrationDetails>> ListByTeamAsync(
+        Guid organizationId,
+        TeamId teamId,
+        IReadOnlyCollection<RegistrationStatus> statuses,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The tournament's registration with its participants, or null (also when it belongs to another tournament).</summary>
     Task<TournamentRegistrationDetails?> GetAsync(
         Guid tournamentId,
@@ -43,11 +54,12 @@ public interface ITournamentRegistrationRepository
 
     /// <summary>
     /// Creates the registration at revision 0 with the status <see cref="RegistrationRules.Admit"/> decides from the
-    /// current counts (pending may become waitlisted), the request's gender review flag and its availability. The organization is the tournament's.
+    /// current counts (pending may become waitlisted), the request's gender review flag, its availability and its team. The organization is the tournament's.
     /// </summary>
     /// <exception cref="PersistenceConflictException">
     /// <see cref="RegistrationErrors.TournamentNotFound"/>, <see cref="RegistrationErrors.PlayerNotFound"/> (a player of
-    /// another organization), <see cref="RegistrationErrors.PlayerAlreadyRegistered"/>, <see cref="RegistrationErrors.CapacityReached"/>
+    /// another organization), <see cref="RegistrationErrors.TeamAlreadyRegistered"/> (the team has another active registration
+    /// in the tournament), <see cref="RegistrationErrors.PlayerAlreadyRegistered"/>, <see cref="RegistrationErrors.CapacityReached"/>
     /// (confirmed request without a place).
     /// </exception>
     Task<TournamentRegistrationDetails> CreateAsync(RegistrationRequest request, CancellationToken cancellationToken = default);
@@ -112,13 +124,19 @@ public interface ITournamentRegistrationRepository
 public sealed record TournamentRegistrationVersion(TournamentRegistrationId RegistrationId, int Revision);
 
 /// <summary>A registration with its participants' player summaries, ordered by slot.</summary>
+/// <param name="Team">The registered team's summary; null for a registration of players (or a team deleted since).</param>
 public sealed record TournamentRegistrationDetails(
     TournamentRegistration Registration,
-    IReadOnlyList<RegisteredParticipant> Participants)
+    IReadOnlyList<RegisteredParticipant> Participants,
+    RegisteredTeam? Team = null)
 {
     /// <summary>The version a write of this registration expects.</summary>
     public TournamentRegistrationVersion Version => new(Registration.Id, Registration.Revision);
 }
+
+/// <summary>The team of a team registration as it is now.</summary>
+/// <param name="MemberCount">The team's current number of members.</param>
+public sealed record RegisteredTeam(TeamId Id, string Name, int MemberCount, TeamStatus Status);
 
 /// <summary>A participant slot with the player data the admin lists, draw participants and eligibility checks use.</summary>
 public sealed record RegisteredParticipant(

@@ -11,6 +11,7 @@ import { ApiEligibilityProfileRepository } from '../../../../core/repositories/a
 import { ApiCategoryRepository } from '../../../../core/repositories/api/api-category.repository';
 import { ApiGenderRepository } from '../../../../core/repositories/api/api-gender.repository';
 import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
+import { ApiTeamRepository } from '../../../../core/repositories/api/api-team.repository';
 import { TournamentService } from '../../../../core/services/tournament.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -71,6 +72,7 @@ describe('AdminRegistrationsPageComponent', () => {
   let saveTournament: jasmine.Spy;
   let refreshTournament: jasmine.Spy;
   let pendingPlayerIds: string[];
+  let teamRepo: jasmine.SpyObj<ApiTeamRepository>;
   const organizationChanged = signal(0);
 
   beforeEach(async () => {
@@ -94,6 +96,9 @@ describe('AdminRegistrationsPageComponent', () => {
     });
     refreshTournament = jasmine.createSpy('refreshTournament').and.resolveTo(undefined);
     pendingPlayerIds = [];
+    teamRepo = jasmine.createSpyObj<ApiTeamRepository>('ApiTeamRepository', ['getPage', 'getById']);
+    teamRepo.getPage.and.resolveTo({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    teamRepo.getById.and.resolveTo(undefined);
 
     await TestBed.configureTestingModule({
       imports: [AdminRegistrationsPageComponent],
@@ -103,6 +108,7 @@ describe('AdminRegistrationsPageComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ApiRegistrationRepository, useValue: repo },
+        { provide: ApiTeamRepository, useValue: teamRepo },
         { provide: NotificationService, useValue: notifications },
         {
           provide: TournamentService,
@@ -1005,6 +1011,74 @@ describe('AdminRegistrationsPageComponent', () => {
     expect(component.tournamentControl.value).toBe('');
     expect(element.querySelector('[data-state="no-tournament"]')).not.toBeNull();
     expect(component.facade.registrations()).toEqual([]);
+  });
+
+  describe('teams tournament (teams S1)', () => {
+    const tigres = buildRegistration({
+      id: 'r-t1', participants: [], team: { id: 'tm-1', name: 'Los Tigres', memberCount: 7, status: 'pending_approval' }
+    });
+    const leones = buildRegistration({
+      id: 'r-t2', status: 'confirmed', participants: [], team: { id: 'tm-2', name: 'Los Leones', memberCount: 1, status: 'active' }
+    });
+
+    beforeEach(async () => {
+      setTournament({ modalityKey: 'teams', modalityName: 'Equipos' });
+      repo.list.and.resolveTo({ items: [tigres, leones], capacity: buildCapacity() });
+      await selectTournament();
+    });
+
+    it('lists the teams with their member count and marks the one pending approval', () => {
+      expect(component.listColumns().slice(0, 3).map(c => c.labelKey)).toEqual([
+        'registrations.column.team', 'registrations.column.members', 'registrations.column.teamReview'
+      ]);
+      expect(rowNames()).toEqual(['Los Tigres', 'Los Leones']);
+      expect(rowOf('Los Tigres').textContent).toContain(i18n.plural('registrations.team.memberCount', 7));
+      expect(rowOf('Los Tigres').textContent).toContain(i18n.translate('registrations.team.pendingBadge'));
+      expect(rowOf('Los Leones').textContent).toContain(i18n.plural('registrations.team.memberCount', 1));
+      expect(rowOf('Los Leones').textContent).not.toContain(i18n.translate('registrations.team.pendingBadge'));
+    });
+
+    it('shows the team, its member count and the pending badge in the cards', async () => {
+      fixture.debugElement.query(By.directive(ZhCollectionViewComponent)).componentInstance.setMode('cards');
+      await settle(fixture);
+      const card = Array.from(element.querySelectorAll('zh-list-card')).find(c => c.textContent?.includes('Los Tigres'))!;
+      expect(card.querySelector('.zh-list-card__title')?.textContent?.trim()).toBe('Los Tigres');
+      expect(card.querySelector('[data-field="team-members"]')?.textContent).toContain(i18n.plural('registrations.team.memberCount', 7));
+      expect(card.textContent).toContain(i18n.translate('registrations.team.pendingBadge'));
+    });
+
+    it('finds a registration by its team name', async () => {
+      component.onFiltersApplied({ search: 'leon' });
+      await settle(fixture);
+      expect(rowNames()).toEqual(['Los Leones']);
+    });
+
+    it('shows the members of the team in the detail sheet, with its captain', async () => {
+      teamRepo.getById.and.resolveTo({
+        id: 'tm-1', organizationId: 'org-1', sportId: 's-1', name: 'Los Tigres', categoryId: null, logoUrl: null, notes: null,
+        isActive: true, status: 'pending_approval', pendingSince: null, captainPlayerId: 'p-2',
+        members: [{ playerId: 'p-1', displayName: 'Ana Gil', isCaptain: false }, { playerId: 'p-2', displayName: 'Bea Paz', isCaptain: true }],
+        createdAt: '', updatedAt: ''
+      });
+      await clickAction('Los Tigres', 'registrations.action.details');
+
+      expect(teamRepo.getById).toHaveBeenCalledOnceWith('tm-1');
+      expect(text('#admin-registrations-detail-title')).toBe('Los Tigres');
+      const members = Array.from(element.querySelectorAll('[data-field="team-members"] li')).map(li => li.textContent?.replace(/\s+/g, ' ').trim());
+      expect(members).toEqual(['Ana Gil', `Bea Paz · ${i18n.translate('registrations.team.captain')}`]);
+      expect(text('[data-hint="team-pending"]')).toContain(i18n.translate('registrations.team.pendingHint'));
+    });
+
+    it('says when the members cannot be read', async () => {
+      teamRepo.getById.and.rejectWith(new Error('common.networkUnavailable'));
+      await clickAction('Los Leones', 'registrations.action.details');
+      expect(text('[data-state="team-members-unknown"]')).toBe(i18n.translate('registrations.team.membersUnavailable'));
+    });
+
+    it('names the team when withdrawing it', async () => {
+      await clickAction('Los Leones', 'registrations.action.withdraw.team');
+      expect(element.querySelector('app-confirm-dialog')?.textContent).toContain('Los Leones');
+    });
   });
 
   describe('assistant tab (S12)', () => {

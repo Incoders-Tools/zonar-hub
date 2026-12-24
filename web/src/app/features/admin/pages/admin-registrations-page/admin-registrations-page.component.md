@@ -57,6 +57,18 @@ Cancelling any confirm-dialog changes nothing.
 | Confirm, waitlist, mark paid | Run at once. |
 | Reject, dar de baja, mark refunded | Run only after the `app-confirm-dialog`. |
 
+## Teams tournaments (teams S1)
+
+- A tournament whose modality is teams lists teams: the first columns are Equipo (the team name), Integrantes ("7
+  integrantes", `registrations.team.memberCount`) and Alta del equipo (the "Equipo pendiente de alta" pill while the
+  team is `pending_approval`); cards show the same, the pill as the card badge. The search also matches the team name.
+- Every place that names a registration (detail title, seeds, withdrawal confirmation, share) uses the team name.
+- The detail side sheet reads the team (`GET .../teams/{teamId}`, `RegistrationFacadeService.loadTeamDetail`) and lists
+  its members with the captain and the pending-player badge; while it loads a status line shows, and a failed read
+  says so (`data-state="team-members-unknown"`). A pending team explains that confirming the registration approves it
+  with its pending players (the API does it).
+- "Nueva inscripción" picks a team (see `registration-form-panel.component.md`). Help: `registrations.help.teams*`.
+
 ## Cabezas de serie tab
 
 - Lists the confirmed registrations, seeded first in rank order, each with a number input (`min=1`, `max=` confirmed count).
@@ -100,7 +112,7 @@ Chips use the shared `app-status-badge` statuses (`success`, `info`, `warning`, 
 
 ## Tests
 
-`admin-registrations-page.component.spec.ts` (through the template, the real facade and a repository spy): organization-scoped picker, tabs without tokens, tournament header and window chip, full capacity, public link copy/open/confirmed pairs, make public behind the confirm-dialog (and refused), pending link, close and reopen behind the confirm-dialog (and refused), generate draw (warning while open, direct when closed, disabled under two confirmed), list loading, empty and error with retry, status segments with counts, local payment filter, seed column, D2 actions per status, confirm and waitlist at once, confirm replaced while full, reject, cancel and refund behind the confirm-dialog, side sheet, seeds validation (duplicate, out of range, invalid), save, clear, discard and API error, organization change, assistant and importer. Registration-and-admin-polish adds: picker at the top with the organization's tournaments, header right under it and tabs only after a pick, registration count in the picker, remembered tournament (and an unknown remembered id ignored), no tournaments, tab order and keyboard, "Dar de baja" per modality behind its explanatory confirm-dialog (and cancelled), availability in the table and cards, the detail sheet (full availability, not given, actions, withdrawal from the detail, refusal keeps it open, rejected without actions), the compact assistant, and the importer notice. `registration-facade.service.spec.ts` covers the facade.
+`admin-registrations-page.component.spec.ts` (through the template, the real facade and a repository spy): organization-scoped picker, tabs without tokens, tournament header and window chip, full capacity, public link copy/open/confirmed pairs, make public behind the confirm-dialog (and refused), pending link, close and reopen behind the confirm-dialog (and refused), generate draw (warning while open, direct when closed, disabled under two confirmed), list loading, empty and error with retry, status segments with counts, local payment filter, seed column, D2 actions per status, confirm and waitlist at once, confirm replaced while full, reject, cancel and refund behind the confirm-dialog, side sheet, seeds validation (duplicate, out of range, invalid), save, clear, discard and API error, organization change, assistant and importer. Registration-and-admin-polish adds: picker at the top with the organization's tournaments, header right under it and tabs only after a pick, registration count in the picker, remembered tournament (and an unknown remembered id ignored), no tournaments, tab order and keyboard, "Dar de baja" per modality behind its explanatory confirm-dialog (and cancelled), availability in the table and cards, the detail sheet (full availability, not given, actions, withdrawal from the detail, refusal keeps it open, rejected without actions), the compact assistant, and the importer notice. Teams S1 adds: team columns, member count and pending badge in the table and cards, search by team name, the team members in the detail (and the unreadable case), and the withdrawal naming the team. `registration-facade.service.spec.ts` covers the facade, including the team search and the team detail.
 
 ## Reuse guidance
 

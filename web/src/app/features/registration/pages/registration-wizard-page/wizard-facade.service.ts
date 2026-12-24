@@ -10,9 +10,13 @@ import {
   PublicRegistrationParticipant,
   PublicRegistrationResult,
   PublicRegistrationSlot,
+  PublicRegistrationSubmission,
+  PublicRegistrationTeam,
+  PublicTeamMatch,
   PublicTournament,
   ParticipantAvailability,
   SportParticipantConfig,
+  isPublicTeamTournament,
   publicRegistrationClosedKey,
   sortAvailabilityWindows
 } from '../../../../core/models';
@@ -59,6 +63,33 @@ export interface PrecheckResult {
   /** Slots whose unspecified-gender player the organizer reviews: the API keeps the registration Pending. */
   genderReviewSlots: number[];
 }
+
+/**
+ * The team of a teams tournament as filled so far (`odd/tasks/teams.md`, S2): a circuit team from the search, or a new
+ * one with its name and members. Members are drafts numbered by position (`slotNumber` 1..n): a chosen player or the
+ * typed data.
+ */
+export type TeamDraft =
+  | { kind: 'existing'; team: PublicTeamMatch }
+  | { kind: 'new'; name: string; members: ParticipantDraft[] };
+
+/** Members a team needs: the tournament's limits, at least one member; `max` null means no upper limit. */
+export interface TeamSize {
+  min: number;
+  max: number | null;
+}
+
+/** Client pre-check of a team; the server decides (`registrations.team_size_out_of_range` and the rest). */
+export interface TeamPrecheck {
+  valid: boolean;
+  /** Translation keys about the team as a whole. */
+  errors: string[];
+  /** Translation keys per member position. */
+  memberErrors: Record<number, string[]>;
+}
+
+/** Limit of a team name, as the player names. */
+export const TEAM_NAME_MAX = 100;
 
 /** Values a slot form starts with; `''` leaves the field to the visitor. */
 export interface SlotDefaults {
@@ -148,6 +179,15 @@ export class WizardFacadeService {
 
   readonly slots = computed<PublicRegistrationSlot[]>(() =>
     [...(this.info()?.slots ?? [])].sort((a, b) => a.slotNumber - b.slotNumber));
+
+  /** A tournament of the teams modality registers a team instead of the slot players (teams S2). */
+  readonly isTeamTournament = computed(() => isPublicTeamTournament(this.tournament()));
+  readonly teamSize = computed<TeamSize>(() => {
+    const info = this.info();
+    const min = Math.max(1, info?.teamMinMembers ?? 1);
+    const max = info?.teamMaxMembers ?? null;
+    return { min, max: max === null ? null : Math.max(min, max) };
+  });
 
   /** The availability step shows unless the registration info turns it off explicitly (polish S5). */
   readonly availabilityRequested = computed(() => this.info()?.availabilityRequested !== false);
@@ -267,6 +307,47 @@ export class WizardFacadeService {
     return this.repository.searchPlayers(this.slug, query);
   }
 
+  /** Teams of the tournament's organization and sport matching `query`, from the public search (teams S2). */
+  searchTeams(query: string): Promise<PublicTeamMatch[]> {
+    return this.repository.searchTeams(this.slug, query);
+  }
+
+  /**
+   * Pre-check of the team (teams S2, S3, S4): a circuit team not registered yet; or a new team with a name and a
+   * member count within the tournament's limits, without the same chosen player, email or document twice.
+   */
+  validateTeam(team: TeamDraft | null): TeamPrecheck {
+    if (team === null) return { valid: false, errors: ['registration.public.team.errors.missing'], memberErrors: {} };
+    if (team.kind === 'existing') {
+      const errors = team.team.alreadyRegistered ? ['registration.public.team.errors.team_already_registered'] : [];
+      return { valid: errors.length === 0, errors, memberErrors: {} };
+    }
+    const errors: string[] = [];
+    const name = team.name.trim();
+    if (name === '') errors.push('registration.public.team.errors.nameRequired');
+    if (name.length > TEAM_NAME_MAX) errors.push('registration.public.team.errors.nameTooLong');
+    const { min, max } = this.teamSize();
+    const count = team.members.length;
+    if (count < min || (max !== null && count > max)) errors.push('registration.public.team.errors.team_size_out_of_range');
+
+    const memberErrors: Record<number, string[]> = {};
+    const seen = new Set<string>();
+    for (const member of team.members) {
+      const keys = memberKeys(member);
+      if (keys.some(k => seen.has(k))) memberErrors[member.slotNumber] = ['registrations.errors.duplicate_player'];
+      keys.forEach(k => seen.add(k));
+    }
+    return { valid: errors.length === 0 && Object.keys(memberErrors).length === 0, errors, memberErrors };
+  }
+
+  /**
+   * Contacts a team offers (teams S2): its chosen members with a stored email (masked) and the typed member emails. A
+   * circuit team lists no members publicly, so it offers none and the visitor types an address.
+   */
+  teamContactCandidates(team: TeamDraft | null): ContactCandidate[] {
+    return team?.kind === 'new' ? this.contactCandidates(team.members) : [];
+  }
+
   /**
    * Contacts to offer, in slot order (S8, polish S4): a chosen player with a stored email (`maskedEmail`, the full one
    * is never public) and the distinct emails typed for the participants. A player the API refused as contact is left
@@ -325,18 +406,44 @@ export class WizardFacadeService {
     availability: ParticipantAvailability | null = null
   ): Promise<void> {
     if (this.submitting() || !this.validate(drafts).valid) return;
+    await this.send({
+      ...toSubmissionContact(contact),
+      code,
+      participants: drafts.filter(isFilled).map(toParticipant),
+      publicNameConsent,
+      availability: toSubmissionAvailability(availability)
+    }, contact);
+  }
+
+  /**
+   * Submits the team of a teams tournament once (teams S2): `team: { teamId }` for a circuit team, or
+   * `team: { name, members }` for a new one, whose members travel as chosen ids or typed data; `participants` is empty.
+   * The contact player, when chosen, is one of the members.
+   */
+  async submitTeam(
+    contact: ContactTarget,
+    code: string,
+    team: TeamDraft | null,
+    publicNameConsent: boolean,
+    availability: ParticipantAvailability | null = null
+  ): Promise<void> {
+    if (this.submitting() || team === null || !this.validateTeam(team).valid) return;
+    if (contact.kind === 'player' && !this.teamContactCandidates(team).some(c => c.value === `player:${contact.playerId}`)) return;
+    await this.send({
+      ...toSubmissionContact(contact),
+      code,
+      participants: [],
+      team: toSubmissionTeam(team),
+      publicNameConsent,
+      availability: toSubmissionAvailability(availability)
+    }, contact);
+  }
+
+  private async send(submission: PublicRegistrationSubmission, contact: ContactTarget): Promise<void> {
     this.submitting.set(true);
     this.submitErrorKey.set(null);
     try {
-      const result = await this.repository.submit(this.slug, {
-        ...toSubmissionContact(contact),
-        code,
-        participants: drafts.filter(isFilled).map(toParticipant),
-        publicNameConsent,
-        availability: availability && availability.windows.length > 0
-          ? { kind: availability.kind, windows: sortAvailabilityWindows(availability.windows) }
-          : null
-      });
+      const result = await this.repository.submit(this.slug, submission);
       this.stopCountdown();
       this.result.set(result);
     } catch (error) {
@@ -409,6 +516,28 @@ function toCodeTarget(target: ContactTarget): PublicRegistrationCodeTarget {
 
 function toSubmissionContact(target: ContactTarget): PublicRegistrationContact {
   return target.kind === 'player' ? { contactPlayerId: target.playerId } : { contactEmail: target.email };
+}
+
+/** Availability without windows travels as null (polish S5). */
+function toSubmissionAvailability(availability: ParticipantAvailability | null): ParticipantAvailability | null {
+  return availability && availability.windows.length > 0
+    ? { kind: availability.kind, windows: sortAvailabilityWindows(availability.windows) }
+    : null;
+}
+
+/** A circuit team travels as its id; a new one with its trimmed name and its members (teams S2). */
+function toSubmissionTeam(team: TeamDraft): PublicRegistrationTeam {
+  if (team.kind === 'existing') return { teamId: team.team.id };
+  return {
+    name: team.name.trim(),
+    members: team.members.map(member => member.chosen ? { playerId: member.chosen.id } : toParticipant(member))
+  };
+}
+
+/** Mirror of `registrations.duplicate_player`: the same chosen player, email or document twice. */
+function memberKeys(draft: ParticipantDraft): string[] {
+  return draft.chosen ? [`player:${draft.chosen.id}`]
+    : [draft.email, draft.documentId].map(v => v.trim().toLowerCase()).filter(v => v !== '');
 }
 
 function errorKey(error: unknown): string {

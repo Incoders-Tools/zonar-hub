@@ -126,6 +126,51 @@ describe('ConfirmedPairsPageComponent', () => {
     expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.count.other').replace('{count}', '0'));
   });
 
+  describe('teams tournament (teams S1)', () => {
+    const teams = () => buildPublicTournament({
+      modality: { key: 'teams', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Equipes' }, maxPairs: 8
+    });
+
+    it('reads "Equipos confirmados" with the team count, places, list label and privacy note', async () => {
+      await respond({ items: [
+        { position: 1, displayName: 'Ana Gil / Bea Paz / Eva Sol', members: ['Ana Gil', 'Bea Paz', 'Eva Sol'], labelKey: null },
+        { position: 2, displayName: null, members: [], labelKey: 'public_registrations.confirmed_pairs.anonymous' }
+      ] }, teams());
+
+      expect(text('.pairs-hero h1 .pairs-hero__page')).toBe(es('confirmedPairs.teams.title'));
+      expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.teams.count.other').replace('{count}', '2'));
+      expect(text('.pairs-hero__capacity')).toBe(es('confirmedPairs.teams.capacity').replace('{max}', '8'));
+      expect(text('.pairs-roster__title')).toBe(es('confirmedPairs.teams.listLabel'));
+      expect(text('.pairs-roster__note span')).toBe(es('confirmedPairs.teams.privacyNote'));
+      const rows = Array.from(element.querySelectorAll('li.pair-row'));
+      // The public payload names the members, not the team.
+      expect(Array.from(rows[0].querySelectorAll('.pair-row__name')).map(n => n.textContent?.trim()))
+        .toEqual(['Ana Gil', 'Bea Paz', 'Eva Sol']);
+      expect(rows[1].querySelector('.pair-row__name')?.textContent?.trim()).toBe(es('confirmedPairs.teams.anonymous'));
+    });
+
+    it('names each team by its team name, members only with consent', async () => {
+      await respond({ items: [
+        { position: 1, displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], labelKey: null, teamName: 'Los Halcones' },
+        { position: 2, displayName: null, members: [], labelKey: 'public_registrations.confirmed_pairs.anonymous', teamName: 'Las Águilas' }
+      ] }, teams());
+
+      const rows = Array.from(element.querySelectorAll('li.pair-row'));
+      expect(rows[0].querySelector('.pair-row__team')?.textContent?.trim()).toBe('Los Halcones');
+      expect(Array.from(rows[0].querySelectorAll('.pair-row__name')).map(n => n.textContent?.trim())).toEqual(['Ana Gil', 'Bea Paz']);
+      expect(rows[1].querySelector('.pair-row__team')?.textContent?.trim()).toBe('Las Águilas');
+      expect(rows[1].querySelector('.pair-row__name')).toBeNull();
+    });
+
+    it('uses the singular team count and the teams empty state', async () => {
+      await respond({ items: [] }, teams());
+
+      expect(text('.pairs-empty h2')).toBe(es('confirmedPairs.teams.empty'));
+      expect(text('.pairs-empty p')).toBe(es('confirmedPairs.teams.emptyHint'));
+      expect(text('.pairs-hero__count')).toBe(es('confirmedPairs.teams.count.other').replace('{count}', '0'));
+    });
+  });
+
   it('shows the not-found state with a link to the list when the tournament is not public', async () => {
     http.expectOne(detailUrl).flush(...notFound);
     http.expectOne(pairsUrl).flush(...notFound);

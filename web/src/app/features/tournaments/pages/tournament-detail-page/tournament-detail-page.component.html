@@ -87,13 +87,13 @@
                 }
                 @if (t.maxPairs != null) {
                   <div class="tournament-detail__info-item">
-                    <dt><mat-icon aria-hidden="true">grid_view</mat-icon>{{ 'tournaments.maxPairs' | t }}</dt>
+                    <dt><mat-icon aria-hidden="true">grid_view</mat-icon>{{ (isTeamTournament() ? 'publicTournaments.field.maxTeams' : 'tournaments.maxPairs') | t }}</dt>
                     <dd>{{ t.maxPairs }}</dd>
                   </div>
                 }
                 @if (t.registrationFeePerPair != null) {
                   <div class="tournament-detail__info-item">
-                    <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ 'publicTournaments.field.registrationFee' | t }}</dt>
+                    <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ (isTeamTournament() ? 'publicTournaments.field.registrationFeePerTeam' : 'publicTournaments.field.registrationFee') | t }}</dt>
                     <dd>{{ t.registrationFeePerPair | number: '1.0-2' }}</dd>
                   </div>
                 }
@@ -132,7 +132,7 @@
                 }
                 <a class="tournament-detail__confirmed" [routerLink]="confirmedPairsPath()">
                   <mat-icon aria-hidden="true">groups</mat-icon>
-                  {{ 'confirmedPairs.title' | t }}
+                  {{ (isTeamTournament() ? 'confirmedPairs.teams.title' : 'confirmedPairs.title') | t }}
                 </a>
                 <!-- Registered without agreeing (polish S3): the organizer's public contact, when its profile has one -->
                 <app-registration-dispute-notice tone="hero" [organization]="t.organization" />

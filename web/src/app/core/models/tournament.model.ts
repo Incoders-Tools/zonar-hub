@@ -42,6 +42,12 @@ export interface Tournament {
   registrationStartDate: string;
   registrationEndDate: string;
   maxPairs: number | null;
+  /**
+   * Team size of a teams-modality tournament (teams S4): integers 1–50, min ≤ max; null (or absent) means no limit.
+   * The API refuses them for other modalities, so they are sent as null there.
+   */
+  teamMinMembers?: number | null;
+  teamMaxMembers?: number | null;
   description: string;
   rules: string;
   imageUrl?: string;

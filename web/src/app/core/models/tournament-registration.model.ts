@@ -6,6 +6,7 @@
 
 import { Tournament } from './tournament.model';
 import { ParticipantAvailability } from './registration-availability.model';
+import { TeamStatus } from './team.model';
 
 export type TournamentRegistrationStatus = 'pending' | 'confirmed' | 'rejected' | 'waitlisted' | 'cancelled';
 export type TournamentRegistrationSource = 'public' | 'admin';
@@ -25,6 +26,15 @@ export interface TournamentRegistrationParticipant {
   /** First and last name separated by a space. */
   displayName: string;
   club: string | null;
+}
+
+/** Team of a teams-modality registration (teams contract "Team registrations"). */
+export interface TournamentRegistrationTeam {
+  id: string;
+  name: string;
+  memberCount: number;
+  /** A `pending_approval` team is approved when its registration is confirmed. */
+  status: TeamStatus;
 }
 
 export interface TournamentRegistration {
@@ -52,6 +62,8 @@ export interface TournamentRegistration {
   requiresGenderReview: boolean;
   /** When the participants can (or cannot) play; null when not given (contract "Availability"). */
   availability: ParticipantAvailability | null;
+  /** The registered team of a teams-modality tournament; null for players and pairs. */
+  team: TournamentRegistrationTeam | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -127,9 +139,13 @@ export interface TournamentRegistrationList {
   capacity: RegistrationCapacity;
 }
 
-/** Body of the admin create: players of the tournament's organization, one per filled slot. */
+/**
+ * Body of the admin create: players of the tournament's organization, one per filled slot, or the team of a
+ * teams-modality tournament (`teamId`, required there and refused elsewhere; no participants then).
+ */
 export interface TournamentRegistrationCreate {
   participants: { slotNumber: number; playerId: string }[];
+  teamId?: string;
   /** `pending` becomes `waitlisted` on the server when the places are taken; `confirmed` needs a free place. */
   status: 'pending' | 'confirmed';
   contactEmail?: string | null;

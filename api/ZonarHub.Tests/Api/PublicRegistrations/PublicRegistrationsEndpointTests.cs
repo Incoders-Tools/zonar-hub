@@ -31,7 +31,7 @@ public class PublicRegistrationsEndpointTests
 {
     private const string Contact = "contact@club.test";
 
-    public static TheoryData<string> Operations => new() { "info", "code", "submit", "confirmedPairs", "players" };
+    public static TheoryData<string> Operations => new() { "info", "code", "submit", "confirmedPairs", "players", "teams" };
 
     // ---------- Visibility ----------
 
@@ -791,7 +791,7 @@ public class PublicRegistrationsEndpointTests
 
         const string Prefix = "/api/public/tournaments/{slug}";
         Assert.Equal(
-            [$"GET {Prefix}/confirmed-pairs", $"GET {Prefix}/players", $"GET {Prefix}/registration", $"POST {Prefix}/registration", $"POST {Prefix}/registration/code"],
+            [$"GET {Prefix}/confirmed-pairs", $"GET {Prefix}/players", $"GET {Prefix}/registration", $"GET {Prefix}/teams", $"POST {Prefix}/registration", $"POST {Prefix}/registration/code"],
             endpoints.Select(e => $"{e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single()} {e.RoutePattern.RawText}").Order(StringComparer.Ordinal));
         foreach (var endpoint in endpoints)
         {
@@ -807,6 +807,7 @@ public class PublicRegistrationsEndpointTests
         Assert.Equal(ApiRateLimitPolicies.PublicRegistrationCode, Policy($"POST {Prefix}/registration/code"));
         Assert.Equal(ApiRateLimitPolicies.AnonymousAuth, Policy($"POST {Prefix}/registration"));
         Assert.Equal(ApiRateLimitPolicies.PublicPlayerSearch, Policy($"GET {Prefix}/players"));
+        Assert.Equal(ApiRateLimitPolicies.PublicPlayerSearch, Policy($"GET {Prefix}/teams"));
         Assert.Null(Policy($"GET {Prefix}/registration"));
     }
 
@@ -850,6 +851,7 @@ public class PublicRegistrationsEndpointTests
         "code" => Endpoints.SendCodeAsync(slug, new PublicRegistrationCodeBody(Contact), h.Sender, CancellationToken.None),
         "submit" => Endpoints.SubmitAsync(slug, new PublicRegistrationBody(Contact, code, [Participant(1, "Ana", "Gil"), Participant(2, "Bea", "Paz")]), h.Sender, CancellationToken.None),
         "players" => Endpoints.SearchPlayersAsync(slug, "Ana", new DefaultHttpContext(), h.Sender, CancellationToken.None),
+        "teams" => Endpoints.SearchTeamsAsync(slug, "Halcones", new DefaultHttpContext(), h.Sender, CancellationToken.None),
         _ => Endpoints.GetConfirmedPairsAsync(slug, new DefaultHttpContext(), h.Sender, CancellationToken.None),
     };
 }

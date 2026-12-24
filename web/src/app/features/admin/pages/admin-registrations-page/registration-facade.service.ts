@@ -5,6 +5,8 @@ import {
   RegistrationPaymentStatus,
   RegistrationSeedAssignment,
   RegistrationTransition,
+  Team,
+  TeamMember,
   TournamentRegistration,
   TournamentRegistrationCreate,
   TournamentRegistrationStatus,
@@ -14,6 +16,7 @@ import {
 } from '../../../../core/models';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
 import { ApiPlayerRepository } from '../../../../core/repositories/api/api-player.repository';
+import { ApiTeamRepository } from '../../../../core/repositories/api/api-team.repository';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 
@@ -48,6 +51,16 @@ const CONCURRENT_MODIFICATION_KEY = 'registrations.errors.concurrent_modificatio
 /** Largest player page of the API: the pending players of an organization are read in one request. */
 const PENDING_PLAYERS_PAGE_SIZE = 200;
 
+/** Teams offered by one search of the admin create of a teams tournament. */
+const TEAM_SEARCH_PAGE_SIZE = 20;
+
+/** Members of the team shown in the detail side sheet; `members` is null while they are read or when they could not be. */
+export interface RegistrationTeamDetail {
+  teamId: string;
+  loading: boolean;
+  members: TeamMember[] | null;
+}
+
 /**
  * Registrations of one tournament (S4) on the admin API. The page picks the tournament; the API owns the D2
  * transitions, the capacity and the D3 eligibility, and this facade only offers what D2 allows for each status
@@ -65,6 +78,7 @@ const PENDING_PLAYERS_PAGE_SIZE = 200;
 export class RegistrationFacadeService {
   private readonly repo = inject(ApiRegistrationRepository);
   private readonly playerRepo = inject(ApiPlayerRepository);
+  private readonly teamRepo = inject(ApiTeamRepository);
   private readonly notification = inject(NotificationService);
   private readonly i18n = inject(I18nService);
 
@@ -86,6 +100,8 @@ export class RegistrationFacadeService {
   private readonly windowBusyState = signal(false);
   /** Ids of the organization's players still pending approval. */
   private readonly pendingPlayerIdsState = signal<ReadonlySet<string>>(new Set());
+  /** Team of the registration open in the detail side sheet. */
+  private readonly teamDetailState = signal<RegistrationTeamDetail | null>(null);
 
   readonly tournamentId = this.tournamentIdState.asReadonly();
   readonly registrations = this.registrationsState.asReadonly();
@@ -100,6 +116,7 @@ export class RegistrationFacadeService {
   readonly seedsError = this.seedsErrorState.asReadonly();
   readonly windowBusy = this.windowBusyState.asReadonly();
   readonly pendingPlayerIds = this.pendingPlayerIdsState.asReadonly();
+  readonly teamDetail = this.teamDetailState.asReadonly();
 
   /** Confirmed registrations already reach `maxPairs`: confirm is refused until a place frees. */
   readonly capacityFull = computed(() => isRegistrationCapacityFull(this.capacityState()));
@@ -111,7 +128,9 @@ export class RegistrationFacadeService {
     return this.registrationsState().filter(r =>
       inGroup(r.status, group)
       && (!paymentStatus || r.paymentStatus === paymentStatus)
-      && (!term || r.participants.some(p => p.displayName.toLocaleLowerCase().includes(term))));
+      && (!term
+        || r.participants.some(p => p.displayName.toLocaleLowerCase().includes(term))
+        || !!r.team?.name.toLocaleLowerCase().includes(term)));
   });
 
   /** Registrations of each status segment, over the loaded list. */
@@ -225,6 +244,32 @@ export class RegistrationFacadeService {
     }
     await this.load();
     return true;
+  }
+
+  /**
+   * Teams of the tournament's sport for the admin create (teams contract): the API leaves rejected teams out; the form
+   * marks the ones that cannot register. A failure is the caller's to explain.
+   */
+  async searchTeams(sportId: string, term: string): Promise<Team[]> {
+    const page = await this.teamRepo.getPage({ page: 1, pageSize: TEAM_SEARCH_PAGE_SIZE, sportId, search: term.trim() || undefined });
+    return page.items;
+  }
+
+  /** Reads the members of a registered team for the detail side sheet; a failure leaves them unknown. */
+  async loadTeamDetail(teamId: string): Promise<void> {
+    this.teamDetailState.set({ teamId, loading: true, members: null });
+    let members: TeamMember[] | null = null;
+    try {
+      members = (await this.teamRepo.getById(teamId))?.members ?? null;
+    } catch {
+      members = null;
+    }
+    if (this.teamDetailState()?.teamId !== teamId) return;
+    this.teamDetailState.set({ teamId, loading: false, members });
+  }
+
+  clearTeamDetail(): void {
+    this.teamDetailState.set(null);
   }
 
   /** The marks are a convenience: a failed read leaves them out and never fails the list. */

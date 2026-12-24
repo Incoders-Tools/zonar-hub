@@ -101,7 +101,7 @@ Values live only in Railway. This page lists names, never values.
 | `Bootstrap__SystemAdmin__Email` | The email of the first system administrator; see [System administrator](#system-administrator). |
 | `Bootstrap__SystemAdmin__Password` | That administrator's initial password, at least 8 characters. Generated straight into Railway; it never goes in chat or Git. |
 | `DemoData__TournamentSlug` | Optional, development only. The public slug of the tournament that receives demo players and registrations; see [Demo data](#demo-data). |
-| `DemoData__Packs` | Optional, development only. A comma list of extra demo data packs for the organization of `DemoData__TournamentSlug` (today: `multisport`); see [Demo data packs](#demo-data-packs). |
+| `DemoData__Packs` | Optional, development only. A comma list of extra demo data packs for the organization of `DemoData__TournamentSlug` (today: `multisport` and `teams`); see [Demo data packs](#demo-data-packs). |
 
 The API refuses to start when `Email__Provider=Resend` and `Email__Resend__ApiKey` or `Email__FromAddress` is empty;
 the error names the setting, never its value.
@@ -169,6 +169,7 @@ log ends with one line that counts the players and the registrations by status.
 tournament seeding above, the `--migrate` step runs each pack for the organization of the `DemoData__TournamentSlug`
 tournament (`ZonarHub.Infrastructure/DemoData/DemoDataPacks.cs`), acting as the same system administrator and through
 the same backoffice use cases. To enable the pack, set `DemoData__Packs=multisport` on the `api` service and redeploy.
+Packs run in the listed order.
 
 The `multisport` pack (`DemoMultisportPack.cs`) creates:
 
@@ -182,16 +183,34 @@ The `multisport` pack (`DemoMultisportPack.cs`) creates:
   | --- | --- | --- | --- | --- |
   | Demo Tenis Singles | tenis, single | Caballeros, 5ª, tolerance 1 | 8 | 4 confirmed, 2 pending, 1 waitlisted |
   | Demo Pickleball Dobles Mixto | pickleball, doubles | Mixto, 6ª, tolerance 1 | 8 | 3 confirmed, 2 pending, 1 waitlisted |
-  | Demo Fútbol 5 Libre | futbol, teams | none, none | 8 | 6 teams of 6: 3 confirmed, 2 pending, 1 waitlisted |
-  | Demo Rugby Seven | rugby, teams | Caballeros, none | 6 | 4 teams of 7: 2 confirmed, 1 pending, 1 waitlisted |
+  | Demo Fútbol 5 Libre | futbol, teams (5 to 10 members) | none, none | 8 | 6 teams of 6: 3 confirmed, 2 pending, 1 waitlisted |
+  | Demo Rugby Seven | rugby, teams (7 to 12 members) | Caballeros, none | 6 | 4 teams of 7: 2 confirmed, 1 pending, 1 waitlisted |
 
 - 93 demo players, numbered after the highest `demo+N@zonarhub.test` email or `9000NNNN` document of the organization:
   9 for tenis (one of 4ª, inside the tolerance, is confirmed; one spare of 3ª is outside it), 14 for pickleball (one
   woman of 7ª), 36 for futbol, 28 for rugby, and 6 spares of the `DemoData__TournamentSlug` tournament with its gender
   and category, with emails and no registration (to try the player search and the contact email options). 23 players
   have no email. The contact of each registration is its first player with an email.
-- The API has no team entity: a team is one registration of the `teams` modality whose players fill its slots. Its name
-  is in the notes (`Demo: equipo Los Halcones`) and in the players' club.
+- 10 active teams (6 for futbol, 4 for rugby) with the notes `Demo: equipo de ejemplo`, each made of its own demo
+  players, the first one captain. Each team is registered by its id; its name is also in the registration's notes
+  (`Demo: equipo Los Halcones`) and in the players' club.
+
+The `teams` pack (`DemoTeamsPack.cs`) is for an organization where `multisport` ran before the API had teams (production):
+there each futbol and rugby team is one registration of players, with the team name only in its notes. In the
+tournaments with the keys `demo-multisport-futbol` and `demo-multisport-rugby` it:
+
+- Sets the member limits (futbol 5 to 10, rugby 7 to 12) when the tournament has none; limits already set stay.
+- Turns each `pending`, `confirmed` or `waitlisted` registration without a team, in registration order, into a team: the
+  name comes after `Demo: equipo ` in the notes, the members are its players in slot order, the first one captain, and
+  the team gets the notes `Demo: equipo de ejemplo`. The old registration is cancelled through the backoffice
+  transition, then the team is registered with the same status, contact, notes and name consent. At the end the
+  converted confirmed registrations get their old seed ranks back.
+- Reports in the deploy log, and leaves as it is, a registration whose notes name no team, whose player count is outside
+  the limits, whose team is refused (for example a team that is not a demo one already has the name) or whose
+  cancellation is refused. If the team is refused after the old registration was cancelled, the log says so and that
+  registration stays cancelled.
+
+To convert production, set `DemoData__Packs=teams` (or `multisport,teams`) and redeploy.
 
 The log has one line per pack that counts what it created, by tournament and registration status.
 
@@ -199,6 +218,10 @@ The log has one line per pack that counts what it created, by tournament and reg
   `demo-multisport-tenis`. When the organization already has a tournament whose key starts with `demo-<pack>-`, the pack
   writes nothing. The tournaments are created before any player, so a run that stopped halfway is not repeated.
   To run a pack again, delete its tournaments from the backoffice (or change their keys).
+- The `teams` pack creates no tournament and keeps its own idempotency: a converted registration is cancelled and its
+  replacement has a team, so a later run finds nothing to convert and writes nothing (`nothing changed in the demo team
+  tournaments`). A demo team of the sport with the same name, left by a run that stopped halfway, is reused. On a fresh
+  organization `multisport,teams` leaves `teams` nothing to do.
 - An unknown pack name is reported in the deploy log and ignored; the other packs still run.
 - `DemoData__Packs` without `DemoData__TournamentSlug`, an unknown slug, a missing system administrator, a missing
   catalog sport or a refused write is reported in the deploy log, and the deploy still succeeds.

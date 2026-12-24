@@ -33,6 +33,14 @@ public static class AdminTournamentErrors
         "tournaments.invalid_category_tolerance",
         "tournaments.errors.invalid_category_tolerance");
 
+    /// <summary>
+    /// A teams tournament's <c>teamMinMembers</c> or <c>teamMaxMembers</c> outside 1 to
+    /// <see cref="ZonarHub.Domain.Teams.Team.MaxMembers"/>, or the minimum above the maximum.
+    /// </summary>
+    public static readonly Error InvalidTeamSize = Error.Validation(
+        "tournaments.invalid_team_size",
+        "tournaments.errors.invalid_team_size");
+
     /// <summary>The gender exists but does not apply to tournaments (the seeded <c>unspecified</c>).</summary>
     public static readonly Error GenderNotAllowed = Error.Validation(
         "tournaments.gender_not_allowed",

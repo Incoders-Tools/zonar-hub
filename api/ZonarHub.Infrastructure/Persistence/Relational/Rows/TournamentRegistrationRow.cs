@@ -32,6 +32,9 @@ public sealed class TournamentRegistrationRow
     /// <summary>When the participants can (or cannot) play, as JSON text; null when not given.</summary>
     public RegistrationAvailabilityDocument? Availability { get; set; }
 
+    /// <summary>The registered team of a teams tournament; null for players, or once the team is deleted.</summary>
+    public Guid? TeamId { get; set; }
+
     /// <summary>False once the status is rejected or cancelled; set by the API.</summary>
     public bool IsActive { get; set; }
 

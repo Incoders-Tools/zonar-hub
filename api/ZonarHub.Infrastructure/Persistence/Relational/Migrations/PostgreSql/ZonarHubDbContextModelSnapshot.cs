@@ -1910,6 +1910,109 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamMemberRow", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("TeamId", "PlayerId")
+                        .HasName("pk_team_members");
+
+                    b.HasIndex(new[] { "PlayerId" }, "ix_team_members_player");
+
+                    b.ToTable("team_members", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CaptainPlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("captain_player_id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("logo_url");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameNormalized")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_normalized");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime?>("PendingSinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_since_utc");
+
+                    b.Property<Guid>("SportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sport_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("teams_pkey");
+
+                    b.HasIndex(new[] { "OrganizationId", "Status" }, "ix_teams_organization_status");
+
+                    b.HasIndex(new[] { "OrganizationId", "SportId", "NameNormalized" }, "ux_teams_organization_sport_name")
+                        .IsUnique();
+
+                    b.ToTable("teams", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TenantRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2365,6 +2468,10 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.Property<Guid>("TournamentId")
                         .HasColumnType("uuid")
                         .HasColumnName("tournament_id");
@@ -2377,6 +2484,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasName("tournament_registrations_pkey");
 
                     b.HasIndex(new[] { "OrganizationId", "IsActive" }, "ix_tournament_registrations_organization");
+
+                    b.HasIndex(new[] { "TeamId" }, "ix_tournament_registrations_team");
 
                     b.HasIndex(new[] { "TournamentId", "Status" }, "ix_tournament_registrations_tournament_status");
 
@@ -2529,6 +2638,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("sum_value");
+
+                    b.Property<int?>("TeamMaxMembers")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_max_members");
+
+                    b.Property<int?>("TeamMinMembers")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_min_members");
 
                     b.Property<Guid?>("TournamentTypeId")
                         .HasColumnType("uuid")
@@ -3172,6 +3289,52 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasConstraintName("fk_system_tools_module");
                 });
 
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamMemberRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.PlayerRow", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_members_player");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamRow", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_members_team");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.PlayerRow", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainPlayerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_teams_captain");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.CategoryRow", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_teams_category");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationRow", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_teams_organization");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.SportRow", null)
+                        .WithMany()
+                        .HasForeignKey("SportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_teams_sport");
+                });
+
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TenantSportRow", b =>
                 {
                     b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.SportRow", null)
@@ -3240,6 +3403,12 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tournament_registrations_organization");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.TeamRow", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tournament_registrations_team");
 
                     b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentRow", null)
                         .WithMany()

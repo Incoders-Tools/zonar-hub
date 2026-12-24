@@ -10,7 +10,8 @@ import {
   PublicRegistrationCodeTarget,
   PublicRegistrationInfo,
   PublicRegistrationResult,
-  PublicRegistrationSubmission
+  PublicRegistrationSubmission,
+  PublicTeamMatch
 } from '../../models/public-registration.model';
 import { PublicRegistrationRepository } from '../public-registration.repository';
 import { extractApiErrorCode } from './api-error.util';
@@ -48,6 +49,19 @@ const DOCUMENTED_CODES = new Set([
   'registrations.gender_mismatch', 'registrations.category_out_of_range', 'registrations.age_out_of_range'
 ]);
 
+/**
+ * Team refusals of a public submission (`odd/tasks/teams.md`, contracts), worded for the visitor under
+ * `registration.public.team.errors.*`, apart from the backoffice wording of the same codes.
+ */
+const TEAM_CODES: Record<string, string> = {
+  'registrations.team_required': 'registration.public.team.errors.team_required',
+  'registrations.team_size_out_of_range': 'registration.public.team.errors.team_size_out_of_range',
+  'registrations.member_already_registered': 'registration.public.team.errors.member_already_registered',
+  'registrations.team_already_registered': 'registration.public.team.errors.team_already_registered',
+  'teams.name_taken': 'registration.public.team.errors.name_taken',
+  'teams.invalid_member': 'registration.public.team.errors.invalid_member'
+};
+
 /** Translation key of a failed public registration request; network and status fallbacks stay `common.*`. */
 export function publicRegistrationErrorKey(error: unknown): string {
   if (error instanceof HttpErrorResponse && error.status === 429 && !hasProblemCode(error)) {
@@ -55,6 +69,7 @@ export function publicRegistrationErrorKey(error: unknown): string {
   }
   const code = extractApiErrorCode(error);
   if (code === 'public_tournaments.not_found') return PUBLIC_REGISTRATION_ERRORS.notFound;
+  if (code in TEAM_CODES) return TEAM_CODES[code];
   if (DOCUMENTED_CODES.has(code)) return code.replace('.', '.errors.');
   return code.startsWith('common.') ? code : 'common.unexpectedError';
 }
@@ -65,6 +80,10 @@ interface ConfirmedPairsResponse {
 
 interface PlayerSearchResponse {
   items: PublicPlayerMatch[];
+}
+
+interface TeamSearchResponse {
+  items: PublicTeamMatch[];
 }
 
 /**
@@ -119,6 +138,21 @@ export class ApiPublicRegistrationRepository implements PublicRegistrationReposi
     try {
       const response = await firstValueFrom(this.http.get<PlayerSearchResponse>(
         `${this.tournamentUrl(slug)}/players`,
+        { params: { q: query.trim() }, context: publicRequestContext() }));
+      return response.items;
+    } catch (error) {
+      throw new Error(publicRegistrationErrorKey(error));
+    }
+  }
+
+  /**
+   * Active, approved teams of the tournament's organization and sport matching `query` (teams S2, at most 8), for a
+   * teams tournament. Same rules as the player search: at least 3 trimmed characters, anonymous rate limit.
+   */
+  async searchTeams(slug: string, query: string): Promise<PublicTeamMatch[]> {
+    try {
+      const response = await firstValueFrom(this.http.get<TeamSearchResponse>(
+        `${this.tournamentUrl(slug)}/teams`,
         { params: { q: query.trim() }, context: publicRequestContext() }));
       return response.items;
     } catch (error) {

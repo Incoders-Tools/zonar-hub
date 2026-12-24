@@ -28,6 +28,7 @@ internal sealed record DemoMultisportCatalog(
 /// <summary>One demo tournament of the pack and the roster registered in it.</summary>
 /// <param name="Key">The tournament key, starting with the pack's marker prefix.</param>
 /// <param name="MaxPairs">The tournament's places (pairs, players or teams).</param>
+/// <param name="TeamSize">The member limits of a teams tournament; null for any other modality.</param>
 internal sealed record DemoPackTournament(
     string Key,
     string Name,
@@ -38,7 +39,11 @@ internal sealed record DemoPackTournament(
     int CategoryTolerance,
     int MaxPairs,
     string Description,
-    DemoRoster Roster);
+    DemoRoster Roster,
+    DemoTeamSize? TeamSize = null);
+
+/// <summary>The fewest and most members of a team registered in a demo teams tournament.</summary>
+internal sealed record DemoTeamSize(int Min, int Max);
 
 /// <summary>The multisport pack's tournaments and the spare padel players of the tournament from the slug.</summary>
 internal sealed record DemoMultisportPlan(IReadOnlyList<DemoPackTournament> Tournaments, IReadOnlyList<PlayerBody> SparePadelPlayers);
@@ -52,9 +57,9 @@ internal sealed record DemoMultisportPlan(IReadOnlyList<DemoPackTournament> Tour
 /// <remarks>
 /// The registration window opens today (API clock, UTC) and closes in <see cref="RegistrationDays"/> days; the
 /// tournaments are played a week later. Player numbers continue after the highest demo number of the organization
-/// (<see cref="DemoDataRoster.Player"/>), so emails and documents never repeat. Teams have no entity of their own in the
-/// API: a team is one registration of the <c>teams</c> modality whose players fill its slots, with the team name in the
-/// notes and as the players' club.
+/// (<see cref="DemoDataRoster.Player"/>), so emails and documents never repeat. The futbol and rugby tournaments register
+/// teams: each team is created from its demo players (the first one captain, notes <see cref="DemoDataSeeder.TeamNotes"/>)
+/// and registered by its id, with the team name also in the registration's notes and as the players' club.
 /// </remarks>
 internal static class DemoMultisportPack
 {
@@ -81,6 +86,16 @@ internal static class DemoMultisportPack
         ["Los Halcones", "Real Potrero", "Atlético Barrio", "Deportivo Esquina", "Unidos FC", "La Pelota Cansada"];
 
     private static readonly string[] RugbyTeams = ["Los Toros", "Club Scrum", "Pumitas del Sur", "Los Tackles"];
+
+    /// <summary>The prefix of a team registration's notes; the team name follows it.</summary>
+    internal const string TeamNotesPrefix = "Demo: equipo ";
+
+    /// <summary>The pack's teams tournaments: the sport key (its tournament key is <see cref="Key"/>) and the member limits.</summary>
+    internal static readonly (string SportKey, DemoTeamSize Size)[] TeamTournaments =
+    [
+        ("futbol", new DemoTeamSize(5, 10)),
+        ("rugby", new DemoTeamSize(7, 12)),
+    ];
 
     private static readonly string[] PadelClubs = ["Padel Norte", "Club Social Palermo", "La Pared Padel", "Punto de Oro"];
 
@@ -114,11 +129,11 @@ internal static class DemoMultisportPack
             Pickleball(catalog, Level, Next),
             Teams(
                 "futbol", "Demo Fútbol 5 Libre", catalog.FutbolId, catalog.TeamsId, genderId: null, maxPairs: 8,
-                FutbolTeams, [C, C, C, P, P, W], teamSize: 6,
+                FutbolTeams, [C, C, C, P, P, W], teamSize: 6, TeamTournaments[0].Size,
                 slot => slot == 5 ? catalog.FemaleId : catalog.MaleId, Next),
             Teams(
                 "rugby", "Demo Rugby Seven", catalog.RugbyId, catalog.TeamsId, catalog.MaleId, maxPairs: 6,
-                RugbyTeams, [C, C, P, W], teamSize: 7,
+                RugbyTeams, [C, C, P, W], teamSize: 7, TeamTournaments[1].Size,
                 _ => catalog.MaleId, Next),
         };
 
@@ -186,7 +201,11 @@ internal static class DemoMultisportPack
             category, CategoryTolerance: 1, MaxPairs: 8, Description("pickleball dobles mixto"), new DemoRoster(players, entries));
     }
 
-    /// <summary>One registration per team, its players in slots 1 to <paramref name="teamSize"/>; every third player has no email.</summary>
+    /// <summary>
+    /// One team per registration, made of its own <paramref name="teamSize"/> players (the first one captain); every third
+    /// player has no email.
+    /// </summary>
+    /// <param name="limits">The tournament's member limits.</param>
     private static DemoPackTournament Teams(
         string sportKey,
         string name,
@@ -197,6 +216,7 @@ internal static class DemoMultisportPack
         IReadOnlyList<string> teams,
         IReadOnlyList<RegistrationStatus> plan,
         int teamSize,
+        DemoTeamSize limits,
         Func<int, Guid> genderOfSlot,
         Func<Guid, Guid?, string, bool, PlayerBody> next)
     {
@@ -205,17 +225,18 @@ internal static class DemoMultisportPack
         for (var team = 0; team < plan.Count; team++)
         {
             var indexes = Enumerable.Range(players.Count, teamSize).ToList();
-            entries.Add(new DemoEntry(plan[team], false, indexes, $"Demo: equipo {teams[team]}"));
+            entries.Add(new DemoEntry(plan[team], false, indexes, TeamNotesPrefix + teams[team], new DemoTeam(teams[team], sportId)));
             for (var slot = 0; slot < teamSize; slot++)
                 players.Add(next(genderOfSlot(slot), null, teams[team], slot % 3 != 2));
         }
 
         return new DemoPackTournament(
             Key(sportKey), name, sportId, teamsId, genderId, CategoryId: null, CategoryTolerance: 0, maxPairs,
-            Description(sportKey == "futbol" ? "fútbol 5" : "rugby seven"), new DemoRoster(players, entries));
+            Description(sportKey == "futbol" ? "fútbol 5" : "rugby seven"), new DemoRoster(players, entries), limits);
     }
 
-    private static string Key(string sportKey) => DemoDataPacks.MarkerPrefix(DemoDataPacks.MultisportPack) + sportKey;
+    /// <summary>The key of the pack's tournament of <paramref name="sportKey"/>.</summary>
+    internal static string Key(string sportKey) => DemoDataPacks.MarkerPrefix(DemoDataPacks.MultisportPack) + sportKey;
 
     private static string Description(string what) =>
         $"Torneo de demostración de {what}: los jugadores y las inscripciones son datos de ejemplo.";
@@ -297,7 +318,9 @@ internal static class DemoMultisportPack
                 IsActive: true,
                 courtsBySport.TryGetValue(tournament.SportId, out var courts) ? courts : [],
                 IsPublic: true,
-                tournament.CategoryTolerance), cancellationToken);
+                tournament.CategoryTolerance,
+                tournament.TeamSize?.Min,
+                tournament.TeamSize?.Max), cancellationToken);
             if (result.IsFailure)
                 throw new InvalidOperationException($"the tournament '{tournament.Name}' was refused ({result.Error.Code}).");
 

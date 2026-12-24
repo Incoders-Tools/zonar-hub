@@ -1,23 +1,32 @@
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.Teams;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Registrations;
 
 namespace ZonarHub.Application.Features.TournamentRegistrations;
 
 /// <summary>Body of <c>POST /api/admin/tournaments/{tournamentId}/registrations</c> (S4, D5).</summary>
-/// <param name="Participants">One entry per filled slot (1-based) with a player of the tournament's organization.</param>
+/// <param name="Participants">
+/// One entry per filled slot (1-based) with a player of the tournament's organization; ignored for a team registration,
+/// whose participants are the team's members in order.
+/// </param>
 /// <param name="Status"><c>pending</c> (default; waitlisted by the store when the places are taken) or <c>confirmed</c>.</param>
 /// <param name="ContactEmail">Optional contact email (stored lowercase).</param>
 /// <param name="Notes">Optional organizer notes, up to 2000 characters.</param>
 /// <param name="PublicNameConsent">True when the names may appear in the public confirmed pairs (D4).</param>
 /// <param name="Availability">Optional availability of the participants (see <see cref="RegistrationAvailabilityBody"/>).</param>
+/// <param name="TeamId">
+/// The team to register: required for a teams tournament (<c>registrations.team_required</c>), refused for any other
+/// (<c>registrations.team_not_allowed</c>).
+/// </param>
 public sealed record CreateRegistrationBody(
     IReadOnlyList<RegistrationParticipantBody>? Participants,
     string? Status = null,
     string? ContactEmail = null,
     string? Notes = null,
     bool PublicNameConsent = false,
-    RegistrationAvailabilityBody? Availability = null);
+    RegistrationAvailabilityBody? Availability = null,
+    Guid? TeamId = null);
 
 /// <summary>A player in one slot of a new registration.</summary>
 public sealed record RegistrationParticipantBody(int SlotNumber, Guid PlayerId);
@@ -50,6 +59,7 @@ public sealed record RegistrationSeedBody(Guid RegistrationId, int? SeedRank);
 /// was held pending for the organizer to check the gender. Confirming it clears the flag.
 /// </param>
 /// <param name="Availability">When the participants can (or cannot) play; null when not given.</param>
+/// <param name="Team">The registered team of a teams tournament; null for a registration of players.</param>
 public sealed record TournamentRegistrationResponse(
     Guid Id,
     Guid TournamentId,
@@ -65,7 +75,13 @@ public sealed record TournamentRegistrationResponse(
     DateTime UpdatedAt,
     int? SeedRank,
     bool RequiresGenderReview,
-    RegistrationAvailabilityResponse? Availability = null);
+    RegistrationAvailabilityResponse? Availability = null,
+    RegistrationTeamResponse? Team = null);
+
+/// <summary>The team of a team registration, as it is now.</summary>
+/// <param name="MemberCount">The team's current number of members.</param>
+/// <param name="Status"><c>active</c>, <c>pending_approval</c> or <c>rejected</c> (<see cref="TeamApiNames"/>).</param>
+public sealed record RegistrationTeamResponse(Guid Id, string Name, int MemberCount, string Status);
 
 /// <summary>A participant of a registration.</summary>
 /// <param name="DisplayName">First and last name separated by a space.</param>
@@ -165,11 +181,15 @@ internal static class TournamentRegistrationMapper
             r.UpdatedAtUtc,
             r.SeedRank,
             r.RequiresGenderReview,
-            RegistrationAvailabilityContract.ToResponse(r.Availability));
+            RegistrationAvailabilityContract.ToResponse(r.Availability),
+            details.Team is { } team
+                ? new RegistrationTeamResponse(team.Id.Value, team.Name, team.MemberCount, TeamApiNames.Name(team.Status))
+                : null);
     }
 
     /// <summary>
-    /// D5: <c>id</c> = registration id, <c>members</c> in slot order, <c>displayName</c> = members joined with " / ",
+    /// D5: <c>id</c> = registration id, <c>members</c> in slot order, <c>displayName</c> = the team's name for a team
+    /// registration (S1 of teams), else the members joined with " / ",
     /// <c>seedRank</c> = the registration's seed rank (null when unseeded), <c>separationKey</c> = the club all members share, else the first member's club. Both cases
     /// are the first member's club (null when that member has none).
     /// </summary>
@@ -179,7 +199,7 @@ internal static class TournamentRegistrationMapper
         var names = members.Select(p => p.DisplayName).ToList();
         return new DrawParticipantBody(
             details.Registration.Id.Value.ToString(),
-            string.Join(MemberSeparator, names),
+            details.Team?.Name ?? string.Join(MemberSeparator, names),
             names,
             details.Registration.SeedRank,
             members.FirstOrDefault()?.Club);

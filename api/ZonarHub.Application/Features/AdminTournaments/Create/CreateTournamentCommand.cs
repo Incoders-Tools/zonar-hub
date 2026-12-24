@@ -4,6 +4,8 @@ using ZonarHub.Domain.Common;
 namespace ZonarHub.Application.Features.AdminTournaments.Create;
 
 /// <param name="CategoryTolerance">0 to 3; null stores the default 0.</param>
+/// <param name="TeamMinMembers">Teams modality only: 1 to 50, at most <paramref name="TeamMaxMembers"/>; null does not restrict. Stored as null for other modalities.</param>
+/// <param name="TeamMaxMembers">Teams modality only: 1 to 50; null does not restrict. Stored as null for other modalities.</param>
 public sealed record CreateTournamentCommand(
     Guid OrganizationId,
     string Name,
@@ -33,5 +35,7 @@ public sealed record CreateTournamentCommand(
     bool IsActive,
     IReadOnlyList<Guid> SelectedCourtIds,
     bool IsPublic = false,
-    int? CategoryTolerance = null)
+    int? CategoryTolerance = null,
+    int? TeamMinMembers = null,
+    int? TeamMaxMembers = null)
     : IRequest<Result<TournamentResponse>>;

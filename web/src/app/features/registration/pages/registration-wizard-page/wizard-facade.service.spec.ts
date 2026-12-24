@@ -1,5 +1,5 @@
 import { TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
-import { ContactTarget, ParticipantDraft, WizardFacadeService } from './wizard-facade.service';
+import { ContactTarget, ParticipantDraft, TeamDraft, WizardFacadeService } from './wizard-facade.service';
 import { PublicTournamentService } from '../../../../core/services/public-tournament.service';
 import {
   ApiPublicRegistrationRepository,
@@ -49,11 +49,12 @@ describe('WizardFacadeService', () => {
     tournament = buildPublicTournament();
     info = buildPublicRegistrationInfo({ slots: slots('g-female', 'c-4') });
     repository = jasmine.createSpyObj<ApiPublicRegistrationRepository>('ApiPublicRegistrationRepository',
-      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs', 'searchPlayers']);
+      ['getInfo', 'requestCode', 'submit', 'getConfirmedPairs', 'searchPlayers', 'searchTeams']);
     repository.getInfo.and.callFake(() => Promise.resolve(info));
     repository.requestCode.and.resolveTo({ expiresInSeconds: 900, resendAfterSeconds: 60 });
     repository.submit.and.resolveTo(pending);
     repository.searchPlayers.and.resolveTo([]);
+    repository.searchTeams.and.resolveTo([]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -463,6 +464,140 @@ describe('WizardFacadeService', () => {
       repository.submit.and.rejectWith(new Error(PUBLIC_REGISTRATION_ERRORS.notFound));
       await facade.submit(EMAIL, '123456', drafts, false);
       expect(facade.state()).toBe('notFound');
+    });
+  });
+
+  describe('teams tournament (teams S2, S4)', () => {
+    const TEAMS_MODALITY = { key: 'teams', nameEs: 'Equipos', nameEn: 'Teams', namePt: 'Equipes' };
+    const pumas = { id: 't-1', name: 'Los Pumas', memberCount: 12, alreadyRegistered: false };
+    /** A new team with `count` typed members, each with its own email. */
+    const newTeam = (count: number, name = 'Los Pumas'): TeamDraft => ({
+      kind: 'new',
+      name,
+      members: Array.from({ length: count }, (_, i) =>
+        draft({ slotNumber: i + 1, firstName: `M${i + 1}`, lastName: 'Gil', email: `m${i + 1}@club.test`, genderId: '', categoryId: '' }))
+    });
+
+    beforeEach(async () => {
+      tournament = buildPublicTournament({ modality: TEAMS_MODALITY });
+      info = buildPublicRegistrationInfo({ slots: [], teamMinMembers: 2, teamMaxMembers: 3 });
+      await facade.load('open-norte-abc123');
+    });
+
+    it('knows a teams tournament by its modality and reads the team size from the registration info', () => {
+      expect(facade.isTeamTournament()).toBeTrue();
+      expect(facade.teamSize()).toEqual({ min: 2, max: 3 });
+    });
+
+    it('needs at least one member and no upper limit when the tournament sets no size', async () => {
+      info = buildPublicRegistrationInfo({ slots: [], teamMinMembers: null, teamMaxMembers: null });
+      await facade.load('open-norte-abc123');
+
+      expect(facade.teamSize()).toEqual({ min: 1, max: null });
+      expect(facade.validateTeam(newTeam(0)).errors).toEqual(['registration.public.team.errors.team_size_out_of_range']);
+      expect(facade.validateTeam(newTeam(30)).valid).toBeTrue();
+    });
+
+    it('is not a teams tournament for a pairs modality', async () => {
+      tournament = buildPublicTournament();
+      await facade.load('open-norte-abc123');
+      expect(facade.isTeamTournament()).toBeFalse();
+    });
+
+    it('searches the circuit teams through the public repository', async () => {
+      repository.searchTeams.and.resolveTo([pumas]);
+      expect(await facade.searchTeams('pum')).toEqual([pumas]);
+      expect(repository.searchTeams).toHaveBeenCalledOnceWith('open-norte-abc123', 'pum');
+    });
+
+    it('pre-checks the team: chosen or created, the name, the size within min and max, no member twice', () => {
+      expect(facade.validateTeam(null)).toEqual(
+        { valid: false, errors: ['registration.public.team.errors.missing'], memberErrors: {} });
+      expect(facade.validateTeam({ kind: 'existing', team: pumas }).valid).toBeTrue();
+      expect(facade.validateTeam({ kind: 'existing', team: { ...pumas, alreadyRegistered: true } }).errors)
+        .toEqual(['registration.public.team.errors.team_already_registered']);
+
+      expect(facade.validateTeam(newTeam(2)).valid).toBeTrue();
+      expect(facade.validateTeam(newTeam(3)).valid).toBeTrue();
+      expect(facade.validateTeam(newTeam(1)).errors).toEqual(['registration.public.team.errors.team_size_out_of_range']);
+      expect(facade.validateTeam(newTeam(4)).errors).toEqual(['registration.public.team.errors.team_size_out_of_range']);
+      expect(facade.validateTeam(newTeam(2, '  ')).errors).toEqual(['registration.public.team.errors.nameRequired']);
+      expect(facade.validateTeam(newTeam(2, 'x'.repeat(101))).errors).toEqual(['registration.public.team.errors.nameTooLong']);
+
+      const three = newTeam(3) as Extract<TeamDraft, { kind: 'new' }>;
+      const twice: TeamDraft = { ...three, members: three.members.map((m, i) => i === 2 ? { ...m, email: 'M1@club.test ' } : m) };
+      const sameChosen: TeamDraft = { kind: 'new', name: 'Los Pumas', members: [chosen(1, { id: 'p-9' }), chosen(2, { id: 'p-9' })] };
+      expect(facade.validateTeam(twice)).toEqual(
+        { valid: false, errors: [], memberErrors: { 3: ['registrations.errors.duplicate_player'] } });
+      expect(facade.validateTeam(sameChosen).memberErrors).toEqual({ 2: ['registrations.errors.duplicate_player'] });
+    });
+
+    it('offers the chosen members with a stored email (masked) and the typed member emails as contacts', () => {
+      const team: TeamDraft = {
+        kind: 'new', name: 'Los Pumas',
+        members: [chosen(1, { id: 'p-1', displayName: 'Juana Pérez', maskedEmail: 'j•••@gmail.com' }), chosen(2, { maskedEmail: null }),
+          draft({ slotNumber: 3, firstName: 'Bea', lastName: 'Gil', email: 'Bea@Club.test' })]
+      };
+
+      expect(facade.teamContactCandidates(team)).toEqual([
+        { kind: 'player', value: 'player:p-1', playerId: 'p-1', maskedEmail: 'j•••@gmail.com', name: 'Juana Pérez' },
+        { kind: 'email', value: 'bea@club.test', email: 'bea@club.test', name: 'Bea Gil' }
+      ]);
+      // A circuit team lists no members publicly: the visitor types the contact address.
+      expect(facade.teamContactCandidates({ kind: 'existing', team: pumas })).toEqual([]);
+      expect(facade.teamContactCandidates(null)).toEqual([]);
+    });
+
+    it('submits a circuit team as team { teamId } with no participants', async () => {
+      await facade.submitTeam(EMAIL, '123456', { kind: 'existing', team: pumas }, true);
+
+      expect(repository.submit).toHaveBeenCalledOnceWith('open-norte-abc123', {
+        contactEmail: 'contact@club.test',
+        code: '123456',
+        participants: [],
+        team: { teamId: 't-1' },
+        publicNameConsent: true,
+        availability: null
+      });
+      expect(facade.result()).toEqual(pending);
+    });
+
+    it('submits a new team with its trimmed name, chosen members by id and typed members with their data', async () => {
+      const team: TeamDraft = {
+        kind: 'new', name: ' Los Pumas ',
+        members: [chosen(1, { id: 'p-1', maskedEmail: 'j•••@gmail.com' }), draft({ slotNumber: 2, firstName: ' Bea ', lastName: 'Paz', genderId: '', categoryId: '' })]
+      };
+      await facade.submitTeam(JUANA, '123456', team, false);
+
+      const body = repository.submit.calls.mostRecent().args[1];
+      expect('contactEmail' in body).toBeFalse();
+      expect(body).toEqual(jasmine.objectContaining({ contactPlayerId: 'p-1', participants: [] }));
+      expect(body.team).toEqual({
+        name: 'Los Pumas',
+        members: [
+          { playerId: 'p-1' },
+          { slotNumber: 2, firstName: 'Bea', lastName: 'Paz', email: null, phone: null, documentId: null, birthDate: null,
+            genderId: null, categoryId: null, club: null }
+        ]
+      });
+    });
+
+    it('sends nothing for a team that fails the pre-check or a contact player who is not a member', async () => {
+      await facade.submitTeam(EMAIL, '123456', newTeam(1), false);
+      await facade.submitTeam(EMAIL, '123456', null, false);
+      await facade.submitTeam(JUANA, '123456', newTeam(2), false);
+      await facade.submitTeam(JUANA, '123456', { kind: 'existing', team: pumas }, false);
+
+      expect(repository.submit).not.toHaveBeenCalled();
+    });
+
+    it('keeps the team with the translated refusal, such as a taken team name', async () => {
+      repository.submit.and.rejectWith(new Error('registration.public.team.errors.name_taken'));
+      await facade.submitTeam(EMAIL, '123456', newTeam(2), false);
+
+      expect(facade.submitErrorKey()).toBe('registration.public.team.errors.name_taken');
+      expect(facade.result()).toBeNull();
+      expect(facade.state()).toBe('ready');
     });
   });
 });

@@ -26,13 +26,34 @@ public sealed record PublicRegistrationCodeResponse(int ExpiresInSeconds, int Re
 /// code; that email becomes the registration's contact email. It takes precedence over <paramref name="ContactEmail"/>.
 /// </param>
 /// <param name="Availability">Optional availability of the participants, inside the tournament dates.</param>
+/// <param name="Team">
+/// The team of a teams tournament (required there, refused elsewhere); its members are the participants and
+/// <paramref name="Participants"/> is ignored.
+/// </param>
 public sealed record PublicRegistrationBody(
     string? ContactEmail,
     string? Code,
     IReadOnlyList<PublicParticipantBody>? Participants,
     bool PublicNameConsent = false,
     Guid? ContactPlayerId = null,
-    RegistrationAvailabilityBody? Availability = null);
+    RegistrationAvailabilityBody? Availability = null,
+    PublicTeamBody? Team = null);
+
+/// <summary>
+/// The team of a public registration of a teams tournament (S2 of teams): an approved team chosen from <c>GET …/teams</c>
+/// (<paramref name="TeamId"/>), or a new team (<paramref name="Name"/> and <paramref name="Members"/>) created pending the
+/// organizer's approval.
+/// </summary>
+/// <param name="TeamId">An id returned by the team search; when set, the other fields are ignored.</param>
+/// <param name="Name">Name of the new team; unique per organization and sport ignoring case.</param>
+/// <param name="Members">
+/// The new team's members in order, each a player chosen from the player search (<c>playerId</c>) or typed as a participant
+/// (see <see cref="PublicParticipantBody"/>); their <c>slotNumber</c> is ignored.
+/// </param>
+public sealed record PublicTeamBody(
+    Guid? TeamId = null,
+    string? Name = null,
+    IReadOnlyList<PublicParticipantBody>? Members = null);
 
 /// <summary>
 /// A participant of the public form: a player chosen from the player search (<paramref name="PlayerId"/>), or the data typed
@@ -83,6 +104,8 @@ public sealed record PublicRegistrationPaymentResponse(string Status, decimal? A
 /// <param name="AvailabilityRequested">
 /// True when the form asks for the participants' availability; always true for now (reserved to make it per tournament).
 /// </param>
+/// <param name="TeamMinMembers">Teams tournaments: fewest members of a registered team; null when it does not restrict.</param>
+/// <param name="TeamMaxMembers">Teams tournaments: most members of a registered team; null when it does not restrict.</param>
 public sealed record PublicRegistrationInfoResponse(
     string Slug,
     string State,
@@ -94,7 +117,9 @@ public sealed record PublicRegistrationInfoResponse(
     IReadOnlyList<PublicRegistrationSlotResponse> Slots,
     int CategoryTolerance,
     string ConsentTextKey,
-    bool AvailabilityRequested = true);
+    bool AvailabilityRequested = true,
+    int? TeamMinMembers = null,
+    int? TeamMaxMembers = null);
 
 /// <param name="MaxPairs">Places of the tournament; null without a limit.</param>
 /// <param name="PlacesLeft">Places not taken by confirmed or pending registrations; null without a limit.</param>
@@ -122,17 +147,19 @@ public sealed record PublicConfirmedPairsResponse(IReadOnlyList<PublicConfirmedP
 
 /// <summary>
 /// A confirmed registration. With name consent it carries the member names; otherwise only <paramref name="LabelKey"/>,
-/// the translation key of an anonymous label.
+/// the translation key of an anonymous label. A team registration also carries the team name, with or without consent.
 /// </summary>
 /// <param name="Position">1-based position in the list.</param>
 /// <param name="DisplayName">Members joined with " / "; null without consent.</param>
 /// <param name="Members">Member names in slot order; empty without consent.</param>
 /// <param name="LabelKey">Null with consent.</param>
+/// <param name="TeamName">The registered team's name (public, as in the team search); null for a registration of players.</param>
 public sealed record PublicConfirmedPairResponse(
     int Position,
     string? DisplayName,
     IReadOnlyList<string> Members,
-    string? LabelKey);
+    string? LabelKey,
+    string? TeamName = null);
 
 /// <summary>The players found by <c>GET /api/public/tournaments/{slug}/players</c>, at most <see cref="PublicPlayerSearch.MaxResults"/>.</summary>
 public sealed record PublicPlayerSearchResponse(IReadOnlyList<PublicPlayerResponse> Items);
@@ -160,6 +187,18 @@ public sealed record PublicPlayerResponse(
     string? GenderKey,
     bool AlreadyRegistered = false,
     string? MaskedEmail = null);
+
+/// <summary>The teams found by <c>GET /api/public/tournaments/{slug}/teams</c>, at most <see cref="PublicPlayerSearch.MaxResults"/>.</summary>
+public sealed record PublicTeamSearchResponse(IReadOnlyList<PublicTeamResponse> Items);
+
+/// <summary>
+/// An active, approved team of the tournament's organization and sport, as the public form may show it: never its members,
+/// captain, notes or organization id.
+/// </summary>
+/// <param name="Id">Team id, to send back as the submission's <c>team.teamId</c>.</param>
+/// <param name="MemberCount">Number of members.</param>
+/// <param name="AlreadyRegistered">True when the team holds a pending, confirmed or waitlisted registration in this tournament.</param>
+public sealed record PublicTeamResponse(Guid Id, string Name, int MemberCount, bool AlreadyRegistered);
 
 /// <summary>Stable keys of the public registration texts.</summary>
 public static class PublicRegistrationKeys

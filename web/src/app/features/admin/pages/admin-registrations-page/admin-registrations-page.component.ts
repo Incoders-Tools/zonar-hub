@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
+import { TranslatePluralPipe } from '../../../../shared/pipes/translate-plural.pipe';
 import { MatIcon } from '@angular/material/icon';
 import { DataTableColumn } from '../../../../shared/components/data-table/data-table.component';
 import { ZhCollectionRowAction, ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
@@ -40,6 +41,7 @@ import {
   RegistrationSeedIssue,
   RegistrationUnit,
   RegistrationWindowStatus,
+  TeamMember,
   TournamentRegistration,
   TournamentRegistrationStatus,
   allowedManualPayments,
@@ -102,6 +104,19 @@ const PAYMENT_BADGES: Record<RegistrationPaymentStatus, string> = {
   notRequired: 'draft', pending: 'warning', paid: 'success', refunded: 'info', failed: 'danger'
 };
 
+/** Columns of the list; a teams tournament replaces the participants with the team columns. */
+const BASE_LIST_COLUMNS: DataTableColumn[] = [
+  { key: 'participantsDisplay', labelKey: 'registrations.column.participants', sortable: true },
+  { key: 'statusLabel', labelKey: 'registrations.column.status', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
+  { key: 'paymentLabel', labelKey: 'registrations.column.payment', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'paymentVariant' },
+  { key: 'genderReviewLabel', labelKey: 'registrations.column.review', renderType: 'pill', translate: true, pillVariantKey: 'genderReviewVariant' },
+  { key: 'pendingPlayersLabel', labelKey: 'registrations.column.pendingPlayers', renderType: 'pill', translate: true, pillVariantKey: 'pendingPlayersVariant' },
+  { key: 'availabilityDisplay', labelKey: 'registrations.column.availability' },
+  { key: 'seedDisplay', labelKey: 'registrations.column.seed', sortable: true },
+  { key: 'sourceLabel', labelKey: 'registrations.column.source', sortable: true, translate: true },
+  { key: 'createdAt', labelKey: 'registrations.column.registeredAt', sortable: true, renderType: 'date' }
+];
+
 /** `app-status-badge` statuses of the registration window chip. */
 const WINDOW_BADGES: Record<RegistrationWindowStatus, string> = {
   open: 'success', notStarted: 'info', ended: 'draft', closed: 'danger'
@@ -109,7 +124,13 @@ const WINDOW_BADGES: Record<RegistrationWindowStatus, string> = {
 
 interface RegistrationRow extends Record<string, unknown> {
   id: string;
+  /** The players of the registration, or the team name in a teams tournament. */
   participantsDisplay: string;
+  /** "7 integrantes" for a team registration, else empty. */
+  teamMembersDisplay: string;
+  /** `registrations.team.pendingBadge` while the team is pending approval (teams S1), else empty. */
+  teamPendingLabel: string;
+  teamPendingVariant: string;
   clubs: string;
   status: TournamentRegistrationStatus;
   statusLabel: string;
@@ -158,6 +179,9 @@ function toRank(value: unknown): number | null {
  * one is remembered per organization), its header sits right under it and the tabs appear once a tournament is
  * chosen, the assistant last and secondary. S3: "Dar de baja la pareja" (the cancel transition) frees the players.
  * S5: each registration shows its availability, in full in the detail side sheet.
+ *
+ * Teams S1: a teams tournament lists teams (name, member count, a badge while the team is pending approval) instead of
+ * players, and the detail side sheet reads the team's members; the admin create picks a team.
  */
 @Component({
   selector: 'app-admin-registrations-page',
@@ -165,6 +189,7 @@ function toRank(value: unknown): number | null {
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
+    TranslatePluralPipe,
     MatIcon,
     ZhCollectionViewComponent,
     ...ZH_LIST_CARD,
@@ -392,6 +417,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { titleKey: 'registrations.help.pendingPlayersTitle', contentKey: 'registrations.help.pendingPlayersText' },
     { titleKey: 'registrations.help.withdrawTitle', contentKey: 'registrations.help.withdrawText' },
     { titleKey: 'registrations.help.availabilityTitle', contentKey: 'registrations.help.availabilityText' },
+    { titleKey: 'registrations.help.teamsTitle', contentKey: 'registrations.help.teamsText' },
     { titleKey: 'registrations.help.concurrencyTitle', contentKey: 'registrations.help.concurrencyText' },
     { titleKey: 'registrations.help.section2Title', contentKey: 'registrations.help.section2Text' }
   ];
@@ -400,17 +426,17 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
 
   readonly statusGroups = REGISTRATION_STATUS_GROUPS;
 
-  readonly listColumns: DataTableColumn[] = [
-    { key: 'participantsDisplay', labelKey: 'registrations.column.participants', sortable: true },
-    { key: 'statusLabel', labelKey: 'registrations.column.status', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
-    { key: 'paymentLabel', labelKey: 'registrations.column.payment', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'paymentVariant' },
-    { key: 'genderReviewLabel', labelKey: 'registrations.column.review', renderType: 'pill', translate: true, pillVariantKey: 'genderReviewVariant' },
-    { key: 'pendingPlayersLabel', labelKey: 'registrations.column.pendingPlayers', renderType: 'pill', translate: true, pillVariantKey: 'pendingPlayersVariant' },
-    { key: 'availabilityDisplay', labelKey: 'registrations.column.availability' },
-    { key: 'seedDisplay', labelKey: 'registrations.column.seed', sortable: true },
-    { key: 'sourceLabel', labelKey: 'registrations.column.source', sortable: true, translate: true },
-    { key: 'createdAt', labelKey: 'registrations.column.registeredAt', sortable: true, renderType: 'date' }
-  ];
+  /** Teams tournaments name the team, count its members and mark a team still pending approval (teams S1). */
+  readonly isTeamTournament = computed(() => this.registrationUnit() === 'team');
+
+  readonly listColumns = computed<DataTableColumn[]>(() => this.isTeamTournament()
+    ? [
+      { key: 'participantsDisplay', labelKey: 'registrations.column.team', sortable: true },
+      { key: 'teamMembersDisplay', labelKey: 'registrations.column.members' },
+      { key: 'teamPendingLabel', labelKey: 'registrations.column.teamReview', renderType: 'pill', translate: true, pillVariantKey: 'teamPendingVariant' },
+      ...BASE_LIST_COLUMNS.slice(1)
+    ]
+    : BASE_LIST_COLUMNS);
 
   private readonly actions: Record<RegistrationRowAction, ZhCollectionRowAction> = {
     details: { icon: 'visibility', labelKey: 'registrations.action.details', action: 'details', variant: 'default' },
@@ -467,6 +493,9 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       return {
         id: r.id,
         participantsDisplay: participantsOf(r),
+        teamMembersDisplay: r.team ? this.i18n.plural('registrations.team.memberCount', r.team.memberCount) : '',
+        teamPendingLabel: r.team?.status === 'pending_approval' ? 'registrations.team.pendingBadge' : '',
+        teamPendingVariant: 'warning',
         clubs: [...new Set(r.participants.map(p => p.club).filter((club): club is string => !!club))].join(', '),
         status: r.status,
         statusLabel: `registrations.status.${r.status}`,
@@ -600,6 +629,12 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     if (!registration) return;
     if (action === 'details') {
       this.detailId.set(registration.id);
+      // The registration names its team; the members are read from the team (teams S1)
+      if (registration.team) {
+        void this.facade.loadTeamDetail(registration.team.id);
+      } else {
+        this.facade.clearTeamDetail();
+      }
     } else if (DESTRUCTIVE_ACTIONS.has(action)) {
       this.pendingAction.set({ action: action as DestructiveRegistrationAction, registrationId: registration.id });
     } else if (action === 'confirm' || action === 'waitlist') {
@@ -616,6 +651,18 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
 
   closeDetail(): void {
     this.detailId.set(null);
+    this.facade.clearTeamDetail();
+  }
+
+  /** Members of the team of the open registration, once read for that team. */
+  teamMembersOf(registration: TournamentRegistration): TeamMember[] | null {
+    const detail = this.facade.teamDetail();
+    return registration.team && detail?.teamId === registration.team.id ? detail.members : null;
+  }
+
+  teamMembersLoading(registration: TournamentRegistration): boolean {
+    const detail = this.facade.teamDetail();
+    return !!registration.team && detail?.teamId === registration.team.id && detail.loading;
   }
 
   // ---- Availability (S5) ----
@@ -941,8 +988,9 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
   }
 }
 
+/** The team name of a team registration, else its players in slot order. */
 function participantsOf(registration: TournamentRegistration): string {
-  return registration.participants.map(p => p.displayName).join(' / ');
+  return registration.team?.name ?? registration.participants.map(p => p.displayName).join(' / ');
 }
 
 function errorKey(error: unknown): string {

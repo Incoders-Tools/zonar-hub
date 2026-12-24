@@ -35,7 +35,7 @@
 
       <app-registration-hero [tournament]="t" [tournamentPath]="tournamentPath()" [feeText]="feeText()"
                              [placesLeftText]="placesLeftText()" [waitlistOnly]="info.capacity.waitlistOnly"
-                             [lineup]="lineup()" [steps]="steps()" [stepText]="stepText()"
+                             [lineup]="lineup()" [team]="teamSummary()" [steps]="steps()" [stepText]="stepText()"
                              (tutorialRequested)="showTutorial.set(true)" />
 
       @if (showTutorial()) {
@@ -50,10 +50,226 @@
       @if (currentStep() === 'participants') {
         <section class="rw-sheet rw-step rw-step--participants" aria-labelledby="rw-participants-title">
           <div class="rw-sheet__head">
-            <h2 id="rw-participants-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.participants.title' | t }}</h2>
-            <p class="rw-sheet__desc">{{ 'registration.public.participants.description' | t }}</p>
+            @if (facade.isTeamTournament()) {
+              <h2 id="rw-participants-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.team.title' | t }}</h2>
+              <p class="rw-sheet__desc">{{ 'registration.public.team.description' | t }}</p>
+            } @else {
+              <h2 id="rw-participants-title" class="rw-sheet__title" tabindex="-1">{{ 'registration.public.participants.title' | t }}</h2>
+              <p class="rw-sheet__desc">{{ 'registration.public.participants.description' | t }}</p>
+            }
           </div>
 
+          @if (facade.isTeamTournament()) {
+            <!-- Teams tournament (teams S2): a circuit team from the search, or a new team with its members -->
+            @let teamMode = team.mode();
+            <div class="rw-team" [attr.data-team-mode]="teamMode">
+              <zh-option-cards class="rw-team__modes" mode="single" variant="card" radius="compact"
+                               ariaLabelledby="rw-participants-title" [options]="teamModeOptions()"
+                               [value]="teamModeValue(teamMode)" (selectionChange)="chooseTeamMode($event)" />
+
+              @switch (teamMode) {
+                @case ('selected') {
+                  @let chosenTeam = team.selectedTeam()!;
+                  <article class="rw-player rw-player--chosen" aria-labelledby="team-chosen-name">
+                    <div class="rw-chosen" role="group" [attr.aria-label]="'registration.public.team.selected' | t">
+                      <span class="rw-chosen__avatar" aria-hidden="true"><mat-icon>groups</mat-icon></span>
+                      <span class="rw-chosen__body">
+                        <span class="rw-chosen__name" id="team-chosen-name">{{ chosenTeam.name }}</span>
+                        <span class="rw-chosen__meta">
+                          <span class="rw-chosen__badge">
+                            <mat-icon aria-hidden="true">verified</mat-icon>{{ 'registration.public.team.selected' | t }}
+                          </span>
+                          <span class="rw-chosen__tag">{{ memberCountText(chosenTeam) }}</span>
+                        </span>
+                      </span>
+                      <button class="rw-chosen__change" type="button"
+                              [attr.aria-label]="('registration.public.team.changeLabel' | t).replace('{name}', chosenTeam.name)"
+                              (click)="changeTeam()">
+                        {{ 'registration.public.player.change' | t }}
+                      </button>
+                    </div>
+                  </article>
+                }
+                @case ('create') {
+                  <article class="rw-player rw-team__new" [class.rw-player--invalid]="attempted() && !teamPrecheck().valid"
+                           aria-labelledby="team-new-title">
+                    <header class="rw-team__new-head">
+                      <h3 class="rw-player__title" id="team-new-title">{{ 'registration.public.team.newTitle' | t }}</h3>
+                      <span class="rw-team__counter" tabindex="-1" role="status"
+                            [class.rw-team__counter--ok]="!teamPrecheck().errors.includes('registration.public.team.errors.team_size_out_of_range')">
+                        {{ teamCounterText() }}
+                      </span>
+                    </header>
+
+                    <div class="rw-field">
+                      <label class="rw-field__label" for="team-name">{{ 'registration.public.team.name' | t }} *</label>
+                      <input id="team-name" class="rw-field__input" type="text" autocomplete="off" [formControl]="team.name"
+                             [attr.aria-invalid]="teamErrors().length > 0 && team.name.invalid ? 'true' : null"
+                             [placeholder]="'registration.public.team.namePlaceholder' | t" />
+                    </div>
+
+                    <div class="rw-team__members">
+                      <span class="rw-field__label" id="team-members-label">{{ 'registration.public.team.members' | t }}</span>
+                      @if (team.members().length === 0) {
+                        <p class="rw-sheet__hint rw-team__empty">{{ 'registration.public.team.membersEmpty' | t }}</p>
+                      } @else {
+                        <ol class="rw-team__list" aria-labelledby="team-members-label">
+                          @for (member of team.members(); track member.slotNumber) {
+                            <li class="rw-team__member" [attr.data-member]="member.slotNumber">
+                              <span class="rw-team__avatar" aria-hidden="true">{{ initials(memberName(member)) }}</span>
+                              <span class="rw-chosen__body">
+                                <span class="rw-team__name">{{ memberName(member) }}</span>
+                                <span class="rw-chosen__meta">
+                                  @if (member.chosen) {
+                                    <span class="rw-chosen__badge">
+                                      <mat-icon aria-hidden="true">verified</mat-icon>{{ 'registration.public.team.memberCircuit' | t }}
+                                    </span>
+                                    @if (member.chosen.maskedEmail) { <span>{{ member.chosen.maskedEmail }}</span> }
+                                  } @else {
+                                    <span>{{ 'registration.public.team.memberTyped' | t }}</span>
+                                    @if (member.email) { <span>{{ member.email }}</span> }
+                                  }
+                                </span>
+                                @for (error of memberErrors(member.slotNumber); track error) {
+                                  <span class="rw-field__error" role="alert">{{ error | t }}</span>
+                                }
+                              </span>
+                              <button class="rw-link rw-team__remove" type="button"
+                                      [attr.aria-label]="('registration.public.team.removeLabel' | t).replace('{name}', memberName(member))"
+                                      (click)="removeMember(member.slotNumber)">
+                                <mat-icon aria-hidden="true">close</mat-icon>
+                                {{ 'registration.public.team.remove' | t }}
+                              </button>
+                            </li>
+                          }
+                        </ol>
+                      }
+                    </div>
+
+                    @if (team.full()) {
+                      <p class="rw-player__note rw-team__full" role="status">
+                        <mat-icon aria-hidden="true">check_circle</mat-icon>
+                        <span>{{ 'registration.public.team.full' | t }}</span>
+                      </p>
+                    } @else {
+                      <div class="rw-team__adder">
+                        @if (team.adder() === 'manual') {
+                          <div class="rw-slot__grid" [formGroup]="team.memberForm">
+                            <div class="rw-field">
+                              <label class="rw-field__label" for="team-member-firstName">{{ 'admin.players.form.firstName' | t }} *</label>
+                              <input id="team-member-firstName" class="rw-field__input" type="text" formControlName="firstName"
+                                     appNormalizeName autocomplete="off"
+                                     [attr.aria-invalid]="team.memberFieldError('firstName', 'required') ? 'true' : null"
+                                     [placeholder]="'admin.players.form.firstNamePlaceholder' | t" />
+                              @if (team.memberFieldError('firstName', 'required')) {
+                                <span class="rw-field__error">{{ 'common.required' | t }}</span>
+                              }
+                              @if (team.memberFieldError('firstName', 'maxlength')) {
+                                <span class="rw-field__error">{{ 'players.errors.name_too_long' | t }}</span>
+                              }
+                            </div>
+                            <div class="rw-field">
+                              <label class="rw-field__label" for="team-member-lastName">{{ 'admin.players.form.lastName' | t }} *</label>
+                              <input id="team-member-lastName" class="rw-field__input" type="text" formControlName="lastName"
+                                     appNormalizeName autocomplete="off"
+                                     [attr.aria-invalid]="team.memberFieldError('lastName', 'required') ? 'true' : null"
+                                     [placeholder]="'admin.players.form.lastNamePlaceholder' | t" />
+                              @if (team.memberFieldError('lastName', 'required')) {
+                                <span class="rw-field__error">{{ 'common.required' | t }}</span>
+                              }
+                              @if (team.memberFieldError('lastName', 'maxlength')) {
+                                <span class="rw-field__error">{{ 'players.errors.name_too_long' | t }}</span>
+                              }
+                            </div>
+                            <div class="rw-field">
+                              <label class="rw-field__label" for="team-member-email">{{ 'admin.players.form.email' | t }}</label>
+                              <input id="team-member-email" class="rw-field__input" type="email" formControlName="email"
+                                     appNormalizeLowercase autocomplete="off"
+                                     [attr.aria-invalid]="team.memberFieldError('email', 'email') ? 'true' : null"
+                                     [placeholder]="'admin.players.form.emailPlaceholder' | t" />
+                              @if (team.memberFieldError('email', 'email')) {
+                                <span class="rw-field__error">{{ 'common.invalidEmail' | t }}</span>
+                              }
+                            </div>
+                            <div class="rw-field">
+                              <label class="rw-field__label" for="team-member-documentId">{{ 'admin.players.form.documentId' | t }}</label>
+                              <input id="team-member-documentId" class="rw-field__input" type="text" formControlName="documentId"
+                                     [placeholder]="'admin.players.form.documentIdPlaceholder' | t" />
+                              @if (team.memberFieldError('documentId', 'maxlength')) {
+                                <span class="rw-field__error">{{ 'players.errors.field_too_long' | t }}</span>
+                              }
+                            </div>
+                            <div class="rw-field" data-field="team-member-genderId">
+                              <zh-select formControlName="genderId" inputId="team-member-genderId"
+                                         [label]="'admin.players.form.gender' | t" [options]="memberGenderOptions()"
+                                         [placeholder]="'admin.players.form.genderPlaceholder' | t" />
+                            </div>
+                            <div class="rw-field" data-field="team-member-categoryId">
+                              <zh-select formControlName="categoryId" inputId="team-member-categoryId"
+                                         [label]="'admin.players.form.category' | t" [options]="memberCategoryOptions()"
+                                         [placeholder]="'admin.players.form.categoryPlaceholder' | t" />
+                            </div>
+                            <div class="rw-field rw-field--wide" data-field="team-member-birthDate">
+                              <span class="rw-field__label">{{ 'admin.players.form.birthDate' | t }}</span>
+                              <app-date-input formControlName="birthDate" [max]="today"></app-date-input>
+                            </div>
+                          </div>
+                          <div class="rw-team__adder-actions">
+                            <button class="rw-cta rw-team__add" type="button" (click)="addTypedMember()">
+                              <mat-icon aria-hidden="true">person_add</mat-icon>
+                              {{ 'registration.public.team.addMember' | t }}
+                            </button>
+                            <button class="rw-link rw-team__cancel" type="button" (click)="closeMemberManual()">
+                              <mat-icon aria-hidden="true">search</mat-icon>
+                              {{ 'registration.public.player.backToSearch' | t }}
+                            </button>
+                          </div>
+                        } @else {
+                          <div class="rw-field">
+                            <label class="rw-field__label" for="team-member-search">{{ 'registration.public.team.memberSearchLabel' | t }}</label>
+                            <app-public-player-search inputId="team-member-search" [search]="searchPlayers"
+                                                      [excludedIds]="team.excludedIds()"
+                                                      (selected)="addMember($event)"
+                                                      (manualRequested)="openMemberManual()" />
+                          </div>
+                          <p class="rw-player__manual">
+                            <span>{{ 'registration.public.player.manualPrompt' | t }}</span>
+                            <button class="rw-link rw-player__switch rw-team__manual" type="button" (click)="openMemberManual()">
+                              <mat-icon aria-hidden="true">edit</mat-icon>
+                              {{ 'registration.public.player.manual' | t }}
+                            </button>
+                          </p>
+                        }
+                      </div>
+                    }
+
+                    <p class="rw-player__note rw-team__review">
+                      <mat-icon aria-hidden="true">how_to_reg</mat-icon>
+                      <span>{{ 'registration.public.team.reviewNote' | t }}</span>
+                    </p>
+                  </article>
+                }
+                @default {
+                  <article class="rw-player" [class.rw-player--invalid]="attempted() && !teamPrecheck().valid"
+                           aria-labelledby="team-search-label">
+                    <div class="rw-field">
+                      <label class="rw-field__label" id="team-search-label" for="team-search">{{ 'registration.public.team.searchLabel' | t }}</label>
+                      <app-public-team-search inputId="team-search" [search]="searchTeams"
+                                              (selected)="chooseTeam($event)" (createRequested)="createTeam()" />
+                    </div>
+                  </article>
+                }
+              }
+
+              @if (teamErrors().length > 0) {
+                <ul class="rw-slot__errors rw-team__errors" role="alert">
+                  @for (error of teamErrors(); track error) {
+                    <li class="rw-field__error">{{ error | t }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          } @else {
           <div class="rw__participants">
             @for (slot of facade.slots(); track slot.slotNumber; let i = $index) {
               @let prefix = 'slot-' + slot.slotNumber;
@@ -247,6 +463,7 @@
               </article>
             }
           </div>
+          }
 
           <p class="rw-sheet__hint">{{ 'registration.public.participants.precheckHint' | t }}</p>
 
@@ -401,7 +618,9 @@
             <app-registration-dispute-notice class="rw-result__dispute" [organization]="t.organization" />
             <div class="rw-sheet__foot rw-sheet__foot--split">
               <a class="rw-link" [routerLink]="tournamentPath()">{{ 'registration.public.backToTournament' | t }}</a>
-              <a class="rw-cta" [routerLink]="confirmedPairsPath()">{{ 'registration.public.result.confirmedPairs' | t }}</a>
+              <a class="rw-cta" [routerLink]="confirmedPairsPath()">
+                {{ (facade.isTeamTournament() ? 'registration.public.result.confirmedTeams' : 'registration.public.result.confirmedPairs') | t }}
+              </a>
             </div>
           </section>
         }

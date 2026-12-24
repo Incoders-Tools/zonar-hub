@@ -11,6 +11,7 @@ Displays the confirmed pairs of a public tournament (S4: only confirmed registra
 - Names appear only for registrations that gave public name consent (D4). The others carry only a `labelKey`, shown translated (`public_registrations.confirmed_pairs.anonymous`) with a hidden-eye icon; an unknown key falls back to that label so no raw key reaches the page. When at least one pair is anonymous a note explains why.
 - The count compares the confirmed pairs with the tournament's `maxPairs` when it has one. The public API sends no seeds for confirmed pairs, so none are shown.
 - Read-only public view; no ids, emails or phones are received.
+- Teams tournament (`odd/tasks/teams.md`, S1; `isPublicTeamTournament`): the page reads "Equipos confirmados" with the team count, "Cupo de {max} equipos", "Equipos en orden de inscripción", the teams empty state and privacy note, and an anonymous row reads "Equipo confirmado" (the API label names a pair). The public payload (`position`, `displayName`, `members`, `labelKey`) carries no team name, so a consented team row lists its member names; the route stays `/confirmed-pairs`.
 
 ## Layout
 
@@ -50,6 +51,7 @@ Routed page. Reads `slug` from route params.
 ## i18n keys
 
 - `confirmedPairs.title`, `confirmedPairs.empty`, `confirmedPairs.emptyHint`, `confirmedPairs.listLabel`, `confirmedPairs.count.one`, `confirmedPairs.count.other`, `confirmedPairs.capacity`, `confirmedPairs.privacyNote`, `confirmedPairs.loading`, `confirmedPairs.errorTitle`
+- `confirmedPairs.teams.*` (`title`, `count.one|other`, `capacity`, `empty`, `emptyHint`, `listLabel`, `privacyNote`, `anonymous`) for a teams tournament
 - `public_registrations.confirmed_pairs.anonymous`, `publicTournaments.detail.notFound.*`, `registration.public.backToTournament`, `tournaments.backToList`
 
 ## Theming
@@ -63,3 +65,4 @@ Hero colours come from the `--zh-public-*` tokens (derived from each theme's her
 - Consented names and the translated anonymised label, including an unknown label key; the privacy note only with anonymous pairs
 - Count (singular and plural) and capacity strip against `maxPairs`; no strip without a limit
 - Empty with the link back, not-found (with link to the list) and error with retry
+- Teams tournament: teams wording for title, count, capacity, list label, privacy note, empty state and the anonymous row; member names listed

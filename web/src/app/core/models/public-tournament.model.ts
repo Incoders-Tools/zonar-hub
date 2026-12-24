@@ -110,6 +110,17 @@ export function localizedPublicName(value: PublicLocalizedName | null | undefine
   return null;
 }
 
+/**
+ * A tournament of the teams modality registers teams, not players (`odd/tasks/teams.md`, S1, S2). Reads the modality
+ * key, else its names, the way `registrationUnitOf` does for the backoffice.
+ */
+export function isPublicTeamTournament(tournament: Pick<PublicTournament, 'modality'> | null | undefined): boolean {
+  const modality = tournament?.modality;
+  if (!modality) return false;
+  return [modality.key, modality.nameEs, modality.nameEn, modality.namePt]
+    .some(value => { const v = (value ?? '').toLowerCase(); return v.includes('team') || v.includes('equip'); });
+}
+
 /** Variants understood by the shared `app-status-badge` (`data-status`). */
 export type PublicTournamentStatusVariant = 'open' | 'closed' | 'upcoming' | 'in-progress' | 'finished' | 'cancelled' | 'draft' | 'info';
 
