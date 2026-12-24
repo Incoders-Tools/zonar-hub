@@ -1,14 +1,11 @@
 <div class="phone-input" [class.phone-input--disabled]="isDisabled()" [class.phone-input--invalid]="showError()">
-  <select
+  <!-- The shared listbox: search by country name or dial code -->
+  <zh-select
     class="phone-input__country"
-    [value]="selectedCountry()"
-    (change)="onCountryChange($event)"
-    [disabled]="isDisabled()"
-    [attr.aria-label]="'phone.countryCode' | t">
-    @for (cc of countries; track cc.iso) {
-      <option [value]="cc.dialCode">{{ cc.iso }} {{ cc.dialCode }}</option>
-    }
-  </select>
+    [formControl]="countryControl"
+    [options]="countryOptions"
+    [ariaLabel]="'phone.countryCode' | t"
+    [error]="showError()" />
   <input
     class="phone-input__number"
     type="tel"
@@ -21,8 +18,9 @@
     [disabled]="isDisabled()"
     [placeholder]="resolvedPlaceholder()"
     [attr.aria-label]="'phone.number' | t"
+    [attr.aria-invalid]="showError() ? 'true' : null"
     autocomplete="tel" />
 </div>
 @if (showError()) {
-  <span class="phone-input__error">{{ 'phone.invalidFormat' | t }}</span>
+  <span class="phone-input__error" role="alert">{{ 'phone.invalidFormat' | t }}</span>
 }

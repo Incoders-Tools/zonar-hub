@@ -1,0 +1,35 @@
+<div class="date-input" [class.date-input--error]="hasError()" [class.date-input--disabled]="isDisabled()">
+  <input
+    class="date-input__text"
+    type="text"
+    [placeholder]="placeholder()"
+    [value]="displayValue()"
+    (input)="onTextInput($event)"
+    (blur)="onBlur()"
+    [disabled]="isDisabled()"
+    [attr.aria-label]="placeholder()"
+    [attr.aria-invalid]="hasError() ? 'true' : null"
+  />
+  <!-- Pointer shortcut to the browser calendar; keyboard users type the date -->
+  <button
+    class="date-input__calendar-btn"
+    type="button"
+    tabindex="-1"
+    [disabled]="isDisabled()"
+    (click)="openCalendar()"
+    [attr.aria-label]="'controls.date.openCalendar' | t"
+    [title]="'controls.date.openCalendar' | t">
+    <span class="date-input__calendar-icon" aria-hidden="true"></span>
+  </button>
+  <input
+    #nativePicker
+    class="date-input__native"
+    type="date"
+    [min]="min() || ''"
+    [max]="max() || ''"
+    [value]="isoValue()"
+    (change)="onNativeChange($event)"
+    tabindex="-1"
+    aria-hidden="true"
+  />
+</div>

@@ -7,6 +7,7 @@ import { NotificationService } from '../../../../../core/services/notification.s
 import { Tournament, TournamentRule } from '../../../../../core/models';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { provideEagerTranslations } from '../../../../../core/i18n/i18n.testing';
+import { zhSelectOptions, zhSelectTrigger } from '../../../../../shared/components/zh-select/zh-select.testing';
 
 const baseTournament: Tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -305,15 +306,14 @@ describe('TournamentsFormComponent public visibility', () => {
       { id: 'g-u', name: 'Sin definir', key: 'unspecified', appliesToPlayers: true, appliesToTournaments: false }
     ];
     const configure = (stub: ReturnType<typeof createFacadeStub>) => stub.genders.set(scoped as never);
-    const genderSelectOptions = () => Array.from(host().querySelectorAll('zh-select'))
-      .find(select => select.textContent!.includes('Género'))!
-      .querySelectorAll('option');
+    const genderSelectOptions = () => zhSelectOptions(fixture, zhSelectTrigger(
+      Array.from(host().querySelectorAll('zh-select')).find(select => select.textContent!.includes('Género'))!, 'button'));
 
     it('offers only the genders that apply to tournaments: "Mixto" yes, "Sin definir" no', async () => {
       await render(null, configure);
 
       expect(fixture.componentInstance.genderOptions().map(o => o.label)).toEqual(['Damas', 'Mixto']);
-      expect(Array.from(genderSelectOptions()).map(o => o.textContent!.trim()).slice(1)).toEqual(['Damas', 'Mixto']);
+      expect(genderSelectOptions().map(o => o.label).slice(1)).toEqual(['Damas', 'Mixto']);
     });
 
     it('still shows the stored gender of an edited tournament that no longer applies to tournaments', async () => {
@@ -365,7 +365,7 @@ describe('TournamentsFormComponent public visibility', () => {
       await renderWide(1100);
       for (const width of [1100, 820]) {
         await resize(width);
-        const controls = topsByRow('select, input[type="text"], input[type="number"]').filter(row => row.length > 1);
+        const controls = topsByRow('select, .zh-select__trigger, input[type="text"], input[type="number"]').filter(row => row.length > 1);
         expect(controls.length).withContext(`${width}px`).toBeGreaterThan(0);
         controls.forEach(row => row.forEach(top => expect(top).withContext(`${width}px controls`).toBeCloseTo(row[0], 0)));
         const hints = topsByRow('app-field-hint').filter(row => row.length > 1);
@@ -378,10 +378,10 @@ describe('TournamentsFormComponent public visibility', () => {
       await renderWide(1100);
       const grid = host().querySelector('.tournaments-form__grid')!;
       const controls = Array.from(grid.children).flatMap(cell =>
-        Array.from(cell.querySelectorAll<HTMLElement>('select, input[type="text"], input[type="number"]'))
+        Array.from(cell.querySelectorAll<HTMLElement>('select, .zh-select__trigger, input[type="text"], input[type="number"]'))
           .filter(control => !control.closest('app-date-input'))
           .map(control => ({ control, cell: cell as HTMLElement })));
-      const selects = controls.filter(({ control }) => control.tagName === 'SELECT');
+      const selects = controls.filter(({ control }) => control.tagName === 'SELECT' || control.matches('.zh-select__trigger'));
       const inputs = controls.filter(({ control }) => control.tagName === 'INPUT');
       expect(selects.length).toBeGreaterThan(2);
       expect(inputs.map(({ control }) => control.getAttribute('formcontrolname'))).toEqual(['name', 'maxPairs']);

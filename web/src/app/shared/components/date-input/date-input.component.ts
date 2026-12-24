@@ -17,6 +17,7 @@ import {
   NgControl
 } from '@angular/forms';
 import { DateFormatService } from '../../../core/services/date-format.service';
+import { TranslatePipe } from '../../pipes/translate.pipe';
 
 /**
  * Shared date input component that respects the user's preferred date format.
@@ -28,108 +29,9 @@ import { DateFormatService } from '../../../core/services/date-format.service';
 @Component({
   selector: 'app-date-input',
   standalone: true,
-  imports: [ReactiveFormsModule],
-  template: `
-    <div class="date-input" [class.date-input--error]="hasError()" [class.date-input--disabled]="isDisabled()">
-      <input
-        class="date-input__text"
-        type="text"
-        [placeholder]="placeholder()"
-        [value]="displayValue()"
-        (input)="onTextInput($event)"
-        (blur)="onBlur()"
-        [disabled]="isDisabled()"
-        [attr.aria-label]="placeholder()"
-      />
-      <button
-        class="date-input__calendar-btn"
-        type="button"
-        tabindex="-1"
-        [disabled]="isDisabled()"
-        (click)="openCalendar()"
-        aria-label="Open calendar">
-        📅
-      </button>
-      <input
-        #nativePicker
-        class="date-input__native"
-        type="date"
-        [min]="min() || ''"
-        [max]="max() || ''"
-        [value]="isoValue()"
-        (change)="onNativeChange($event)"
-        tabindex="-1"
-      />
-    </div>
-  `,
-  styles: [`
-    :host { display: block; width: 100%; }
-    .date-input {
-      position: relative;
-      display: flex;
-      align-items: center;
-      width: 100%;
-    }
-    .date-input__text {
-      box-sizing: border-box;
-      width: 100%;
-      /* Same height, radius and type as every other form control (shared --zh-control-* tokens). */
-      height: var(--zh-control-height, 40px);
-      padding: 0 2.5rem 0 var(--zh-control-padding-inline, 0.75rem);
-      border: 1px solid var(--zh-border, #d1d5db);
-      border-radius: var(--zh-control-radius, var(--zh-radius-md));
-      font-size: var(--zh-control-font-size, var(--zh-font-size-md));
-      color: var(--zh-text-primary);
-      background: var(--zh-surface-card);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      font-family: inherit;
-    }
-    .date-input__text:focus {
-      outline: none;
-      border-color: var(--zh-primary);
-      box-shadow: 0 0 0 2px rgba(var(--zh-primary-rgb, 59, 130, 246), 0.15);
-    }
-    .date-input__text::placeholder {
-      color: var(--zh-text-muted);
-    }
-    .date-input--error .date-input__text {
-      border-color: var(--zh-danger);
-    }
-    .date-input--disabled .date-input__text {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-    .date-input__calendar-btn {
-      position: absolute;
-      right: 4px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 4px 6px;
-      font-size: 16px;
-      line-height: 1;
-      border-radius: var(--zh-radius-sm);
-      transition: background 0.15s ease;
-    }
-    .date-input__calendar-btn:hover:not(:disabled) {
-      background: var(--zh-surface-muted);
-    }
-    .date-input__calendar-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-    .date-input__native {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 0;
-      height: 0;
-      opacity: 0;
-      pointer-events: none;
-    }
-  `],
+  imports: [ReactiveFormsModule, TranslatePipe],
+  templateUrl: './date-input.component.html',
+  styleUrl: './date-input.component.scss',
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

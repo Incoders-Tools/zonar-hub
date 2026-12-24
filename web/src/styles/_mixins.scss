@@ -62,41 +62,90 @@
   outline-offset: 2px;
 }
 
+// Transitions of a control answering hover and focus; the durations collapse under reduced motion (tokens).
+@mixin control-transition {
+  transition:
+    border-color var(--zh-motion-duration-fast) var(--zh-motion-ease-standard),
+    box-shadow var(--zh-motion-duration-fast) var(--zh-motion-ease-standard),
+    background-color var(--zh-motion-duration-fast) var(--zh-motion-ease-standard);
+}
+
+// The invalid state of a form control: danger border, and a danger glow while focused.
+@mixin form-control-invalid {
+  border-color: var(--zh-control-invalid);
+
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--zh-control-invalid);
+  }
+
+  &:focus,
+  &:focus-visible {
+    border-color: var(--zh-control-invalid);
+    box-shadow: var(--zh-control-invalid-ring);
+  }
+}
+
 // One look for every single-line form control (native input or select, and zh-select): same height, border, radius,
-// background and type, from the `--zh-control-*` tokens. Error states stay with the component.
+// background and type, from the `--zh-control-*` tokens. States: hover, focus (brand ring with a soft glow),
+// disabled and invalid (`aria-invalid="true"`, or the component's own error class through `form-control-invalid`).
 @mixin form-control {
   box-sizing: border-box;
   width: 100%;
   height: var(--zh-control-height);
   padding: 0 var(--zh-control-padding-inline);
-  border: 1px solid var(--zh-border-subtle);
+  border: 1px solid var(--zh-control-border);
   border-radius: var(--zh-control-radius);
-  background-color: var(--zh-surface-input);
-  color: var(--zh-text-primary);
+  background-color: var(--zh-control-bg);
+  color: var(--zh-control-text);
   font-family: inherit;
   font-size: var(--zh-control-font-size);
   line-height: 1.4;
-  transition: border-color var(--zh-transition-fast), box-shadow var(--zh-transition-fast);
+  @include control-transition;
 
   &::placeholder {
-    color: var(--zh-text-muted);
+    color: var(--zh-control-placeholder);
+    opacity: 1;
   }
 
   &:hover:not(:disabled):not(:focus) {
-    border-color: var(--zh-border-strong);
+    border-color: var(--zh-control-border-hover);
   }
 
-  &:focus {
+  &:focus,
+  &:focus-visible {
     outline: none;
-    border-color: var(--zh-border-focus);
-    box-shadow: 0 0 0 3px var(--zh-primary-soft);
+    border-color: var(--zh-control-border-focus);
+    box-shadow: var(--zh-control-focus-ring);
+  }
+
+  &[aria-invalid='true'] {
+    @include form-control-invalid;
   }
 
   &:disabled {
-    background-color: var(--zh-surface-muted);
-    color: var(--zh-text-muted);
+    background-color: var(--zh-control-bg-disabled);
+    border-color: var(--zh-border-subtle);
+    color: var(--zh-control-text-disabled);
     cursor: not-allowed;
   }
+}
+
+// Label, hint and error text of a field: one typography for every shared control.
+@mixin form-label {
+  font-size: var(--zh-control-label-size, var(--zh-font-size-sm));
+  font-weight: var(--zh-control-label-weight, 600);
+  color: var(--zh-text-primary);
+}
+
+@mixin form-message {
+  font-size: var(--zh-control-message-size, var(--zh-font-size-xs));
+  color: var(--zh-text-secondary);
+}
+
+@mixin form-error {
+  font-size: var(--zh-control-message-size, var(--zh-font-size-xs));
+  font-weight: 500;
+  color: var(--zh-control-invalid);
 }
 
 // A native select styled as a form control: room on the right for the chevron the global `select` style draws.

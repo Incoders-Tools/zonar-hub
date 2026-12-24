@@ -79,6 +79,13 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'phone.number': 'Número de telefone',
   'phone.placeholder': 'Ex.: 11 1234 5678',
   'phone.invalidFormat': 'Formato de telefone inválido.',
+  // ---- Shared form controls (zh-select, date input) ----
+  'controls.select.fallbackPlaceholder': 'Selecionar',
+  'controls.select.searchPlaceholder': 'Buscar…',
+  'controls.select.searchLabel': 'Buscar nas opções',
+  'controls.select.noResults': 'Nenhuma opção corresponde à busca.',
+  'controls.select.empty': 'Não há opções disponíveis.',
+  'controls.date.openCalendar': 'Abrir calendário',
 
   // ---- Verification Code ----
   'verification.title': 'Verificação de telefone',

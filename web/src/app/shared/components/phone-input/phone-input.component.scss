@@ -1,62 +1,33 @@
+@use '../../../../styles/mixins';
+
 .phone-input {
   display: flex;
   gap: var(--zh-space-sm);
-  align-items: stretch;
+  align-items: flex-start;
 
-  &--disabled {
-    opacity: 0.6;
-    pointer-events: none;
-  }
-
-  &--invalid {
-    .phone-input__country,
-    .phone-input__number {
-      border-color: var(--zh-danger);
-    }
-  }
-
+  // The country code is a zh-select: same height, border, focus ring and listbox as every other select
   &__country {
-    padding: var(--zh-space-sm) var(--zh-space-sm);
-    border: 1px solid var(--zh-border-default);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
-    min-width: 80px;
-    max-width: 110px;
-    cursor: pointer;
-    appearance: auto;
-
-    &:focus {
-      outline: 2px solid var(--zh-primary);
-      outline-offset: 1px;
-    }
+    flex: 0 0 auto;
+    width: 112px;
   }
 
   &__number {
+    @include mixins.form-control;
     flex: 1;
-    padding: var(--zh-space-sm) var(--zh-space-md);
-    border: 1px solid var(--zh-border-default);
-    border-radius: var(--zh-radius-md);
-    background: var(--zh-surface-bg);
-    color: var(--zh-text-primary);
-    font-size: var(--zh-font-size-sm);
     min-width: 0;
+  }
 
-    &:focus {
-      outline: 2px solid var(--zh-primary);
-      outline-offset: 1px;
-    }
+  &--invalid &__number {
+    @include mixins.form-control-invalid;
+  }
 
-    &::placeholder {
-      color: var(--zh-text-muted);
-    }
+  &--disabled {
+    cursor: not-allowed;
   }
 
   &__error {
+    @include mixins.form-error;
     display: block;
-    color: var(--zh-danger);
-    font-size: var(--zh-font-size-xs);
     margin-top: var(--zh-space-xs);
   }
 }

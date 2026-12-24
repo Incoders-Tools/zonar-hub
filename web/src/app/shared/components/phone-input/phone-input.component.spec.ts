@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PhoneInputComponent } from './phone-input.component';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Component } from '@angular/core';
+import { chooseZhSelectOption, openZhSelect, zhSelectTrigger } from '../zh-select/zh-select.testing';
 
 describe('PhoneInputComponent', () => {
   let component: PhoneInputComponent;
@@ -31,10 +33,21 @@ describe('PhoneInputComponent', () => {
   });
 
   it('should update selectedCountry on country change', () => {
-    const select = fixture.nativeElement.querySelector('.phone-input__country') as HTMLSelectElement;
-    select.value = '+55';
-    select.dispatchEvent(new Event('change'));
+    chooseZhSelectOption(fixture, zhSelectTrigger(fixture.nativeElement, '.phone-input__country'), '+55');
     expect(component.selectedCountry()).toBe('+55');
+  });
+
+  it('shows the country as "ISO +code" and lists every country by name with a search box', () => {
+    const trigger = zhSelectTrigger(fixture.nativeElement, '.phone-input__country');
+    expect(trigger.textContent?.trim()).toBe('AR +54');
+    expect(trigger.getAttribute('aria-label')).toBe('Código de país');
+
+    const listbox = openZhSelect(fixture, trigger);
+    const rows = Array.from(listbox.querySelectorAll('[role="option"]'));
+    expect(rows.length).toBe(12);
+    expect(rows[1].querySelector('.zh-select__option-label')?.textContent?.trim()).toBe('Brasil');
+    expect(rows[1].querySelector('.zh-select__option-meta')?.textContent?.trim()).toBe('+55');
+    expect(document.querySelector('.zh-select__search-input')).not.toBeNull();
   });
 
   it('should update phoneNumber on input', () => {
@@ -90,6 +103,8 @@ describe('PhoneInputComponent', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.phone-input--disabled')).toBeTruthy();
+    expect(zhSelectTrigger(el, '.phone-input__country').disabled).toBe(true);
+    expect((el.querySelector('.phone-input__number') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('should call registered onChange on input', () => {
@@ -107,5 +122,48 @@ describe('PhoneInputComponent', () => {
     component.onTouched();
     expect(spy).toHaveBeenCalled();
     expect(component.touched()).toBe(true);
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule, PhoneInputComponent],
+  template: `<app-phone-input [formControl]="phone" />`
+})
+class PhoneFormHostComponent {
+  readonly phone = new FormControl<string | null>('+541112345678');
+}
+
+describe('PhoneInputComponent in a form', () => {
+  let fixture: ComponentFixture<PhoneFormHostComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [PhoneFormHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(PhoneFormHostComponent);
+    fixture.detectChanges();
+  });
+
+  const trigger = () => zhSelectTrigger(fixture.nativeElement, '.phone-input__country');
+
+  it('shows a written value without emitting it back', () => {
+    const changes: (string | null)[] = [];
+    fixture.componentInstance.phone.valueChanges.subscribe(value => changes.push(value));
+    fixture.componentInstance.phone.setValue('+59899123456');
+    fixture.detectChanges();
+
+    expect(trigger().textContent?.trim()).toBe('UY +598');
+    expect((fixture.nativeElement.querySelector('.phone-input__number') as HTMLInputElement).value).toBe('99123456');
+    expect(changes).toEqual(['+59899123456']);
+  });
+
+  it('emits the full number with the country chosen in the listbox', () => {
+    chooseZhSelectOption(fixture, trigger(), '+56');
+    expect(fixture.componentInstance.phone.value).toBe('+561112345678');
+  });
+
+  it('disables the country listbox with the form control', () => {
+    fixture.componentInstance.phone.disable();
+    fixture.detectChanges();
+    expect(trigger().disabled).toBe(true);
   });
 });
