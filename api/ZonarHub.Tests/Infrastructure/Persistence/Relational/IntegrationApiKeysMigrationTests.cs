@@ -11,7 +11,7 @@ namespace ZonarHub.Tests.Infrastructure.Persistence.Relational;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class IntegrationApiKeysMigrationTests(PostgreSqlFixture fixture)
 {
-    private const string PreviousMigration = "20261223185329_AddRegistrationClosingAndSeedRanks";
+    private const string PreviousMigration = "20261224024632_AddGenderScopesAndRegistrationGenderReview";
 
     [Fact]
     public async Task Migrate_ExistingResult_KeepsItsScoreWithoutOrigin()
