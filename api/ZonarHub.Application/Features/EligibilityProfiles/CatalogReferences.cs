@@ -5,13 +5,16 @@ namespace ZonarHub.Application.Features.EligibilityProfiles;
 
 /// <summary>
 /// Reads the gender and category catalogs once per request: players and eligibility slots may only reference existing
-/// entries (an unknown id would otherwise fail the store's foreign key), and the D3 rules need the category levels and
-/// the mixed gender.
+/// entries (an unknown id would otherwise fail the store's foreign key), players only genders that apply to players, and
+/// the D3 rules need the category levels, the mixed gender and the unspecified gender.
 /// </summary>
 internal sealed class CatalogReferences(IGenderRepository genders, ICategoryRepository categories)
 {
     /// <summary>Catalog key of the gender that does not restrict a slot.</summary>
     public const string MixedGenderKey = "mixed";
+
+    /// <summary>Catalog key of the player gender a gendered slot admits only after the organizer's review.</summary>
+    public const string UnspecifiedGenderKey = "unspecified";
 
     public async Task<CatalogSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
@@ -20,6 +23,8 @@ internal sealed class CatalogReferences(IGenderRepository genders, ICategoryRepo
         return new CatalogSnapshot(
             genderRows.Select(g => g.Id).ToHashSet(),
             genderRows.Where(g => g.Key == MixedGenderKey).Select(g => g.Id).ToHashSet(),
+            genderRows.Where(g => g.Key == UnspecifiedGenderKey).Select(g => g.Id).ToHashSet(),
+            genderRows.Where(g => g.AppliesToPlayers).Select(g => g.Id).ToHashSet(),
             categoryRows.ToDictionary(c => c.Id, c => c.Level));
     }
 }
@@ -28,13 +33,18 @@ internal sealed class CatalogReferences(IGenderRepository genders, ICategoryRepo
 internal sealed record CatalogSnapshot(
     IReadOnlySet<Guid> GenderIds,
     IReadOnlySet<Guid> MixedGenderIds,
+    IReadOnlySet<Guid> UnspecifiedGenderIds,
+    IReadOnlySet<Guid> PlayerGenderIds,
     IReadOnlyDictionary<Guid, int> CategoryLevels)
 {
     /// <summary>True when no gender is given or the gender exists.</summary>
     public bool HasGender(Guid? id) => id is not { } value || GenderIds.Contains(value);
 
+    /// <summary>True when no gender is given or the gender applies to players.</summary>
+    public bool AllowsPlayerGender(Guid? id) => id is not { } value || PlayerGenderIds.Contains(value);
+
     /// <summary>True when no category is given or the category exists.</summary>
     public bool HasCategory(Guid? id) => id is not { } value || CategoryLevels.ContainsKey(value);
 
-    public EligibilityCatalog ToEligibilityCatalog() => new(CategoryLevels, MixedGenderIds);
+    public EligibilityCatalog ToEligibilityCatalog() => new(CategoryLevels, MixedGenderIds, UnspecifiedGenderIds);
 }

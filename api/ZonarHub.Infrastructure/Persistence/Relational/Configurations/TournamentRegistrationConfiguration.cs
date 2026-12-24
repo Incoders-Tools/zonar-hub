@@ -21,6 +21,7 @@ internal sealed class TournamentRegistrationConfiguration : IEntityTypeConfigura
         builder.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(2000);
         builder.Property(x => x.PublicNameConsent).HasColumnName("public_name_consent");
         builder.Property(x => x.SeedRank).HasColumnName("seed_rank");
+        builder.Property(x => x.RequiresGenderReview).HasColumnName("requires_gender_review");
         builder.Property(x => x.IsActive).HasColumnName("is_active");
         builder.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");

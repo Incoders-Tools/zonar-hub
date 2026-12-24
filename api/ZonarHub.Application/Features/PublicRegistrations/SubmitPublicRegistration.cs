@@ -35,7 +35,8 @@ public sealed record SubmitPublicRegistrationCommand(string Slug, PublicRegistra
 /// </list>
 /// A matched player is reused as stored and never written from the public form (L9). Then the code is consumed, new
 /// players are added and the registration created as <c>pending</c> (the store makes it <c>waitlisted</c> when confirmed
-/// plus pending reach the places). A refusal of the store after the code was consumed returns its error; players written
+/// plus pending reach the places), flagged for the organizer's gender review when a participant (typed or stored) with the
+/// <c>unspecified</c> gender fills a female or male slot (<see cref="RegistrationEligibility.RequiresGenderReview"/>). A refusal of the store after the code was consumed returns its error; players written
 /// before it remain (they are valid records).
 /// </remarks>
 public sealed class SubmitPublicRegistrationHandler
@@ -127,6 +128,11 @@ public sealed class SubmitPublicRegistrationHandler
         if (built.IsFailure)
             return Failure(built.Error);
 
+        var registering = matches.Select(m => Candidate(m.SlotNumber, m.Existing ?? m.Typed)).ToList();
+        var registration = RegistrationEligibility.RequiresGenderReview(slots.Value, registering, eligibility)
+            ? built.Value.ForGenderReview()
+            : built.Value;
+
         await _codes.ConsumeAsync(tournament.Id, email.Value, cancellationToken);
         foreach (var match in matches.Where(m => m.Existing is null).OrderBy(m => m.SlotNumber))
         {
@@ -135,17 +141,17 @@ public sealed class SubmitPublicRegistrationHandler
                 return Failure(written.Error);
         }
 
-        var created = await PersistenceWrites.TryAsync(() => _registrations.CreateAsync(built.Value, cancellationToken));
+        var created = await PersistenceWrites.TryAsync(() => _registrations.CreateAsync(registration, cancellationToken));
         if (created.IsFailure)
             return Failure(created.Error);
 
-        var registration = created.Value.Registration;
+        var stored = created.Value.Registration;
         return Result.Success(new PublicRegistrationSubmittedResponse(
-            registration.Id.Value.ToString(),
-            RegistrationApiNames.Name(registration.Status),
+            stored.Id.Value.ToString(),
+            RegistrationApiNames.Name(stored.Status),
             new PublicRegistrationPaymentResponse(
-                RegistrationApiNames.Name(registration.PaymentStatus),
-                registration.PaymentStatus == RegistrationPaymentStatus.NotRequired ? null : tournament.RegistrationFeePerPair)));
+                RegistrationApiNames.Name(stored.PaymentStatus),
+                stored.PaymentStatus == RegistrationPaymentStatus.NotRequired ? null : tournament.RegistrationFeePerPair)));
     }
 
     /// <summary>Each participant validated as a new player of the organization; no email or document twice.</summary>
@@ -163,6 +169,8 @@ public sealed class SubmitPublicRegistrationHandler
         {
             if (!catalog.HasGender(p.GenderId))
                 return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.UnknownGender);
+            if (!catalog.AllowsPlayerGender(p.GenderId))
+                return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.GenderNotAllowed);
             if (!catalog.HasCategory(p.CategoryId))
                 return Result.Failure<IReadOnlyList<(int, Player)>>(PlayerErrors.UnknownCategory);
 

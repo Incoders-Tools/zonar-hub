@@ -14,7 +14,8 @@ public sealed record CreatePlayerCommand(Guid OrganizationId, PlayerBody Body) :
 
 /// <remarks>
 /// Order: tenant rule (<see cref="AdminTournamentErrors.Forbidden"/>), catalog references
-/// (<see cref="PlayerErrors.UnknownGender"/>, <see cref="PlayerErrors.UnknownCategory"/>), the <see cref="Player"/> rules,
+/// (<see cref="PlayerErrors.UnknownGender"/>, <see cref="PlayerErrors.GenderNotAllowed"/> for a gender that does not apply
+/// to players, <see cref="PlayerErrors.UnknownCategory"/>), the <see cref="Player"/> rules,
 /// then the store's unique email and document (<see cref="PlayerErrors.EmailTaken"/>, <see cref="PlayerErrors.DocumentTaken"/>).
 /// Nothing is written on a failure.
 /// </remarks>
@@ -60,7 +61,7 @@ public sealed class CreatePlayerHandler : IRequestHandler<CreatePlayerCommand, R
             : Result.Success(PlayerMapper.ToResponse(created.Value));
     }
 
-    /// <summary>The body's gender and category exist in the catalogs.</summary>
+    /// <summary>The body's gender and category exist in the catalogs and the gender applies to players.</summary>
     internal static async Task<Result> CheckReferencesAsync(CatalogReferences catalogs, PlayerBody body, CancellationToken cancellationToken)
     {
         if (body.GenderId is null && body.CategoryId is null)
@@ -69,6 +70,8 @@ public sealed class CreatePlayerHandler : IRequestHandler<CreatePlayerCommand, R
         var catalog = await catalogs.LoadAsync(cancellationToken);
         if (!catalog.HasGender(body.GenderId))
             return Result.Failure(PlayerErrors.UnknownGender);
+        if (!catalog.AllowsPlayerGender(body.GenderId))
+            return Result.Failure(PlayerErrors.GenderNotAllowed);
 
         return catalog.HasCategory(body.CategoryId) ? Result.Success() : Result.Failure(PlayerErrors.UnknownCategory);
     }

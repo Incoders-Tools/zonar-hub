@@ -154,6 +154,37 @@ public class RegistrationRequestTests
         Assert.Equal("registrations.participants_required", result.Error.Code);
     }
 
+    [Theory]
+    [InlineData(RegistrationStatus.Pending)]
+    [InlineData(RegistrationStatus.Confirmed)]
+    public void ForGenderReview_KeepsTheRequestPending_AndFlagsIt(RegistrationStatus requested)
+    {
+        var request = Create(RegistrationSource.Admin, requested, notes: "note").Value;
+
+        var reviewed = request.ForGenderReview();
+
+        Assert.Equal(RegistrationStatus.Pending, reviewed.RequestedStatus);
+        Assert.True(reviewed.RequiresGenderReview);
+        Assert.False(request.RequiresGenderReview);
+        Assert.Equal((request.Notes, request.Participants), (reviewed.Notes, reviewed.Participants));
+    }
+
+    [Fact]
+    public void TournamentRegistration_CarriesTheGenderReviewFlag_FalseByDefault()
+    {
+        var flagged = TournamentRegistration.Reconstitute(
+            TournamentRegistrationId.New(), Tournament, new OrganizationId(Guid.NewGuid()), RegistrationStatus.Pending,
+            RegistrationSource.Public, RegistrationPaymentStatus.NotRequired, null, null, false,
+            [new RegistrationParticipant(1, PlayerA)], 0, DateTime.UtcNow, DateTime.UtcNow, requiresGenderReview: true);
+        var plain = TournamentRegistration.Reconstitute(
+            TournamentRegistrationId.New(), Tournament, new OrganizationId(Guid.NewGuid()), RegistrationStatus.Pending,
+            RegistrationSource.Public, RegistrationPaymentStatus.NotRequired, null, null, false,
+            [new RegistrationParticipant(1, PlayerA)], 0, DateTime.UtcNow, DateTime.UtcNow);
+
+        Assert.True(flagged.RequiresGenderReview);
+        Assert.False(plain.RequiresGenderReview);
+    }
+
     [Fact]
     public void TournamentRegistration_ExposesItsRulesThroughTheEntity()
     {

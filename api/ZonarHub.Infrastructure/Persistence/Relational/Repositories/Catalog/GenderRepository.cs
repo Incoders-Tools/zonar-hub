@@ -32,6 +32,8 @@ internal sealed class GenderRepository(ZonarHubDbContext context, IClock clock) 
             Key = gender.Key,
             IsActive = gender.IsActive,
             SortOrder = gender.SortOrder,
+            AppliesToPlayers = gender.AppliesToPlayers,
+            AppliesToTournaments = gender.AppliesToTournaments,
             CreatedAtUtc = gender.CreatedAtUtc,
             UpdatedAtUtc = gender.UpdatedAtUtc,
         };
@@ -53,6 +55,8 @@ internal sealed class GenderRepository(ZonarHubDbContext context, IClock clock) 
                         .SetProperty(g => g.Key, gender.Key)
                         .SetProperty(g => g.IsActive, gender.IsActive)
                         .SetProperty(g => g.SortOrder, gender.SortOrder)
+                        .SetProperty(g => g.AppliesToPlayers, gender.AppliesToPlayers)
+                        .SetProperty(g => g.AppliesToTournaments, gender.AppliesToTournaments)
                         .SetProperty(g => g.UpdatedAtUtc, updatedAtUtc),
                     cancellationToken);
 
@@ -78,5 +82,5 @@ internal sealed class GenderRepository(ZonarHubDbContext context, IClock clock) 
     }
 
     private static GenderDto ToDto(GenderRow r) =>
-        new(r.Id, r.Name, r.Key, r.IsActive, r.SortOrder, r.CreatedAtUtc, r.UpdatedAtUtc);
+        new(r.Id, r.Name, r.Key, r.IsActive, r.SortOrder, r.CreatedAtUtc, r.UpdatedAtUtc, r.AppliesToPlayers, r.AppliesToTournaments);
 }

@@ -556,6 +556,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AppliesToPlayers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("applies_to_players");
+
+                    b.Property<bool>("AppliesToTournaments")
+                        .HasColumnType("boolean")
+                        .HasColumnName("applies_to_tournaments");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -602,6 +610,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         new
                         {
                             Id = new Guid("a1000000-0000-0000-0000-000000000001"),
+                            AppliesToPlayers = true,
+                            AppliesToTournaments = true,
                             CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
                             Key = "male",
@@ -612,6 +622,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         new
                         {
                             Id = new Guid("a1000000-0000-0000-0000-000000000002"),
+                            AppliesToPlayers = true,
+                            AppliesToTournaments = true,
                             CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
                             Key = "female",
@@ -622,11 +634,25 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         new
                         {
                             Id = new Guid("a1000000-0000-0000-0000-000000000003"),
+                            AppliesToPlayers = false,
+                            AppliesToTournaments = true,
                             CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
                             Key = "mixed",
                             Name = "Mixto",
                             SortOrder = 3,
+                            UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000000-0000-0000-0000-000000000004"),
+                            AppliesToPlayers = true,
+                            AppliesToTournaments = false,
+                            CreatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Key = "unspecified",
+                            Name = "Sin definir",
+                            SortOrder = 4,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
@@ -2166,6 +2192,10 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.Property<bool>("PublicNameConsent")
                         .HasColumnType("boolean")
                         .HasColumnName("public_name_consent");
+
+                    b.Property<bool>("RequiresGenderReview")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_gender_review");
 
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()

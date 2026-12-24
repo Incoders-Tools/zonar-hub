@@ -118,7 +118,7 @@ public sealed class RowRoundTripTests(PostgreSqlFixture fixture)
         {
             Id = Guid.NewGuid(), TournamentId = tournament.Id, OrganizationId = organization.Id, Status = "confirmed",
             Source = "admin", PaymentStatus = "paid", ContactEmail = "ada@example.test", Notes = "Notes",
-            PublicNameConsent = true, SeedRank = 2, IsActive = true, Revision = 3, CreatedAtUtc = Created, UpdatedAtUtc = Updated,
+            PublicNameConsent = true, SeedRank = 2, RequiresGenderReview = true, IsActive = true, Revision = 3, CreatedAtUtc = Created, UpdatedAtUtc = Updated,
         };
         var draw = new TournamentDrawRow
         {

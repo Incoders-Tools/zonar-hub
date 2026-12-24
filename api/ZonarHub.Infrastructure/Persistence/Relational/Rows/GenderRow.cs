@@ -15,6 +15,12 @@ public sealed class GenderRow
 
     public int SortOrder { get; set; }
 
+    /// <summary>Players may have this gender.</summary>
+    public bool AppliesToPlayers { get; set; }
+
+    /// <summary>Tournaments may require this gender.</summary>
+    public bool AppliesToTournaments { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }

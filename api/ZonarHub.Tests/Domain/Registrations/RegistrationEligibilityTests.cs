@@ -12,13 +12,15 @@ public class RegistrationEligibilityTests
     private static readonly Guid Male = Guid.NewGuid();
     private static readonly Guid Female = Guid.NewGuid();
     private static readonly Guid Mixed = Guid.NewGuid();
+    private static readonly Guid Unspecified = Guid.NewGuid();
     private static readonly Guid Third = Guid.NewGuid();
     private static readonly Guid Fourth = Guid.NewGuid();
     private static readonly Guid Fifth = Guid.NewGuid();
 
     private static readonly EligibilityCatalog Catalog = new(
         new Dictionary<Guid, int> { [Third] = 3, [Fourth] = 4, [Fifth] = 5 },
-        new HashSet<Guid> { Mixed });
+        new HashSet<Guid> { Mixed },
+        new HashSet<Guid> { Unspecified });
 
     [Theory]
     [InlineData("single", 1, true)]
@@ -171,6 +173,45 @@ public class RegistrationEligibilityTests
         Assert.Equal(
             RegistrationErrors.GenderMismatch,
             RegistrationEligibility.Check(slots, [Candidate(1, Female), Candidate(2, Male)], Catalog, Today).Error);
+    }
+
+    [Theory]
+    [InlineData("none", false)]
+    [InlineData("mixed", false)]
+    [InlineData("female", true)]
+    [InlineData("male", true)]
+    public void Check_UnspecifiedGender_IsAdmitted_AndNeedsReviewOnlyInAGenderedSlot(string tournamentGender, bool review)
+    {
+        Guid? gender = tournamentGender switch { "mixed" => Mixed, "female" => Female, "male" => Male, _ => null };
+        var slots = RegistrationEligibility.TournamentSlots("doubles", gender, null);
+        IReadOnlyList<EligibilityCandidate> candidates = [Candidate(1, Unspecified), Candidate(2, Unspecified)];
+
+        Assert.True(RegistrationEligibility.Check(slots, candidates, Catalog, Today).IsSuccess);
+        Assert.Equal(review, RegistrationEligibility.RequiresGenderReview(slots, candidates, Catalog));
+    }
+
+    [Fact]
+    public void RequiresGenderReview_OnlyForTheUnspecifiedPlayerOfAGenderedSlot()
+    {
+        EligibilitySlot[] slots =
+        [
+            new(1, Female, null, null, null, null, true),
+            new(2, null, null, null, null, null, true),
+        ];
+
+        Assert.False(RegistrationEligibility.RequiresGenderReview(slots, [Candidate(1, Female), Candidate(2, Unspecified)], Catalog));
+        Assert.True(RegistrationEligibility.RequiresGenderReview(slots, [Candidate(1, Unspecified), Candidate(2, Male)], Catalog));
+    }
+
+    [Theory]
+    [InlineData("female")]
+    [InlineData("male")]
+    public void Check_NoGender_InAGenderedSlot_KeepsTheStrictRule(string tournamentGender)
+    {
+        var slots = RegistrationEligibility.TournamentSlots("single", tournamentGender == "female" ? Female : Male, null);
+
+        Assert.Equal(RegistrationErrors.GenderMismatch, RegistrationEligibility.Check(slots, [Candidate(1)], Catalog, Today).Error);
+        Assert.False(RegistrationEligibility.RequiresGenderReview(slots, [Candidate(1)], Catalog));
     }
 
     private static EligibilityCandidate Candidate(

@@ -19,7 +19,7 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | Table | Data class | Seeded by | Preserve on migration | Notes |
 | --- | --- | --- | --- | --- |
 | `sports` | System | HasData | yes | 5 sports; `modality_ids` is a JSON array stored as text, primary modality first (padel and pickleball: doubles, single; tenis: single, doubles; futbol and rugby: teams). |
-| `genders` | System | HasData | yes | 3 genders. |
+| `genders` | System | HasData | yes | 4 genders. `applies_to_players` and `applies_to_tournaments` scope them: `male` and `female` both, `mixed` tournaments only, `unspecified` ("Sin definir") players only. A gender added at run time defaults to both. |
 | `categories` | System | HasData | yes | 8 categories; `promotional` is inactive. |
 | `tournament_modalities` | System | HasData | yes | 3 modalities. |
 | `tournament_statuses` | System | HasData | yes | 4 statuses. |
@@ -43,7 +43,7 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `players` | Tenant | API | no | `email` is stored lowercase. |
 | `tournament_eligibility_profiles` | Tenant | API | no | `name_normalized` (lowercase name) is unique per organization. |
 | `tournament_eligibility_profile_slots` | Tenant | API | no | |
-| `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. `seed_rank` (null when unseeded) is set only on confirmed registrations and cleared by the API when one leaves the confirmed status. |
+| `tournament_registrations` | Tenant | API | no | `is_active` and `revision` are set by the API; `revision` is a concurrency token. `seed_rank` (null when unseeded) is set only on confirmed registrations and cleared by the API when one leaves the confirmed status. `requires_gender_review` is set by the API when an `unspecified` player joins a `female` or `male` slot and cleared on confirmation. |
 | `tournament_registration_participants` | Tenant | API | no | `active_tournament_id` is the tournament while the registration is active, otherwise null. |
 | `tournament_draws` | Tenant | API | no | `options`, `request` and `structure` are JSON stored as text; `revision` is a concurrency token. |
 | `tournament_draw_match_results` | Tenant | API | no | `sets` is JSON stored as text. |
