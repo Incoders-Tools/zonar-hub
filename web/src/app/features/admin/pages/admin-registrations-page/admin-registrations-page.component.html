@@ -247,7 +247,9 @@
               [subtitle]="row.contactEmail"
               [description]="row.notes"
               [status]="row.statusLabel | t"
-              [statusVariant]="row.statusVariant">
+              [statusVariant]="row.statusVariant"
+              [badge]="row.genderReviewLabel ? (row.genderReviewLabel | t) : null"
+              badgeVariant="warning">
               <zh-list-card-fact icon="payments" [label]="'registrations.column.payment' | t">{{ row.paymentLabel | t }}</zh-list-card-fact>
               @if (row.seedDisplay) {
                 <zh-list-card-fact icon="military_tech" [label]="'registrations.column.seed' | t">{{ row.seedDisplay }}</zh-list-card-fact>

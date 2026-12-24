@@ -62,6 +62,58 @@
   outline-offset: 2px;
 }
 
+// One look for every single-line form control (native input or select, and zh-select): same height, border, radius,
+// background and type, from the `--zh-control-*` tokens. Error states stay with the component.
+@mixin form-control {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--zh-control-height);
+  padding: 0 var(--zh-control-padding-inline);
+  border: 1px solid var(--zh-border-subtle);
+  border-radius: var(--zh-control-radius);
+  background-color: var(--zh-surface-input);
+  color: var(--zh-text-primary);
+  font-family: inherit;
+  font-size: var(--zh-control-font-size);
+  line-height: 1.4;
+  transition: border-color var(--zh-transition-fast), box-shadow var(--zh-transition-fast);
+
+  &::placeholder {
+    color: var(--zh-text-muted);
+  }
+
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--zh-border-strong);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--zh-border-focus);
+    box-shadow: 0 0 0 3px var(--zh-primary-soft);
+  }
+
+  &:disabled {
+    background-color: var(--zh-surface-muted);
+    color: var(--zh-text-muted);
+    cursor: not-allowed;
+  }
+}
+
+// A native select styled as a form control: room on the right for the chevron the global `select` style draws.
+@mixin form-control-select {
+  padding-inline-end: 32px;
+  cursor: pointer;
+}
+
+// A textarea: the form-control border, radius and type; the height follows its rows.
+@mixin form-control-multiline {
+  @include form-control;
+  height: auto;
+  min-height: calc(var(--zh-control-height) * 1.5);
+  padding-block: var(--zh-space-sm);
+  resize: vertical;
+}
+
 @mixin truncate {
   overflow: hidden;
   text-overflow: ellipsis;

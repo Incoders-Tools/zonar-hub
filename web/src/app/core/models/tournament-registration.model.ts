@@ -44,6 +44,11 @@ export interface TournamentRegistration {
    * (`draw-participants`) carries it. Null without a seed.
    */
   seedRank: number | null;
+  /**
+   * A player with gender `unspecified` registered in a `female` or `male` tournament: the API keeps it pending and the
+   * organizer reviews it before confirming (results-and-registration-polish, contract "Genders").
+   */
+  requiresGenderReview: boolean;
   createdAt: string;
   updatedAt: string;
 }

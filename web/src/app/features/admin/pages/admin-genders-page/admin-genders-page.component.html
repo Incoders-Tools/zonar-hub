@@ -83,6 +83,8 @@
           mode="toggle"
           (toggled)="onRowActionClicked({ action: 'toggleActive', row: row })">
         </app-active-toggle>
+        <zh-list-card-fact icon="person" [label]="'genders.column.appliesToPlayers' | t">{{ row.appliesToPlayersLabel | t }}</zh-list-card-fact>
+        <zh-list-card-fact icon="emoji_events" [label]="'genders.column.appliesToTournaments' | t">{{ row.appliesToTournamentsLabel | t }}</zh-list-card-fact>
         @if (isSystemAdmin()) {
           <zh-list-card-fact icon="key" [label]="'genders.column.key' | t">{{ row.key }}</zh-list-card-fact>
           <zh-list-card-fact icon="swap_vert" [label]="'genders.column.sortOrder' | t">{{ row.sortOrder }}</zh-list-card-fact>

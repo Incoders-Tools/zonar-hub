@@ -34,6 +34,8 @@ export interface SocialSharePayload {
   title: string;
   subtitle?: string | null;
   details: SocialShareDetail[];
+  /** Sport key of what is shared (`padel`...): padel draws the court lines on every background (S5). */
+  sportKey?: string | null;
 }
 
 /** A selectable background: the Zonar Hub brand background or an active flyer background. */
@@ -121,8 +123,9 @@ export class SocialSharePreviewComponent implements OnInit, OnDestroy {
       const content = this.shareContent();
       const format = this.format();
       const background = this.selectedBackground();
+      const sportKey = this.payload().sportKey;
       this.fontsVersion();
-      if (canvas) void this.render(canvas, content, format, background);
+      if (canvas) void this.render(canvas, content, format, background, sportKey);
     });
   }
 
@@ -153,7 +156,7 @@ export class SocialSharePreviewComponent implements OnInit, OnDestroy {
     if (!canvas) return;
     this.downloading.set(true);
     try {
-      await this.render(canvas, this.shareContent(), this.format(), this.selectedBackground());
+      await this.render(canvas, this.shareContent(), this.format(), this.selectedBackground(), this.payload().sportKey);
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('empty image');
       const url = URL.createObjectURL(blob);
@@ -171,7 +174,13 @@ export class SocialSharePreviewComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async render(canvas: HTMLCanvasElement, content: ShareContent, format: ShareFormat, option: ShareBackgroundOption): Promise<void> {
+  private async render(
+    canvas: HTMLCanvasElement,
+    content: ShareContent,
+    format: ShareFormat,
+    option: ShareBackgroundOption,
+    sportKey: string | null | undefined
+  ): Promise<void> {
     const token = ++this.renderToken;
     const [backgroundImage, logoImage] = await Promise.all([
       option.imageUrl ? this.loadImage(option.imageUrl) : Promise.resolve(null),
@@ -193,7 +202,7 @@ export class SocialSharePreviewComponent implements OnInit, OnDestroy {
       ? { kind: 'image', image: backgroundImage, width: backgroundImage.naturalWidth, height: backgroundImage.naturalHeight }
       : { kind: 'brand' };
     const logo: ShareLogo | null = logoImage ? { image: logoImage, crop: this.logoCrop(logoImage) } : null;
-    renderShareImage(ctx, layout, background, logo);
+    renderShareImage(ctx, layout, background, logo, { sportKey });
   }
 
   private logoCrop(image: HTMLImageElement): ShareLogo['crop'] {

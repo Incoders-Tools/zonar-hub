@@ -171,6 +171,14 @@
   --zh-radius-full: 999px;
   --zh-radius-pill: 999px;
 
+  // ---- Form controls ----
+  // One size for zh-select and every native input, select and textarea (mixins `form-control*`), so fields that
+  // sit side by side line up
+  --zh-control-height: 40px;
+  --zh-control-radius: var(--zh-radius-sm);
+  --zh-control-font-size: var(--zh-font-size-sm);
+  --zh-control-padding-inline: var(--zh-space-md);
+
   // ---- Typography ----
   --zh-font-family: 'Inter', system-ui, -apple-system, sans-serif;
   --zh-font-mono: 'JetBrains Mono', 'Fira Code', monospace;

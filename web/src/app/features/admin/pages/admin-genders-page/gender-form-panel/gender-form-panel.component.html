@@ -26,6 +26,22 @@
           <span class="form-field__hint">{{ 'genders.form.isActiveHint' | t }}</span>
         </div>
 
+        <!-- Scopes: which forms offer this gender -->
+        <div class="form-field gender-form__scopes">
+          <zh-switch
+            inputId="gender-applies-to-players"
+            formControlName="appliesToPlayers"
+            [label]="'genders.form.appliesToPlayers' | t"
+            [hint]="'genders.form.appliesToPlayersHint' | t">
+          </zh-switch>
+          <zh-switch
+            inputId="gender-applies-to-tournaments"
+            formControlName="appliesToTournaments"
+            [label]="'genders.form.appliesToTournaments' | t"
+            [hint]="'genders.form.appliesToTournamentsHint' | t">
+          </zh-switch>
+        </div>
+
         <!-- Technical Fields (Sysadmin only, last in form) -->
         @if (isAdmin()) {
           <app-collapsible-section

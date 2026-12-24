@@ -88,6 +88,9 @@ interface RegistrationRow extends Record<string, unknown> {
   paymentStatus: RegistrationPaymentStatus;
   paymentLabel: string;
   paymentVariant: string;
+  /** `registrations.genderReview.badge` when the API holds the registration for a gender review (S4), else empty. */
+  genderReviewLabel: string;
+  genderReviewVariant: string;
   sourceLabel: string;
   seedDisplay: string;
   contactEmail: string;
@@ -298,6 +301,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { titleKey: 'registrations.help.seedsTitle', contentKey: 'registrations.help.seedsText' },
     { titleKey: 'registrations.help.drawTitle', contentKey: 'registrations.help.drawText' },
     { titleKey: 'registrations.help.paymentTitle', contentKey: 'registrations.help.paymentText' },
+    { titleKey: 'registrations.help.genderReviewTitle', contentKey: 'registrations.help.genderReviewText' },
     { titleKey: 'registrations.help.concurrencyTitle', contentKey: 'registrations.help.concurrencyText' },
     { titleKey: 'registrations.help.section2Title', contentKey: 'registrations.help.section2Text' }
   ];
@@ -310,6 +314,7 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
     { key: 'participantsDisplay', labelKey: 'registrations.column.participants', sortable: true },
     { key: 'statusLabel', labelKey: 'registrations.column.status', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'statusVariant' },
     { key: 'paymentLabel', labelKey: 'registrations.column.payment', sortable: true, renderType: 'pill', translate: true, pillVariantKey: 'paymentVariant' },
+    { key: 'genderReviewLabel', labelKey: 'registrations.column.review', renderType: 'pill', translate: true, pillVariantKey: 'genderReviewVariant' },
     { key: 'seedDisplay', labelKey: 'registrations.column.seed', sortable: true },
     { key: 'sourceLabel', labelKey: 'registrations.column.source', sortable: true, translate: true },
     { key: 'createdAt', labelKey: 'registrations.column.registeredAt', sortable: true, renderType: 'date' }
@@ -365,6 +370,8 @@ export class AdminRegistrationsPageComponent implements OnDestroy {
       paymentStatus: r.paymentStatus,
       paymentLabel: `registrations.payment.${r.paymentStatus}`,
       paymentVariant: PAYMENT_VARIANTS[r.paymentStatus] ?? 'neutral',
+      genderReviewLabel: r.requiresGenderReview ? 'registrations.genderReview.badge' : '',
+      genderReviewVariant: 'warning',
       sourceLabel: `registrations.source.${r.source}`,
       seedDisplay: r.seedRank == null ? '' : `#${r.seedRank}`,
       contactEmail: r.contactEmail ?? '',

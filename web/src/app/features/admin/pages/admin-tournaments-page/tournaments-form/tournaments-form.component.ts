@@ -10,7 +10,7 @@ import { AsyncButtonComponent } from '../../../../../shared/components/async-but
 import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form-actions/zh-form-actions.component';
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
-import { Tournament, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
+import { Tournament, genderAppliesToTournaments, tournamentRuleDescription, tournamentRuleLabel } from '../../../../../core/models';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { DateFormatService } from '../../../../../core/services/date-format.service';
@@ -104,9 +104,16 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       label: locale === 'en' ? m.nameEn : locale === 'pt' ? m.namePt : m.nameEs
     }));
   });
-  readonly genderOptions = computed(() =>
-    this.facade.genders().map(g => ({ value: g.id, label: g.name }))
-  );
+  /**
+   * Genders a tournament may have (S4): the ones that apply to tournaments ("Mixto" yes, "Sin definir" no), plus the
+   * stored one of the edited tournament so an older value still shows.
+   */
+  readonly genderOptions = computed(() => {
+    const storedId = this.tournament()?.genderId;
+    return this.facade.genders()
+      .filter(g => genderAppliesToTournaments(g) || g.id === storedId)
+      .map(g => ({ value: g.id, label: g.name }));
+  });
   readonly categoryOptions = computed(() =>
     this.facade.categories().map(c => ({ value: c.id, label: c.name }))
   );
