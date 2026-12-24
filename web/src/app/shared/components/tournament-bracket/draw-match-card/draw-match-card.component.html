@@ -2,6 +2,7 @@
   <button
     type="button"
     class="match-card match-card--button"
+    [class.match-card--compact]="compact()"
     [class.match-card--highlighted]="isHighlighted()"
     [class.match-card--entry]="entryState() != null"
     [class.match-card--awaiting-result]="entryState() === 'enter'"
@@ -16,6 +17,7 @@
 } @else {
   <article
     class="match-card"
+    [class.match-card--compact]="compact()"
     [class.match-card--bye]="match().isBye"
     [class.match-card--highlighted]="isHighlighted()"
     [attr.data-match-id]="match().id"
@@ -37,17 +39,17 @@
       @switch (side.state) {
         @case ('participant') {
           <span class="match-card__seed" [class.match-card__seed--empty]="!side.seedRank">{{ side.seedRank ?? '' }}</span>
-          <span class="match-card__names">
+          <span class="match-card__names" [title]="side.name">
             @for (line of side.lines; track $index) {
               <span class="match-card__name">{{ line }}</span>
             }
           </span>
         }
         @case ('bye') {
-          <span class="match-card__bye">{{ side.name }}</span>
+          <span class="match-card__bye" [title]="side.name">{{ side.name }}</span>
         }
         @default {
-          <span class="match-card__placeholder">{{ side.name }}</span>
+          <span class="match-card__placeholder" [title]="side.name">{{ side.name }}</span>
         }
       }
       @if (side.sets.length > 0) {
@@ -65,7 +67,7 @@
       </span>
     </span>
   }
-  @if (match().hasResult && !match().isBye) {
+  @if (match().hasResult && !match().isBye && !compact()) {
     <span class="match-card__meta">
       <span class="match-card__status" [attr.data-status]="match().status">{{ match().statusLabel }}</span>
       @if (match().courtName) {

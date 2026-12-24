@@ -10,6 +10,7 @@ One match of a draw: two pair rows with seed, names (surnames uppercase, one per
 |---|---|---|---|
 | `match` | `DrawMatchView` | required | Prepared by `buildDrawView` (all text already translated). |
 | `activatable` | `boolean` | `true` | Renders a `button`; bye matches always render as `article`. |
+| `compact` | `boolean` | `false` | Overview card (S1): tighter rows and smaller text, no status / court line, the result entry reduced to its icon (the state stays in the `aria-label`). Seeds, set scores and the winner check stay. |
 | `resultEntry` | `boolean` | `false` | Admin result entry (S2): adds the entry line and state. `enter` (both participants known, status `scheduled`): "Cargar resultado", accent border (`match-card--awaiting-result`). `edit` (a non-scheduled result): "Editar resultado". `waiting` (a side is still a placeholder): "Esperando rivales", no hover lift, `cursor: help`. Byes get nothing. |
 
 ## Outputs

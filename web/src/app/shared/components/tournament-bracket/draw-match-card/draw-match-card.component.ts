@@ -36,6 +36,8 @@ export class DrawMatchCardComponent {
   readonly activatable = input(true);
   /** Admin result entry (S2): the card says whether a result can be entered, edited or must wait. */
   readonly resultEntry = input(false);
+  /** Overview card (S1): tighter rows, no status / court line; names keep a title tooltip and the score stays. */
+  readonly compact = input(false);
   readonly activated = output<HTMLElement>();
 
   readonly isButton = computed(() => this.activatable() && !this.match().isBye);

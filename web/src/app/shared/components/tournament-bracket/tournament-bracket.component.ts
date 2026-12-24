@@ -1,4 +1,18 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { map } from 'rxjs';
@@ -12,6 +26,18 @@ import { DrawMatchCardComponent } from './draw-match-card/draw-match-card.compon
 import { DrawStandingsTableComponent } from './draw-standings-table/draw-standings-table.component';
 import { DrawMatchDetailComponent } from './draw-match-detail/draw-match-detail.component';
 import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundView, buildDrawView } from './draw-view.model';
+import { DrawMatchListComponent, DrawMatchListGroup } from './draw-match-list/draw-match-list.component';
+import { DrawOverviewStageComponent } from './draw-overview-stage/draw-overview-stage.component';
+import {
+  DrawViewMode,
+  OVERVIEW_MAX_ZOOM,
+  OVERVIEW_MIN_ZOOM,
+  FullscreenKind,
+  readStoredDrawViewMode,
+  requestDrawFullscreen,
+  stepZoom,
+  storeDrawViewMode
+} from './draw-overview.rules';
 
 /** Same breakpoint as the `desktop` SCSS mixin (`src/styles/_mixins.scss`). */
 const WIDE_QUERY = '(min-width: 960px)';
@@ -20,7 +46,7 @@ const NARROW_COLUMNS = 1;
 /** Hidden rounds offered on each side of the header bar: every one on wide screens, the nearest one on narrow ones. */
 const NARROW_JUMPS_PER_SIDE = 1;
 
-export type DrawViewMode = 'bracket' | 'list';
+export type { DrawViewMode } from './draw-overview.rules';
 
 export interface KnockoutColumn {
   round: DrawRoundView;
@@ -58,14 +84,32 @@ export interface KnockoutPage {
 
 let nextId = 0;
 
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Shared, presentational draw view (D8): knockout bracket with paging and connectors, group stage tables and
- * matchdays, round robin, list / bracket toggle and the match detail panel. No HTTP.
+ * matchdays, round robin, the bracket / list / overview switch (S1) and the match detail panel. No HTTP.
  */
 @Component({
   selector: 'app-tournament-bracket',
   standalone: true,
-  imports: [NgTemplateOutlet, MatIcon, TranslatePipe, EmptyStateComponent, DrawMatchCardComponent, DrawStandingsTableComponent, DrawMatchDetailComponent],
+  imports: [
+    NgTemplateOutlet,
+    MatIcon,
+    TranslatePipe,
+    EmptyStateComponent,
+    DrawMatchCardComponent,
+    DrawMatchListComponent,
+    DrawOverviewStageComponent,
+    DrawStandingsTableComponent,
+    DrawMatchDetailComponent
+  ],
   templateUrl: './tournament-bracket.component.html',
   styleUrl: './tournament-bracket.component.scss'
 })
@@ -84,7 +128,8 @@ export class TournamentBracketComponent {
   readonly matchSelected = output<DrawMatch>();
 
   readonly idPrefix = `draw-view-${nextId++}`;
-  readonly mode = signal<DrawViewMode>('bracket');
+  /** Mode chosen by the visitor or the host page; starts with the one remembered in this browser. */
+  private readonly chosenMode = signal<DrawViewMode>(readStoredDrawViewMode(browserStorage()) ?? 'bracket');
   readonly selectedMatch = signal<DrawMatchView | null>(null);
   readonly announcement = signal('');
 
@@ -100,6 +145,73 @@ export class TournamentBracketComponent {
     return buildDrawView(draw ? normalizeTournamentDraw(draw) : null, key => this.i18n.translate(key), this.highlightParticipantId());
   });
 
+  /** Mode shown: the list only exists for knockout phases, so a draw without one shows the bracket instead. */
+  readonly mode = computed<DrawViewMode>(() => {
+    const mode = this.chosenMode();
+    return mode === 'list' && !this.view().hasKnockout ? 'bracket' : mode;
+  });
+
+  /** Overview zoom on top of the fit (1 = whole phase on screen). */
+  readonly zoom = signal(1);
+  readonly zoomLabel = computed(() => `${Math.round(this.zoom() * 100)}%`);
+  readonly canZoomIn = computed(() => this.zoom() < OVERVIEW_MAX_ZOOM);
+  readonly canZoomOut = computed(() => this.zoom() > OVERVIEW_MIN_ZOOM);
+  /** Overview shown fullscreen through the Fullscreen API (`native`) or the in-page fallback (`overlay`). */
+  readonly fullscreen = signal<FullscreenKind | null>(null);
+  private readonly root = viewChild<ElementRef<HTMLElement>>('root');
+  private readonly fullscreenButton = viewChild<ElementRef<HTMLButtonElement>>('fullscreenButton');
+
+  /** List mode groups per knockout phase: its rounds, then the third-place match. */
+  readonly listGroups = computed(() => {
+    const groups = new Map<string, DrawMatchListGroup[]>();
+    for (const phase of this.view().phases) {
+      if (phase.kind !== 'knockout') continue;
+      const rounds: DrawMatchListGroup[] = phase.rounds.map(round => ({
+        key: round.key,
+        title: round.label,
+        spokenTitle: round.spokenLabel,
+        matches: round.matches
+      }));
+      if (phase.thirdPlace) {
+        rounds.push({ key: `third-${phase.id}`, title: phase.thirdPlace.roundLabel, matches: [phase.thirdPlace] });
+      }
+      groups.set(phase.id, rounds);
+    }
+    return groups;
+  });
+
+  constructor() {
+    const doc = this.host.nativeElement.ownerDocument;
+    const onFullscreenChange = () => {
+      if (this.fullscreen() === 'native' && !doc.fullscreenElement) this.fullscreenClosed();
+    };
+    const onKeydown = (event: KeyboardEvent) => {
+      // Native fullscreen leaves on Escape by itself; the overlay does it here. An open match detail closes first.
+      if (event.key === 'Escape' && this.fullscreen() === 'overlay' && !this.selectedMatch()) {
+        event.preventDefault();
+        void this.exitFullscreen();
+      }
+    };
+    doc.addEventListener('fullscreenchange', onFullscreenChange);
+    doc.addEventListener('keydown', onKeydown);
+    inject(DestroyRef).onDestroy(() => {
+      doc.removeEventListener('fullscreenchange', onFullscreenChange);
+      doc.removeEventListener('keydown', onKeydown);
+      if (this.fullscreen() === 'native' && doc.fullscreenElement === this.root()?.nativeElement) {
+        void doc.exitFullscreen?.().catch(() => undefined);
+      }
+    });
+
+    // Fullscreen belongs to the overview: leaving the mode (or the draw becoming empty) leaves fullscreen.
+    effect(() => {
+      if (this.mode() !== 'overview' || this.view().isEmpty) {
+        untracked(() => {
+          if (this.fullscreen()) void this.exitFullscreen();
+        });
+      }
+    });
+  }
+
   readonly knockoutPages = computed(() => {
     const pages = new Map<string, KnockoutPage>();
     for (const phase of this.view().phases) {
@@ -114,8 +226,71 @@ export class TournamentBracketComponent {
     return this.knockoutPages().get(phase.id) ?? this.buildPage(phase);
   }
 
+  /** The visitor picked a mode: it applies and is remembered in this browser for the next draws. */
   setMode(mode: DrawViewMode): void {
-    this.mode.set(mode);
+    this.chosenMode.set(mode);
+    storeDrawViewMode(browserStorage(), mode);
+  }
+
+  /** The host page shows a mode for its context (results tab = list) without changing the remembered one. */
+  showMode(mode: DrawViewMode): void {
+    this.chosenMode.set(mode);
+  }
+
+  /** Back to the remembered mode (bracket when none was chosen). */
+  restoreMode(): void {
+    this.chosenMode.set(readStoredDrawViewMode(browserStorage()) ?? 'bracket');
+  }
+
+  zoomIn(): void {
+    this.zoom.set(stepZoom(this.zoom(), 1));
+  }
+
+  zoomOut(): void {
+    this.zoom.set(stepZoom(this.zoom(), -1));
+  }
+
+  resetZoom(): void {
+    this.zoom.set(1);
+  }
+
+  /** Keyboard zoom on the overview: `+` / `-` step, `0` fits again. */
+  onOverviewKeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const actions: Record<string, () => void> = { '+': () => this.zoomIn(), '=': () => this.zoomIn(), '-': () => this.zoomOut(), '0': () => this.resetZoom() };
+    const action = actions[event.key];
+    if (action) {
+      event.preventDefault();
+      action();
+    }
+  }
+
+  async toggleFullscreen(): Promise<void> {
+    if (this.fullscreen()) {
+      await this.exitFullscreen();
+      return;
+    }
+    const root = this.root()?.nativeElement;
+    if (!root) return;
+    this.fullscreen.set(await requestDrawFullscreen(root));
+    this.focusFullscreenButton();
+  }
+
+  async exitFullscreen(): Promise<void> {
+    const kind = this.fullscreen();
+    if (!kind) return;
+    const doc = this.host.nativeElement.ownerDocument;
+    if (kind === 'native' && doc.fullscreenElement) {
+      // `fullscreenchange` completes the exit; if the browser refuses, close the state anyway.
+      try {
+        await doc.exitFullscreen();
+      } catch {
+        this.fullscreenClosed();
+      }
+      if (this.fullscreen()) this.fullscreenClosed();
+      return;
+    }
+    this.fullscreenClosed();
   }
 
   previous(phase: DrawKnockoutPhaseView): void {
@@ -154,6 +329,8 @@ export class TournamentBracketComponent {
 
   onMatchActivated(match: DrawMatchView, trigger: HTMLElement): void {
     if (this.interactive()) {
+      // The host's result dialog lives outside the fullscreen element, where it would stay hidden.
+      if (this.fullscreen() === 'native') void this.exitFullscreen();
       this.matchSelected.emit(match.source);
       return;
     }
@@ -176,6 +353,15 @@ export class TournamentBracketComponent {
 
   standingsCaption(label: string): string {
     return this.i18n.translate('bracket.standings.caption').replace('{group}', label);
+  }
+
+  private fullscreenClosed(): void {
+    this.fullscreen.set(null);
+    this.focusFullscreenButton();
+  }
+
+  private focusFullscreenButton(): void {
+    afterNextRender(() => this.fullscreenButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private movePage(phase: DrawKnockoutPhaseView, step: -1 | 1): boolean {
