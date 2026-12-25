@@ -6,6 +6,7 @@ namespace ZonarHub.Application.Features.AdminTournaments.Update;
 /// <param name="CategoryTolerance">0 to 3; null keeps the stored tolerance.</param>
 /// <param name="TeamMinMembers">Teams modality only: 1 to 50, at most <paramref name="TeamMaxMembers"/>; null does not restrict. Stored as null for other modalities.</param>
 /// <param name="TeamMaxMembers">Teams modality only: 1 to 50; null does not restrict. Stored as null for other modalities.</param>
+/// <param name="MatchDurationMinutes">15 to 300 minutes; null keeps the stored duration.</param>
 public sealed record UpdateTournamentCommand(
     Guid Id,
     string Name,
@@ -37,5 +38,6 @@ public sealed record UpdateTournamentCommand(
     bool IsPublic = false,
     int? CategoryTolerance = null,
     int? TeamMinMembers = null,
-    int? TeamMaxMembers = null)
+    int? TeamMaxMembers = null,
+    int? MatchDurationMinutes = null)
     : IRequest<Result<TournamentResponse>>;

@@ -556,6 +556,25 @@ public class AdminTournamentRegistrationsEndpointTests
     }
 
     [Fact]
+    public async Task DrawParticipants_CarryTheRegistrationId_SoTheScheduleCanReadTheAvailability()
+    {
+        var h = new RegistrationsTestHarness();
+        var org = await h.OwnOrganizationAsync();
+        var tournament = await h.TournamentAsync(org);
+        var confirmed = h.SeedRegistration(tournament, RegistrationStatus.Confirmed);
+
+        var participant = Assert.Single(Assert.IsType<Ok<IReadOnlyList<DrawParticipantBody>>>(
+            await Endpoints.DrawParticipantsAsync(tournament.Id, h.Sender, CancellationToken.None)).Value!);
+
+        Assert.Equal(confirmed.Registration.Id.Value, participant.RegistrationId);
+        Assert.Equal(confirmed.Registration.Id.Value.ToString(), participant.Id);
+        Assert.Contains(
+            $"\"registrationId\":\"{confirmed.Registration.Id.Value}\"",
+            System.Text.Json.JsonSerializer.Serialize(participant, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RegistrationPlayerAndProfileEndpoints_AreMappedAndRequireTheAdminPolicy()
     {
         var builder = WebApplication.CreateSlimBuilder();

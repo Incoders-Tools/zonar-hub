@@ -25,6 +25,9 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Draws;
 /// classified through <see cref="IDatabaseErrorClassifier"/>, have the same outcome.</para>
 /// <para>The <c>results exist</c> rule only counts results whose status is not scheduled and whose match is in the
 /// stored structure, so a result of a match the structure no longer has (orphan) never blocks a draft.</para>
+/// <para>The match schedule (<c>tournament_match_schedules</c>) follows the draw in the same save: a saved draft
+/// deletes the entries of matches its structure does not have or that are byes, and a deleted draft deletes them all.
+/// Results never change the schedule.</para>
 /// <para>Enum columns use <see cref="DrawWireNames"/>, JSON documents <see cref="TournamentDrawJson"/>, and every
 /// timestamp is written as UTC truncated to microseconds, the precision the stored value keeps. Stored values outside
 /// the contract throw <see cref="JsonException"/>; other store failures keep their <see cref="DbUpdateException"/>.
@@ -114,7 +117,10 @@ internal sealed class TournamentDrawRepository(
         if (stored is null)
             context.TournamentDraws.Add(row);
 
-        await SaveAsync(cancellationToken, row);
+        var stale = await StaleScheduleEntriesAsync(draft.TournamentId, PlayableMatchIds(structure), cancellationToken);
+        context.TournamentMatchSchedules.RemoveRange(stale);
+
+        await SaveAsync(cancellationToken, [row, .. stale]);
         return ToRecord(row);
     }
 
@@ -149,9 +155,12 @@ internal sealed class TournamentDrawRepository(
         if (row.Status != Draft)
             throw Refused(TournamentDrawWriteConflict.NotDraft, row);
 
-        // The results go with the draw (ON DELETE CASCADE); the revision token guards the delete.
+        // The results go with the draw (ON DELETE CASCADE); the revision token guards the delete. The schedule belongs to
+        // the tournament, so its entries are removed in the same save.
+        var schedule = await StaleScheduleEntriesAsync(row.TournamentId, new HashSet<string>(), cancellationToken);
         context.TournamentDraws.Remove(row);
-        await SaveAsync(cancellationToken, row);
+        context.TournamentMatchSchedules.RemoveRange(schedule);
+        await SaveAsync(cancellationToken, [row, .. schedule]);
     }
 
     public async Task<RecordedTournamentDrawResult> UpsertResultAsync(
@@ -246,6 +255,28 @@ internal sealed class TournamentDrawRepository(
             AsUtc(draw.UpdatedAtUtc),
             results.Select(ToResult).ToList());
     }
+
+    /// <summary>The tracked schedule entries of the tournament whose match is not in <paramref name="playable"/>.</summary>
+    private async Task<List<TournamentMatchScheduleRow>> StaleScheduleEntriesAsync(
+        Guid tournamentId,
+        IReadOnlySet<string> playable,
+        CancellationToken cancellationToken)
+    {
+        var entries = await context.TournamentMatchSchedules
+            .Where(entry => entry.TournamentId == tournamentId)
+            .ToListAsync(cancellationToken);
+        var stale = entries.Where(entry => !playable.Contains(entry.MatchId)).ToList();
+        Detach([.. entries.Except(stale)]);
+        return stale;
+    }
+
+    /// <summary>Ids of the structure's matches that are played (byes excluded).</summary>
+    private static IReadOnlySet<string> PlayableMatchIds(ZonarHub.Domain.Draws.Draw structure) =>
+        structure.Phases
+            .SelectMany(phase => phase.Matches)
+            .Where(match => !match.IsBye)
+            .Select(match => match.Id)
+            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The tracked draw at <paramref name="expected"/>; a missing draw or another revision is refused.</summary>
     private async Task<TournamentDrawRow> FindExpectedAsync(

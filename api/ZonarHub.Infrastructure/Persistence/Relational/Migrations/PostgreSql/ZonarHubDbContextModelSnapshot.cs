@@ -2096,6 +2096,44 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.HasAnnotation("ZonarHub:DataClass", "Tenant");
                 });
 
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentCourtSlotRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CourtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("court_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tournament_court_slots");
+
+                    b.HasIndex(new[] { "CourtId" }, "ix_tournament_court_slots_court");
+
+                    b.HasIndex(new[] { "TournamentId", "Date" }, "ix_tournament_court_slots_tournament_date");
+
+                    b.ToTable("tournament_court_slots", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentDrawMatchResultRow", b =>
                 {
                     b.Property<Guid>("DrawId")
@@ -2263,6 +2301,51 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("tournament_draws", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentMatchScheduleRow", b =>
+                {
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.Property<string>("MatchId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("match_id");
+
+                    b.Property<Guid>("CourtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("court_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<bool>("Locked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("locked");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("TournamentId", "MatchId")
+                        .HasName("pk_tournament_match_schedules");
+
+                    b.HasIndex(new[] { "CourtId" }, "ix_tournament_match_schedules_court");
+
+                    b.ToTable("tournament_match_schedules", (string)null);
 
                     b.HasAnnotation("ZonarHub:DataClass", "Tenant");
                 });
@@ -2551,6 +2634,10 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.Property<string>("Key")
                         .HasColumnType("text")
                         .HasColumnName("key");
+
+                    b.Property<int>("MatchDurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("match_duration_minutes");
 
                     b.Property<int?>("MaxPairs")
                         .HasColumnType("integer")
@@ -3345,6 +3432,23 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasConstraintName("fk_tenant_sports_sport");
                 });
 
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentCourtSlotRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.CourtRow", null)
+                        .WithMany()
+                        .HasForeignKey("CourtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tournament_court_slots_court");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TournamentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tournament_court_slots_tournament");
+                });
+
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentDrawMatchResultRow", b =>
                 {
                     b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.CourtRow", null)
@@ -3376,6 +3480,23 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tournament_draws_tournament");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentMatchScheduleRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.CourtRow", null)
+                        .WithMany()
+                        .HasForeignKey("CourtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tournament_match_schedules_court");
+
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TournamentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tournament_match_schedules_tournament");
                 });
 
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.TournamentRegistrationParticipantRow", b =>

@@ -13,18 +13,24 @@ public sealed record DrawParticipant
     /// Optional key (e.g. club) for participants that should be kept apart: out of the same group and of the same
     /// first-round knockout match when possible (trimmed, case-insensitive; blank is no key). Stored as given.
     /// </param>
+    /// <param name="registrationId">
+    /// Optional tournament registration the entry was imported from; the match scheduler reads the participants'
+    /// availability from it. The engine ignores it.
+    /// </param>
     public DrawParticipant(
         string id,
         string displayName,
         IReadOnlyList<string>? members = null,
         int? seedRank = null,
-        string? separationKey = null)
+        string? separationKey = null,
+        Guid? registrationId = null)
     {
         Id = id;
         DisplayName = displayName;
         Members = Array.AsReadOnly(members?.ToArray() ?? []);
         SeedRank = seedRank;
         SeparationKey = separationKey;
+        RegistrationId = registrationId;
     }
 
     public string Id { get; }
@@ -36,4 +42,6 @@ public sealed record DrawParticipant
     public int? SeedRank { get; }
 
     public string? SeparationKey { get; }
+
+    public Guid? RegistrationId { get; }
 }
