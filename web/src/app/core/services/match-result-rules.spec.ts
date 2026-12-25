@@ -19,9 +19,11 @@ import {
   findDrawMatch,
   isMatchResultLocked,
   isSuperTiebreakSet,
+  matchAllowsDraw,
   matchResultAvailability,
   matchResultFormValue,
   matchResultIssueKey,
+  hasSameOutcome,
   readSetScore,
   scoringRulesFromOptions,
   statusAllowsSets,
@@ -167,9 +169,9 @@ describe('match-result-rules', () => {
 
   it('reads the scoring rules from the draw options, with the D3 defaults', () => {
     expect(scoringRulesFromOptions(null)).toEqual(DEFAULT_SCORING_RULES);
-    expect(DEFAULT_SCORING_RULES).toEqual({ bestOf: 3, thirdSetSuperTiebreak: true });
-    expect(scoringRulesFromOptions({ scoring: { bestOf: 3, thirdSetSuperTiebreak: false } })).toEqual(NO_SUPER);
-    expect(scoringRulesFromOptions({ thirdSetSuperTiebreak: false })).toEqual(NO_SUPER);
+    expect(DEFAULT_SCORING_RULES).toEqual({ bestOf: 3, thirdSetSuperTiebreak: true, kind: 'sets' });
+    expect(scoringRulesFromOptions({ scoring: { bestOf: 3, thirdSetSuperTiebreak: false } })).toEqual({ ...NO_SUPER, kind: 'sets' });
+    expect(scoringRulesFromOptions({ thirdSetSuperTiebreak: false })).toEqual({ ...NO_SUPER, kind: 'sets' });
     expect(isSuperTiebreakSet(2, RULES)).toBeTrue();
     expect(isSuperTiebreakSet(1, RULES)).toBeFalse();
     expect(isSuperTiebreakSet(2, NO_SUPER)).toBeFalse();
@@ -361,6 +363,165 @@ describe('match-result-rules', () => {
         status: 'scheduled', sets: [], winnerSide: null, courtName: 'Central',
         scheduledAt: '2026-11-20T09:30:00Z', startedAt: null, finishedAt: null
       });
+    });
+  });
+
+  describe('goal results (S3)', () => {
+    const GOALS: DrawScoringRules = { ...RULES, kind: 'goals' };
+    const goals = (home: number, away: number) => ({ home, away });
+
+    function goalForm(overrides: Partial<MatchResultFormValue> = {}): MatchResultFormValue {
+      return formValue({
+        winnerSide: null,
+        sets: formValue().sets.map(() => ({ home: null, away: null, tiebreakHome: null, tiebreakAway: null })),
+        goals: { home: null, away: null },
+        penalties: { home: null, away: null },
+        ...overrides
+      });
+    }
+
+    it('reads the scoring kind of the draw options, sets when absent or unknown', () => {
+      expect(scoringRulesFromOptions({ scoring: { kind: 'goals', bestOf: 3, thirdSetSuperTiebreak: true } }).kind).toBe('goals');
+      expect(scoringRulesFromOptions({ scoring: { kind: 'Goals' } }).kind).toBe('goals');
+      expect(scoringRulesFromOptions({ scoring: { thirdSetSuperTiebreak: true } }).kind).toBe('sets');
+      expect(scoringRulesFromOptions(null).kind).toBe('sets');
+      expect(DEFAULT_SCORING_RULES.kind).toBe('sets');
+    });
+
+    it('allows a draw in group and round robin matches only', () => {
+      const draw = buildGroupsThenKnockoutDraw();
+      expect(matchAllowsDraw(draw, 'G-A-R1-M1')).toBeTrue();
+      expect(matchAllowsDraw(draw, 'KO-R1-M1')).toBeFalse();
+      expect(matchAllowsDraw(buildKnockoutDraw(4), 'KO-R1-M1')).toBeFalse();
+      expect(matchAllowsDraw(draw, 'missing')).toBeFalse();
+    });
+
+    const cases: Array<[string, TournamentDrawMatchResultRequest, boolean, string | null]> = [
+      ['completed 2-1 with the agreeing winner', result({ goals: goals(2, 1), winnerSide: 'home' }), false, null],
+      ['completed 0-3 with the winner omitted', result({ goals: goals(0, 3) }), false, null],
+      ['completed 2-1 with the other winner', result({ goals: goals(2, 1), winnerSide: 'away' }), false, 'winner_mismatch'],
+      ['completed without goals', result({ winnerSide: 'home' }), false, 'goals_required'],
+      ['negative goals', result({ goals: goals(-1, 0) }), false, 'invalid_goals'],
+      ['more than 99 goals', result({ goals: goals(100, 0) }), false, 'invalid_goals'],
+      ['fractional goals', result({ goals: goals(1.5, 0) }), false, 'invalid_goals'],
+      ['group draw 1-1 without winner', result({ goals: goals(1, 1) }), true, null],
+      ['group draw 1-1 with a winner', result({ goals: goals(1, 1), winnerSide: 'home' }), true, 'winner_mismatch'],
+      ['group draw 1-1 with penalties', result({ goals: goals(1, 1), penalties: goals(4, 3) }), true, 'penalties_not_allowed'],
+      ['knockout 1-1 without penalties', result({ goals: goals(1, 1) }), false, 'penalties_required'],
+      ['knockout 1-1 decided 4-3 on penalties', result({ goals: goals(1, 1), penalties: goals(4, 3), winnerSide: 'home' }), false, null],
+      ['knockout 1-1 with tied penalties', result({ goals: goals(1, 1), penalties: goals(4, 4) }), false, 'penalties_required'],
+      ['knockout 1-1 with the penalty loser as winner', result({ goals: goals(1, 1), penalties: goals(4, 3), winnerSide: 'away' }), false, 'winner_mismatch'],
+      ['penalties after a decided score', result({ goals: goals(2, 1), penalties: goals(4, 3) }), false, 'penalties_not_allowed'],
+      ['invalid penalties', result({ goals: goals(0, 0), penalties: goals(-1, 3) }), false, 'invalid_goals'],
+      ['walkover with a winner', result({ status: 'walkover', winnerSide: 'away' }), false, null],
+      ['walkover without a winner', result({ status: 'walkover' }), false, 'winner_required'],
+      ['walkover with goals', result({ status: 'walkover', winnerSide: 'away', goals: goals(0, 3) }), false, 'goals_not_allowed'],
+      ['retired with the score at the stop', result({ status: 'retired', winnerSide: 'away', goals: goals(1, 0) }), false, null],
+      ['retired without goals', result({ status: 'retired', winnerSide: 'home' }), false, null],
+      ['retired without a winner', result({ status: 'retired', goals: goals(1, 0) }), false, 'winner_required'],
+      ['retired with penalties', result({ status: 'retired', winnerSide: 'home', goals: goals(1, 1), penalties: goals(4, 3) }), false, 'penalties_not_allowed'],
+      ['live score in progress', result({ status: 'inProgress', goals: goals(1, 0) }), false, null],
+      ['live score while scheduled', result({ status: 'scheduled', goals: goals(0, 0) }), false, null],
+      ['in progress with a winner', result({ status: 'inProgress', goals: goals(1, 0), winnerSide: 'home' }), false, 'winner_not_allowed'],
+      ['in progress with penalties', result({ status: 'inProgress', goals: goals(1, 1), penalties: goals(1, 0) }), false, 'penalties_not_allowed']
+    ];
+    for (const [name, body, allowsDraw, expected] of cases) {
+      it(name, () => expect<string | null>(validateMatchResult(body, GOALS, allowsDraw)?.code ?? null).toBe(expected));
+    }
+
+    it('rejects goals and penalties in a sets draw', () => {
+      const won = { sets: [set(6, 4), set(6, 3)], winnerSide: 'home' as const };
+      expect(validateMatchResult(result({ ...won, goals: goals(2, 0) }), RULES)?.code).toBe('goals_not_allowed');
+      expect(validateMatchResult(result({ ...won, penalties: goals(2, 0) }), RULES)?.code).toBe('penalties_not_allowed');
+    });
+
+    it('maps the goal codes to translated messages in es, en and pt', () => {
+      for (const code of ['goals_required', 'goals_not_allowed', 'invalid_goals', 'penalties_required', 'penalties_not_allowed'] as const) {
+        for (const locale of ['es', 'en', 'pt'] as const) {
+          expect(TRANSLATIONS[locale][matchResultIssueKey({ code })]).withContext(`${locale} ${code}`).toBeTruthy();
+        }
+      }
+    });
+
+    it('builds a goals body with the derived winner and no sets', () => {
+      expect(toMatchResultRequest(goalForm({ goals: { home: 2, away: 1 } }), GOALS)).toEqual({
+        status: 'completed', sets: [], goals: { home: 2, away: 1 }, winnerSide: 'home', courtName: null,
+        scheduledAt: null, startedAt: null, finishedAt: null
+      });
+      expect(toMatchResultRequest(goalForm({ goals: { home: 0, away: 2 }, winnerSide: 'home' }), GOALS).winnerSide).toBe('away');
+    });
+
+    it('saves an equal score in a group match as a draw, without penalties', () => {
+      const body = toMatchResultRequest(goalForm({ goals: { home: 1, away: 1 }, penalties: { home: 4, away: 3 } }), GOALS, true);
+      expect(body.winnerSide).toBeNull();
+      expect(body.goals).toEqual({ home: 1, away: 1 });
+      expect('penalties' in body).toBeFalse();
+      expect(validateMatchResult(body, GOALS, true)).toBeNull();
+    });
+
+    it('decides an equal knockout score on penalties', () => {
+      const body = toMatchResultRequest(goalForm({ goals: { home: 1, away: 1 }, penalties: { home: 3, away: 5 } }), GOALS);
+      expect(body.penalties).toEqual({ home: 3, away: 5 });
+      expect(body.winnerSide).toBe('away');
+      expect(validateMatchResult(body, GOALS)).toBeNull();
+
+      const pending = goalForm({ goals: { home: 1, away: 1 } });
+      expect(toMatchResultRequest(pending, GOALS).winnerSide).toBeNull();
+      expect(validateMatchResultForm(pending, GOALS)?.code).toBe('penalties_required');
+    });
+
+    it('sends penalties only for an equal completed score', () => {
+      const decided = toMatchResultRequest(goalForm({ goals: { home: 2, away: 1 }, penalties: { home: 4, away: 3 } }), GOALS);
+      expect('penalties' in decided).toBeFalse();
+    });
+
+    it('keeps the chosen winner of a walkover without goals and of a retired match with the score at the stop', () => {
+      const walkover = toMatchResultRequest(goalForm({ status: 'walkover', winnerSide: 'away', goals: { home: 1, away: 0 } }), GOALS);
+      expect(walkover.winnerSide).toBe('away');
+      expect('goals' in walkover).toBeFalse();
+
+      const retired = toMatchResultRequest(goalForm({ status: 'retired', winnerSide: 'away', goals: { home: 1, away: 0 } }), GOALS);
+      expect(retired.winnerSide).toBe('away');
+      expect(retired.goals).toEqual({ home: 1, away: 0 });
+    });
+
+    it('sends a live score without a winner and omits empty goals', () => {
+      const live = toMatchResultRequest(goalForm({ status: 'inProgress', goals: { home: 0, away: 0 } }), GOALS);
+      expect(live.goals).toEqual({ home: 0, away: 0 });
+      expect(live.winnerSide).toBeNull();
+      expect('goals' in toMatchResultRequest(goalForm({ status: 'inProgress' }), GOALS)).toBeFalse();
+    });
+
+    it('reports half-filled goals and penalties before the domain rules', () => {
+      expect(validateMatchResultForm(goalForm({ goals: { home: 2, away: null } }), GOALS)?.code).toBe('invalid_goals');
+      expect(validateMatchResultForm(goalForm({ goals: { home: 1, away: 1 }, penalties: { home: 3, away: null } }), GOALS)?.code)
+        .toBe('penalties_required');
+      expect(validateMatchResultForm(goalForm(), GOALS)?.code).toBe('goals_required');
+      expect(validateMatchResultForm(goalForm({ goals: { home: 3, away: 1 } }), GOALS)).toBeNull();
+    });
+
+    it('never sends goals in a sets draw', () => {
+      const body = toMatchResultRequest(formValue({ goals: { home: 2, away: 1 }, penalties: { home: 1, away: 0 } }), RULES);
+      expect('goals' in body).toBeFalse();
+      expect('penalties' in body).toBeFalse();
+      expect(body.sets.length).toBe(2);
+    });
+
+    it('fills the form from a stored goal result', () => {
+      const value = matchResultFormValue(buildMatchResult({
+        status: 'completed', winnerSide: 'away', goals: { home: 2, away: 2 }, penalties: { home: 3, away: 4 }
+      }), GOALS);
+      expect(value.goals).toEqual({ home: 2, away: 2 });
+      expect(value.penalties).toEqual({ home: 3, away: 4 });
+      expect(matchResultFormValue(null, GOALS).goals).toEqual({ home: null, away: null });
+    });
+
+    it('treats a different score as a different outcome (lock rule)', () => {
+      const current = buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 2, away: 1 } });
+      expect(hasSameOutcome(current, result({ goals: goals(2, 1), winnerSide: 'home' }))).toBeTrue();
+      expect(hasSameOutcome(current, result({ goals: goals(3, 1), winnerSide: 'home' }))).toBeFalse();
+      const shootout = buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 1, away: 1 }, penalties: { home: 4, away: 3 } });
+      expect(hasSameOutcome(shootout, result({ goals: goals(1, 1), penalties: goals(5, 3), winnerSide: 'home' }))).toBeFalse();
     });
   });
 });

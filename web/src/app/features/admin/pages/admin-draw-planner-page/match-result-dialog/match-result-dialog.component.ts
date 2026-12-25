@@ -28,12 +28,16 @@ import {
   MatchResultLock,
   OTHER_COURT,
   clearMatchResultRequest,
+  goalsNeedPenalties,
+  isGoalsScoring,
   isMatchResultLocked,
   isSuperTiebreakSet,
+  matchAllowsDraw,
   matchResultFormValue,
   matchResultIssueKey,
   scoringRulesFromOptions,
   setShowsTiebreak,
+  statusAllowsGoals,
   statusAllowsSets,
   statusRequiresWinner,
   toMatchResultRequest
@@ -46,6 +50,15 @@ type SetRow = FormGroup<{
   tiebreakAway: FormControl<number | null>;
 }>;
 
+type GoalsGroup = FormGroup<{
+  home: FormControl<number | null>;
+  away: FormControl<number | null>;
+}>;
+
+function goalsGroup(): GoalsGroup {
+  return new FormGroup({ home: new FormControl<number | null>(null), away: new FormControl<number | null>(null) });
+}
+
 const STATUSES: DrawMatchStatus[] = ['scheduled', 'inProgress', 'completed', 'walkover', 'retired'];
 
 let nextId = 0;
@@ -54,6 +67,9 @@ let nextId = 0;
  * Result dialog of one draw match (F3, D3/D4): status, winner, sets (third set as super tie-break when the draw
  * options say so), court (a listed court of the tournament or free text, D13) and times. Validates with the shared match result rules before emitting the D5 body;
  * the page saves it and passes back `saving` and the translated API `errorKey`.
+ *
+ * A goals draw (S3, `options.scoring.kind`) takes goals per side instead of sets: the winner of a completed match
+ * follows the score, a level score is a draw in a group or round robin match and goes to penalties in a knockout one.
  */
 @Component({
   selector: 'app-match-result-dialog',
@@ -90,17 +106,20 @@ export class MatchResultDialogComponent implements OnInit {
   /** Read by the form validator: plain fields, set in `ngOnInit` once the inputs are known. */
   private rulesValue: DrawScoringRules = DEFAULT_SCORING_RULES;
   private lockValue: MatchResultLock | undefined;
+  private allowsDrawValue = false;
 
   readonly form = new FormGroup({
     status: new FormControl<DrawMatchStatus>('scheduled', { nonNullable: true }),
     winnerSide: new FormControl<DrawSide | null>(null),
     sets: new FormArray<SetRow>([]),
+    goals: goalsGroup(),
+    penalties: goalsGroup(),
     courtId: new FormControl('', { nonNullable: true }),
     courtName: new FormControl('', { nonNullable: true }),
     scheduledAt: new FormControl('', { nonNullable: true }),
     startedAt: new FormControl('', { nonNullable: true }),
     finishedAt: new FormControl('', { nonNullable: true })
-  }, { validators: matchResultValidator(() => this.rulesValue, () => this.lockValue) });
+  }, { validators: matchResultValidator(() => this.rulesValue, () => this.lockValue, () => this.allowsDrawValue) });
 
   private readonly value = signal<MatchResultFormValue>(this.form.getRawValue());
   readonly issue = signal<MatchResultIssue | null>(null);
@@ -109,8 +128,32 @@ export class MatchResultDialogComponent implements OnInit {
   readonly rules = computed(() => scoringRulesFromOptions(this.draw().options));
   readonly locked = computed(() => isMatchResultLocked(this.draw(), this.match().id));
   readonly status = computed(() => this.value().status);
-  readonly needsWinner = computed(() => statusRequiresWinner(this.status()));
-  readonly allowsSets = computed(() => statusAllowsSets(this.status()));
+  readonly goalsMode = computed(() => isGoalsScoring(this.rules()));
+  /** Group or round robin match: a level goals score is a draw. */
+  readonly allowsDraw = computed(() => matchAllowsDraw(this.draw(), this.match().id));
+  /** A goals draw derives the winner of a completed match from the score; the other statuses ask for it. */
+  readonly needsWinner = computed(() =>
+    statusRequiresWinner(this.status()) && !(this.goalsMode() && this.status() === 'completed'));
+  readonly allowsSets = computed(() => !this.goalsMode() && statusAllowsSets(this.status()));
+  readonly allowsGoals = computed(() => this.goalsMode() && statusAllowsGoals(this.status()));
+  /** Knockout match completed level on goals: the penalties row shows and is required. */
+  readonly showsPenalties = computed(() => this.goalsMode() && goalsNeedPenalties(this.value(), this.allowsDraw()));
+  readonly statusHintKey = computed(() =>
+    `adminDraw.resultDialog.${this.goalsMode() ? 'goalsStatusHint' : 'statusHint'}.${this.status()}`);
+
+  /** Outcome line of a completed goals match: the derived winner, a draw, or the penalties still missing. */
+  readonly outcomeText = computed(() => {
+    if (!this.goalsMode() || this.status() !== 'completed') return '';
+    const request = toMatchResultRequest(this.value(), this.rules(), this.allowsDraw());
+    const goals = request.goals;
+    if (!goals) return '';
+    if (request.winnerSide) {
+      const name = request.winnerSide === 'home' ? this.homeName() : this.awayName();
+      const key = request.penalties ? 'adminDraw.resultDialog.outcome.penalties' : 'adminDraw.resultDialog.outcome.winner';
+      return this.i18n.translate(key).replace('{name}', name);
+    }
+    return this.i18n.translate(this.allowsDraw() ? 'adminDraw.resultDialog.outcome.draw' : 'adminDraw.resultDialog.outcome.pending');
+  });
   readonly startedAt = computed(() => this.value().startedAt || null);
   /** "Other court" is chosen: the free-text court input shows. */
   readonly showsCourtName = computed(() => this.value().courtId === OTHER_COURT);
@@ -153,6 +196,7 @@ export class MatchResultDialogComponent implements OnInit {
     const current = this.match().result;
     this.rulesValue = rules;
     this.lockValue = { locked: this.locked(), current };
+    this.allowsDrawValue = this.allowsDraw();
 
     const initial = matchResultFormValue(current, rules);
     initial.sets.forEach(() => this.form.controls.sets.push(this.buildSetRow(), { emitEvent: false }));
@@ -178,6 +222,12 @@ export class MatchResultDialogComponent implements OnInit {
     return !!row && setShowsTiebreak(row, index, this.rules());
   }
 
+  goalsLabel(side: DrawSide, penalties = false): string {
+    const name = side === 'home' ? this.homeName() : this.awayName();
+    const key = penalties ? 'adminDraw.resultDialog.aria.penalties' : 'adminDraw.resultDialog.aria.goals';
+    return this.i18n.translate(key).replace('{name}', name);
+  }
+
   inputLabel(index: number, side: DrawSide, tiebreak = false): string {
     const name = side === 'home' ? this.homeName() : this.awayName();
     const key = tiebreak ? 'adminDraw.resultDialog.aria.tiebreak' : 'adminDraw.resultDialog.aria.games';
@@ -186,7 +236,7 @@ export class MatchResultDialogComponent implements OnInit {
 
   submit(): void {
     if (!this.canSubmit()) return;
-    this.submitted.emit(toMatchResultRequest(this.form.getRawValue(), this.rules()));
+    this.submitted.emit(toMatchResultRequest(this.form.getRawValue(), this.rules(), this.allowsDraw()));
   }
 
   requestClear(): void {

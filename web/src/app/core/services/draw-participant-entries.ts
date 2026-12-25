@@ -5,6 +5,7 @@ import {
   TournamentDrawRequestOptions,
   TournamentDrawRequestParticipant
 } from '../models/tournament-draw.model';
+import { ScoringKind, toScoringKind } from '../models/sport.model';
 
 /**
  * Pure helpers of the admin draw page (D9): participant entries typed or pasted by the organizer, their
@@ -65,6 +66,8 @@ export interface DrawFormatSettings {
   groupSize: number;
   qualifiersPerGroup: number;
   thirdSetSuperTiebreak: boolean;
+  /** How results are recorded (S3): sets, or goals with draws in groups and penalties in knockout. */
+  scoringKind: ScoringKind;
 }
 
 /** First issue of one entry, independent of the other entries. */
@@ -227,9 +230,14 @@ export function toDrawRequestParticipants(entries: DrawParticipantEntry[]): Tour
   });
 }
 
-/** Options of the selected format only (D5); group stages also use the round robin legs inside each group. */
+/**
+ * Options of the selected format only (D5); group stages also use the round robin legs inside each group. The scoring
+ * kind is always sent; the super tie-break only for sets.
+ */
 export function drawOptionsForRequest(format: DrawFormat, settings: DrawFormatSettings): TournamentDrawRequestOptions {
-  const scoring = { thirdSetSuperTiebreak: settings.thirdSetSuperTiebreak };
+  const scoring = settings.scoringKind === 'goals'
+    ? { kind: settings.scoringKind }
+    : { kind: settings.scoringKind, thirdSetSuperTiebreak: settings.thirdSetSuperTiebreak };
   if (format === 'roundRobin') {
     return { roundRobin: { legs: settings.legs }, scoring };
   }
@@ -254,7 +262,7 @@ export function drawFormatSettingsFromOptions(
     knockout?: { thirdPlaceMatch?: boolean };
     roundRobin?: { legs?: number };
     groups?: { groupCount?: number | null; groupSize?: number | null; qualifiersPerGroup?: number };
-    scoring?: { thirdSetSuperTiebreak?: boolean };
+    scoring?: { kind?: unknown; thirdSetSuperTiebreak?: boolean };
     thirdSetSuperTiebreak?: boolean;
   };
   const groupCount = value.groups?.groupCount ?? null;
@@ -265,7 +273,9 @@ export function drawFormatSettingsFromOptions(
     groupCount: groupCount ?? defaults.groupCount,
     groupSize: value.groups?.groupSize ?? defaults.groupSize,
     qualifiersPerGroup: value.groups?.qualifiersPerGroup ?? defaults.qualifiersPerGroup,
-    thirdSetSuperTiebreak: value.scoring?.thirdSetSuperTiebreak ?? value.thirdSetSuperTiebreak ?? defaults.thirdSetSuperTiebreak
+    thirdSetSuperTiebreak: value.scoring?.thirdSetSuperTiebreak ?? value.thirdSetSuperTiebreak ?? defaults.thirdSetSuperTiebreak,
+    // A stored draw without a kind reads as sets (contract); `defaults` only fill an unset value.
+    scoringKind: value.scoring?.kind == null ? defaults.scoringKind : toScoringKind(value.scoring.kind)
   };
 }
 

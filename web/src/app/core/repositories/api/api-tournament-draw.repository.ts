@@ -65,7 +65,12 @@ const KNOWN_DRAW_CODES = new Set([
   'draws.results.bye_match',
   'draws.results.participants_pending',
   'draws.results.locked_by_next_match',
-  'draws.results.invalid_court'
+  'draws.results.invalid_court',
+  'draws.results.goals_required',
+  'draws.results.goals_not_allowed',
+  'draws.results.invalid_goals',
+  'draws.results.penalties_required',
+  'draws.results.penalties_not_allowed'
 ]);
 
 const DRAW_CODE_PREFIX = 'draws.';

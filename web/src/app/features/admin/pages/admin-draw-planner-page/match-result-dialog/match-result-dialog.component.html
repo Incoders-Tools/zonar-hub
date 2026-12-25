@@ -25,7 +25,7 @@
               </label>
             }
           </div>
-          <p class="match-result__field-hint" data-hint="status">{{ ('adminDraw.resultDialog.statusHint.' + status()) | t }}</p>
+          <p class="match-result__field-hint" data-hint="status">{{ statusHintKey() | t }}</p>
         </fieldset>
 
         @if (needsWinner()) {
@@ -42,6 +42,44 @@
               </label>
             </div>
           </fieldset>
+        }
+
+        <!-- Goals draw (S3): goals per side; the winner of a completed match follows the score -->
+        @if (allowsGoals()) {
+          <fieldset class="match-result__fieldset" data-field="goals" formGroupName="goals">
+            <legend>{{ 'adminDraw.resultDialog.fields.goals' | t }}</legend>
+            <p class="match-result__field-hint">{{ 'adminDraw.resultDialog.goalsHint' | t }}</p>
+            <div class="match-result__sets">
+              <span class="match-result__sets-head" aria-hidden="true"></span>
+              <span class="match-result__sets-head" aria-hidden="true">{{ homeName() }}</span>
+              <span class="match-result__sets-head" aria-hidden="true">{{ awayName() }}</span>
+              <div class="match-result__set">
+                <span class="match-result__set-label">{{ 'adminDraw.resultDialog.fields.goals' | t }}</span>
+                <input class="match-result__number" type="number" min="0" max="99" inputmode="numeric" formControlName="home"
+                  data-goals="home" [attr.aria-label]="goalsLabel('home')" />
+                <input class="match-result__number" type="number" min="0" max="99" inputmode="numeric" formControlName="away"
+                  data-goals="away" [attr.aria-label]="goalsLabel('away')" />
+              </div>
+            </div>
+          </fieldset>
+          @if (showsPenalties()) {
+            <fieldset class="match-result__fieldset" data-field="penalties" formGroupName="penalties">
+              <legend>{{ 'adminDraw.resultDialog.fields.penalties' | t }} *</legend>
+              <p class="match-result__field-hint">{{ 'adminDraw.resultDialog.penaltiesHint' | t }}</p>
+              <div class="match-result__sets">
+                <div class="match-result__set">
+                  <span class="match-result__set-label">{{ 'adminDraw.resultDialog.fields.penalties' | t }}</span>
+                  <input class="match-result__number" type="number" min="0" max="99" inputmode="numeric" formControlName="home"
+                    data-penalties="home" [attr.aria-label]="goalsLabel('home', true)" />
+                  <input class="match-result__number" type="number" min="0" max="99" inputmode="numeric" formControlName="away"
+                    data-penalties="away" [attr.aria-label]="goalsLabel('away', true)" />
+                </div>
+              </div>
+            </fieldset>
+          }
+          @if (outcomeText()) {
+            <p class="match-result__outcome" data-field="outcome" role="status">{{ outcomeText() }}</p>
+          }
         }
 
         @if (allowsSets()) {

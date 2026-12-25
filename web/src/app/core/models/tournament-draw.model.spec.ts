@@ -77,6 +77,22 @@ describe('tournament draw enum normalisation', () => {
     ]);
   });
 
+  it('keeps the goals and penalties of a goal result and leaves them out of a set result', () => {
+    const draw = withResults(buildKnockoutDraw(4), {
+      'KO-R1-M1': buildMatchResult({
+        status: 'completed', winnerSide: 'away', goals: { home: 1, away: 1 }, penalties: { home: 3, away: 4 }
+      }),
+      'KO-R1-M2': buildMatchResult({ status: 'completed', winnerSide: 'home', goals: null, penalties: null })
+    });
+
+    const [goalMatch, setMatch] = normalizeTournamentDraw(draw).phases[0].rounds[0].matches;
+
+    expect(goalMatch.result?.goals).toEqual({ home: 1, away: 1 });
+    expect(goalMatch.result?.penalties).toEqual({ home: 3, away: 4 });
+    expect(setMatch.result && 'goals' in setMatch.result).toBeFalse();
+    expect(setMatch.result && 'penalties' in setMatch.result).toBeFalse();
+  });
+
   it('reads the randomization mode when the payload carries it', () => {
     const raw = { ...buildKnockoutDraw(2), randomization: { mode: 'Random', seed: 42 } } as unknown as TournamentDraw;
 

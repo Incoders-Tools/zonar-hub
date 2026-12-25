@@ -125,7 +125,8 @@ export class AdminSportsPageComponent implements OnInit {
     { titleKey: 'admin.sports.help.section3Title', items: [
       'admin.sports.help.section3Item1',
       'admin.sports.help.section3Item2',
-      'admin.sports.help.section3Item3'
+      'admin.sports.help.section3Item3',
+      'admin.sports.help.section3Item4'
     ] }
   ];
 

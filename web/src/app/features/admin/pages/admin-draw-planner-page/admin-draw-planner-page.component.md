@@ -48,7 +48,8 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 | `thirdPlaceMatch` | Single elimination and groups then knockout. Shared `zh-switch`. |
 | `legs` | 1 or 2; round robin and the group stage. |
 | `groupSizing` + `groupCount` (≥ 1) / `groupSize` (≥ 2), `qualifiersPerGroup` (≥ 1) | Groups then knockout; only the chosen sizing is sent. |
-| `thirdSetSuperTiebreak` | Scoring option used by result entry (D3). Shared `zh-switch` with the rule as its hint. |
+| `thirdSetSuperTiebreak` | Scoring option used by result entry (D3). Shared `zh-switch` with the rule as its hint; shown for a sets draw only. |
+| `scoringKind` | "Forma de puntuar" (S3): `sets` or `goals`, shared `zh-option-cards` (single). A new draw takes the tournament sport's `scoringKind` (`DrawPlannerService.sportScoringKind`, read from the sports catalog lookups; `sets` when unknown); a stored draw takes `options.scoring.kind` (absent = `sets`). Sent as `options.scoring.kind`; a goals draw sends no `thirdSetSuperTiebreak`. |
 | `randomizationMode` | `seeded` (seed ranks respected) · `random` (seed ranks ignored). |
 | `seed` | Optional unsigned 64-bit decimal. Empty → the API generates one; after a preview the field shows the seed used, so saving reproduces the previewed draw. |
 | `participants` | `FormArray` of rows (`id`, `displayName`, `member1`, `member2`, `teamMembers`, `seedRank`, `separationKey`, `registrationId`). |
@@ -128,7 +129,7 @@ Concurrent modification (D12): when save draft, publish, unpublish, delete or a 
 
 ## Business help
 
-Inline hints (`data-hint`): result entry (or save first on a preview), results lock, fix participants, saving a published draw returns it to draft, preview vs save vs regenerate, save before publish, unpublish before delete, a draw with results cannot be deleted, and public visibility (public tournament → shown on its public page; private tournament → not public until the tournament is public). The help button explains the steps, the paste syntax, the import of confirmed registrations, states, results, result entry (opening a match, set rules, super tie-break, statuses, the lock rule, clearing, the court picker, concurrent changes) and visibility (clubs are never shown publicly).
+Inline hints (`data-hint`): result entry (or save first on a preview), results lock, fix participants, saving a published draw returns it to draft, preview vs save vs regenerate, save before publish, unpublish before delete, a draw with results cannot be deleted, and public visibility (public tournament → shown on its public page; private tournament → not public until the tournament is public). The help button explains the steps, the paste syntax, the import of confirmed registrations, states, results, result entry (opening a match, set rules, super tie-break, goals draws, statuses, the lock rule, clearing, the court picker, concurrent changes) and visibility (clubs are never shown publicly).
 
 ## Accessibility notes
 

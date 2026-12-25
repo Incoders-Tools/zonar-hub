@@ -12,7 +12,8 @@ import { CollapsibleSectionComponent } from '../../../../../shared/components/co
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
-import { Sport, TournamentModality } from '../../../../../core/models';
+import { SCORING_KINDS, Sport, TournamentModality } from '../../../../../core/models';
+import { ZhOptionCard, ZhOptionCardsComponent } from '../../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { SportsFacadeService } from '../sports-facade.service';
 import { ActiveToggleComponent } from '../../../../../shared/components/active-toggle/active-toggle.component';
 import { SportIconComponent } from '../../../../../shared/components/sport-icon/sport-icon.component';
@@ -33,7 +34,8 @@ import { SportIconComponent } from '../../../../../shared/components/sport-icon/
     CollapsibleSectionComponent,
     ActiveToggleComponent,
     SportIconComponent,
-    ChildCollectionGridComponent
+    ChildCollectionGridComponent,
+    ZhOptionCardsComponent
   ],
   templateUrl: './sports-form-panel.component.html',
   styleUrl: './sports-form-panel.component.scss'
@@ -60,6 +62,18 @@ export class SportsFormPanelComponent {
     const locale = this.i18n.locale();
     const nameKey = locale === 'en' ? 'nameEn' : locale === 'pt' ? 'namePt' : 'nameEs';
     return [{ key: nameKey, labelKey: 'admin.modalities.column.name', type: 'display' as const }];
+  });
+
+  /** How the sport's draws record results (S3): the default scoring kind of a new draw. */
+  readonly scoringKindOptions = computed<ZhOptionCard[]>(() => {
+    const labels = { sets: 'Sets', goals: 'Goals' } as const;
+    return SCORING_KINDS.map(value => ({
+      value,
+      label: this.i18n.translate(`admin.sports.form.scoringKind${labels[value]}`),
+      description: this.i18n.translate(`admin.sports.form.scoringKind${labels[value]}Hint`),
+      icon: value === 'goals' ? 'sports_soccer' : 'sports_tennis',
+      iconSource: 'material' as const
+    }));
   });
 
   readonly activeModalities = computed(() =>
@@ -92,6 +106,7 @@ export class SportsFormPanelComponent {
       icon: [''],
       iconSource: ['unicode'],
       sortOrder: ['', [Validators.min(0)]],
+      scoringKind: ['sets'],
       isActive: [true]
     });
 
@@ -121,6 +136,7 @@ export class SportsFormPanelComponent {
         icon: sport.icon || '',
         iconSource: sport.iconSource || 'unicode',
         sortOrder: sport.sortOrder || '',
+        scoringKind: sport.scoringKind ?? 'sets',
         isActive: sport.isActive
       });
       // Disable key field when editing
@@ -137,6 +153,7 @@ export class SportsFormPanelComponent {
         this.form.get('name')?.disable();
         this.form.get('icon')?.disable();
         this.form.get('sortOrder')?.disable();
+        this.form.get('scoringKind')?.disable();
       }
     } else {
       this.isEditing = false;

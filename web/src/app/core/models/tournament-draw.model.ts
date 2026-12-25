@@ -7,6 +7,8 @@
  * to the UI; the shared draw view also normalises its input, so the call is idempotent.
  */
 
+import { ScoringKind } from './sport.model';
+
 export type DrawStatus = 'draft' | 'published';
 export type DrawFormat = 'singleElimination' | 'roundRobin' | 'groupsThenKnockout';
 export type DrawParticipationFormat = 'individual' | 'pair' | 'team';
@@ -96,6 +98,9 @@ export interface DrawGoalsScore {
   home: number;
   away: number;
 }
+
+/** Name used by the result entry code; the same shape as {@link DrawGoalsScore}. */
+export type DrawGoalScore = DrawGoalsScore;
 
 export interface DrawMatchResult {
   status: DrawMatchStatus;
@@ -197,7 +202,8 @@ export interface TournamentDrawRequestOptions {
   roundRobin?: { legs: number };
   /** Exactly one of `groupCount` / `groupSize`. */
   groups?: { groupCount?: number; groupSize?: number; qualifiersPerGroup: number };
-  scoring?: { thirdSetSuperTiebreak: boolean };
+  /** Without `kind` the API uses the tournament sport's scoring kind; the super tie-break applies to sets only. */
+  scoring?: { kind?: ScoringKind; thirdSetSuperTiebreak?: boolean };
 }
 
 export interface TournamentDrawRequest {
@@ -216,6 +222,10 @@ export interface TournamentDrawRequest {
 export interface TournamentDrawMatchResultRequest {
   status: DrawMatchStatus;
   sets: DrawSetScore[];
+  /** Goals draws only; omitted for set draws, which reject it. */
+  goals?: DrawGoalScore | null;
+  /** A knockout match level on goals; omitted otherwise. */
+  penalties?: DrawGoalScore | null;
   winnerSide: DrawSide | null;
   /** A listed court (`DrawCourt.id`); sent without `courtName`, the API stores the court's current name. */
   courtId?: string | null;
