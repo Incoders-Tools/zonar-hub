@@ -33,11 +33,14 @@ interface RegistrationListApiDto {
 }
 
 interface DrawParticipantApiDto {
+  /** The registration id (D5). */
   id: string;
   displayName: string;
   members: string[];
   seedRank: number | null;
   separationKey: string | null;
+  /** Match scheduling; older APIs omit it and `id` is the registration id. */
+  registrationId?: string | null;
 }
 
 /** Problem codes of `docs/api/admin-registrations.md` (Registrations); each has a `registrations.errors.*` translation. */
@@ -152,7 +155,9 @@ export class ApiRegistrationRepository implements RegistrationRepository {
       displayName: row.displayName,
       members: [...(row.members ?? [])],
       seedRank: row.seedRank ?? null,
-      separationKey: row.separationKey ?? null
+      separationKey: row.separationKey ?? null,
+      // The draw keeps it so the scheduler reads the registration's availability
+      registrationId: row.registrationId ?? row.id
     }));
   }
 

@@ -132,6 +132,28 @@ describe('ApiTournamentAdminRepository public visibility contract', () => {
     expect((await updated).categoryTolerance).toBe(3);
   });
 
+  it('maps the match duration and reads 90 when the response predates it (match scheduling)', async () => {
+    const result = repository.getAll();
+    http.expectOne('/api/admin/tournaments?organizationId=org-1').flush({ items: [{ ...dto, matchDurationMinutes: 60 }, dto] });
+
+    const [set, older] = await result;
+    expect([set.matchDurationMinutes, older.matchDurationMinutes]).toEqual([60, 90]);
+  });
+
+  it('sends the match duration on create, 90 when unset, and maps its refusal to the translation key', async () => {
+    const created = repository.create(createInput({ matchDurationMinutes: 75 }));
+    const createRequest = http.expectOne('/api/admin/tournaments');
+    expect(createRequest.request.body.matchDurationMinutes).toBe(75);
+    createRequest.flush({ ...dto, matchDurationMinutes: 75 });
+    expect((await created).matchDurationMinutes).toBe(75);
+
+    const unset = repository.create(createInput());
+    const unsetRequest = http.expectOne('/api/admin/tournaments');
+    expect(unsetRequest.request.body.matchDurationMinutes).toBe(90);
+    unsetRequest.flush({ title: 'Bad Request', status: 400, code: 'tournaments.invalid_match_duration' }, { status: 400, statusText: 'Bad Request' });
+    await expectAsync(unset).toBeRejectedWithError('tournaments.errors.invalid_match_duration');
+  });
+
   it('maps the team size and reads no limit when the response predates it (teams S4)', async () => {
     const result = repository.getAll();
     http.expectOne('/api/admin/tournaments?organizationId=org-1').flush({

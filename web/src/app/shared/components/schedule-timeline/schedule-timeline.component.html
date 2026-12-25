@@ -1,0 +1,82 @@
+<div class="zst">
+  <!-- Wide screens: lanes per court on a time axis; the region scrolls sideways with the keyboard too -->
+  <div class="zst__scroller" role="region" tabindex="0" [attr.aria-label]="label() || ('scheduleTimeline.label' | t)">
+    <div class="zst__grid" [style.--zst-hours]="hourCount()">
+      <span class="zst__corner" aria-hidden="true">{{ 'scheduleTimeline.court' | t }}</span>
+      <div class="zst__axis" aria-hidden="true">
+        @for (hour of hours(); track hour.label) {
+          <span class="zst__hour" [style.left.%]="hour.left">{{ hour.label }}</span>
+        }
+      </div>
+
+      @for (lane of lanes(); track lane.court.id) {
+        <span class="zst__court" [id]="'zst-court-' + lane.court.id">{{ lane.court.name }}</span>
+        <div class="zst__lane" [attr.data-court]="lane.court.id">
+          @for (hour of hours(); track hour.label) {
+            <span class="zst__tick" aria-hidden="true" [style.left.%]="hour.left"></span>
+          }
+          @for (window of lane.windows; track $index) {
+            <span class="zst__open" data-part="open-window" aria-hidden="true" [style.left.%]="window.left" [style.width.%]="window.width"></span>
+          }
+          <ul class="zst__blocks" [attr.aria-labelledby]="'zst-court-' + lane.court.id">
+            @for (block of lane.blocks; track block.id) {
+              <li class="zst__block-item" [style.left.%]="block.left" [style.width.%]="block.width">
+                <button type="button" class="zst__block"
+                  [attr.data-match]="block.id"
+                  [attr.data-tone]="block.tone % 4"
+                  [class.zst__block--flagged]="block.flagged"
+                  [class.zst__block--selected]="selectedId() === block.id"
+                  [attr.aria-label]="block.ariaLabel"
+                  [attr.aria-pressed]="selectedId() === block.id"
+                  (click)="select(block.id)">
+                  <span class="zst__block-head">
+                    <span class="zst__block-time">{{ block.start }}</span>
+                    @if (block.locked) {
+                      <mat-icon class="zst__block-icon" data-icon="locked" aria-hidden="true">lock</mat-icon>
+                    }
+                    @if (block.flagged) {
+                      <mat-icon class="zst__block-icon zst__block-icon--flag" data-icon="flagged" aria-hidden="true">warning</mat-icon>
+                    }
+                  </span>
+                  <span class="zst__block-title">{{ block.title }}</span>
+                  <span class="zst__block-detail">{{ block.detail }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Small screens: the same day as an agenda ordered by time -->
+  @if (agenda().length > 0) {
+    <ol class="zst__agenda" [attr.aria-label]="label() || ('scheduleTimeline.label' | t)">
+      @for (block of agenda(); track block.id) {
+        <li>
+          <button type="button" class="zst__agenda-item"
+            [attr.data-agenda-match]="block.id"
+            [attr.data-tone]="block.tone % 4"
+            [class.zst__agenda-item--flagged]="block.flagged"
+            [attr.aria-label]="block.ariaLabel"
+            (click)="select(block.id)">
+            <span class="zst__agenda-time">{{ block.start }}<span class="zst__agenda-end">{{ block.end }}</span></span>
+            <span class="zst__agenda-body">
+              <span class="zst__agenda-court">{{ block.courtName }}</span>
+              <span class="zst__block-title">{{ block.title }}</span>
+              <span class="zst__block-detail">{{ block.detail }}</span>
+              @if (block.flagged && block.flagLabel) {
+                <span class="zst__agenda-flag">{{ block.flagLabel }}</span>
+              }
+            </span>
+            @if (block.locked) {
+              <mat-icon class="zst__block-icon" aria-hidden="true">lock</mat-icon>
+            }
+          </button>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="zst__agenda-empty">{{ 'scheduleTimeline.empty' | t }}</p>
+  }
+</div>

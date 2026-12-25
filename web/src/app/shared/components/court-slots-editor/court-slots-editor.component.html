@@ -1,0 +1,139 @@
+<section class="zcs" [attr.aria-labelledby]="inputId() + '-title'">
+  <header class="zcs__header">
+    <h3 class="zcs__title" [id]="inputId() + '-title'">{{ 'courtSlotsEditor.title' | t }}</h3>
+    <p class="zcs__hint">{{ 'courtSlotsEditor.hint' | t }}</p>
+  </header>
+
+  @if (days().length === 0) {
+    <p class="zcs__hint zcs__hint--warning" data-state="no-days" role="status">
+      <mat-icon aria-hidden="true">event_busy</mat-icon>{{ 'courtSlotsEditor.noDays' | t }}
+    </p>
+  } @else if (courts().length === 0) {
+    <p class="zcs__hint zcs__hint--warning" data-state="no-courts" role="status">
+      <mat-icon aria-hidden="true">sports_tennis</mat-icon>{{ 'courtSlotsEditor.noCourts' | t }}
+    </p>
+  } @else {
+    <div class="zcs__days">
+      <span class="zcs__label" [id]="inputId() + '-days'">{{ 'courtSlotsEditor.day' | t }}</span>
+      <zh-option-cards
+        data-field="slot-day"
+        mode="single"
+        variant="chip"
+        [options]="dayOptions()"
+        [value]="selectedDay()"
+        [ariaLabelledby]="inputId() + '-days'"
+        (selectionChange)="selectDay($event)" />
+      <span class="zcs__hint">{{ 'courtSlotsEditor.dayHint' | t }}</span>
+    </div>
+
+    <div class="zcs__bulk" role="group" [attr.aria-labelledby]="inputId() + '-all'">
+      <span class="zcs__label" [id]="inputId() + '-all'">{{ 'courtSlotsEditor.allCourts' | t }}</span>
+      <div class="zcs__presets">
+        @for (preset of presets; track preset.key) {
+          <button type="button" class="zcs__preset" [attr.data-preset]="preset.key" data-scope="all" (click)="applyPreset(preset, null)">
+            {{ ('courtSlotsEditor.presets.' + preset.key) | t }}
+          </button>
+        }
+        <button type="button" class="zcs__text-btn" data-action="clear-day" [disabled]="!selectedDayHasSlots()" (click)="clearDay()">
+          {{ 'courtSlotsEditor.clearDay' | t }}
+        </button>
+      </div>
+    </div>
+
+    <ul class="zcs__courts">
+      @for (court of courts(); track court.id) {
+        <li class="zcs__court" [attr.data-court]="court.id">
+          <div class="zcs__court-head">
+            <span class="zcs__court-name" [id]="inputId() + '-court-' + court.id">{{ court.name }}</span>
+            <div class="zcs__presets" role="group" [attr.aria-label]="('courtSlotsEditor.presetsFor' | t).replace('{court}', court.name)">
+              @for (preset of presets; track preset.key) {
+                <button type="button" class="zcs__preset zcs__preset--small" [attr.data-preset]="preset.key" (click)="applyPreset(preset, court.id)">
+                  {{ ('courtSlotsEditor.presets.' + preset.key) | t }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (rows(court.id).length === 0) {
+            <p class="zcs__empty" data-state="court-empty">{{ 'courtSlotsEditor.courtEmpty' | t }}</p>
+          } @else {
+            <ul class="zcs__windows" [attr.aria-labelledby]="inputId() + '-court-' + court.id">
+              @for (index of rows(court.id); track group(index)) {
+                <li class="zcs__window" [attr.data-window]="index" [class.zcs__window--invalid]="!!issueKey(index)">
+                  <div class="zcs__time">
+                    <label class="zcs__time-label" [attr.for]="fieldId(index, 'start')">{{ 'courtSlotsEditor.from' | t }}</label>
+                    <input class="zcs__time-input" type="time" step="900" data-field="start" [id]="fieldId(index, 'start')"
+                      [formControl]="group(index).controls.start"
+                      [attr.aria-invalid]="issueKey(index) ? 'true' : null"
+                      [attr.aria-describedby]="issueKey(index) ? fieldId(index, 'issue') : null" />
+                  </div>
+                  <div class="zcs__time">
+                    <label class="zcs__time-label" [attr.for]="fieldId(index, 'end')">{{ 'courtSlotsEditor.to' | t }}</label>
+                    <input class="zcs__time-input" type="time" step="900" data-field="end" [id]="fieldId(index, 'end')"
+                      [formControl]="group(index).controls.end"
+                      [attr.aria-invalid]="issueKey(index) ? 'true' : null"
+                      [attr.aria-describedby]="issueKey(index) ? fieldId(index, 'issue') : null" />
+                  </div>
+                  <button type="button" class="zcs__remove" data-action="remove-window"
+                    [attr.aria-label]="('courtSlotsEditor.remove' | t).replace('{court}', court.name)"
+                    (click)="removeWindow(index)">
+                    <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                  </button>
+                  @if (issueKey(index); as issue) {
+                    <span class="zcs__issue" role="alert" [id]="fieldId(index, 'issue')">{{ issue | t }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          <button type="button" class="zcs__add" data-action="add-window" (click)="addWindow(court.id)">
+            <mat-icon aria-hidden="true">add</mat-icon>
+            <span>{{ 'courtSlotsEditor.add' | t }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+
+    @if (days().length > 1) {
+      <div class="zcs__copy">
+        <span class="zcs__label" [id]="inputId() + '-copy'">{{ ('courtSlotsEditor.copyTo' | t).replace('{day}', dayLabel(selectedDay())) }}</span>
+        <zh-option-cards
+          data-field="copy-targets"
+          mode="multiple"
+          variant="chip"
+          [options]="copyOptions()"
+          [value]="copyTargets()"
+          [ariaLabelledby]="inputId() + '-copy'"
+          (selectionChange)="setCopyTargets($event)" />
+        <div class="zcs__copy-actions">
+          <app-async-button data-action="copy-day" variant="secondary"
+            [disabled]="copyTargets().length === 0 || !selectedDayHasSlots()" (clicked)="copyToTargets()">
+            <mat-icon aria-hidden="true">content_copy</mat-icon>{{ 'courtSlotsEditor.copy' | t }}
+          </app-async-button>
+          <span class="zcs__hint">{{ 'courtSlotsEditor.copyHint' | t }}</span>
+        </div>
+      </div>
+    }
+
+    <footer class="zcs__footer">
+      @if (issueCount() > 0) {
+        <p class="zcs__hint zcs__hint--error" data-state="slot-issues" role="status">
+          {{ ('courtSlotsEditor.issueCount' | t).replace('{count}', '' + issueCount()).replace('{days}', issueDays()) }}
+        </p>
+      } @else if (!dirty()) {
+        <p class="zcs__hint" data-state="saved">{{ 'courtSlotsEditor.noChanges' | t }}</p>
+      }
+      @if (staleCount() > 0) {
+        <button type="button" class="zcs__text-btn" data-action="remove-stale" (click)="removeStale()">
+          {{ ('courtSlotsEditor.removeStale' | t).replace('{count}', '' + staleCount()) }}
+        </button>
+      }
+      @if (errorKey(); as error) {
+        <p class="zcs__hint zcs__hint--error" role="alert" data-state="save-error">{{ error | t }}</p>
+      }
+      <app-async-button data-action="save-slots" [loading]="saving()" [disabled]="!canSave()" (clicked)="save()">
+        {{ 'courtSlotsEditor.save' | t }}
+      </app-async-button>
+    </footer>
+  }
+</section>

@@ -224,6 +224,26 @@
         </div>
       }
 
+      <!-- Match duration (match scheduling): the length of each match in the draw planner's schedule -->
+      <div class="tournaments-form__field" data-field="match-duration">
+        <label for="tournament-match-duration">{{ 'admin.tournaments.form.matchDuration' | t }}</label>
+        <input
+          id="tournament-match-duration"
+          type="number"
+          inputmode="numeric"
+          step="5"
+          formControlName="matchDurationMinutes"
+          [min]="matchDurationMin"
+          [max]="matchDurationMax"
+          [class.error]="!!matchDurationErrorKey()"
+          [attr.aria-invalid]="matchDurationErrorKey() ? 'true' : null"
+        />
+        <app-field-hint [text]="'admin.tournaments.form.matchDuration.hint' | t" [label]="'admin.tournaments.form.matchDuration' | t" />
+        @if (matchDurationErrorKey(); as errorKey) {
+          <span class="tournaments-form__error" role="alert" data-error="match-duration">{{ errorKey | t }}</span>
+        }
+      </div>
+
       <!-- Active Status -->
       <div class="tournaments-form__field tournaments-form__field--toggle">
         <label>{{ 'admin.tournaments.form.status' | t }}</label>

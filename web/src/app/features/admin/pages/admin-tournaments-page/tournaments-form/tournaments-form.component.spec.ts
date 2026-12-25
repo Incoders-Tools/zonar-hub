@@ -332,6 +332,61 @@ describe('TournamentsFormComponent public visibility', () => {
     });
   });
 
+  describe('match duration (match scheduling)', () => {
+    const durationInput = () => host().querySelector<HTMLInputElement>('#tournament-match-duration');
+    const durationError = () => host().querySelector('[data-error="match-duration"]')?.textContent?.trim();
+    const type = (value: string) => {
+      durationInput()!.value = value;
+      durationInput()!.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('starts a new tournament at 90 minutes with its translated label and hint, and saves it as a number', async () => {
+      await render(null);
+      const i18n = TestBed.inject(I18nService);
+      expect(host().querySelector('label[for="tournament-match-duration"]')?.textContent?.trim()).toBe(i18n.translate('admin.tournaments.form.matchDuration'));
+      expect(host().querySelector('[data-field="match-duration"] app-field-hint')?.textContent).toContain(i18n.translate('admin.tournaments.form.matchDuration.hint'));
+      expect(durationInput()!.value).toBe('90');
+    });
+
+    it('shows the stored duration, a stored tournament without one as 90, and saves the edited value', async () => {
+      await render({ ...baseTournament, matchDurationMinutes: 60 });
+      expect(durationInput()!.value).toBe('60');
+      type('75');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ matchDurationMinutes: 75 }));
+    });
+
+    it('reads a stored tournament without a duration as 90', async () => {
+      await render(baseTournament);
+      expect(durationInput()!.value).toBe('90');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ matchDurationMinutes: 90 }));
+    });
+
+    for (const value of ['14', '301', '', '45.5']) {
+      it(`refuses "${value}" with the translated range message and sends nothing`, async () => {
+        await render(baseTournament);
+        type(value);
+        await submit();
+        fixture.detectChanges();
+        expect(durationError()).toBe(TestBed.inject(I18nService).translate('admin.tournaments.error.matchDurationRange'));
+        expect(facade.saveTournament).not.toHaveBeenCalled();
+      });
+    }
+
+    it('accepts both bounds, 15 and 300', async () => {
+      await render(baseTournament);
+      type('15');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ matchDurationMinutes: 15 }));
+      type('300');
+      await submit();
+      expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ matchDurationMinutes: 300 }));
+      expect(durationError()).toBeUndefined();
+    });
+  });
+
   describe('eligibility profile picker (R2b, L8)', () => {
     it('lists the organization profiles, marks inactive ones and explains the inactive fallback', async () => {
       await render(null);
@@ -514,7 +569,7 @@ describe('TournamentsFormComponent public visibility', () => {
       const selects = controls.filter(({ control }) => control.tagName === 'SELECT' || control.matches('.zh-select__trigger'));
       const inputs = controls.filter(({ control }) => control.tagName === 'INPUT');
       expect(selects.length).toBeGreaterThan(2);
-      expect(inputs.map(({ control }) => control.getAttribute('formcontrolname'))).toEqual(['name', 'maxPairs']);
+      expect(inputs.map(({ control }) => control.getAttribute('formcontrolname'))).toEqual(['name', 'maxPairs', 'matchDurationMinutes']);
 
       for (const { control, cell } of controls) {
         const style = getComputedStyle(control);

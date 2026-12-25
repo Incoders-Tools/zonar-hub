@@ -7,6 +7,7 @@ import { AdminDrawPlannerPageComponent } from './admin-draw-planner-page.compone
 import { ApiTournamentDrawRepository } from '../../../../core/repositories/api/api-tournament-draw.repository';
 import { ApiTournamentAdminRepository } from '../../../../core/repositories/api/api-tournament-admin.repository';
 import { ApiRegistrationRepository } from '../../../../core/repositories/api/api-registration.repository';
+import { ApiTournamentScheduleRepository } from '../../../../core/repositories/api/api-tournament-schedule.repository';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TournamentService } from '../../../../core/services/tournament.service';
 import { TournamentDisplayNamesService, TournamentNameLookups } from '../../../../core/services/tournament-display-names.service';
@@ -62,6 +63,7 @@ describe('AdminDrawPlannerPageComponent', () => {
   let element: HTMLElement;
   let drawRepo: jasmine.SpyObj<ApiTournamentDrawRepository>;
   let registrationRepo: jasmine.SpyObj<ApiRegistrationRepository>;
+  let scheduleRepo: jasmine.SpyObj<ApiTournamentScheduleRepository>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let params: BehaviorSubject<ParamMap>;
   let routeSnapshot: { queryParamMap: ParamMap };
@@ -75,6 +77,10 @@ describe('AdminDrawPlannerPageComponent', () => {
     drawRepo.getCourts.and.resolveTo([{ id: 'court-1', name: 'Central' }, { id: 'court-2', name: 'Lateral' }]);
     registrationRepo = jasmine.createSpyObj<ApiRegistrationRepository>('ApiRegistrationRepository', ['getDrawParticipants']);
     registrationRepo.getDrawParticipants.and.resolveTo([]);
+    scheduleRepo = jasmine.createSpyObj<ApiTournamentScheduleRepository>('ApiTournamentScheduleRepository',
+      ['getSlots', 'saveSlots', 'getSchedule', 'generate', 'updateMatch', 'unscheduleMatch']);
+    scheduleRepo.getSlots.and.resolveTo([]);
+    scheduleRepo.getSchedule.and.resolveTo({ items: [], unplaced: [] });
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'warning', 'info']);
     params = new BehaviorSubject(convertToParamMap({ tournamentId: 't-1' }));
     routeSnapshot = { queryParamMap: convertToParamMap({}) };
@@ -92,6 +98,7 @@ describe('AdminDrawPlannerPageComponent', () => {
         { provide: ActivatedRoute, useValue: { paramMap: params.asObservable(), snapshot: routeSnapshot } },
         { provide: ApiTournamentDrawRepository, useValue: drawRepo },
         { provide: ApiRegistrationRepository, useValue: registrationRepo },
+        { provide: ApiTournamentScheduleRepository, useValue: scheduleRepo },
         { provide: ApiTournamentAdminRepository, useValue: { getById: jasmine.createSpy('getById').and.resolveTo(tournament) } },
         { provide: TournamentService, useValue: tournamentService },
         { provide: TournamentDisplayNamesService, useValue: { loadLookups: () => Promise.resolve(lookups) } },
@@ -668,6 +675,36 @@ describe('AdminDrawPlannerPageComponent', () => {
       ]);
     });
 
+    it('keeps the registration of each imported participant in the saved draw, and none for rows added by hand (match scheduling)', async () => {
+      registrationRepo.getDrawParticipants.and.resolveTo(confirmed.map(participant => ({ ...participant, registrationId: participant.id })));
+      drawRepo.saveDraft.and.resolveTo(draftDraw());
+      await render();
+
+      await click('import-confirmed');
+      component.participants.push(component.createRow());
+      component.participants.at(2).patchValue({ member1: 'Eva Luz', member2: 'Flor Mar' });
+      fixture.detectChanges();
+      await click('save');
+
+      expect(lastRequest(drawRepo.saveDraft).participants.map(p => [p.displayName, p.registrationId ?? null])).toEqual([
+        ['Ana Gil / Bea Paz', 'r-1'], ['Caro Ruiz / Dani Sosa', 'r-2'], ['Eva Luz / Flor Mar', null]
+      ]);
+    });
+
+    it('keeps the registration of the participants of a stored draft when it is saved again (match scheduling)', async () => {
+      const stored = draftDraw();
+      stored.participants = stored.participants.map((participant, index) => index === 0 ? { ...participant, registrationId: 'r-9' } : participant);
+      drawRepo.get.and.resolveTo(stored);
+      drawRepo.saveDraft.and.resolveTo(stored);
+      await render();
+
+      await click('save');
+
+      const sent = lastRequest(drawRepo.saveDraft).participants;
+      expect(sent[0].registrationId).toBe('r-9');
+      expect(sent.slice(1).every(p => p.registrationId === undefined)).toBeTrue();
+    });
+
     it('asks before replacing existing rows and keeps them when cancelled', async () => {
       registrationRepo.getDrawParticipants.and.resolveTo(confirmed);
       await render();
@@ -996,6 +1033,76 @@ describe('AdminDrawPlannerPageComponent', () => {
     it('lists the result rules and the lock rule in the page help', async () => {
       await render();
       expect(component.helpSections.some(section => section.titleKey === 'adminDraw.help.resultEntry.title')).toBeTrue();
+    });
+  });
+
+  describe('schedule step (match scheduling)', () => {
+    const tab = (name: string) => element.querySelector<HTMLButtonElement>(`[role="tab"][data-tab="${name}"]`)!;
+    const translated = (key: string) => TestBed.inject(I18nService).translate(key);
+
+    it('keeps "Cronograma" disabled until the draw is saved and explains why', async () => {
+      await render();
+      expect(tab('draw').getAttribute('aria-selected')).toBe('true');
+      expect(tab('schedule').textContent?.trim()).toContain(translated('adminDraw.tabs.schedule'));
+      expect(tab('schedule').getAttribute('aria-disabled')).toBe('true');
+      expect(text('[data-hint="schedule-needs-draw"]')).toBe(translated('adminDraw.tabs.scheduleLocked'));
+
+      tab('schedule').click();
+      await settle(fixture);
+      expect(tab('draw').getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelector('app-draw-schedule-panel')).toBeNull();
+      expect(scheduleRepo.getSlots).not.toHaveBeenCalled();
+    });
+
+    it('opens the schedule of the saved draw with the tournament courts, and goes back to the draw', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+      expect(tab('schedule').getAttribute('aria-disabled')).toBeNull();
+      expect(element.querySelector('[data-hint="schedule-needs-draw"]')).toBeNull();
+
+      tab('schedule').click();
+      await settle(fixture);
+      expect(tab('schedule').getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelector('app-draw-schedule-panel')).not.toBeNull();
+      expect(element.querySelector('app-tournament-bracket')).toBeNull();
+      expect(drawRepo.getCourts).toHaveBeenCalledOnceWith('t-1');
+      expect(scheduleRepo.getSchedule).toHaveBeenCalledOnceWith('t-1');
+      expect(Array.from(element.querySelectorAll('.zcs__court-name')).map(node => node.textContent?.trim())).toEqual(['Central', 'Lateral']);
+
+      tab('draw').click();
+      await settle(fixture);
+      expect(element.querySelector('app-draw-schedule-panel')).toBeNull();
+      expect(element.querySelector('app-tournament-bracket')).not.toBeNull();
+    });
+
+    it('moves between the steps with the arrow keys', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+      const list = element.querySelector<HTMLElement>('[role="tablist"]')!;
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await settle(fixture);
+      expect(tab('schedule').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('schedule'));
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      await settle(fixture);
+      expect(tab('draw').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('returns to the draw when the draw is deleted while the schedule is open', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      drawRepo.delete.and.resolveTo();
+      await render();
+      component.setTab('schedule');
+      await settle(fixture);
+      await component.confirmDelete();
+      await settle(fixture);
+      expect(component.shownTab()).toBe('draw');
+      expect(element.querySelector('app-draw-schedule-panel')).toBeNull();
+    });
+
+    it('explains the schedule in the page help', async () => {
+      await render();
+      expect(component.helpSections.find(section => section.titleKey === 'adminDraw.help.schedule.title')?.items?.length).toBe(5);
     });
   });
 });

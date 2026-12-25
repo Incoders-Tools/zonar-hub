@@ -20,6 +20,10 @@ Admin draw page (D9) of one tournament: the organizer enters the participants (t
 
 Both routes use `data: { toolKey: 'draw-planner' }` with `toolGuard` (unchanged tool semantics).
 
+## Steps: Cuadro and Cronograma (match scheduling)
+
+The page has two tabs (`role="tablist"`, arrow keys, Home and End): **Cuadro** (everything below) and **Cronograma**, the schedule of the saved draw (`./draw-schedule-panel/`, see its doc). "Cronograma" is disabled (`aria-disabled`, lock icon) until a draw is saved, with the hint `adminDraw.tabs.scheduleLocked`; deleting the draw returns to "Cuadro". Opening it loads the tournament courts (`DrawPlannerService.loadCourts`, the same cache as result entry). The schedule works on the stored draw, never on an unsaved preview; it is public together with the published draw.
+
 ## Inputs / outputs
 
 None (route-level container). The tournament id comes from the `tournamentId` route parameter.
@@ -47,7 +51,7 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 | `thirdSetSuperTiebreak` | Scoring option used by result entry (D3). Shared `zh-switch` with the rule as its hint. |
 | `randomizationMode` | `seeded` (seed ranks respected) · `random` (seed ranks ignored). |
 | `seed` | Optional unsigned 64-bit decimal. Empty → the API generates one; after a preview the field shows the seed used, so saving reproduces the previewed draw. |
-| `participants` | `FormArray` of rows (`id`, `displayName`, `member1`, `member2`, `teamMembers`, `seedRank`, `separationKey`). |
+| `participants` | `FormArray` of rows (`id`, `displayName`, `member1`, `member2`, `teamMembers`, `seedRank`, `separationKey`, `registrationId`). |
 
 Participant columns per format: pair → player 1, player 2, display name (optional, defaults to "Player 1 / Player 2"), seed, club; individual → player, seed, club; team → team name, members separated by `/`, seed, club.
 
@@ -75,6 +79,7 @@ Emphasis (S8): "Replace participants" is the primary `app-async-button` of the p
 - **Replace, not merge.** The import replaces the participant list. S4 says only confirmed registrations go into the draw, so the list must match them exactly: a merge would duplicate a pair already typed by hand (different id, flagged as a duplicate name) and would keep a pair whose registration was cancelled since the last import. Rows can still be added or edited afterwards.
 - With an empty list the import applies at once. With rows already in the list, the shared `app-confirm-dialog` asks first (`adminDraw.import.confirm.*`); cancelling keeps the list untouched.
 - The registration ids become the draw participant ids, so a saved draw keeps them and a later import of the same registrations keeps the same ids.
+- Each imported row also keeps its `registrationId` (a hidden control of the row, no column) and the draw request sends it per participant (optional field): the scheduler reads the registration's availability through it. Rows typed or pasted by hand have none; a stored draft keeps the ones it has when saved again.
 - States: loading (`data-state="import-loading"`, async-button spinner), empty (`data-state="import-empty"`: no confirmed registrations yet), error (`data-state="import-error"`, translated `registrations.errors.*` / `common.*` key). Success toast `adminDraw.import.done` with the count.
 - Locked like the paste when the draw has results. Nothing is saved until the organizer saves the draft.
 - **From registrations (S1).** "Generar cuadro" opens `/admin/tournaments/<id>/draw?import=confirmed` (`DRAW_IMPORT_QUERY_PARAM` / `DRAW_IMPORT_CONFIRMED` in `draw-participant-entries.ts`). Once the tournament is loaded the page runs the same import (same confirm-dialog when a stored draft has rows) and replaces the address without the parameter, so a reload does not import again. A draw with results imports nothing and warns with `adminDraw.import.lockedByResults`.
@@ -135,7 +140,7 @@ Inline hints (`data-hint`): result entry (or save first on a preview), results l
 
 ## i18n notes
 
-Keys under `adminDraw.*` (page, including `adminDraw.import.*`, `adminDraw.publicLink.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
+Keys under `adminDraw.*` (page, including `adminDraw.import.*`, `adminDraw.publicLink.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. The schedule step adds `adminDraw.tabs.*`, `adminDraw.help.schedule.*` and the keys listed in its own doc. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
 
 ## Theming notes
 

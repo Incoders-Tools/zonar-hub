@@ -49,6 +49,12 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - Hint `admin.tournaments.form.teamSize.hint` through the shared `app-field-hint`.
 - Saved as `teamMinMembers` / `teamMaxMembers` of the tournament create/update request.
 
+## Match duration (match scheduling)
+- "Duración de cada partido (minutos)" (`admin.tournaments.form.matchDuration`), a number input after the team size, bound to `matchDurationMinutes`: 90 for a new tournament and for a stored tournament without the field.
+- Whole number 15–300: the client mirror of `tournaments.invalid_match_duration`. An invalid value shows `admin.tournaments.error.matchDurationRange` once edited (or on a save attempt) and nothing is sent; the API refusal is translated (`tournaments.errors.invalid_match_duration`).
+- Hint `admin.tournaments.form.matchDuration.hint` through the shared `app-field-hint`: the draw planner's schedule books this much court time per match. The same value can be changed from the planner's "Cronograma" step.
+- Saved as an integer in the tournament create/update request.
+
 ## Eligibility profile (R2b)
 - `zh-select` next to gender and category, listing the organization's profiles (`facade.eligibilityProfiles()`); inactive ones carry an "inactive" suffix and stay assignable.
 - Help text (`admin.tournaments.form.eligibilityProfileHint`): an active profile defines who may register in each place and replaces the tournament's category, gender and modality; an inactive profile is ignored and the tournament's own rules apply (L8).

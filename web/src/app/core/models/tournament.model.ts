@@ -48,6 +48,11 @@ export interface Tournament {
    */
   teamMinMembers?: number | null;
   teamMaxMembers?: number | null;
+  /**
+   * Minutes one match takes on court (match scheduling): integer 15–300, default 90. Absent on an API without it,
+   * which means the default.
+   */
+  matchDurationMinutes?: number;
   description: string;
   rules: string;
   imageUrl?: string;

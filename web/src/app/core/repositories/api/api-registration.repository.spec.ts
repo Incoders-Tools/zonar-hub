@@ -285,9 +285,17 @@ describe('ApiRegistrationRepository', () => {
         { id: 'r-2', displayName: 'Caro Ruiz / Dani Sosa', members: ['Caro Ruiz', 'Dani Sosa'], seedRank: null, separationKey: null }
       ]);
       expect(await result).toEqual([
-        { id: 'r-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: null, separationKey: 'Norte' },
-        { id: 'r-2', displayName: 'Caro Ruiz / Dani Sosa', members: ['Caro Ruiz', 'Dani Sosa'], seedRank: null, separationKey: null }
+        { id: 'r-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: null, separationKey: 'Norte', registrationId: 'r-1' },
+        { id: 'r-2', displayName: 'Caro Ruiz / Dani Sosa', members: ['Caro Ruiz', 'Dani Sosa'], seedRank: null, separationKey: null, registrationId: 'r-2' }
       ]);
+    });
+
+    it('keeps the registration id the API sends for each participant (match scheduling)', async () => {
+      const result = repository.getDrawParticipants('t-1');
+      http.expectOne(`${baseUrl}/draw-participants`).flush([
+        { id: 'x-1', displayName: 'Ana Gil / Bea Paz', members: ['Ana Gil', 'Bea Paz'], seedRank: null, separationKey: null, registrationId: 'r-7' }
+      ]);
+      expect((await result)[0].registrationId).toBe('r-7');
     });
 
     it('carries the seed rank of each participant (S1)', async () => {

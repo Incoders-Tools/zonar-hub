@@ -1,0 +1,172 @@
+<div class="draw-schedule">
+  <header class="draw-schedule__intro">
+    <h2 class="draw-schedule__title">{{ 'adminSchedule.title' | t }}</h2>
+    <p class="draw-schedule__hint">{{ 'adminSchedule.description' | t }}</p>
+    <p class="draw-schedule__hint" data-hint="schedule-publication">
+      <mat-icon aria-hidden="true">{{ draw().status === 'published' ? 'public' : 'visibility_off' }}</mat-icon>
+      {{ (draw().status === 'published' ? 'adminSchedule.hints.published' : 'adminSchedule.hints.draft') | t }}
+    </p>
+  </header>
+
+  @switch (schedule.status()) {
+    @case ('error') {
+      <app-error-state [message]="schedule.error() ?? 'common.unexpectedError'" (retried)="reload()" />
+    }
+    @case ('ready') {
+      <!-- 1. Match duration: the length of every block of the schedule -->
+      <section class="draw-schedule__card draw-schedule__duration" aria-labelledby="draw-schedule-duration-title">
+        <h3 class="draw-schedule__card-title" id="draw-schedule-duration-title">{{ 'adminSchedule.duration.title' | t }}</h3>
+        <div class="draw-schedule__duration-row">
+          <div class="draw-schedule__field">
+            <label for="draw-schedule-duration">{{ 'adminSchedule.duration.label' | t }}</label>
+            <input id="draw-schedule-duration" type="number" inputmode="numeric" step="5"
+              [min]="durationMin" [max]="durationMax" [formControl]="durationControl"
+              [attr.aria-invalid]="durationInvalid() ? 'true' : null"
+              aria-describedby="draw-schedule-duration-hint" />
+          </div>
+          <app-async-button data-action="save-duration" variant="secondary" [loading]="busy() === 'duration'"
+            [disabled]="!canSaveDuration()" (clicked)="saveDuration()">
+            {{ 'adminSchedule.duration.save' | t }}
+          </app-async-button>
+        </div>
+        @if (durationInvalid()) {
+          <span class="draw-schedule__error" role="alert" data-error="duration">{{ 'adminSchedule.duration.invalid' | t }}</span>
+        } @else {
+          <span class="draw-schedule__hint" id="draw-schedule-duration-hint">{{ 'adminSchedule.duration.hint' | t }}</span>
+        }
+      </section>
+
+      <!-- 2. Court slots per day (S2) -->
+      <section class="draw-schedule__card" [attr.aria-label]="'courtSlotsEditor.title' | t">
+        @switch (courtsStatus()) {
+          @case ('error') {
+            <p class="draw-schedule__error" role="alert" data-state="courts-error">
+              {{ 'adminSchedule.slots.courtsError' | t }}
+              <button type="button" class="draw-schedule__link" data-action="retry-courts" (click)="retryCourts()">{{ 'common.retry' | t }}</button>
+            </p>
+          }
+          @case ('ready') {
+            <zh-court-slots-editor
+              [days]="days()"
+              [courts]="courts()"
+              [slots]="schedule.slots()"
+              [saving]="busy() === 'slots'"
+              [errorKey]="slotsErrorKey()"
+              (saved)="saveSlots($event)" />
+          }
+          @default {
+            <app-loading-state messageKey="adminSchedule.slots.courtsLoading" />
+          }
+        }
+      </section>
+
+      <!-- 3. Generate -->
+      <section class="draw-schedule__card draw-schedule__generate" aria-labelledby="draw-schedule-generate-title">
+        <h3 class="draw-schedule__card-title" id="draw-schedule-generate-title">{{ 'adminSchedule.generate.title' | t }}</h3>
+        <p class="draw-schedule__hint">{{ 'adminSchedule.generate.hint' | t }}</p>
+        <div class="draw-schedule__generate-row">
+          <zh-switch [formControl]="keepLockedControl" inputId="draw-schedule-keep-locked"
+            [label]="'adminSchedule.generate.keepLocked' | t"
+            [hint]="'adminSchedule.generate.keepLockedHint' | t" />
+          <app-async-button data-action="generate-schedule" [loading]="busy() === 'generate'"
+            [disabled]="!!generateBlockerKey() || !!busy()" (clicked)="generate()">
+            <mat-icon aria-hidden="true">event_available</mat-icon>{{ 'adminSchedule.generate.action' | t }}
+          </app-async-button>
+        </div>
+        @if (generateBlockerKey(); as blocker) {
+          <p class="draw-schedule__hint" data-hint="generate-blocked" role="status">{{ blocker | t }}</p>
+        }
+      </section>
+
+      <!-- 4. The schedule: day, timeline, conflicts and the matches without a place -->
+      <section class="draw-schedule__card draw-schedule__result" aria-labelledby="draw-schedule-result-title">
+        <div class="draw-schedule__result-head">
+          <h3 class="draw-schedule__card-title" id="draw-schedule-result-title">{{ 'adminSchedule.schedule.title' | t }}</h3>
+          <span class="draw-schedule__summary" data-field="schedule-summary" role="status">{{ summary() }}</span>
+        </div>
+
+        @if (lastWarnedMatch(); as warned) {
+          <div class="draw-schedule__warnings" data-state="last-warnings" role="status">
+            <p class="draw-schedule__warnings-title">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              {{ ('adminSchedule.warnings.savedFor' | t).replace('{match}', warned.match.roundLabel + ', ' + versus(warned.match)) }}
+            </p>
+            <ul>
+              @for (warning of warned.warnings; track warning) {
+                <li [attr.data-warning]="warning">{{ ('adminSchedule.warnings.' + warning) | t }}</li>
+              }
+            </ul>
+          </div>
+        }
+        @if (flaggedCount() > 0) {
+          <p class="draw-schedule__hint draw-schedule__hint--warning" data-state="conflicts" role="status">
+            <mat-icon aria-hidden="true">warning</mat-icon>
+            {{ ('adminSchedule.schedule.conflicts' | t).replace('{count}', '' + flaggedCount()) }}
+          </p>
+        }
+
+        @if (entries().length === 0) {
+          <app-empty-state message="adminSchedule.schedule.empty" />
+        } @else {
+          <div class="draw-schedule__days">
+            <span class="draw-schedule__label" id="draw-schedule-days">{{ 'adminSchedule.schedule.day' | t }}</span>
+            <zh-option-cards data-field="schedule-day" mode="single" variant="chip"
+              [options]="dayOptions()" [value]="selectedDay()" ariaLabelledby="draw-schedule-days"
+              (selectionChange)="selectDay($event)" />
+          </div>
+          <zh-schedule-timeline
+            [courts]="timelineCourts()"
+            [blocks]="blocks()"
+            [windows]="dayWindows()"
+            [selectedId]="editingMatchId()"
+            [label]="timelineLabel()"
+            (blockSelected)="openMatch($event)" />
+          <p class="draw-schedule__hint">{{ 'adminSchedule.schedule.editHint' | t }}</p>
+        }
+
+        @if (openMatches().length > 0) {
+          <div class="draw-schedule__open" data-state="unplaced">
+            <h4 class="draw-schedule__open-title">
+              {{ ('adminSchedule.unplaced.title' | t).replace('{count}', '' + openMatches().length) }}
+            </h4>
+            <ul class="draw-schedule__open-list">
+              @for (open of openMatches(); track open.match.id) {
+                <li class="draw-schedule__open-item" [attr.data-unplaced]="open.match.id">
+                  <span class="draw-schedule__open-body">
+                    <span class="draw-schedule__open-round">{{ open.match.roundLabel }}</span>
+                    <span class="draw-schedule__open-names">{{ versus(open.match) }}</span>
+                    <span class="draw-schedule__open-reason" [attr.data-reason]="open.reason">{{ ('adminSchedule.unplaced.reasons.' + open.reason) | t }}</span>
+                  </span>
+                  <button type="button" class="draw-schedule__place" data-action="place-match"
+                    [attr.aria-label]="('adminSchedule.unplaced.placeLabel' | t).replace('{match}', open.match.roundLabel + ', ' + versus(open.match))"
+                    (click)="openMatch(open.match.id)">
+                    <mat-icon aria-hidden="true">edit_calendar</mat-icon>{{ 'adminSchedule.unplaced.place' | t }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    }
+    @default {
+      <app-loading-state messageKey="adminSchedule.loading" />
+    }
+  }
+
+  @if (editingMatch(); as match) {
+    <app-schedule-match-dialog
+      [match]="match"
+      [entry]="editingEntry()"
+      [courts]="courts()"
+      [days]="daySelectOptions()"
+      [defaultDate]="selectedDay()"
+      [durationMinutes]="savedDuration()"
+      [saving]="busy() === 'match'"
+      [errorKey]="matchErrorKey()"
+      [warnings]="editingWarnings()"
+      (submitted)="saveMatch($event)"
+      (unscheduled)="unscheduleMatch()"
+      (cancelled)="closeMatch()" />
+  }
+</div>

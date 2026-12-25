@@ -119,6 +119,8 @@ function toRequestBody(request: TournamentDrawRequest): Record<string, unknown> 
       if (participant.seedRank != null) body['seedRank'] = participant.seedRank;
       const separationKey = participant.separationKey?.trim();
       if (separationKey) body['separationKey'] = separationKey;
+      // Optional (match scheduling): only participants imported from registrations carry it
+      if (participant.registrationId) body['registrationId'] = participant.registrationId;
       return body;
     })
   };
