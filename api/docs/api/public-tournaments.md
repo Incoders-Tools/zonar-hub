@@ -135,7 +135,7 @@ The draw is resolved with its results when it is read. Winners and byes move int
 - A slot `kind` is one of `participant` (`participantId`), `bye`, `winnerOf` or `loserOf` (`matchId`), or `groupPosition` (`groupId`, `rank`). `resolvedParticipantId` names who plays in the slot once that is known. Members that are null are omitted.
 - `result` is `null` until a result, court or schedule is recorded. Round `name` is a localization key (`final`, `semifinal`, `matchday`, …).
 - `options` sections that the draw does not use are `null`. `scoring` is always present. A `seedRank` that is null is omitted.
-- `schedule` is the match's day, start and court from the [match schedule](admin-schedule.md), or `null` while it has none. Dates and times are the tournament's local wall-clock times; `courtName` is the court's current name. The admin draw endpoints always return `schedule: null`.
+- `schedule` is the match's day, start and court from the [match schedule](admin-schedule.md), omitted while it has none. Dates and times are the tournament's local wall-clock times; `courtName` is the court's current name. The admin draw endpoints never return `schedule`.
 - The public draw never includes `separationKey`, `separationConflicts`, `registrationId`, court ids, the submitted request, or tournament, organization or tenant ids. The admin draw endpoints return the same shape plus those separation fields and `registrationId`.
 
 ## PublicSchedule

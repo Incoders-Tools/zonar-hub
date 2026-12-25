@@ -17,7 +17,9 @@ namespace ZonarHub.Domain.Scheduling;
 /// restricts). The earliest feasible start wins; between equal starts, the slot listed first.</para>
 /// <para>Rest is a soft preference: when a later feasible start of the same day leaves every known participant one
 /// duration apart from its other matches, the earliest such start is taken instead; otherwise the earliest start is
-/// kept (a zone of three makes one pair play twice in a row). It never moves a match to another day.</para>
+/// kept. It never moves a match to another day and never costs a placement: when resting leaves more matches unplaced
+/// than scheduling without rest, the preference is dropped for the first rested match and the schedule is rebuilt,
+/// until no match is lost (a zone of three on a tight slot plays back to back).</para>
 /// <para>A match that cannot be placed reports <see cref="UnplacedReason.ParticipantUnavailable"/> when some free court
 /// time would fit it but for availability, else <see cref="UnplacedReason.NoSlot"/>.</para>
 /// </remarks>
@@ -33,8 +35,6 @@ public static class MatchScheduler
         if (!MatchDuration.IsValid(request.DurationMinutes))
             throw new ArgumentOutOfRangeException(nameof(request), request.DurationMinutes, "The match duration is out of range.");
 
-        var board = new Board(request);
-        var duration = request.DurationMinutes;
         var slots = request.Slots
             .Select((slot, index) => (Slot: slot, Index: index))
             .OrderBy(item => item.Slot.Date)
@@ -42,7 +42,38 @@ public static class MatchScheduler
             .ThenBy(item => item.Index)
             .Select(item => item.Slot)
             .ToList();
+
+        var withoutRest = Run(request, slots, rest: false, unrested: new HashSet<string>());
+        var unrested = new HashSet<string>(StringComparer.Ordinal);
+        while (true)
+        {
+            var rested = Run(request, slots, rest: true, unrested);
+            if (rested.Result.Unplaced.Count <= withoutRest.Result.Unplaced.Count)
+                return rested.Result;
+
+            var next = rested.RestedMatchIds.FirstOrDefault(matchId => !unrested.Contains(matchId));
+            if (next is null)
+                return withoutRest.Result;
+
+            unrested.Add(next);
+        }
+    }
+
+    /// <summary>
+    /// One greedy pass in playing order. With <paramref name="rest"/>, matches outside <paramref name="unrested"/> take
+    /// the earliest rested start of the day; <c>RestedMatchIds</c> lists, in order, those placed later than their
+    /// earliest feasible start because of it.
+    /// </summary>
+    private static (ScheduleResult Result, List<string> RestedMatchIds) Run(
+        ScheduleRequest request,
+        IReadOnlyList<CourtSlot> slots,
+        bool rest,
+        IReadOnlySet<string> unrested)
+    {
+        var board = new Board(request);
+        var duration = request.DurationMinutes;
         var unplaced = new List<UnplacedMatch>();
+        var restedMatchIds = new List<string>();
 
         foreach (var match in request.Matches)
         {
@@ -86,9 +117,18 @@ public static class MatchScheduler
             // Candidates of one slot ascend; the stable sort keeps the slot order between equal starts.
             var ordered = feasible.OrderBy(candidate => candidate.Start).ToList();
             var earliest = ordered[0];
-            var rested = ordered.FirstOrDefault(candidate =>
-                candidate.Slot.Date == earliest.Slot.Date && board.Rested(match, candidate.Start, candidate.Start + duration, duration));
-            var chosen = rested.Slot is not null ? rested : earliest;
+            var chosen = earliest;
+            if (rest && !unrested.Contains(match.MatchId))
+            {
+                var rested = ordered.FirstOrDefault(candidate =>
+                    candidate.Slot.Date == earliest.Slot.Date && board.Rested(match, candidate.Start, candidate.Start + duration, duration));
+                if (rested.Slot is not null)
+                {
+                    chosen = rested;
+                    if (rested.Start != earliest.Start)
+                        restedMatchIds.Add(match.MatchId);
+                }
+            }
 
             board.Place(match, new ScheduledMatch(
                 match.MatchId,
@@ -98,7 +138,7 @@ public static class MatchScheduler
                 TimeOf(chosen.Start + duration)));
         }
 
-        return new ScheduleResult(board.OrderedEntries(), unplaced);
+        return (new ScheduleResult(board.OrderedEntries(), unplaced), restedMatchIds);
     }
 
     /// <summary>

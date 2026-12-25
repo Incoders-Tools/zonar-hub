@@ -83,7 +83,7 @@ public sealed record DrawRoundResponse(
 
 /// <summary>A match with its slots and its stored result (null when none was recorded).</summary>
 /// <param name="Schedule">
-/// Day, time and court of the match in the public draw (null while it has none); always null in the admin draw, whose
+/// Day, time and court of the match in the public draw; omitted while it has none and always in the admin draw, whose
 /// schedule is <c>GET /api/admin/tournaments/{tournamentId}/schedule</c>.
 /// </param>
 public sealed record DrawMatchResponse(
@@ -95,7 +95,7 @@ public sealed record DrawMatchResponse(
     string? WinnerAdvancesTo,
     string? LoserAdvancesTo,
     DrawMatchResultResponse? Result,
-    DrawMatchScheduleResponse? Schedule = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DrawMatchScheduleResponse? Schedule = null);
 
 /// <summary>When and where a match is played: tournament-local <c>YYYY-MM-DD</c> date and <c>HH:mm</c> start.</summary>
 public sealed record DrawMatchScheduleResponse(string Date, string Start, string CourtName);

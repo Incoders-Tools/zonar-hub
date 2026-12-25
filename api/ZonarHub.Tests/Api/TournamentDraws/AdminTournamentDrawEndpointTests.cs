@@ -635,8 +635,7 @@ public class AdminTournamentDrawEndpointTests
         Assert.Equal("semifinal", round.GetProperty("name").GetString());
 
         var completed = round.GetProperty("matches")[0];
-        Assert.Equal(["id", "roundNumber", "number", "home", "away", "winnerAdvancesTo", "loserAdvancesTo", "result", "schedule"], Names(completed));
-        Assert.Equal(JsonValueKind.Null, completed.GetProperty("schedule").ValueKind);
+        Assert.Equal(["id", "roundNumber", "number", "home", "away", "winnerAdvancesTo", "loserAdvancesTo", "result"], Names(completed));
         Assert.Equal(["kind", "participantId", "resolvedParticipantId"], Names(completed.GetProperty("home")));
         Assert.Equal("participant", completed.GetProperty("home").GetProperty("kind").GetString());
         var result = completed.GetProperty("result");

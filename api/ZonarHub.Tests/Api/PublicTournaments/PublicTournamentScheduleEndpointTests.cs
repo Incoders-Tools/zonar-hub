@@ -119,7 +119,7 @@ public sealed class PublicTournamentScheduleEndpointTests
 
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(draw, Web));
         var round = json.RootElement.GetProperty("phases")[0].GetProperty("rounds")[0].GetProperty("matches");
-        Assert.Equal(JsonValueKind.Null, round[0].GetProperty("schedule").ValueKind);
+        Assert.False(round[0].TryGetProperty("schedule", out _));
         Assert.Equal(
             """{"date":"2026-11-20","start":"18:30","courtName":"Cancha Central"}""",
             round[1].GetProperty("schedule").GetRawText());
