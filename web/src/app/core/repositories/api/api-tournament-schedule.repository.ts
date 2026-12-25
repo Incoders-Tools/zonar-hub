@@ -23,16 +23,13 @@ import { drawErrorKey } from './api-tournament-draw.repository';
  */
 
 /**
- * Schedule codes with a `schedule.errors.*` translation. `schedule.invalid_slots` is the contract code; the others are
- * the natural refusals of a manual move, translated in case the API returns them.
+ * Schedule codes with a `schedule.errors.*` translation. `schedule.invalid_slots` refuses a slot set;
+ * `schedule.invalid_entry` and `schedule.unknown_match` refuse a manual move.
  */
 const KNOWN_SCHEDULE_CODES = new Set([
   'schedule.invalid_slots',
-  'schedule.match_not_found',
-  'schedule.invalid_match',
-  'schedule.invalid_court',
-  'schedule.invalid_date',
-  'schedule.invalid_time'
+  'schedule.invalid_entry',
+  'schedule.unknown_match'
 ]);
 
 const SCHEDULE_CODE_PREFIX = 'schedule.';

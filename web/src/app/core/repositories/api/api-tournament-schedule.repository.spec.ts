@@ -115,14 +115,16 @@ describe('ApiTournamentScheduleRepository', () => {
     it('maps schedule, draw and tenant codes to translated keys', () => {
       expect(scheduleErrorKey(httpError('schedule.invalid_slots', 400))).toBe('schedule.errors.invalid_slots');
       expect(scheduleErrorKey(httpError('schedule.something_new', 400))).toBe('schedule.errors.unexpected');
+      expect(scheduleErrorKey(httpError('schedule.invalid_entry', 400))).toBe('schedule.errors.invalid_entry');
+      expect(scheduleErrorKey(httpError('schedule.unknown_match', 404))).toBe('schedule.errors.unknown_match');
       expect(scheduleErrorKey(httpError('draws.not_found', 404))).toBe('draws.errors.not_found');
       expect(scheduleErrorKey(httpError('tournaments.forbidden', 403))).toBe('tournaments.errors.forbidden');
       expect(scheduleErrorKey(httpError(undefined, 500))).toBe('common.unexpectedError');
     });
 
     it('has a translation in every locale for each key it returns', () => {
-      const keys = ['schedule.errors.invalid_slots', 'schedule.errors.unexpected', 'schedule.errors.match_not_found',
-        'schedule.errors.invalid_match', 'schedule.errors.invalid_court', 'schedule.errors.invalid_date', 'schedule.errors.invalid_time'];
+      const keys = ['schedule.errors.invalid_slots', 'schedule.errors.unexpected', 'schedule.errors.invalid_entry',
+        'schedule.errors.unknown_match'];
       for (const locale of Object.keys(TRANSLATIONS) as (keyof typeof TRANSLATIONS)[]) {
         expect(keys.filter(key => !TRANSLATIONS[locale][key])).withContext(locale).toEqual([]);
       }

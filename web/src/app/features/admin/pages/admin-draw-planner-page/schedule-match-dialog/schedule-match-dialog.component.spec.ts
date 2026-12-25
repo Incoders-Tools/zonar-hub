@@ -96,11 +96,11 @@ describe('ScheduleMatchDialogComponent', () => {
   });
 
   it('shows the translated warnings of the last move and the API error', () => {
-    render({ entry: ENTRY, warnings: ['court_busy', 'participant_unavailable'], errorKey: 'schedule.errors.match_not_found' });
+    render({ entry: ENTRY, warnings: ['court_busy', 'participant_unavailable'], errorKey: 'schedule.errors.unknown_match' });
     expect(Array.from(element.querySelectorAll('[data-state="match-warnings"] li')).map(li => li.textContent?.trim())).toEqual([
       t('adminSchedule.warnings.court_busy'), t('adminSchedule.warnings.participant_unavailable')
     ]);
-    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(t('schedule.errors.match_not_found'));
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(t('schedule.errors.unknown_match'));
   });
 
   it('unschedules and cancels; nothing runs while saving', () => {

@@ -215,12 +215,12 @@ describe('DrawSchedulePanelComponent', () => {
 
   it('keeps the dialog open with the translated error when the move fails', async () => {
     repository.getSchedule.and.resolveTo({ items: [entry('KO-R1-M1')], unplaced: [] });
-    repository.updateMatch.and.rejectWith(new Error('schedule.errors.match_not_found'));
+    repository.updateMatch.and.rejectWith(new Error('schedule.errors.unknown_match'));
     await render();
     element.querySelector<HTMLButtonElement>('.zst__block[data-match="KO-R1-M1"]')!.click();
     fixture.detectChanges();
     await click('save-schedule-match');
-    expect(element.querySelector('app-schedule-match-dialog [role="alert"]')?.textContent?.trim()).toBe(t('schedule.errors.match_not_found'));
+    expect(element.querySelector('app-schedule-match-dialog [role="alert"]')?.textContent?.trim()).toBe(t('schedule.errors.unknown_match'));
   });
 
   it('places an unplaced match from its list and unschedules a scheduled one', async () => {
