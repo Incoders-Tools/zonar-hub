@@ -107,9 +107,9 @@ export interface DrawMatchResult {
   sets: DrawSetScore[];
   winnerSide: DrawSide | null;
   /** Goals draws only; omitted for set sports. Also the live score of a match in progress. */
-  goals?: DrawGoalsScore;
+  goals?: DrawGoalsScore | null;
   /** Penalty shoot-out that decided a knockout match level on goals; omitted otherwise. */
-  penalties?: DrawGoalsScore;
+  penalties?: DrawGoalsScore | null;
   /** Admin responses only (D13): the listed court the result was recorded on. Public responses never carry it. */
   courtId?: string | null;
   /** Court name: the listed court's name when `courtId` is set, else the free text entered. */
