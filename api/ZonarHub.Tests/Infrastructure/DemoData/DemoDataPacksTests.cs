@@ -11,9 +11,9 @@ namespace ZonarHub.Tests.Infrastructure.DemoData;
 
 /// <summary>The demo data packs step of <c>--migrate</c> (<c>DemoData:Packs</c>) against a real PostgreSQL database.</summary>
 [Collection(PostgreSqlCollection.Name)]
-public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
+public sealed class DemoDataPacksTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string Slug = "torneo-demo-2026";
+    internal const string Slug = "torneo-demo-2026";
     private const string AdminEmail = "admin@bootstrap.test";
     private const string AdminPassword = "S3cret-Bootstrap-Pw";
 
@@ -33,14 +33,14 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
     private static readonly Guid Rugby = Guid.Parse("725d42b7-2298-4f55-acf4-4ab99f910fd2");
     private static readonly Guid Pickleball = Guid.Parse("0f4f3d79-7e34-4df2-ae2f-93986db2b09c");
 
-    private const string Migrated = "Database migration completed with PostgreSql: 0 migration(s) applied.";
-    private const string AdminExists = "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.";
-    private const string PadelSeeded =
+    internal const string Migrated = "Database migration completed with PostgreSql: 0 migration(s) applied.";
+    internal const string AdminExists = "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.";
+    internal const string PadelSeeded =
         "Demo data: seeded the tournament from DemoData:TournamentSlug with 28 player(s) and 13 registration(s): " +
         "6 confirmed (4 seeded), 4 pending, 2 waitlisted, 1 cancelled; 1 for gender review.";
     private const string PadelAlreadySeeded =
         "Demo data: the organization of the tournament from DemoData:TournamentSlug already has demo players; nothing changed.";
-    private const string MultisportSeeded =
+    internal const string MultisportSeeded =
         "Demo data pack 'multisport': enabled 5 sport(s), created the complex 'Complejo Demo Multideporte' with 6 court(s), " +
         "created 4 tournament(s); " +
         "Demo Tenis Singles: 9 player(s) and 7 registration(s): 4 confirmed (4 seeded), 2 pending, 1 waitlisted, 0 cancelled; 0 for gender review; " +
@@ -58,7 +58,13 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         "Demo data pack 'teams': nothing changed in the demo team tournaments.";
     private const string DemoTeamNotes = "Demo: equipo de ejemplo";
 
-    private static string FutbolDrawn(string pack) =>
+    private readonly DemoDatabases _databases = new(fixture);
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _databases.ClearPoolsAsync();
+
+    internal static string FutbolDrawn(string pack) =>
         $"Demo data pack '{pack}': Demo Fútbol 5 Libre: published a round-robin goals draw of 3 team(s) with 2 result(s), " +
         "3-1 and 1-1; 1 match(es) left to play.";
 
@@ -402,7 +408,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
     [Fact]
     public async Task Run_WithoutASystemAdministrator_SkipsThePackWithoutFailing()
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        var db = await _databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null, null, withAdmin: false));
         await AddTournamentAsync(db);
 
@@ -681,15 +687,18 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         return draw.Value;
     }
 
-    private async Task<string> MigratedWithAdminAsync()
+    private Task<string> MigratedWithAdminAsync() => MigratedWithAdminAsync(_databases);
+
+    /// <summary>A new database of <paramref name="databases"/>, migrated, with the bootstrap administrator.</summary>
+    internal static async Task<string> MigratedWithAdminAsync(DemoDatabases databases)
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        var db = await databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null, null));
         return db;
     }
 
     /// <summary>A public men's doubles padel tournament of the 7ª category, like the owner's current one.</summary>
-    private static async Task<TournamentRow> AddTournamentAsync(string db)
+    internal static async Task<TournamentRow> AddTournamentAsync(string db)
     {
         await using var context = PostgreSqlFixture.CreateContext(db);
         var tenant = TestRows.Tenant("demo");
@@ -749,9 +758,9 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         Assert.False(await context.OrganizationSports.AnyAsync());
     }
 
-    private static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines);
+    internal static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines);
 
-    private static IConfiguration Configuration(string connectionString, string? slug, string? packs, bool withAdmin = true) =>
+    internal static IConfiguration Configuration(string connectionString, string? slug, string? packs, bool withAdmin = true) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -764,7 +773,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
             })
             .Build();
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(IConfiguration configuration)
+    internal static async Task<(int ExitCode, string Output, string Error)> RunAsync(IConfiguration configuration)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();

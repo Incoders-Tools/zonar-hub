@@ -8,7 +8,7 @@ namespace ZonarHub.Tests.Infrastructure.DemoData;
 
 /// <summary>The demo data step of <c>--migrate</c> (<c>DemoData:TournamentSlug</c>) against a real PostgreSQL database.</summary>
 [Collection(PostgreSqlCollection.Name)]
-public sealed class DemoDataSeederTests(PostgreSqlFixture fixture)
+public sealed class DemoDataSeederTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
     private const string Slug = "torneo-demo-2026";
     private const string AdminEmail = "admin@bootstrap.test";
@@ -26,6 +26,12 @@ public sealed class DemoDataSeederTests(PostgreSqlFixture fixture)
     private const string AdminExists = "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.";
     private const string AlreadySeeded =
         "Demo data: the organization of the tournament from DemoData:TournamentSlug already has demo players; nothing changed.";
+
+    private readonly DemoDatabases _databases = new(fixture);
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _databases.ClearPoolsAsync();
 
     [Fact]
     public async Task Run_SeedsTheTournamentOnce_ThroughTheAdminRules()
@@ -237,7 +243,7 @@ public sealed class DemoDataSeederTests(PostgreSqlFixture fixture)
     [Fact]
     public async Task Run_WithoutASystemAdministrator_SkipsWithoutFailing()
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        var db = await _databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null, withAdmin: false));
         await AddTournamentAsync(db, maxPairs: 16);
 
@@ -269,7 +275,7 @@ public sealed class DemoDataSeederTests(PostgreSqlFixture fixture)
 
     private async Task<string> MigratedWithAdminAsync()
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        var db = await _databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null));
         return db;
     }

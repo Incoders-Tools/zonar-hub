@@ -26,7 +26,8 @@ internal sealed record DemoPackTarget(Guid TournamentId, Guid OrganizationId, Gu
 /// whichever pack finds its teams in place first (with <c>multisport,teams</c> on an organization whose registrations
 /// are still of players, the <c>teams</c> pack draws right after converting them). A step's summary is its own line.</para>
 /// <para>Writes go through the backoffice use cases, acting as <see cref="DemoDataSeeder"/> does. An unknown pack is
-/// reported and skipped; a failing pack is reported by name and the next one still runs; the exit code stays 0.</para>
+/// reported and skipped; a failing pack is reported by name with the messages of the exception and of its inner
+/// exceptions (<see cref="Describe"/>), and the next one still runs; the exit code stays 0.</para>
 /// </remarks>
 internal static class DemoDataPacks
 {
@@ -150,7 +151,24 @@ internal static class DemoDataPacks
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The migrations already succeeded; a failed pack is reported without failing the deploy.
-            await error.WriteLineAsync($"Demo data pack '{pack}' from {PacksSetting} failed: {exception.Message}");
+            await error.WriteLineAsync($"Demo data pack '{pack}' from {PacksSetting} failed: {Describe(exception)}");
         }
+    }
+
+    /// <summary>
+    /// The message of <paramref name="exception"/> and those of its inner exceptions, joined by <c> ---&gt; </c>, so the
+    /// line keeps the reason a wrapper hides: EF Core reports a refused write as "See the inner exception for details"
+    /// and a failed connection as "likely due to a transient failure". A message equal to the one before it is skipped.
+    /// </summary>
+    internal static string Describe(Exception exception)
+    {
+        var messages = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (messages.Count == 0 || !string.Equals(messages[^1], current.Message, StringComparison.Ordinal))
+                messages.Add(current.Message);
+        }
+
+        return string.Join(" ---> ", messages);
     }
 }

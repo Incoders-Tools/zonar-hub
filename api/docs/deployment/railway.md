@@ -226,8 +226,14 @@ Both packs end with the futbol draw step (`DemoFutbolDraw.cs`), which gives `Dem
   registration ids kept), saves a round-robin draw of teams with `goals` scoring (seeded, seed `2026`) and publishes it,
   then records two results from the admin: the first match in round order 3-1 (home wins), the second 1-1 (a draw). The
   other matches stay scheduled.
-- A refused step is reported as the pack's failure. A draw saved before the failure stays as it is and later runs skip
-  it; delete the draw from the backoffice to let the step run again.
+- A refused step is reported as the pack's failure, with the refused use case's error code and message key. A draw
+  saved before the failure stays as it is and later runs skip it; delete the draw from the backoffice to let the step
+  run again.
+
+A failing pack logs `Demo data pack '<pack>' from DemoData:Packs failed: <reason>` and the deploy goes on. The reason
+is the exception's message followed by those of its inner exceptions, joined by ` ---> `, so a database refusal or a
+connection failure keeps its cause, for example `An error occurred while saving the entity changes. See the inner
+exception for details. ---> P0001: ...`.
 
 The log has one line per pack that counts what it created, by tournament and registration status, and one line from
 the futbol draw step when it draws or waits.

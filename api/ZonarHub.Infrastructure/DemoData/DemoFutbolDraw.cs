@@ -30,8 +30,8 @@ namespace ZonarHub.Infrastructure.DemoData;
 /// (<see cref="ListRegistrationDrawParticipantsQuery"/>, registration ids kept), the draw saved
 /// (<see cref="SaveTournamentDrawCommand"/>, seeded with <see cref="Seed"/>) and published
 /// (<see cref="SetTournamentDrawStatusCommand"/>), and the results recorded (<see cref="RecordMatchResultCommand"/>) on the
-/// first two matches in round order. A refused step throws, so the pack reports the failure; a draw saved before the
-/// failure is left as it is and a later run skips it.</para>
+/// first two matches in round order. A refused step throws with the error's code and message key, so the pack reports
+/// the failure; a draw saved before the failure is left as it is and a later run skips it.</para>
 /// </remarks>
 internal static class DemoFutbolDraw
 {
@@ -117,5 +117,6 @@ internal static class DemoFutbolDraw
     private static T Required<T>(Result<T> result, string tournament, string what) =>
         result.IsSuccess
             ? result.Value
-            : throw new InvalidOperationException($"the demo draw of '{tournament}': the {what} ({result.Error.Code}).");
+            : throw new InvalidOperationException(
+                $"the demo draw of '{tournament}': the {what} ({result.Error.Code}, {result.Error.MessageKey}).");
 }
