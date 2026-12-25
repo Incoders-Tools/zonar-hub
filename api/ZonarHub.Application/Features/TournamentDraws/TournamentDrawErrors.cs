@@ -33,4 +33,8 @@ public static class TournamentDrawErrors
 
     /// <summary>The seed is not an unsigned 64-bit decimal string.</summary>
     public static readonly Error InvalidSeed = Error.Validation("draws.invalid_seed", "draws.errors.invalid_seed");
+
+    /// <summary>The scoring kind of a draw request is not <c>sets</c> or <c>goals</c>.</summary>
+    public static readonly Error InvalidScoringKind =
+        Error.Validation("draws.invalid_scoring_kind", "draws.errors.invalid_scoring_kind");
 }

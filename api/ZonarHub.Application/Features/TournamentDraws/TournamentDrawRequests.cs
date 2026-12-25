@@ -42,9 +42,12 @@ public sealed record RoundRobinOptionsBody(int Legs = 1);
 /// <summary>Group stage options: either the group count or the group size, never both.</summary>
 public sealed record GroupStageOptionsBody(int? GroupCount = null, int? GroupSize = null, int QualifiersPerGroup = 2);
 
-/// <summary>Scoring of the draw's matches (best of 3 sets).</summary>
-/// <param name="ThirdSetSuperTiebreak">The deciding set is a super tie-break to 10 (default true).</param>
-public sealed record ScoringOptionsBody(bool ThirdSetSuperTiebreak = true);
+/// <summary>Scoring of the draw's matches: best of 3 sets, or goals.</summary>
+/// <param name="ThirdSetSuperTiebreak">The deciding set is a super tie-break to 10 (default true; ignored for goals).</param>
+/// <param name="Kind">
+/// <c>sets</c> or <c>goals</c>; absent (or no scoring section) takes the tournament sport's <c>scoringKind</c>.
+/// </param>
+public sealed record ScoringOptionsBody(bool ThirdSetSuperTiebreak = true, string? Kind = null);
 
 /// <summary>An entry of a draw request.</summary>
 /// <param name="Id">Draw-local id, unique within the request.</param>
@@ -66,16 +69,23 @@ public sealed record DrawParticipantBody(
 
 /// <summary>
 /// Body of <c>PUT /api/admin/tournaments/{tournamentId}/draw/matches/{matchId}/result</c>. Status <c>scheduled</c> with
-/// no sets and no winner clears the score while keeping the court and schedule.
+/// no sets, goals or winner clears the score while keeping the court and schedule.
 /// </summary>
 /// <param name="Status"><c>scheduled</c>, <c>inProgress</c>, <c>completed</c>, <c>walkover</c> or <c>retired</c>.</param>
-/// <param name="Sets">Sets in playing order; a 7-6 set may carry its tie-break points.</param>
-/// <param name="WinnerSide"><c>home</c> or <c>away</c>; required for completed, walkover and retired.</param>
+/// <param name="Sets">Sets in playing order; a 7-6 set may carry its tie-break points. Empty for a goals draw.</param>
+/// <param name="WinnerSide">
+/// <c>home</c> or <c>away</c>; required for completed, walkover and retired. A completed goals result may omit it: the
+/// side ahead on goals (or penalties) wins, and a level group or round-robin match is a draw without winner.
+/// </param>
 /// <param name="CourtId">Optional court of the organization.</param>
 /// <param name="CourtName">Court shown for the match.</param>
 /// <param name="ScheduledAt">Planned start (ISO-8601 with offset; stored in UTC).</param>
 /// <param name="StartedAt">Actual start (ISO-8601 with offset; stored in UTC).</param>
 /// <param name="FinishedAt">Actual end (ISO-8601 with offset; stored in UTC).</param>
+/// <param name="Goals">
+/// Goals draws only: required when completed, optional for scheduled, in progress and retired, absent for a walkover.
+/// </param>
+/// <param name="Penalties">Goals draws only: a level completed knockout match requires them, and they must not be level.</param>
 public sealed record MatchResultBody(
     string? Status,
     IReadOnlyList<SetScoreBody?>? Sets,
@@ -84,7 +94,12 @@ public sealed record MatchResultBody(
     string? CourtName = null,
     DateTimeOffset? ScheduledAt = null,
     DateTimeOffset? StartedAt = null,
-    DateTimeOffset? FinishedAt = null);
+    DateTimeOffset? FinishedAt = null,
+    GoalScoreBody? Goals = null,
+    GoalScoreBody? Penalties = null);
+
+/// <summary>Goals (or penalties) of each side of a goals draw: integers from 0 to 99.</summary>
+public sealed record GoalScoreBody(int Home, int Away);
 
 /// <summary>Games of one set (a super tie-break deciding set stores its points as the games, e.g. 10-8).</summary>
 public sealed record SetScoreBody(int Home, int Away, TiebreakScoreBody? Tiebreak = null);

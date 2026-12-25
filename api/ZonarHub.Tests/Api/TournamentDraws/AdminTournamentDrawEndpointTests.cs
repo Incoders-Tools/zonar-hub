@@ -609,7 +609,7 @@ public class AdminTournamentDrawEndpointTests
         var root = json.RootElement;
 
         Assert.Equal(
-            ["status", "format", "participationFormat", "randomizationMode", "seed", "publishedAt", "options", "participants", "phases", "separationConflicts"],
+            ["status", "format", "participationFormat", "randomizationMode", "seed", "publishedAt", "options", "participants", "phases", "statistics", "separationConflicts"],
             Names(root));
         Assert.Equal("draft", root.GetProperty("status").GetString());
         Assert.Equal("singleElimination", root.GetProperty("format").GetString());
@@ -619,7 +619,7 @@ public class AdminTournamentDrawEndpointTests
         Assert.Equal(JsonValueKind.Null, root.GetProperty("publishedAt").ValueKind);
         Assert.Equal(["knockout", "roundRobin", "groups", "scoring"], Names(root.GetProperty("options")));
         Assert.False(root.GetProperty("options").GetProperty("knockout").GetProperty("thirdPlaceMatch").GetBoolean());
-        Assert.Equal(["bestOf", "thirdSetSuperTiebreak"], Names(root.GetProperty("options").GetProperty("scoring")));
+        Assert.Equal(["kind", "bestOf", "thirdSetSuperTiebreak"], Names(root.GetProperty("options").GetProperty("scoring")));
 
         var participants = root.GetProperty("participants").EnumerateArray().ToList();
         Assert.Equal(["id", "displayName", "members", "seedRank", "separationKey"], Names(participants[0]));
@@ -738,7 +738,7 @@ public class AdminTournamentDrawEndpointTests
         Assert.Null(draw.Options.Knockout);
         Assert.Null(draw.Options.RoundRobin);
         Assert.Null(draw.Options.Groups);
-        Assert.Equal(new ScoringOptionsResponse(3, true), draw.Options.Scoring);
+        Assert.Equal(new ScoringOptionsResponse("sets", 3, true), draw.Options.Scoring);
         Assert.Equal(2, draw.Phases[0].Rounds.Count);
     }
 

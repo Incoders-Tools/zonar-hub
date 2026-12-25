@@ -16,6 +16,10 @@ internal sealed class TournamentDrawMatchResultConfiguration : IEntityTypeConfig
         builder.Property(x => x.Status).HasColumnName("status");
         builder.Property(x => x.Sets).HasColumnName("sets").HasJsonTextConversion();
         builder.Property(x => x.WinnerSide).HasColumnName("winner_side");
+        builder.Property(x => x.HomeGoals).HasColumnName("home_goals");
+        builder.Property(x => x.AwayGoals).HasColumnName("away_goals");
+        builder.Property(x => x.HomePenalties).HasColumnName("home_penalties");
+        builder.Property(x => x.AwayPenalties).HasColumnName("away_penalties");
         builder.Property(x => x.CourtId).HasColumnName("court_id");
         builder.Property(x => x.CourtName).HasColumnName("court_name").HasMaxLength(200);
         builder.Property(x => x.ScheduledAtUtc).HasColumnName("scheduled_at_utc");

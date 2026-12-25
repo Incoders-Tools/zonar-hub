@@ -4,6 +4,7 @@ using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Draws;
 using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Sports;
 using ZonarHub.Domain.Users;
 
 namespace ZonarHub.Application.Features.TournamentDraws;
@@ -42,6 +43,16 @@ internal sealed class TournamentDrawScope
 
         return Result.Success(tournament);
     }
+
+    /// <summary>
+    /// The scoring kind a draw of <paramref name="tournament"/> takes when its request names none: its sport's
+    /// <see cref="Sport.ScoringKind"/>, or <see cref="ScoringKind.Sets"/> when the sport is not in the catalog.
+    /// </summary>
+    public static async Task<ScoringKind> SportScoringKindAsync(
+        ISportRepository sports,
+        TournamentAdminDto tournament,
+        CancellationToken cancellationToken) =>
+        (await sports.GetByIdAsync(new SportId(tournament.SportId), cancellationToken))?.ScoringKind ?? ScoringKind.Sets;
 
     /// <summary>
     /// Runs one repository write; a write the store refused becomes its conflict error

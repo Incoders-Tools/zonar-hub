@@ -54,6 +54,7 @@ public static class TournamentDrawResponseMapper
                     isAdmin ? participant.RegistrationId : null))
                 .ToList(),
             draw.Phases.Select(phase => ToPhase(resolved, phase, resultCourtIds, schedule)).ToList(),
+            resolved.Statistics.Select(row => ToStatisticsRow(row, resolved.Rules.Kind)).ToList(),
             isAdmin
                 ? draw.SeparationConflicts
                     .Select(conflict => new DrawSeparationConflictResponse(
@@ -68,7 +69,7 @@ public static class TournamentDrawResponseMapper
         options?.Groups is { } groups
             ? new GroupStageOptionsBody(groups.GroupCount, groups.GroupSize, groups.QualifiersPerGroup)
             : null,
-        new ScoringOptionsResponse(scoring.BestOf, scoring.ThirdSetSuperTiebreak));
+        new ScoringOptionsResponse(scoring.Kind.ToWireName(), scoring.BestOf, scoring.ThirdSetSuperTiebreak));
 
     private static DrawPhaseResponse ToPhase(
         ResolvedDraw resolved,
@@ -81,8 +82,11 @@ public static class TournamentDrawResponseMapper
             ? [ToGroup(
                 RoundRobinGroupId,
                 resolved.Draw.Participants.Select(participant => participant.Id).ToList(),
-                resolved.FindStandings(phase.Id)!)]
-            : phase.Groups.Select(group => ToGroup(group.Id, group.ParticipantIds, resolved.FindStandings(phase.Id, group.Id)!)).ToList();
+                resolved.FindStandings(phase.Id)!,
+                resolved.Rules.Kind)]
+            : phase.Groups
+                .Select(group => ToGroup(group.Id, group.ParticipantIds, resolved.FindStandings(phase.Id, group.Id)!, resolved.Rules.Kind))
+                .ToList();
 
         return new DrawPhaseResponse(
             phase.Id,
@@ -97,21 +101,52 @@ public static class TournamentDrawResponseMapper
                 .ToList());
     }
 
-    private static DrawGroupResponse ToGroup(string id, IReadOnlyList<string> participantIds, Standings standings) => new(
+    private static DrawGroupResponse ToGroup(
+        string id,
+        IReadOnlyList<string> participantIds,
+        Standings standings,
+        ScoringKind kind) => new(
         id,
         participantIds,
         standings.Rows
-            .Select(row => new DrawStandingResponse(
-                row.ParticipantId,
-                row.Played,
-                row.Won,
-                row.Lost,
-                row.SetsFor,
-                row.SetsAgainst,
-                row.GamesFor,
-                row.GamesAgainst,
-                row.Position))
+            .Select(row =>
+            {
+                var goals = kind == ScoringKind.Goals;
+                return new DrawStandingResponse(
+                    row.ParticipantId,
+                    row.Played,
+                    row.Won,
+                    row.Lost,
+                    row.SetsFor,
+                    row.SetsAgainst,
+                    row.GamesFor,
+                    row.GamesAgainst,
+                    row.Position,
+                    goals ? row.Drawn : null,
+                    goals ? row.GoalsFor : null,
+                    goals ? row.GoalsAgainst : null,
+                    goals ? row.Points : null);
+            })
             .ToList());
+
+    /// <summary>A statistics row: the standing row without its position; goals fields for goals draws only.</summary>
+    private static DrawStatisticsRowResponse ToStatisticsRow(StandingRow row, ScoringKind kind)
+    {
+        var goals = kind == ScoringKind.Goals;
+        return new DrawStatisticsRowResponse(
+            row.ParticipantId,
+            row.Played,
+            row.Won,
+            row.Lost,
+            row.SetsFor,
+            row.SetsAgainst,
+            row.GamesFor,
+            row.GamesAgainst,
+            goals ? row.Drawn : null,
+            goals ? row.GoalsFor : null,
+            goals ? row.GoalsAgainst : null,
+            goals ? row.Points : null);
+    }
 
     private static DrawMatchResponse ToMatch(
         ResolvedMatch resolved,
@@ -163,5 +198,7 @@ public static class TournamentDrawResponseMapper
         result.CourtName,
         result.ScheduledAtUtc,
         result.StartedAtUtc,
-        result.FinishedAtUtc);
+        result.FinishedAtUtc,
+        result.Goals is { } goals ? new GoalScoreBody(goals.Home, goals.Away) : null,
+        result.Penalties is { } penalties ? new GoalScoreBody(penalties.Home, penalties.Away) : null);
 }

@@ -15,8 +15,10 @@ internal sealed record RecordedMatchResult(TournamentDrawRecord Draw, IReadOnlyL
 /// draw endpoint and the integration API: the caller has already applied its own access rule to the tournament.
 /// </summary>
 /// <remarks>
-/// The result is checked with <see cref="DrawProgression.CanRecordResult"/> against the draw resolved with its stored
-/// results, so every <see cref="MatchResultErrors"/> code reaches the client unchanged. Clearing is a
+/// A completed goals result sent without a winner takes it from its goals or penalties
+/// (<see cref="GoalScoring.WithDerivedWinner"/>). The result is checked with <see cref="DrawProgression.CanRecordResult"/>
+/// against the draw resolved with its stored results, so every <see cref="MatchResultErrors"/> code reaches the client
+/// unchanged. Clearing is a
 /// <see cref="MatchStatus.Scheduled"/> result without sets or winner: it is subject to the same lock rule as clearing
 /// with <c>null</c> and keeps the court and schedule, since the store has no single-result delete. The result is written
 /// at the revision the check was made on (D12): when the draw changed meanwhile (for example another result that would
@@ -64,6 +66,7 @@ internal sealed class MatchResultRecorder(ITournamentDrawRepository draws, ICour
         }
 
         var record = snapshot.Draw;
+        result = GoalScoring.WithDerivedWinner(result, record.Scoring);
         var current = TournamentDrawScope.CurrentResults(record.Structure, snapshot.Results);
         var resolved = TournamentDrawScope.Resolve(record.Structure, current, record.Scoring);
         var allowed = DrawProgression.CanRecordResult(resolved, matchId, result);

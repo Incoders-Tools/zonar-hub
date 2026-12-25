@@ -14,7 +14,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Draws;
 /// (absent values are <c>null</c>, empty lists <c>[]</c>), enums as <see cref="DrawWireNames"/>, and seeds as decimal
 /// strings because a 64-bit unsigned seed does not fit a JSON number safely read by every client. The one exception is a
 /// participant's <c>registrationId</c> (match scheduling), always written but read as null when absent, so documents stored
-/// before it still read at version 1.
+/// before it still read at version 1, and the scoring <c>kind</c>, read as <c>sets</c> when absent (draws stored before
+/// goals scoring).
 /// </summary>
 /// <remarks>
 /// <para><c>structure</c>: <c>{ version, format, participationFormat, randomizationMode, seed, participants, phases,
@@ -24,7 +25,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Draws;
 /// group stage stores its merged matchday rounds and each group's own rounds, exactly as generated.</para>
 /// <para><c>request</c>: <c>{ version, format, participationFormat, randomization: { mode, seed }, participants,
 /// options, scoring }</c>, as submitted (seed and options may be null).</para>
-/// <para><c>options</c>: <c>{ version, knockout, roundRobin, groups, scoring }</c>.</para>
+/// <para><c>options</c>: <c>{ version, knockout, roundRobin, groups, scoring }</c>; <c>scoring</c> is
+/// <c>{ bestOf, thirdSetSuperTiebreak, kind }</c> in both documents.</para>
 /// <para><c>sets</c> (result column, no version): <c>[{ home, away, tiebreak: { home, away } | null }]</c>.</para>
 /// Malformed documents throw <see cref="JsonException"/>.
 /// </remarks>
@@ -407,6 +409,7 @@ internal static class TournamentDrawJson
         writer.WriteStartObject("scoring");
         writer.WriteNumber("bestOf", scoring.BestOf);
         writer.WriteBoolean("thirdSetSuperTiebreak", scoring.ThirdSetSuperTiebreak);
+        writer.WriteString("kind", scoring.Kind.ToWireName());
         writer.WriteEndObject();
     }
 
@@ -415,7 +418,10 @@ internal static class TournamentDrawJson
         var scoring = Object(owner, "scoring");
         try
         {
-            return new ScoringRules(Int(scoring, "bestOf"), Bool(scoring, "thirdSetSuperTiebreak"));
+            var kind = scoring.TryGetProperty("kind", out _)
+                ? Enum<ScoringKind>(scoring, "kind", DrawWireNames.TryParse)
+                : ScoringKind.Sets;
+            return new ScoringRules(Int(scoring, "bestOf"), Bool(scoring, "thirdSetSuperTiebreak"), kind);
         }
         catch (ArgumentOutOfRangeException error)
         {

@@ -179,6 +179,39 @@ public sealed class TournamentDrawRepositoryTests(PostgreSqlFixture fixture) : I
     }
 
     [Fact]
+    public async Task UpsertResult_GoalsResult_StoresTheGoalColumns_AndEveryReadReturnsThem()
+    {
+        var (tournamentId, organizationId) = await _store.AddTournamentAsync();
+        var draft = Draft(tournamentId, organizationId, Knockout4()) with { Scoring = new ScoringRules(kind: ScoringKind.Goals) };
+        var created = await _store.Repository().SaveDraftAsync(draft, null);
+        var goals = new MatchResult("KO-R1-M1", MatchStatus.Completed, winnerSide: MatchSide.Away)
+        {
+            Goals = new GoalScore(2, 2),
+            Penalties = new GoalScore(3, 4),
+        };
+
+        var recorded = await _store.Repository().UpsertResultAsync(created.Version, goals, null);
+        await _store.Repository().UpsertResultAsync(
+            new TournamentDrawVersion(created.Id, recorded.Revision), SampleResult("KO-R1-M2"), null);
+        await _store.Repository().SetStatusAsync(new TournamentDrawVersion(created.Id, recorded.Revision + 1), TournamentDrawStatus.Published);
+
+        Assert.Equal((new GoalScore(2, 2), new GoalScore(3, 4)), (recorded.Result.Result.Goals, recorded.Result.Result.Penalties));
+        var rows = await _store.ResultRowsAsync(created.Id);
+        Assert.Equal((2, 2, 3, 4, "[]"), (rows[0].HomeGoals, rows[0].AwayGoals, rows[0].HomePenalties, rows[0].AwayPenalties, rows[0].Sets.GetRawText()));
+        Assert.Equal(((int?)null, (int?)null, (int?)null, (int?)null), (rows[1].HomeGoals, rows[1].AwayGoals, rows[1].HomePenalties, rows[1].AwayPenalties));
+
+        var snapshot = (await _store.Repository().GetByTournamentIdAsync(tournamentId))!;
+        Assert.Equal(ScoringKind.Goals, snapshot.Draw.Scoring.Kind);
+        var stored = snapshot.Results[0].Result;
+        Assert.Equal((MatchSide.Away, new GoalScore(2, 2), new GoalScore(3, 4)), (stored.WinnerSide!.Value, stored.Goals!, stored.Penalties!));
+        Assert.Equal(((GoalScore?)null, (GoalScore?)null), (snapshot.Results[1].Result.Goals, snapshot.Results[1].Result.Penalties));
+
+        var published = (await _store.Repository().GetPublishedByTournamentIdAsync(tournamentId))!;
+        Assert.Equal(ScoringKind.Goals, published.Scoring.Kind);
+        Assert.Equal((new GoalScore(2, 2), new GoalScore(3, 4)), (published.Results[0].Result.Goals!, published.Results[0].Result.Penalties!));
+    }
+
+    [Fact]
     public async Task UpsertResult_Replace_KeepsTheCreationTime_AndScheduledWithoutDetailsStoresNullsAndNoSets()
     {
         var (tournamentId, organizationId) = await _store.AddTournamentAsync();

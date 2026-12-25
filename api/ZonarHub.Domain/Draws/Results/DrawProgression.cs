@@ -9,14 +9,15 @@ namespace ZonarHub.Domain.Draws.Results;
 public static class DrawProgression
 {
     /// <summary>
-    /// Resolves who plays each match and computes the standings (<see cref="StandingsCalculator"/>).
+    /// Resolves who plays each match and computes the standings and the statistics (<see cref="StandingsCalculator"/>).
     /// </summary>
     /// <remarks>
     /// Phases and rounds are read in order. A <see cref="WinnerOfSlot"/> or <see cref="LoserOfSlot"/> resolves once its
     /// source match is decided (completed, walkover or retired) between resolved participants; the winner of a bye
     /// match is its only participant, so byes chain without results. A <see cref="GroupPositionSlot"/> resolves once
-    /// every match of its group is decided. Unresolved slots stay <c>null</c>. A stored result whose participants are
-    /// pending is kept but advances nobody.
+    /// every match of its group is decided (a goals draw counts as decided). Unresolved slots stay <c>null</c>. A stored
+    /// result whose participants are pending is kept but advances nobody. Results are validated with
+    /// <c>drawAllowed</c> for group and round-robin matches (<see cref="AllowsDraw"/>).
     /// <para>
     /// Fails with <see cref="MatchResultErrors.UnknownMatch"/>, <see cref="MatchResultErrors.DuplicateResult"/> or
     /// <see cref="MatchResultErrors.ByeMatch"/> for results that do not fit the draw, or with the
@@ -30,6 +31,9 @@ public static class DrawProgression
         ArgumentNullException.ThrowIfNull(rules);
 
         var drawMatches = draw.Phases.SelectMany(phase => phase.Matches).ToDictionary(match => match.Id, StringComparer.Ordinal);
+        var drawAllowed = draw.Phases
+            .SelectMany(phase => phase.Matches.Select(match => (match.Id, Allowed: AllowsDraw(phase.Kind))))
+            .ToDictionary(entry => entry.Id, entry => entry.Allowed, StringComparer.Ordinal);
         var resultsByMatch = new Dictionary<string, MatchResult>(StringComparer.Ordinal);
 
         foreach (var result in results)
@@ -46,7 +50,7 @@ public static class DrawProgression
             if (match.IsBye)
                 return Result.Failure<ResolvedDraw>(MatchResultErrors.ByeMatch);
 
-            var validation = MatchResultValidator.Validate(result, rules);
+            var validation = MatchResultValidator.Validate(result, rules, drawAllowed[result.MatchId]);
             if (validation.IsFailure)
                 return Result.Failure<ResolvedDraw>(validation.Error);
         }
@@ -95,7 +99,9 @@ public static class DrawProgression
                 standings.Add(StandingsCalculator.Compute(phase.Id, null, RoundRobinOrder(draw), phaseMatches, rules));
         }
 
-        return Result.Success(new ResolvedDraw(draw, rules, matches.AsReadOnly(), standings.AsReadOnly()));
+        var statistics = StandingsCalculator.Statistics(
+            draw.Participants.Select(participant => participant.Id).ToList(), matches, rules);
+        return Result.Success(new ResolvedDraw(draw, rules, matches.AsReadOnly(), standings.AsReadOnly(), statistics));
 
         string? ResolveSlot(Slot slot) => slot switch
         {
@@ -116,11 +122,13 @@ public static class DrawProgression
     /// <remarks>
     /// Fails with <see cref="MatchResultErrors.UnknownMatch"/>, <see cref="MatchResultErrors.ByeMatch"/>,
     /// <see cref="MatchResultErrors.ParticipantsPending"/> while either side is unresolved, the
-    /// <see cref="MatchResultValidator"/> error of an invalid score (using <see cref="ResolvedDraw.Rules"/>), or
+    /// <see cref="MatchResultValidator"/> error of an invalid score (using <see cref="ResolvedDraw.Rules"/>, a draw allowed
+    /// in group and round-robin matches only), or
     /// <see cref="MatchResultErrors.LockedByNextMatch"/> when changing or clearing the stored result is locked: a
     /// knockout match is locked once a match its winner or loser feeds (directly or through a bye) has a result other
     /// than <see cref="MatchStatus.Scheduled"/>; a group match is locked once a match fed by its group's positions has
-    /// such a result. A change keeping the status, sets and winner (court or times only) is never locked.
+    /// such a result. A change keeping the status, sets, goals, penalties and winner (court or times only) is never
+    /// locked.
     /// </remarks>
     public static Result CanRecordResult(ResolvedDraw resolved, string matchId, MatchResult? newResult)
     {
@@ -142,7 +150,8 @@ public static class DrawProgression
 
         if (newResult is not null)
         {
-            var validation = MatchResultValidator.Validate(newResult, resolved.Rules);
+            var phase = resolved.Draw.Phases.First(candidate => candidate.Id == match.PhaseId);
+            var validation = MatchResultValidator.Validate(newResult, resolved.Rules, AllowsDraw(phase.Kind));
             if (validation.IsFailure)
                 return validation;
         }
@@ -152,6 +161,9 @@ public static class DrawProgression
 
         return Result.Success();
     }
+
+    /// <summary>A goals match may end in a draw in a group stage or a round robin; a knockout draw needs penalties.</summary>
+    private static bool AllowsDraw(PhaseKind kind) => kind is PhaseKind.GroupStage or PhaseKind.RoundRobin;
 
     private static bool IsLocked(ResolvedDraw resolved, ResolvedMatch match) =>
         match.GroupId is { } groupId

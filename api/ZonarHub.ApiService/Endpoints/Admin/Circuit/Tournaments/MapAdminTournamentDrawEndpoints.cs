@@ -25,7 +25,7 @@ public static class AdminTournamentDrawEndpointsExtensions
     private const string RoutePrefix = "/api/admin/tournaments/{tournamentId:guid}/draw";
 
     private const string RequestDescription =
-        "Enum values are camelCase (format singleElimination|roundRobin|groupsThenKnockout, participationFormat individual|pair|team, randomization.mode random|seeded). randomization.seed is an unsigned 64-bit decimal string; when absent or blank the API generates one and returns it, and the same request with that seed reproduces the draw. Invalid requests return 400 with a draws.* code.";
+        "Enum values are camelCase (format singleElimination|roundRobin|groupsThenKnockout, participationFormat individual|pair|team, randomization.mode random|seeded). randomization.seed is an unsigned 64-bit decimal string; when absent or blank the API generates one and returns it, and the same request with that seed reproduces the draw. options.scoring { kind?: sets|goals, thirdSetSuperTiebreak? }: an absent kind takes the tournament sport's scoringKind (400 draws.invalid_scoring_kind for another value). Invalid requests return 400 with a draws.* code.";
 
     private const string ConcurrencyDescription =
         "409 draws.concurrent_modification when the draw changed while the request was processed (another write, a delete or a concurrent creation): nothing was written; read the draw again and retry.";
@@ -58,7 +58,7 @@ public static class AdminTournamentDrawEndpointsExtensions
         group.MapGet("/", GetAsync)
             .WithName("GetAdminTournamentDraw")
             .WithSummary("Get the tournament draw")
-            .WithDescription("Returns the stored draw with its results, resolved slots (resolvedParticipantId) and standings (a round robin's under groups[0] with id RR). Includes separation keys and conflicts. 404 draws.not_found when the tournament has no draw.")
+            .WithDescription("Returns the stored draw with its results, resolved slots (resolvedParticipantId), standings (a round robin's under groups[0] with id RR; goals draws add drawn, goalsFor, goalsAgainst and points) and statistics (one row per participant over every decided match of every phase). options.scoring.kind is sets or goals (sets for draws stored before it existed). Includes separation keys and conflicts. 404 draws.not_found when the tournament has no draw.")
             .Produces<TournamentDrawResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -93,7 +93,7 @@ public static class AdminTournamentDrawEndpointsExtensions
         group.MapPut("/matches/{matchId}/result", RecordResultAsync)
             .WithName("RecordAdminTournamentDrawMatchResult")
             .WithSummary("Record, replace or clear a match result")
-            .WithDescription($"Status scheduled|inProgress|completed|walkover|retired, sets [{{ home, away, tiebreak: {{ home, away }} | null }}], winnerSide home|away, optional courtId, courtName and ISO-8601 times (stored in UTC). courtId must be one of GET draw/courts (400 draws.results.invalid_court otherwise) and stores that court's current name, ignoring courtName; without courtId, courtName is free text. Status scheduled without sets clears the score. Returns the draw re-resolved (admin results carry courtId when set). 400 invalid score (draws.results.*), 404 draws.results.unknown_match, 409 draws.results.bye_match, participants_pending or locked_by_next_match. {ConcurrencyDescription}")
+            .WithDescription($"Status scheduled|inProgress|completed|walkover|retired, sets [{{ home, away, tiebreak: {{ home, away }} | null }}], winnerSide home|away, optional courtId, courtName and ISO-8601 times (stored in UTC). Goals draws send goals {{ home, away }} instead of sets (0-99; required when completed, absent for a walkover, optional otherwise) and, for a level knockout match, penalties {{ home, away }} (not level); winnerSide may be omitted when completed and follows the goals, then the penalties; a level group or round-robin match is a draw without winner (400 draws.results.goals_required, goals_not_allowed, invalid_goals, penalties_required, penalties_not_allowed, winner_mismatch). Sets draws reject goals and penalties. courtId must be one of GET draw/courts (400 draws.results.invalid_court otherwise) and stores that court's current name, ignoring courtName; without courtId, courtName is free text. Status scheduled without sets clears the score. Returns the draw re-resolved (admin results carry courtId when set). 400 invalid score (draws.results.*), 404 draws.results.unknown_match, 409 draws.results.bye_match, participants_pending or locked_by_next_match. {ConcurrencyDescription}")
             .Produces<TournamentDrawResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)

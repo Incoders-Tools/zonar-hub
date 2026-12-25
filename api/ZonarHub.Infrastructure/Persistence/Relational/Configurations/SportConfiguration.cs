@@ -19,6 +19,7 @@ internal sealed class SportConfiguration : IEntityTypeConfiguration<SportRow>
         builder.Property(x => x.IconSource).HasColumnName("icon_source");
         builder.Property(x => x.ModalityIds).HasColumnName("modality_ids").HasGuidListJsonConversion();
         builder.Property(x => x.SortOrder).HasColumnName("sort_order");
+        builder.Property(x => x.ScoringKind).HasColumnName("scoring_kind").HasMaxLength(20).HasDefaultValue("sets");
         builder.Property(x => x.IsActive).HasColumnName("is_active");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");

@@ -12,6 +12,7 @@ public sealed record SaveTournamentDrawCommand(Guid TournamentId, TournamentDraw
     : IRequest<Result<TournamentDrawResponse>>;
 
 /// <remarks>
+/// A request without a scoring kind takes the tournament sport's (<see cref="TournamentDrawScope.SportScoringKindAsync"/>).
 /// Fails with <see cref="TournamentDrawErrors.ResultsExist"/> while any match of the stored draw has a result other
 /// than scheduled. The save is written at the revision that check read (D12): when the draw changed meanwhile (a result
 /// recorded, another save, a delete) or was created by someone else, nothing is saved and the request fails with
@@ -22,16 +23,19 @@ public sealed class SaveTournamentDrawHandler
 {
     private readonly TournamentDrawScope _scope;
     private readonly ITournamentDrawRepository _draws;
+    private readonly ISportRepository _sports;
 
     public SaveTournamentDrawHandler(
         ICurrentUser currentUser,
         IUserRepository users,
         IOrganizationRepository organizations,
         ITournamentAdminRepository tournaments,
-        ITournamentDrawRepository draws)
+        ITournamentDrawRepository draws,
+        ISportRepository sports)
     {
         _scope = new TournamentDrawScope(currentUser, users, organizations, tournaments);
         _draws = draws;
+        _sports = sports;
     }
 
     public async Task<Result<TournamentDrawResponse>> Handle(
@@ -47,7 +51,9 @@ public sealed class SaveTournamentDrawHandler
             && TournamentDrawScope.HasResults(TournamentDrawScope.CurrentResults(existing.Draw.Structure, existing.Results)))
             return Result.Failure<TournamentDrawResponse>(TournamentDrawErrors.ResultsExist);
 
-        var submission = TournamentDrawRequestMapper.ToSubmission(request.Body);
+        var submission = TournamentDrawRequestMapper.ToSubmission(
+            request.Body,
+            await TournamentDrawScope.SportScoringKindAsync(_sports, tournament.Value, cancellationToken));
         if (submission.IsFailure)
             return Result.Failure<TournamentDrawResponse>(submission.Error);
 

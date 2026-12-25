@@ -20,6 +20,11 @@ public static class MatchResultErrors
     public static readonly Error SetsNotAllowedForWalkover = Validation("sets_not_allowed_for_walkover");
     public static readonly Error SetsNotAllowedForScheduled = Validation("sets_not_allowed_for_scheduled");
     public static readonly Error InvalidTimes = Validation("invalid_times");
+    public static readonly Error GoalsRequired = Validation("goals_required");
+    public static readonly Error GoalsNotAllowed = Validation("goals_not_allowed");
+    public static readonly Error InvalidGoals = Validation("invalid_goals");
+    public static readonly Error PenaltiesRequired = Validation("penalties_required");
+    public static readonly Error PenaltiesNotAllowed = Validation("penalties_not_allowed");
 
     public static readonly Error UnknownMatch = Error.NotFound(Code("unknown_match"), MessageKey("unknown_match"));
     public static readonly Error DuplicateResult = Conflict("duplicate_result");

@@ -1,4 +1,5 @@
 using ZonarHub.Domain.Common;
+using ZonarHub.Domain.Draws.Results;
 
 namespace ZonarHub.Domain.Sports;
 
@@ -18,6 +19,10 @@ public sealed class Sport : Entity<SportId>
     public SportIconSource IconSource { get; private set; }
     public IReadOnlyList<Guid> ModalityIds => _modalityIds.AsReadOnly();
     public int SortOrder { get; private set; }
+
+    /// <summary>How its matches are scored by default: sets (padel, tennis) or goals (football, rugby).</summary>
+    public ScoringKind ScoringKind { get; private set; } = ScoringKind.Sets;
+
     public bool IsActive { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
@@ -30,7 +35,8 @@ public sealed class Sport : Entity<SportId>
         SportIconSource iconSource,
         IEnumerable<Guid>? modalityIds,
         int sortOrder,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        ScoringKind scoringKind = ScoringKind.Sets)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -53,6 +59,11 @@ public sealed class Sport : Entity<SportId>
             return Result.Failure<Sport>(SportErrors.ModalityRequired);
         }
 
+        if (!Enum.IsDefined(scoringKind))
+        {
+            return Result.Failure<Sport>(SportErrors.InvalidScoringKind);
+        }
+
         var sport = new Sport(id)
         {
             Name = name.Trim(),
@@ -60,6 +71,7 @@ public sealed class Sport : Entity<SportId>
             Icon = icon.Trim(),
             IconSource = iconSource,
             SortOrder = sortOrder,
+            ScoringKind = scoringKind,
             IsActive = true,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
@@ -80,7 +92,8 @@ public sealed class Sport : Entity<SportId>
         int sortOrder,
         bool isActive,
         DateTime createdAtUtc,
-        DateTime updatedAtUtc)
+        DateTime updatedAtUtc,
+        ScoringKind scoringKind = ScoringKind.Sets)
     {
         var sport = new Sport(id)
         {
@@ -89,6 +102,7 @@ public sealed class Sport : Entity<SportId>
             Icon = icon,
             IconSource = iconSource,
             SortOrder = sortOrder,
+            ScoringKind = scoringKind,
             IsActive = isActive,
             CreatedAtUtc = createdAtUtc,
             UpdatedAtUtc = updatedAtUtc,
@@ -102,6 +116,7 @@ public sealed class Sport : Entity<SportId>
         return sport;
     }
 
+    /// <param name="scoringKind">New scoring kind; <c>null</c> keeps the current one.</param>
     public Result Update(
         string name,
         string icon,
@@ -109,7 +124,8 @@ public sealed class Sport : Entity<SportId>
         IEnumerable<Guid>? modalityIds,
         int sortOrder,
         bool isActive,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        ScoringKind? scoringKind = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -127,7 +143,13 @@ public sealed class Sport : Entity<SportId>
             return Result.Failure(SportErrors.ModalityRequired);
         }
 
+        if (scoringKind is { } kind && !Enum.IsDefined(kind))
+        {
+            return Result.Failure(SportErrors.InvalidScoringKind);
+        }
+
         Name = name.Trim();
+        ScoringKind = scoringKind ?? ScoringKind;
         Icon = icon.Trim();
         IconSource = iconSource;
         SortOrder = sortOrder;

@@ -45,7 +45,7 @@ public class PublicTournamentDrawEndpointTests
         Assert.Equal(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), draw.PublishedAt);
         Assert.Equal(stored.Structure.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), draw.Seed);
         Assert.Equal(new KnockoutOptionsBody(false), draw.Options.Knockout);
-        Assert.Equal(new ScoringOptionsResponse(3, true), draw.Options.Scoring);
+        Assert.Equal(new ScoringOptionsResponse("sets", 3, true), draw.Options.Scoring);
 
         var first = Match(draw, "KO-R1-M1");
         Assert.Equal("completed", first.Result!.Status);
@@ -55,6 +55,29 @@ public class PublicTournamentDrawEndpointTests
         Assert.Equal(first.Home.ParticipantId, final.Home.ResolvedParticipantId);
         Assert.Null(final.Away.ResolvedParticipantId);
         Assert.All(draw.Participants, p => Assert.Equal(["Ana", "Bea"], p.Members.Select(m => m.Split(' ')[0])));
+    }
+
+    [Fact]
+    public async Task GetDraw_GoalsDraw_CarriesTheGoals_TheGoalsStandingsAndTheStatistics()
+    {
+        var h = new PublicTournamentsTestHarness();
+        var tournamentId = Guid.NewGuid();
+        h.Tournaments.Items.Add(Record(Slug, id: tournamentId));
+        var body = RoundRobin(3) with { Options = RoundRobin(3).Options! with { Scoring = new ScoringOptionsBody(Kind: "goals") } };
+        var stored = h.Draws.SeedDraft(tournamentId, Guid.NewGuid(), body);
+        h.Draws.SeedStatus(tournamentId, TournamentDrawStatus.Published);
+        var match = stored.Structure.Phases.Single().Matches.First(m => !m.IsBye);
+        h.Draws.SeedResult(tournamentId, new MatchResult(match.Id, MatchStatus.Completed) { Goals = new GoalScore(2, 2) });
+
+        var draw = Draw(await PublicTournamentsEndpointsExtensions.GetDrawAsync(
+            Slug, new DefaultHttpContext(), new Sender(h), CancellationToken.None));
+
+        Assert.Equal(new ScoringOptionsResponse("goals", 3, true), draw.Options.Scoring);
+        Assert.Equal(new GoalScoreBody(2, 2), Match(draw, match.Id).Result!.Goals);
+        var played = Assert.Single(Assert.Single(draw.Phases).Groups).Standings.Where(s => s.Played == 1).ToList();
+        Assert.All(played, row => Assert.Equal((1, 2, 2, 1), (row.Drawn, row.GoalsFor, row.GoalsAgainst, row.Points)));
+        Assert.Equal(2, draw.Statistics.Count);
+        Assert.All(draw.Statistics, row => Assert.Equal((1, 1, 1), (row.Played, row.Drawn, row.Points)));
     }
 
     [Fact]
