@@ -12,6 +12,7 @@ import { ES_TRANSLATIONS } from '../../../../core/i18n/i18n.es';
 import { PUBLIC_REQUEST } from '../../../../core/http/public-request.context';
 import { buildEightPairKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
 import { TournamentDraw } from '../../../../core/models/tournament-draw.model';
+import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
 import { TournamentDetailPageComponent } from './tournament-detail-page.component';
 
 describe('TournamentDetailPageComponent', () => {
@@ -80,6 +81,8 @@ describe('TournamentDetailPageComponent', () => {
   };
 
   beforeEach(async () => {
+    // The Cuadros tab shows the remembered draw view mode: start without one, whatever ran before.
+    localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY);
     visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
     paramMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({ slug }));
@@ -105,6 +108,7 @@ describe('TournamentDetailPageComponent', () => {
     http.match(request => request.url.endsWith('/registration'));
     http.verify();
     delete (document as unknown as Record<string, unknown>)['visibilityState'];
+    localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY);
   });
 
   describe('tournament information', () => {

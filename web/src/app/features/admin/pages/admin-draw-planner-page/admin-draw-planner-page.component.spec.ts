@@ -22,6 +22,7 @@ import {
   withResults
 } from '../../../../core/models/tournament-draw.testing';
 import { TournamentBracketComponent } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
+import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
 import { By } from '@angular/platform-browser';
 import { zhSelectOptions, zhSelectTrigger } from '../../../../shared/components/zh-select/zh-select.testing';
 
@@ -846,6 +847,9 @@ describe('AdminDrawPlannerPageComponent', () => {
   });
 
   describe('result entry (F3)', () => {
+    // The Lista button stores the visitor's draw view mode; keep it from reaching later specs.
+    afterEach(() => localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY));
+
     function matchCard(id: string): HTMLButtonElement | null {
       return element.querySelector(`.draw-admin__result button[data-match-id="${id}"]`);
     }
