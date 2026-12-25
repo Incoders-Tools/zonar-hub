@@ -44,7 +44,46 @@
   } @else if (!planner.tournament()) {
     <app-empty-state message="adminDraw.page.notFound" />
   } @else {
-    <div class="draw-admin__layout">
+    <!-- Steps: the draw, then its schedule once the draw is saved (match scheduling) -->
+    <nav class="draw-admin__tabs" role="tablist" [attr.aria-label]="'adminDraw.tabs.label' | t" (keydown)="onTabKeydown($event)">
+      <button type="button" class="draw-admin__tab" role="tab" id="draw-admin-tab-draw" data-tab="draw"
+        aria-controls="draw-admin-panel"
+        [class.draw-admin__tab--active]="shownTab() === 'draw'"
+        [attr.aria-selected]="shownTab() === 'draw'"
+        [attr.tabindex]="shownTab() === 'draw' ? 0 : -1"
+        (click)="setTab('draw')">
+        <mat-icon aria-hidden="true">account_tree</mat-icon>
+        <span>{{ 'adminDraw.tabs.draw' | t }}</span>
+      </button>
+      <button type="button" class="draw-admin__tab" role="tab" id="draw-admin-tab-schedule" data-tab="schedule"
+        aria-controls="draw-admin-panel"
+        [class.draw-admin__tab--active]="shownTab() === 'schedule'"
+        [attr.aria-selected]="shownTab() === 'schedule'"
+        [attr.aria-disabled]="scheduleAvailable() ? null : 'true'"
+        [attr.aria-describedby]="scheduleAvailable() ? null : 'draw-admin-schedule-locked'"
+        [attr.tabindex]="shownTab() === 'schedule' ? 0 : -1"
+        (click)="setTab('schedule')">
+        <mat-icon aria-hidden="true">{{ scheduleAvailable() ? 'calendar_month' : 'lock' }}</mat-icon>
+        <span>{{ 'adminDraw.tabs.schedule' | t }}</span>
+      </button>
+    </nav>
+    @if (!scheduleAvailable()) {
+      <p class="draw-admin__hint" id="draw-admin-schedule-locked" data-hint="schedule-needs-draw">{{ 'adminDraw.tabs.scheduleLocked' | t }}</p>
+    }
+
+    @if (shownTab() === 'schedule') {
+      <div class="draw-admin__panel" id="draw-admin-panel" role="tabpanel" aria-labelledby="draw-admin-tab-schedule">
+        @if (draw(); as savedDraw) {
+          <app-draw-schedule-panel
+            [tournament]="planner.tournament()!"
+            [draw]="savedDraw"
+            [courts]="planner.courts()"
+            [courtsStatus]="planner.courtsStatus()"
+            (courtsRetried)="retryCourts()" />
+        }
+      </div>
+    } @else {
+    <div class="draw-admin__layout" id="draw-admin-panel" role="tabpanel" aria-labelledby="draw-admin-tab-draw">
       <app-form-shell titleKey="adminDraw.form.title" descriptionKey="adminDraw.form.description">
         <form class="draw-admin__form" [formGroup]="form" (ngSubmit)="preview()">
           <!-- Format and options -->
@@ -417,6 +456,7 @@
         }
       </section>
     </div>
+    }
   }
 
   @if (resultMatch(); as match) {

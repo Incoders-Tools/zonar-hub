@@ -52,12 +52,17 @@ public sealed record ScoringOptionsBody(bool ThirdSetSuperTiebreak = true);
 /// <param name="Members">Member names of a pair or team.</param>
 /// <param name="SeedRank">Optional seed rank (1 is the top seed).</param>
 /// <param name="SeparationKey">Optional club or organization kept apart in groups and the first knockout round.</param>
+/// <param name="RegistrationId">
+/// Optional registration the entry comes from (set by <c>GET …/registrations/draw-participants</c>); the schedule reads
+/// the participants' availability from it. Drafts without it schedule without availability.
+/// </param>
 public sealed record DrawParticipantBody(
     string? Id,
     string? DisplayName,
     IReadOnlyList<string>? Members = null,
     int? SeedRank = null,
-    string? SeparationKey = null);
+    string? SeparationKey = null,
+    Guid? RegistrationId = null);
 
 /// <summary>
 /// Body of <c>PUT /api/admin/tournaments/{tournamentId}/draw/matches/{matchId}/result</c>. Status <c>scheduled</c> with

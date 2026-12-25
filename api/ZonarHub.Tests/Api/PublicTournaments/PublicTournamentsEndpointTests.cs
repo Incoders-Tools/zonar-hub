@@ -74,7 +74,7 @@ public class PublicTournamentsEndpointTests
         var endpoints = MappedEndpoints(app => app.MapPublicTournamentsEndpoints());
 
         Assert.Equal(
-            ["/api/public/tournaments/", "/api/public/tournaments/{slug}", "/api/public/tournaments/{slug}/draw"],
+            ["/api/public/tournaments/", "/api/public/tournaments/{slug}", "/api/public/tournaments/{slug}/draw", "/api/public/tournaments/{slug}/schedule"],
             endpoints.Select(e => e.RoutePattern.RawText).Order());
         foreach (var endpoint in endpoints)
         {

@@ -111,7 +111,8 @@ internal sealed class TournamentAdminRepository(
                         .SetProperty(t => t.PublicSlug, row.PublicSlug)
                         .SetProperty(t => t.CategoryTolerance, row.CategoryTolerance)
                         .SetProperty(t => t.TeamMinMembers, row.TeamMinMembers)
-                        .SetProperty(t => t.TeamMaxMembers, row.TeamMaxMembers),
+                        .SetProperty(t => t.TeamMaxMembers, row.TeamMaxMembers)
+                        .SetProperty(t => t.MatchDurationMinutes, row.MatchDurationMinutes),
                     cancellationToken);
         }
         catch (Exception exception) when (IsPublicSlugConflict(exception, tournament))
@@ -193,7 +194,8 @@ internal sealed class TournamentAdminRepository(
         row.RegistrationsClosedAtUtc,
         row.CategoryTolerance,
         row.TeamMinMembers,
-        row.TeamMaxMembers);
+        row.TeamMaxMembers,
+        row.MatchDurationMinutes);
 
     private static TournamentRow ToRow(TournamentAdminDto dto) => new()
     {
@@ -234,5 +236,6 @@ internal sealed class TournamentAdminRepository(
         CategoryTolerance = dto.CategoryTolerance,
         TeamMinMembers = dto.TeamMinMembers,
         TeamMaxMembers = dto.TeamMaxMembers,
+        MatchDurationMinutes = dto.MatchDurationMinutes,
     };
 }

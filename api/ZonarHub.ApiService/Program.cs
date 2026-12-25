@@ -99,6 +99,7 @@ app.MapTournamentRulesEndpoints();
 app.MapTournamentModalitiesEndpoints();
 app.MapAdminTournamentsEndpoints();
 app.MapAdminTournamentDrawEndpoints();
+app.MapAdminTournamentScheduleEndpoints();
 app.MapAdminTournamentRegistrationsEndpoints();
 app.MapAdminPlayersEndpoints();
 app.MapAdminTeamsEndpoints();

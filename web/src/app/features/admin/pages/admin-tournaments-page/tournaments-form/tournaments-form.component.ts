@@ -11,6 +11,9 @@ import { ZhFormActionsComponent } from '../../../../../shared/components/zh-form
 import { CollapsibleSectionComponent } from '../../../../../shared/components/collapsible-section/collapsible-section.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import {
+  MATCH_DURATION_DEFAULT,
+  MATCH_DURATION_MAX,
+  MATCH_DURATION_MIN,
   TEAM_SIZE_MAX,
   TEAM_SIZE_MIN,
   Tournament,
@@ -199,6 +202,17 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
 
   readonly teamSizeMin = TEAM_SIZE_MIN;
   readonly teamSizeMax = TEAM_SIZE_MAX;
+  readonly matchDurationMin = MATCH_DURATION_MIN;
+  readonly matchDurationMax = MATCH_DURATION_MAX;
+
+  /**
+   * Translation key of an invalid match duration (client mirror of `tournaments.invalid_match_duration`: integer
+   * 15–300), once it was edited or a save was tried; empty while valid.
+   */
+  matchDurationErrorKey(): string {
+    const control = this.form.get('matchDurationMinutes');
+    return control?.invalid && (this.submitted || control.dirty) ? 'admin.tournaments.error.matchDurationRange' : '';
+  }
 
   /**
    * Client mirror of `tournaments.invalid_team_size`: both bounds optional, integers 1–50, min ≤ max. Checked only
@@ -320,6 +334,9 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       maxPairs: ['', [Validators.min(2)]],
       teamMinMembers: [''],
       teamMaxMembers: [''],
+      matchDurationMinutes: [MATCH_DURATION_DEFAULT as number | string, [
+        Validators.required, Validators.min(MATCH_DURATION_MIN), Validators.max(MATCH_DURATION_MAX), Validators.pattern(/^\d+$/)
+      ]],
       isActive: [true],
       isPublic: [false],
       registrationStartDate: [{ value: '', disabled: true }],
@@ -443,6 +460,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
         maxPairs: tournament.maxPairs,
         teamMinMembers: tournament.teamMinMembers ?? '',
         teamMaxMembers: tournament.teamMaxMembers ?? '',
+        matchDurationMinutes: tournament.matchDurationMinutes ?? MATCH_DURATION_DEFAULT,
         isActive: tournament.isActive ?? true,
         isPublic: tournament.isPublic ?? false,
         registrationStartDate: tournament.registrationStartDate || '',
@@ -484,6 +502,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       this.form.patchValue({
         sortOrder: nextOrder,
         categoryTolerance: '0',
+        matchDurationMinutes: MATCH_DURATION_DEFAULT,
         isActive: true,
         isPublic: false
       });
@@ -564,6 +583,7 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
       // The API refuses a team size for any other modality (teams S4)
       teamMinMembers: this.isTeamsModality() ? toSize(formValue.teamMinMembers) : null,
       teamMaxMembers: this.isTeamsModality() ? toSize(formValue.teamMaxMembers) : null,
+      matchDurationMinutes: Number(formValue.matchDurationMinutes),
       registrationFeePerPair: formValue.registrationFeePerPair ? Number(formValue.registrationFeePerPair) : undefined,
       prizeMoney: formValue.prizeMoney ? Number(formValue.prizeMoney) : undefined,
       pointsToAward: formValue.pointsToAward ? Number(formValue.pointsToAward) : undefined,

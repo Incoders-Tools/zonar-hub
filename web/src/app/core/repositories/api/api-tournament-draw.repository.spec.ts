@@ -69,6 +69,23 @@ describe('ApiTournamentDrawRepository', () => {
     expect(draw.separationConflicts).toEqual([]);
   });
 
+  it('sends the registration of imported participants and omits it for the others (match scheduling)', async () => {
+    const result = repository.saveDraft('t-1', request({
+      participants: [
+        { id: 'r-1', displayName: 'Gómez / Pérez', members: ['Ana Gómez', 'Bea Pérez'], registrationId: 'r-1' },
+        { id: 'p2', displayName: 'Ruiz / Sosa', members: ['Caro Ruiz', 'Dani Sosa'], registrationId: null }
+      ]
+    }));
+
+    const call = http.expectOne(DRAW_URL);
+    expect(call.request.body.participants).toEqual([
+      { id: 'r-1', displayName: 'Gómez / Pérez', members: ['Ana Gómez', 'Bea Pérez'], registrationId: 'r-1' },
+      { id: 'p2', displayName: 'Ruiz / Sosa', members: ['Caro Ruiz', 'Dani Sosa'] }
+    ]);
+    call.flush(rawDraw());
+    await result;
+  });
+
   it('omits the seed when it is empty so the API generates one', async () => {
     const result = repository.preview('t-1', request({ randomization: { mode: 'random', seed: '  ' } }));
 

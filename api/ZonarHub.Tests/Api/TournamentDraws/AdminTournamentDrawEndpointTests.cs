@@ -168,6 +168,25 @@ public class AdminTournamentDrawEndpointTests
     }
 
     [Fact]
+    public async Task Save_ParticipantsWithARegistrationId_StoreItAndTheAdminDrawReturnsIt()
+    {
+        var h = new TournamentDrawsTestHarness();
+        var tournament = await h.OwnTournamentAsync();
+        var registrationId = Guid.NewGuid();
+        var body = Knockout(4);
+        body = body with { Participants = [body.Participants![0]! with { RegistrationId = registrationId }, .. body.Participants.Skip(1)] };
+
+        var draw = Draw(await AdminTournamentDrawEndpointsExtensions.SaveAsync(tournament.Id, body, h.Sender, CancellationToken.None));
+
+        var saved = Assert.Single(h.Draws.SavedDrafts);
+        Assert.Equal(registrationId, saved.Request.Participants[0].RegistrationId);
+        Assert.Equal(registrationId, saved.Structure.Participants.Single(p => p.Id == "p1").RegistrationId);
+        Assert.Equal(registrationId, draw.Participants.Single(p => p.Id == "p1").RegistrationId);
+        Assert.All(draw.Participants.Where(p => p.Id != "p1"), p => Assert.Null(p.RegistrationId));
+        Assert.Contains($"\"registrationId\":\"{registrationId}\"", Json(draw), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Save_ScoringOption_IsStoredAndReturned()
     {
         var h = new TournamentDrawsTestHarness();
@@ -742,13 +761,16 @@ public class AdminTournamentDrawEndpointTests
     {
         var h = new TournamentDrawsTestHarness();
         var tournament = await h.OwnTournamentAsync();
-        var record = h.Draws.SeedDraft(tournament, Knockout(4, separationKey: "Club Norte"));
+        var body = Knockout(4, separationKey: "Club Norte");
+        var record = h.Draws.SeedDraft(tournament, body with { Participants = body.Participants!.Select(p => p! with { RegistrationId = Guid.NewGuid() }).ToList() });
         var resolved = DrawProgression.Resolve(record.Structure, [], record.Scoring).Value;
 
         var draw = TournamentDrawResponseMapper.ToResponse(
             resolved, TournamentDrawStatus.Published, TournamentDrawsTestHarness.Now, record.Options, TournamentDrawAudience.Public);
 
         Assert.All(draw.Participants, p => Assert.Null(p.SeparationKey));
+        Assert.All(draw.Participants, p => Assert.Null(p.RegistrationId));
+        Assert.DoesNotContain("registrationId", Json(draw));
         Assert.Null(draw.SeparationConflicts);
         Assert.DoesNotContain("separationKey", Json(draw));
         Assert.DoesNotContain("separationConflicts", Json(draw));

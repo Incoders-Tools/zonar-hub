@@ -33,13 +33,18 @@ public sealed record DrawOptionsResponse(
 /// <summary>Scoring rules the results are validated with.</summary>
 public sealed record ScoringOptionsResponse(int BestOf, bool ThirdSetSuperTiebreak);
 
-/// <summary>An entry of the draw. Null seed ranks and separation keys are omitted; the public draw never has keys.</summary>
+/// <summary>
+/// An entry of the draw. Null seed ranks, separation keys and registration ids are omitted; the public draw never has
+/// keys or registration ids.
+/// </summary>
+/// <param name="RegistrationId">Registration the entry was imported from (admin only).</param>
 public sealed record DrawParticipantResponse(
     string Id,
     string DisplayName,
     IReadOnlyList<string> Members,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SeedRank,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SeparationKey);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SeparationKey,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RegistrationId = null);
 
 /// <summary>
 /// A phase (<c>G</c> group stage, <c>KO</c> knockout, <c>RR</c> round robin). <see cref="Groups"/> holds the group
@@ -77,6 +82,10 @@ public sealed record DrawRoundResponse(
     IReadOnlyList<DrawMatchResponse> Matches);
 
 /// <summary>A match with its slots and its stored result (null when none was recorded).</summary>
+/// <param name="Schedule">
+/// Day, time and court of the match in the public draw; omitted while it has none and always in the admin draw, whose
+/// schedule is <c>GET /api/admin/tournaments/{tournamentId}/schedule</c>.
+/// </param>
 public sealed record DrawMatchResponse(
     string Id,
     int RoundNumber,
@@ -85,7 +94,11 @@ public sealed record DrawMatchResponse(
     DrawSlotResponse Away,
     string? WinnerAdvancesTo,
     string? LoserAdvancesTo,
-    DrawMatchResultResponse? Result);
+    DrawMatchResultResponse? Result,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DrawMatchScheduleResponse? Schedule = null);
+
+/// <summary>When and where a match is played: tournament-local <c>YYYY-MM-DD</c> date and <c>HH:mm</c> start.</summary>
+public sealed record DrawMatchScheduleResponse(string Date, string Start, string CourtName);
 
 /// <summary>
 /// One side of a match. Kind <c>participant</c> carries <see cref="ParticipantId"/>; <c>winnerOf</c>/<c>loserOf</c>

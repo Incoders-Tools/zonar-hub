@@ -1,0 +1,114 @@
+@use '../../../../../../styles/mixins' as *;
+
+.schedule-match {
+  &__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--zh-space-md);
+    background: var(--zh-surface-overlay);
+  }
+
+  &__panel {
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: var(--zh-space-lg);
+    border-radius: var(--zh-radius-lg);
+    background: var(--zh-surface-elevated);
+    box-shadow: var(--zh-elevation-lg);
+  }
+
+  &__match {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+    margin-bottom: var(--zh-space-md);
+  }
+
+  &__round {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+  }
+
+  &__names {
+    color: var(--zh-text-primary);
+    font-weight: 700;
+  }
+
+  &__vs {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 400;
+  }
+
+  &__warnings {
+    margin-bottom: var(--zh-space-md);
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border-left: 4px solid var(--zh-warning);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-warning-soft);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+
+    ul {
+      margin: var(--zh-space-xs) 0 0;
+      padding-left: var(--zh-space-lg);
+    }
+  }
+
+  &__warnings-title {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    font-weight: 600;
+
+    mat-icon {
+      color: var(--zh-warning);
+    }
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-md);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--zh-space-md);
+    align-items: start;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+
+    label {
+      @include form-label;
+    }
+
+    input {
+      @include form-control;
+    }
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-control-message-size);
+  }
+
+  &__error {
+    @include form-error;
+    margin: 0;
+  }
+}

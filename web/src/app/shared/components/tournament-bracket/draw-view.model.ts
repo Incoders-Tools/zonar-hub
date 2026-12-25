@@ -9,6 +9,7 @@ import {
   DrawStanding,
   TournamentDraw
 } from '../../../core/models/tournament-draw.model';
+import { MatchSchedule, matchScheduleOf } from '../../../core/models/public-tournament.model';
 
 /**
  * Presentation model of a draw: every label already translated, every slot already resolved to a name or a
@@ -55,6 +56,8 @@ export interface DrawMatchView {
   isThirdPlace: boolean;
   courtName: string | null;
   scheduledAt: string | null;
+  /** Day, time and court from the match schedule (match scheduling S5); null when the payload has none or for a bye. */
+  schedule: MatchSchedule | null;
   durationMinutes: number | null;
   /** `6-4, 7-6(5)`; empty without sets. */
   scoreText: string;
@@ -318,6 +321,7 @@ class DrawViewBuilder {
       isThirdPlace,
       courtName: result?.courtName ?? null,
       scheduledAt: result?.scheduledAt ?? null,
+      schedule: isBye ? null : matchScheduleOf(match),
       durationMinutes: this.duration(result?.startedAt ?? null, result?.finishedAt ?? null),
       scoreText,
       ariaLabel: aria.join('. '),

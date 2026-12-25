@@ -47,6 +47,18 @@ describe('DrawMatchListComponent (S1)', () => {
     expect(text(heading.querySelector('.draw-list__sr-only'))).toBe('bracket.round.roundOfLong');
   });
 
+  it('shows the schedule line on the cards of scheduled matches only (match scheduling S5)', () => {
+    const draw = buildEightPairKnockoutDraw();
+    const round = draw.phases[0].rounds[0];
+    round.matches[1] = { ...round.matches[1], schedule: { date: '2026-12-26', start: '09:00', courtName: 'Central' } } as typeof round.matches[number];
+    render(groupsOf(draw));
+
+    const lines = Array.from(element.querySelectorAll('.match-card__schedule-text'));
+    expect(lines.length).toBe(1);
+    expect(lines[0].closest('[data-match-id]')?.getAttribute('data-match-id')).toBe('KO-R1-M2');
+    expect(text(lines[0])).toBe('Sáb 26/12 · 09:00 · Central');
+  });
+
   it('shows the match count of each group when asked', () => {
     render(groupsOf(), { showCount: true });
 

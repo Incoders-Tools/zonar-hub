@@ -41,5 +41,6 @@ internal static class TournamentMapper
         dto.RegistrationsClosedAtUtc,
         dto.CategoryTolerance,
         dto.TeamMinMembers,
-        dto.TeamMaxMembers);
+        dto.TeamMaxMembers,
+        dto.MatchDurationMinutes);
 }

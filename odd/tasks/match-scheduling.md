@@ -1,7 +1,7 @@
 # Match scheduling by court and time
 
 Schedule a tournament's draw matches on its courts and time slots, honoring each pair's availability, and publish
-day, time and court on the public tournament page. Plan written 2026-12-23; implementation waits for the owner's go-ahead.
+day, time and court on the public tournament page. Plan written 2026-12-23; implementation started 2026-12-24 after Teams (owner order L3).
 
 ## Specs
 
@@ -21,13 +21,23 @@ day, time and court on the public tournament page. Plan written 2026-12-23; impl
 
 ## Tasks
 
-- [ ] T1 (S2, S3, S5) API: data model, migration, endpoints for court slots, duration and the schedule (generate, update one match, lock) — pending go-ahead
-- [ ] T2 (S3) Domain scheduling engine with tests for round order, slot fit, pair restrictions, soft rest and unplaceable reports — pending go-ahead
-- [ ] T3 (S4) Availability capture in public and admin registration, shown in the backoffice — pending go-ahead
-- [ ] T4 (S2, S5) Draw planner "Cronograma" step (settings, generate, grid edit, lock, publish) — pending go-ahead
-- [ ] T5 (S5) Public schedule display — pending go-ahead
+- [x] T1 (S2, S3, S5) API: match duration, court slots per tournament, per-match schedule, deterministic engine (round order, slot fit, pair availability, soft rest), generate/update/lock endpoints, public schedule; migration — worker SCHED-API — commit: 7d2e396
+- [x] T2 (S2, S5) Web admin: draw planner "Cronograma" step (duration, court slots editor, generate, day/court timeline with move/edit/lock, conflicts and unplaced lists) — worker SCHED-ADMIN — commit: c07f968, 67710c9
+- [x] T3 (S5) Web public: day, time and court on matches, a "Programación" view by day — worker SCHED-PUBLIC — commit: eff0161
+- [x] T4 (S4) Availability capture at registration — delivered early in `registration-and-admin-polish.md` (T1, T3, T5)
+
+## Contracts (decision L3)
+
+- Tournament admin DTO and create/update gain `matchDurationMinutes` (integer 15–300, default 90; 400 `tournaments.invalid_match_duration`).
+- Court slots: `GET /api/admin/tournaments/{id}/schedule/slots` → `{ items: [ { courtId, date: "YYYY-MM-DD", start: "HH:mm", end: "HH:mm" } ] }`; `PUT` same body replaces the set (courts of the tournament's complex/courts; dates inside the tournament; start < end; no overlap per court and date; 400 `schedule.invalid_slots`).
+- Schedule: `GET /api/admin/tournaments/{id}/schedule` → `{ items: [ { matchId, courtId, date, start, end, locked } ], unplaced: [ { matchId, reason } ] }`. `POST .../schedule/generate` body `{ keepLocked: true }` → same shape (replaces unlocked entries; reasons: `no_slot`, `participant_unavailable`, `waiting_for_previous_round`). `PUT .../schedule/matches/{matchId}` body `{ courtId, date, start, locked }` → the entry plus `warnings: [ "court_busy" | "outside_slot" | "participant_unavailable" | "participant_busy" | "before_previous_round" ]` (manual moves are allowed with warnings). `DELETE .../schedule/matches/{matchId}` unschedules. Authorization as the draw endpoints.
+- Engine (deterministic): rounds in order; a match is placed only after the matches feeding it end; earliest free court slot of the match duration; participants' availability from their registrations (inside "available" windows, outside "unavailable" windows; none = always); soft preference for a rest gap of one match duration between a participant's matches; locked entries are kept and block their slot; byes are never scheduled.
+- Draw participants keep an optional `registrationId` (set when imported from registrations) so the engine can read availability; older drafts without it schedule without availability.
+- Public: when the draw is published, `GET /api/public/tournaments/{slug}/schedule` → `{ items: [ { matchId, roundName, date, start, courtName, participants: [ names ], result } ] }` ordered by date/time/court; the public draw payload adds `schedule: { date, start, courtName }` per scheduled match (omitted while it has none; never in the admin draw).
 
 ## Log
 
 - **L1** (user, original question and answers) "6. El planificador de cuadros actualmente no veo la posibilidad de generar la grilla, segun los horarios disponibles de las canchas y las parejas o los equipos, o los jugadores. Esto desde donde lo deberia realizar?" Answers: "Franjas por torneo (Recomendado)"; rules: "El caso del descanso no es siempre asi porque en zonas de 3 parejas (cuando el torneo es en parejas) 1 de las 3 parejas va a tener que jugar 2 partidos seguidos inevitablemente. La idea es que los usuarios cuando se inscriban digan a que torneo y su horarios de disponibilidad o NO diposnibilidad para tomar el caso contrario, que eso quede en el backoffice, el admin acepta la pareja (si la conoce desde su circuito porque al conocer los jugadores saben si son de la categoria del torneo en caso que el torneo defina categoria). Y una vez aprobada la pareja ya queda como una pareja que va a formar parte del armado de la grilla de torneo por sorteo. Y luego tambien de que el usuario administrador definio los cabezas de serie (porque en los casos donde no se tienen registrados los jugadores y su ranking, los cabezas de serie si existen se definen a mano) — selected: Duración fija por partido, Orden por ronda, Restricciones de jugadores"; publication: "Sí, con día, hora y cancha (Recomendado)".
 - **L2** (evidence) Court availability UI exists in complexes but is a stub (`ApiComplexRepository.getAvailabilityByCourtId` returns `[]`); only round-robin matchday ordering exists in the domain. Approval, seeds and closing registrations already exist (public-registrations feature, deployed `bae3b8d`).
+- **L3** (user) "Iniciemos primero 2 y despues el 1." — Teams first (delivered, `teams.md`), then match scheduling. Contracts above fixed by the parent so API and web run in parallel.
+- **L4** (evidence) Integrated on `feature/match-scheduling`: API `7d2e396` (migration `20261225003552_AddMatchScheduling`, additive; `match_duration_minutes` default 90), web admin `c07f968`, web public `eff0161`, `67710c9` aligned the web with the API refusal codes `schedule.invalid_entry` and `schedule.unknown_match`. Independent verification FAIL with two findings, both fixed test-first (RED observed): the rest preference left a zone of three unplaced on a tight slot (S3; the scheduler now drops rest for the first rested match until no match is lost), and the admin draw gained an unrequested `"schedule": null` (the field is now omitted when a match has none, so admin and unscheduled public matches keep their previous shape). Migration, authorization, draft pruning, public privacy and slot validation passed. Follow-ups: a locked later-round match does not constrain its feeders; a re-drawn draft keeps entries whose match ids survive; concurrent generate calls can fail with 500.

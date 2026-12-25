@@ -26,6 +26,11 @@ export interface DrawParticipant {
   seedRank: number | null;
   /** Admin payload only. */
   separationKey?: string | null;
+  /**
+   * Admin payload only: the registration the participant was imported from, so the scheduler reads its availability.
+   * Absent for participants typed or pasted by hand and for older drafts (they schedule without availability).
+   */
+  registrationId?: string | null;
 }
 
 export interface DrawStanding {
@@ -154,6 +159,8 @@ export interface TournamentDrawRequestParticipant {
   seedRank?: number | null;
   /** Club or organisation the engine keeps apart in the first round and in groups. */
   separationKey?: string | null;
+  /** Registration the participant was imported from (match scheduling); omitted when unknown. */
+  registrationId?: string | null;
 }
 
 export interface TournamentDrawRequestOptions {

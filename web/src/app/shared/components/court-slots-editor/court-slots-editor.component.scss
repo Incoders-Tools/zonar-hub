@@ -1,0 +1,276 @@
+@use '../../../../styles/mixins';
+
+// ── Court slots editor: one day at a time, one lane per court ──
+
+:host {
+  display: block;
+}
+
+.zcs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-md);
+    font-weight: 700;
+  }
+
+  &__label {
+    @include mixins.form-label;
+  }
+
+  &__hint {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-control-message-size);
+
+    mat-icon {
+      flex-shrink: 0;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &--warning {
+      color: var(--zh-text-primary);
+      padding: var(--zh-space-sm) var(--zh-space-md);
+      border-radius: var(--zh-radius-md);
+      background: var(--zh-warning-soft);
+    }
+
+    &--error {
+      color: var(--zh-control-invalid);
+    }
+  }
+
+  &__days,
+  &__bulk,
+  &__copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+  }
+
+  &__presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-xs);
+  }
+
+  &__preset {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 var(--zh-space-sm);
+    border: 1px solid var(--zh-border-default);
+    border-radius: var(--zh-radius-pill);
+    background: var(--zh-surface-card);
+    color: var(--zh-text-primary);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    cursor: pointer;
+    @include mixins.control-transition;
+
+    &:hover {
+      border-color: var(--zh-primary);
+      background: var(--zh-primary-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &--small {
+      min-height: 32px;
+      font-size: var(--zh-font-size-xs);
+    }
+  }
+
+  &__text-btn {
+    min-height: 36px;
+    padding: 0 var(--zh-space-sm);
+    border: none;
+    background: transparent;
+    color: var(--zh-text-link);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    cursor: pointer;
+
+    &:disabled {
+      color: var(--zh-control-text-disabled);
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__courts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // Each court is a lane: a court-line rule on the left, its windows inside
+  &__court {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-sm);
+    padding: var(--zh-space-sm) var(--zh-space-md);
+    border: 1px solid var(--zh-border-subtle);
+    border-left: 4px solid var(--zh-primary);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-subtle);
+  }
+
+  &__court-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--zh-space-sm);
+  }
+
+  &__court-name {
+    color: var(--zh-text-primary);
+    font-weight: 700;
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__windows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__window {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, auto) minmax(6.5rem, auto) auto;
+    align-items: end;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-card);
+
+    &--invalid {
+      border-color: var(--zh-control-invalid);
+    }
+  }
+
+  &__time {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+  }
+
+  &__time-label {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-control-label-size);
+    font-weight: var(--zh-control-label-weight);
+  }
+
+  &__time-input {
+    @include mixins.form-control;
+    min-width: 6.5rem;
+  }
+
+  &__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--zh-control-height);
+    height: var(--zh-control-height);
+    border: none;
+    border-radius: var(--zh-radius-md);
+    background: transparent;
+    color: var(--zh-text-secondary);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--zh-danger-soft);
+      color: var(--zh-danger);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__issue {
+    grid-column: 1 / -1;
+    color: var(--zh-control-invalid);
+    font-size: var(--zh-control-message-size);
+  }
+
+  &__add {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border: 1px dashed var(--zh-border-strong);
+    border-radius: var(--zh-radius-md);
+    background: transparent;
+    color: var(--zh-primary);
+    font: inherit;
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--zh-primary-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__copy-actions,
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--zh-space-sm);
+  }
+
+  &__footer {
+    justify-content: flex-end;
+    padding-top: var(--zh-space-sm);
+    border-top: 1px solid var(--zh-border-subtle);
+  }
+}
+
+@media (max-width: 599px) {
+  .zcs__window {
+    grid-template-columns: 1fr 1fr auto;
+    width: 100%;
+  }
+}

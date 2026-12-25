@@ -65,6 +65,34 @@
     border-color: var(--zh-primary);
   }
 
+  // Schedule line (match scheduling S5): a slim header strip with the day, time and court.
+  &__schedule {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    min-inline-size: 0;
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border-block-end: 1px solid var(--zh-border-subtle);
+    background: var(--zh-surface-muted);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+
+  &__schedule-icon {
+    flex: none;
+    inline-size: var(--zh-font-size-sm);
+    block-size: var(--zh-font-size-sm);
+    color: var(--zh-primary);
+    font-size: var(--zh-font-size-sm);
+  }
+
+  &__schedule-text {
+    @include mixins.truncate;
+  }
+
   &__row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -274,8 +302,13 @@
     font-size: var(--zh-font-size-sm);
   }
 
-  &--compact &__entry {
+  &--compact &__entry,
+  &--compact &__schedule {
     padding: var(--zh-space-2xs) var(--zh-space-xs);
+  }
+
+  &--compact &__schedule-icon {
+    display: none;
   }
 
   &--compact &__entry-label {

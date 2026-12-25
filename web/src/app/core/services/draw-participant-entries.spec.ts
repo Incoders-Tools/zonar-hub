@@ -128,6 +128,15 @@ describe('draw participants to entries', () => {
     ]);
   });
 
+  it('keeps the registration a participant was imported from (match scheduling)', () => {
+    const [imported, typed] = drawEntriesFromParticipants([
+      { id: 'r-1', displayName: 'Ana Gil', members: ['Ana Gil'], seedRank: null, registrationId: 'r-1' },
+      { id: 'p2', displayName: 'Bea Paz', members: ['Bea Paz'], seedRank: null, registrationId: null }
+    ]);
+    expect(imported.registrationId).toBe('r-1');
+    expect('registrationId' in typed).toBeFalse();
+  });
+
   it('copies the members so editing an entry never changes the source', () => {
     const members = ['Ana Gil'];
     const [mapped] = drawEntriesFromParticipants([{ id: 'r-1', displayName: 'Ana Gil', members, seedRank: null }]);
@@ -149,6 +158,15 @@ describe('draw request mapping', () => {
       { id: 'p1', displayName: 'B', members: ['B'], seedRank: 1, separationKey: 'Norte' },
       { id: 'p3', displayName: 'C', members: ['C'], seedRank: null, separationKey: null }
     ]);
+  });
+
+  it('sends the registration of imported entries only (match scheduling)', () => {
+    const [imported, typed] = toDrawRequestParticipants([
+      entry('A', ['A'], { id: 'r-1', registrationId: 'r-1' }),
+      entry('B', ['B'])
+    ]);
+    expect(imported.registrationId).toBe('r-1');
+    expect('registrationId' in typed).toBeFalse();
   });
 
   it('sends only the options of the selected format', () => {

@@ -70,6 +70,19 @@ describe('DrawMatchDetailComponent', () => {
     expect(text(element.querySelector('.match-detail__court'))).toBe('Central');
   });
 
+  it('shows the planned day, time and court of a scheduled match (match scheduling S5)', () => {
+    const schedule = { date: '2026-12-26', start: '18:30', courtName: 'Cancha 2' };
+    render({ ...match(2, 0), schedule });
+
+    expect(text(element.querySelector('.match-detail__schedule'))).toBe('Sábado, 26 de diciembre · 18:30');
+    expect(text(element.querySelector('.match-detail__court'))).toBe('Cancha 2');
+
+    // The court a result was recorded on wins over the planned one.
+    render({ ...match(1, 0), schedule });
+    expect(text(element.querySelector('.match-detail__court'))).toBe('Central');
+    expect(text(element.querySelector('.match-detail__schedule'))).toBe('Sábado, 26 de diciembre · 18:30');
+  });
+
   it('emits closed from the close button, Escape and the backdrop, but not from inside the panel', () => {
     render(match(0, 0));
 

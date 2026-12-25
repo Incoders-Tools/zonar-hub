@@ -1,0 +1,102 @@
+@switch (state()) {
+  @case ('error') {
+    <app-error-state title="publicTournaments.schedule.errorTitle" [message]="errorKey()" (retried)="retry()"></app-error-state>
+  }
+  @case ('loaded') {
+    @if (days().length > 0) {
+      <section class="public-schedule" [attr.aria-labelledby]="idPrefix + '-title'">
+        <header class="public-schedule__header">
+          <h2 class="public-schedule__title" [id]="idPrefix + '-title'">{{ 'publicTournaments.schedule.title' | t }}</h2>
+          <span class="public-schedule__total">{{ 'publicTournaments.schedule.matches' | tp: items().length }}</span>
+        </header>
+
+        @if (days().length > 1) {
+          <div class="public-schedule__filter" role="group" [attr.aria-label]="'publicTournaments.schedule.dayFilter' | t">
+            <button
+              type="button"
+              class="public-schedule__day"
+              data-day="all"
+              [class.public-schedule__day--active]="activeDay() === null"
+              [attr.aria-pressed]="activeDay() === null"
+              (click)="selectDay(null)">
+              {{ 'publicTournaments.schedule.allDays' | t }}
+            </button>
+            @for (day of days(); track day.date) {
+              <button
+                type="button"
+                class="public-schedule__day"
+                [attr.data-day]="day.date"
+                [class.public-schedule__day--active]="activeDay() === day.date"
+                [attr.aria-pressed]="activeDay() === day.date"
+                [attr.aria-label]="day.label"
+                (click)="selectDay(day.date)">
+                {{ day.shortLabel }}
+                <span class="public-schedule__day-count" aria-hidden="true">{{ day.rows.length }}</span>
+              </button>
+            }
+          </div>
+        }
+
+        @for (day of visibleDays(); track day.date) {
+          <section class="schedule-day" [attr.data-date]="day.date" [attr.aria-labelledby]="idPrefix + '-' + day.date">
+            <h3 class="schedule-day__title" [id]="idPrefix + '-' + day.date">
+              <time class="schedule-day__label" [attr.datetime]="day.date">{{ day.label }}</time>
+              <span class="schedule-day__count">{{ 'publicTournaments.schedule.matches' | tp: day.rows.length }}</span>
+            </h3>
+            <ol class="schedule-day__matches">
+              @for (row of day.rows; track row.matchId) {
+                <li class="schedule-match" [attr.data-match-id]="row.matchId" [attr.data-status]="row.status ?? 'pending'">
+                  <div class="schedule-match__when">
+                    <time class="schedule-match__time" [attr.datetime]="row.dateTime">{{ row.time }}</time>
+                    @if (row.court) {
+                      <span class="schedule-match__court">
+                        <mat-icon aria-hidden="true">stadium</mat-icon>
+                        <span class="schedule-match__sr-only">{{ 'publicTournaments.schedule.court' | t }}:</span>
+                        <span class="schedule-match__court-name">{{ row.court }}</span>
+                      </span>
+                    }
+                  </div>
+                  <div class="schedule-match__body">
+                    <span class="schedule-match__round">{{ row.roundLabel }}</span>
+                    <p class="schedule-match__pairs">
+                      @for (side of [row.home, row.away]; track $index; let first = $first) {
+                        @if (!first) {
+                          <span class="schedule-match__versus">{{ 'publicTournaments.schedule.versus' | t }}</span>
+                        }
+                        <span
+                          class="schedule-match__side"
+                          [class.schedule-match__side--winner]="side.isWinner"
+                          [class.schedule-match__side--pending]="side.isPending">
+                          {{ side.name }}
+                          @if (side.isWinner) {
+                            <mat-icon class="schedule-match__winner-icon" aria-hidden="true">check</mat-icon>
+                            <span class="schedule-match__sr-only">({{ 'bracket.match.winner' | t }})</span>
+                          }
+                        </span>
+                      }
+                    </p>
+                  </div>
+                  <div class="schedule-match__result">
+                    @if (row.statusLabel) {
+                      <span class="schedule-match__status" [attr.data-status]="row.status">{{ row.statusLabel }}</span>
+                      @if (row.scoreText) {
+                        <span class="schedule-match__score">{{ row.scoreText }}</span>
+                      }
+                    } @else {
+                      <span class="schedule-match__pending">{{ 'publicTournaments.schedule.pending' | t }}</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        }
+      </section>
+    } @else {
+      <ng-content></ng-content>
+    }
+  }
+  @default {
+    <app-loading-state messageKey="publicTournaments.schedule.loading"></app-loading-state>
+  }
+}

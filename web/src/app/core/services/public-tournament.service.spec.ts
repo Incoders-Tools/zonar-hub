@@ -12,7 +12,7 @@ describe('PublicTournamentService', () => {
   let service: PublicTournamentService;
 
   beforeEach(() => {
-    repository = jasmine.createSpyObj<ApiPublicTournamentRepository>('ApiPublicTournamentRepository', ['getAll', 'getBySlug', 'getDraw']);
+    repository = jasmine.createSpyObj<ApiPublicTournamentRepository>('ApiPublicTournamentRepository', ['getAll', 'getBySlug', 'getDraw', 'getSchedule']);
     TestBed.configureTestingModule({
       providers: [{ provide: ApiPublicTournamentRepository, useValue: repository }]
     });
@@ -68,6 +68,15 @@ describe('PublicTournamentService', () => {
 
     expect(await service.getDraw('open-norte-abc123')).toEqual(draw);
     expect(await service.getDraw('missing')).toBeNull();
+  });
+
+  it('reads the public schedule of a tournament through the public repository (match scheduling S5)', async () => {
+    const items = [{
+      matchId: 'KO-R1-M1', roundName: 'final', date: '2026-12-26', start: '18:30', courtName: 'Cancha 2', participants: ['A', 'B'], result: null
+    }];
+    repository.getSchedule.withArgs('open-norte-abc123').and.resolveTo(items);
+
+    expect(await service.getSchedule('open-norte-abc123')).toEqual(items);
   });
 
   it('propagates detail failures so the page can offer a retry', async () => {

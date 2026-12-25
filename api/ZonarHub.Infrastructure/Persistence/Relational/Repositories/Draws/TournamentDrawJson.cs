@@ -12,11 +12,13 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Draws;
 /// <c>request</c> and <c>options</c> documents carry <c>"version": 1</c>; a missing or other version is rejected so a
 /// future shape needs an explicit reader. Shape: camelCase properties in a fixed order, every property always present
 /// (absent values are <c>null</c>, empty lists <c>[]</c>), enums as <see cref="DrawWireNames"/>, and seeds as decimal
-/// strings because a 64-bit unsigned seed does not fit a JSON number safely read by every client.
+/// strings because a 64-bit unsigned seed does not fit a JSON number safely read by every client. The one exception is a
+/// participant's <c>registrationId</c> (match scheduling), always written but read as null when absent, so documents stored
+/// before it still read at version 1.
 /// </summary>
 /// <remarks>
 /// <para><c>structure</c>: <c>{ version, format, participationFormat, randomizationMode, seed, participants, phases,
-/// separationConflicts }</c>; a phase is <c>{ id, kind, groups, rounds }</c>, a group <c>{ id, participantIds, rounds }</c>,
+/// separationConflicts }</c>; a participant is <c>{ id, displayName, members, seedRank, separationKey, registrationId }</c>; a phase is <c>{ id, kind, groups, rounds }</c>, a group <c>{ id, participantIds, rounds }</c>,
 /// a round <c>{ number, name, restingParticipantIds, matches }</c>, a match <c>{ id, roundNumber, number, home, away,
 /// winnerAdvancesTo, loserAdvancesTo }</c> and a slot <c>{ kind, participantId | matchId | groupId + rank }</c>. A
 /// group stage stores its merged matchday rounds and each group's own rounds, exactly as generated.</para>
@@ -250,6 +252,10 @@ internal static class TournamentDrawJson
             WriteStrings(writer, "members", participant.Members);
             WriteNullableNumber(writer, "seedRank", participant.SeedRank);
             writer.WriteString("separationKey", participant.SeparationKey);
+            if (participant.RegistrationId is Guid registrationId)
+                writer.WriteString("registrationId", registrationId);
+            else
+                writer.WriteNull("registrationId");
             writer.WriteEndObject();
         }
 
@@ -262,7 +268,8 @@ internal static class TournamentDrawJson
             String(participant, "displayName"),
             Strings(participant, "members"),
             NullableInt(participant, "seedRank"),
-            NullableString(participant, "separationKey")));
+            NullableString(participant, "separationKey"),
+            OptionalGuid(participant, "registrationId")));
 
     private static void WriteRounds(Utf8JsonWriter writer, IReadOnlyList<Round> rounds)
     {
@@ -476,6 +483,17 @@ internal static class TournamentDrawJson
             JsonValueKind.Null => null,
             _ => throw Invalid($"'{name}' must be a string or null"),
         };
+    }
+
+    /// <summary>A GUID string, or null when the property is null or absent (documents written before it existed).</summary>
+    private static Guid? OptionalGuid(JsonElement owner, string name)
+    {
+        if (!owner.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            return null;
+
+        return value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var guid)
+            ? guid
+            : throw Invalid($"'{name}' must be a GUID string or null");
     }
 
     private static int Int(JsonElement owner, string name) =>

@@ -19,6 +19,7 @@ One look for every field, so fields side by side line up and every form feels li
 | Phone | `app-phone-input` | Country code (a `zh-select`) + number. |
 | Tournament (backoffice) | `zh-tournament-picker` (`shared/components/zh-tournament-picker`) | Choosing the tournament an admin page works on: search combobox with status chips, sport icon, dates, status and counts. Use it instead of a `zh-select` of tournaments. |
 | Availability (backoffice) | `zh-availability-editor` (`shared/components/availability-editor`) | Days and hours a registration can or cannot play, validated like the API. |
+| Court slots (backoffice) | `zh-court-slots-editor` (`shared/components/court-slots-editor`) | Windows per tournament day and court, with presets and copy to other days, validated like the API. |
 | Native input / textarea | mixins `form-control`, `form-control-multiline` | Text, number, email, search fields in a component's SCSS. |
 | Unstyled native fields | `styles.scss` (`:where(...)` base) | Zero-specificity fallback for colors, border, radius and focus; any component rule wins. |
 | Search field | `app-filter-panel` text field | Magnifier inside the control, clear button, `type="search"`; Enter applies the filters. Every list's search uses it. |
@@ -71,6 +72,10 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
   one descending.
 - Sorting rows in the browser (a server page or a local list) uses `sortRows` (`data-table-sort.ts`) with the filter
   panel's sort builder for multi-criteria order; the host passes the first criterion as `sortState`.
+
+## Schedule timeline
+
+`zh-schedule-timeline` (`shared/components/schedule-timeline`) shows one day of court bookings: a lane per court, the open windows lit and closed hours hatched like an unlit court, each match a button block with the round tone as a left stripe (`--zh-draw-zone-a..d`), a lock icon when locked and a warning outline when flagged. Below 720px it becomes an agenda list. Use it for any day-by-court view instead of a new grid.
 
 ## Backoffice dashboard
 

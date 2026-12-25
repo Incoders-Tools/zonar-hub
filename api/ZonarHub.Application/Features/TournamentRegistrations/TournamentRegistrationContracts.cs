@@ -191,7 +191,8 @@ internal static class TournamentRegistrationMapper
     /// D5: <c>id</c> = registration id, <c>members</c> in slot order, <c>displayName</c> = the team's name for a team
     /// registration (S1 of teams), else the members joined with " / ",
     /// <c>seedRank</c> = the registration's seed rank (null when unseeded), <c>separationKey</c> = the club all members share, else the first member's club. Both cases
-    /// are the first member's club (null when that member has none).
+    /// are the first member's club (null when that member has none). <c>registrationId</c> = the registration id, so the
+    /// schedule can read the participants' availability (S3 of <c>match-scheduling.md</c>).
     /// </summary>
     public static DrawParticipantBody ToDrawParticipant(TournamentRegistrationDetails details)
     {
@@ -202,6 +203,7 @@ internal static class TournamentRegistrationMapper
             details.Team?.Name ?? string.Join(MemberSeparator, names),
             names,
             details.Registration.SeedRank,
-            members.FirstOrDefault()?.Club);
+            members.FirstOrDefault()?.Club,
+            details.Registration.Id.Value);
     }
 }

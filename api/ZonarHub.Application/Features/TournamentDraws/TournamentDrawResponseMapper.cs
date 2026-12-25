@@ -20,13 +20,15 @@ public static class TournamentDrawResponseMapper
     /// <param name="options">Effective format options; scoring comes from <see cref="ResolvedDraw.Rules"/>.</param>
     /// <param name="audience">Public responses drop separation keys, conflicts and court ids (omitted from the JSON).</param>
     /// <param name="courtIds">Court id of each match result recorded on a court; written for the admin audience only.</param>
+    /// <param name="schedule">Day, time and court of each scheduled match (public draw); other matches carry null.</param>
     public static TournamentDrawResponse ToResponse(
         ResolvedDraw resolved,
         TournamentDrawStatus status,
         DateTime? publishedAtUtc,
         DrawOptions? options,
         TournamentDrawAudience audience,
-        IReadOnlyDictionary<string, Guid>? courtIds = null)
+        IReadOnlyDictionary<string, Guid>? courtIds = null,
+        IReadOnlyDictionary<string, DrawMatchScheduleResponse>? schedule = null)
     {
         ArgumentNullException.ThrowIfNull(resolved);
 
@@ -48,9 +50,10 @@ public static class TournamentDrawResponseMapper
                     participant.DisplayName,
                     participant.Members,
                     participant.SeedRank,
-                    isAdmin ? participant.SeparationKey : null))
+                    isAdmin ? participant.SeparationKey : null,
+                    isAdmin ? participant.RegistrationId : null))
                 .ToList(),
-            draw.Phases.Select(phase => ToPhase(resolved, phase, resultCourtIds)).ToList(),
+            draw.Phases.Select(phase => ToPhase(resolved, phase, resultCourtIds, schedule)).ToList(),
             isAdmin
                 ? draw.SeparationConflicts
                     .Select(conflict => new DrawSeparationConflictResponse(
@@ -70,7 +73,8 @@ public static class TournamentDrawResponseMapper
     private static DrawPhaseResponse ToPhase(
         ResolvedDraw resolved,
         Phase phase,
-        IReadOnlyDictionary<string, Guid>? courtIds)
+        IReadOnlyDictionary<string, Guid>? courtIds,
+        IReadOnlyDictionary<string, DrawMatchScheduleResponse>? schedule)
     {
         // Resolve computes standings for every group and every round-robin phase, so the lookups always succeed.
         IReadOnlyList<DrawGroupResponse> groups = phase.Kind == PhaseKind.RoundRobin
@@ -89,7 +93,7 @@ public static class TournamentDrawResponseMapper
                     round.Number,
                     round.Name,
                     round.RestingParticipantIds,
-                    round.Matches.Select(match => ToMatch(resolved.FindMatch(match.Id)!, courtIds)).ToList()))
+                    round.Matches.Select(match => ToMatch(resolved.FindMatch(match.Id)!, courtIds, schedule)).ToList()))
                 .ToList());
     }
 
@@ -109,7 +113,10 @@ public static class TournamentDrawResponseMapper
                 row.Position))
             .ToList());
 
-    private static DrawMatchResponse ToMatch(ResolvedMatch resolved, IReadOnlyDictionary<string, Guid>? courtIds)
+    private static DrawMatchResponse ToMatch(
+        ResolvedMatch resolved,
+        IReadOnlyDictionary<string, Guid>? courtIds,
+        IReadOnlyDictionary<string, DrawMatchScheduleResponse>? schedule)
     {
         var match = resolved.Match;
         return new DrawMatchResponse(
@@ -121,8 +128,9 @@ public static class TournamentDrawResponseMapper
             match.WinnerAdvancesTo,
             match.LoserAdvancesTo,
             resolved.Result is { } result
-                ? ToResult(result, courtIds is not null && courtIds.TryGetValue(match.Id, out var courtId) ? courtId : null)
-                : null);
+                ? ToResultResponse(result, courtIds is not null && courtIds.TryGetValue(match.Id, out var courtId) ? courtId : null)
+                : null,
+            schedule?.GetValueOrDefault(match.Id));
     }
 
     private static DrawSlotResponse ToSlot(Slot slot, string? resolvedParticipantId) => slot switch
@@ -141,7 +149,8 @@ public static class TournamentDrawResponseMapper
         _ => new DrawSlotResponse(DrawWireNames.SlotKinds.Bye),
     };
 
-    private static DrawMatchResultResponse ToResult(MatchResult result, Guid? courtId) => new(
+    /// <summary>The D7 shape of a stored result; <paramref name="courtId"/> is written for the admin audience only.</summary>
+    public static DrawMatchResultResponse ToResultResponse(MatchResult result, Guid? courtId) => new(
         result.Status.ToWireName(),
         result.Sets
             .Select(set => new DrawSetScoreResponse(

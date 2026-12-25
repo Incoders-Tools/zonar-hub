@@ -9,6 +9,7 @@ The single, presentational view of a tournament draw (design decision D8 in `odd
 - **Round robin**: standings table plus the matchday list (with the resting pair of each matchday).
 - **View-mode switch** (S1 of `odd/tasks/registration-and-admin-polish.md`): **Cuadro** (paged bracket), **Lista** (rounds stacked, knockout phases only, rendered by the shared `app-draw-match-list`) and **Completo** (overview: the whole phase on one screen in miniature, see below). The chosen mode is remembered in this browser (`localStorage` key `zh.drawView.mode`) for every draw view, public and admin.
 - **Match detail panel** (modal) with status badge, round, court, date and time, sets and duration.
+- **Schedule** (`odd/tasks/match-scheduling.md`, S5): when a match of the payload carries `schedule: { date, start, courtName }` (the public draw does once the admin scheduled it), `buildDrawView` maps it to `DrawMatchView.schedule` (validated by `matchScheduleOf`, null otherwise and for byes) and every card, in every mode (Cuadro, Lista, Completo), shows a compact locale-aware line `Sáb 26/12 · 18:30 · Cancha 2`; the detail panel shows the planned day and time. Admin views render it too when their payload has it; without the field nothing changes. Formatting lives in `match-schedule.format.ts` (also used by the public "Programación" tab).
 
 It replaces the previous `TournamentBracket` rendering of this folder (old `BracketRound/BracketMatch` input). There is only one bracket component in the app.
 

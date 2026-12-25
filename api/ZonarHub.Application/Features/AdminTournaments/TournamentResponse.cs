@@ -11,6 +11,7 @@ namespace ZonarHub.Application.Features.AdminTournaments;
 /// </param>
 /// <param name="TeamMinMembers">Teams tournaments only: fewest members of a registered team (1 to 50); null does not restrict.</param>
 /// <param name="TeamMaxMembers">Teams tournaments only: most members of a registered team (1 to 50); null does not restrict.</param>
+/// <param name="MatchDurationMinutes">Fixed duration of every match of the schedule, in minutes (15 to 300, default 90).</param>
 public sealed record TournamentResponse(
     Guid Id,
     Guid OrganizationId,
@@ -48,6 +49,7 @@ public sealed record TournamentResponse(
     DateTime? RegistrationsClosedAtUtc,
     int CategoryTolerance,
     int? TeamMinMembers = null,
-    int? TeamMaxMembers = null);
+    int? TeamMaxMembers = null,
+    int MatchDurationMinutes = 90);
 
 public sealed record TournamentListResponse(IReadOnlyList<TournamentResponse> Items);
