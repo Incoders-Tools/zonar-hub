@@ -8,7 +8,9 @@ The single, presentational view of a tournament draw (design decision D8 in `odd
 - **Group stage**: one card per group with its standings table and its matches by matchday, followed by the knockout phase.
 - **Round robin**: standings table plus the matchday list (with the resting pair of each matchday).
 - **View-mode switch** (S1 of `odd/tasks/registration-and-admin-polish.md`): **Cuadro** (paged bracket), **Lista** (rounds stacked, knockout phases only, rendered by the shared `app-draw-match-list`) and **Completo** (overview: the whole phase on one screen in miniature, see below). The chosen mode is remembered in this browser (`localStorage` key `zh.drawView.mode`) for every draw view, public and admin.
-- **Match detail panel** (modal) with status badge, round, court, date and time, sets and duration.
+- **Match detail panel** (modal) with status badge, round, court, date and time, sets (or goals and penalties) and duration.
+- **Goals draws** (`odd/tasks/standings-statistics.md` S3): when `options.scoring.kind` is `goals`, cards show one goals figure per side (`2 – 1`), a level group or round-robin result as "Empate" with no winner, a knockout shoot-out as superscripts plus `(4–3 pen.)`, and the live goals of a match in progress. Standings switch to PJ, PG, PE, PP, GF, GC, DG, Pts. Sets draws (and stored draws without `kind`) render exactly as before.
+- **Tournament statistics** (S2): with `showStatistics`, `app-draw-statistics-table` ("Estadísticas del torneo") renders below every phase, in every mode.
 - **Schedule** (`odd/tasks/match-scheduling.md`, S5): when a match of the payload carries `schedule: { date, start, courtName }` (the public draw does once the admin scheduled it), `buildDrawView` maps it to `DrawMatchView.schedule` (validated by `matchScheduleOf`, null otherwise and for byes) and every card, in every mode (Cuadro, Lista, Completo), shows a compact locale-aware line `Sáb 26/12 · 18:30 · Cancha 2`; the detail panel shows the planned day and time. Admin views render it too when their payload has it; without the field nothing changes. Formatting lives in `match-schedule.format.ts` (also used by the public "Programación" tab).
 
 It replaces the previous `TournamentBracket` rendering of this folder (old `BracketRound/BracketMatch` input). There is only one bracket component in the app.
@@ -48,6 +50,7 @@ The component never calls HTTP. Parents load the draw through a service and shou
 | `draw` | `TournamentDraw \| null` | `null` | The draw (D7). `null` or a draw without matches shows the empty state. |
 | `interactive` | `boolean` | `false` | When true, activating a match emits `matchSelected` instead of opening the detail panel, and every card shows its result entry state (`data-entry` = `enter` / `edit` / `waiting`). |
 | `highlightParticipantId` | `string \| null` | `null` | Draw-local participant id emphasised in cards (inline marker) and standings (row background). |
+| `showStatistics` | `boolean` | `false` | Shows "Estadísticas del torneo" below the draw (S2). The public Resultados tab turns it on; admin result views turn it on with `[showStatistics]="true"` (or render `app-draw-statistics-table [draw]` directly next to their own list). |
 
 ## Outputs
 
@@ -57,7 +60,7 @@ The component never calls HTTP. Parents load the draw through a service and shou
 
 ## Dependencies
 
-- Subcomponents in this folder: `app-draw-match-card`, `app-draw-match-list`, `app-draw-overview-stage`, `app-draw-standings-table`, `app-draw-match-detail`.
+- Subcomponents in this folder: `app-draw-match-card`, `app-draw-match-list`, `app-draw-overview-stage`, `app-draw-standings-table`, `app-draw-statistics-table`, `app-draw-match-detail`.
 - `draw-overview.rules.ts`: pure overview rules (fit scale `computeOverviewLayout`, height budget, zoom steps, remembered mode, `requestDrawFullscreen` with the overlay fallback), spec `draw-overview.rules.spec.ts`.
 - `draw-view.model.ts`: pure `buildDrawView(draw, translate, highlightId)` that resolves names, placeholders, labels, scores and ARIA text. Covered through the component specs.
 - Shared: `app-empty-state`, `app-status-badge` (in the detail panel), `TranslatePipe`, `FormatDatePipe`, `MatIcon` (Material Symbols), CDK `BreakpointObserver` and `CdkTrapFocus`.
@@ -65,6 +68,8 @@ The component never calls HTTP. Parents load the draw through a service and shou
 ## Rendering rules
 
 - **Pair rows**: member surnames (last word of each member name) in uppercase, one per line; the participant display name when it has no members. Seed rank shown when present.
+- **Goals scores** (goals draws): one figure per side, the winner's bold; `scoreText` is `2 – 1` (en dash), with a shoot-out `2 – 2 (4–3 pen.)`; the spoken label says "Resultado 2 – 2. Penales 4 a 3" and, for a draw, "Empate". A draw is a `completed` result with level goals, no `winnerSide` and no penalties (`DrawMatchView.isDraw`).
+- **Standings differences**: computed here from the totals (`setsFor - setsAgainst`, `gamesFor - gamesAgainst`, `goalsFor - goalsAgainst`; the API does not send them) and signed `+3`, `0`, `−2` (U+2212 minus).
 - **Scores**: one cell per set, right-aligned; the set winner's games are bold; tie-break points (`DrawSetScore.tiebreak = { home, away }`, L7) appear as a superscript with the own points of the side that lost the tie-break set; the accessible score reads `7-6(7-5)`. A super tie-break is stored as the set's games (`10-8`).
 - **Winner**: check icon plus visually hidden "Winner" text, only for `completed`, `walkover` and `retired` results with a `winnerSide`.
 - **BYE**: a bye side shows `BYE`; bye matches are rendered as `article` (not activatable).
@@ -120,3 +125,4 @@ Semantic tokens only; no literal colours. Header bars use `--zh-primary` / `--zh
 
 - Enum serialisation: the contract assumes camelCase strings (`groupStage`, `knockout`, `roundRobin`; `scheduled`, `inProgress`, `completed`, `walkover`, `retired`). `normalizeTournamentDraw` also accepts PascalCase, snake_case and the numeric API enum values for phase kind and format.
 - Round-robin standings location in D7 is not fixed yet; the view reads `phase.groups[0].standings`.
+- The public "Programación" tab (`public-schedule-panel`) still renders its own results text from sets only; goals results there are not covered by standings statistics T3.

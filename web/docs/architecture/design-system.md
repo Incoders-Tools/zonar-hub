@@ -72,6 +72,9 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
   one descending.
 - Sorting rows in the browser (a server page or a local list) uses `sortRows` (`data-table-sort.ts`) with the filter
   panel's sort builder for multi-criteria order; the host passes the first criterion as `sortState`.
+- Standings and tournament statistics use `app-draw-standings-table` (`shared/components/tournament-bracket`), not
+  `app-data-table`: API order, abbreviated headers with `abbr` titles, signed differences (`+3`, `0`, `−2`), sideways
+  scroll with the number and participant columns sticky. Goals tables tint the points column with `--zh-primary-soft`.
 
 ## Schedule timeline
 

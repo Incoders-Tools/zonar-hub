@@ -1,11 +1,19 @@
 import {
+  drawScoringKind,
   normalizeTournamentDraw,
   toDrawMatchStatus,
   toDrawPhaseKind,
   tournamentDrawHasResults,
   TournamentDraw
 } from './tournament-draw.model';
-import { buildEightPairKnockoutDraw, buildKnockoutDraw, buildMatchResult, withResults } from './tournament-draw.testing';
+import {
+  buildEightPairKnockoutDraw,
+  buildGoalsKnockoutDraw,
+  buildGoalsRoundRobinDraw,
+  buildKnockoutDraw,
+  buildMatchResult,
+  withResults
+} from './tournament-draw.testing';
 
 describe('tournament draw enum normalisation', () => {
   it('maps phase kinds from camelCase, PascalCase, snake_case and API enum numbers', () => {
@@ -93,5 +101,49 @@ describe('tournament draw enum normalisation', () => {
     draw.phases[0] = { ...draw.phases[0], kind: 'swiss' as never };
 
     expect(normalizeTournamentDraw(draw).phases).toEqual([]);
+  });
+});
+
+describe('tournament draw goals and statistics (standings statistics S1-S3)', () => {
+  it('reads an old sets payload without the new fields: sets kind, no goals, empty statistics', () => {
+    const raw = buildEightPairKnockoutDraw();
+    delete raw.statistics;
+
+    const normalized = normalizeTournamentDraw(raw);
+
+    expect(drawScoringKind(normalized)).toBe('sets');
+    expect(normalized.statistics).toEqual([]);
+    const result = normalized.phases[0].rounds[0].matches[0].result!;
+    expect('goals' in result).toBeFalse();
+    expect('penalties' in result).toBeFalse();
+    expect(normalizeTournamentDraw(normalized)).toEqual(normalized);
+  });
+
+  it('reads the scoring kind from options.scoring.kind in any casing, sets when absent or unknown', () => {
+    expect(drawScoringKind(buildGoalsRoundRobinDraw())).toBe('goals');
+    expect(drawScoringKind({ options: { scoring: { kind: 'Goals' } } })).toBe('goals');
+    expect(drawScoringKind({ options: { scoring: { bestOf: 3, thirdSetSuperTiebreak: true } } })).toBe('sets');
+    expect(drawScoringKind({ options: { scoring: { kind: 'points' } } })).toBe('sets');
+    expect(drawScoringKind({ options: null })).toBe('sets');
+    expect(drawScoringKind(null)).toBe('sets');
+  });
+
+  it('keeps goals and penalties of a result and drops malformed ones', () => {
+    const draw = withResults(buildGoalsKnockoutDraw(), {
+      'KO-R1-M2': buildMatchResult({ status: 'completed', winnerSide: 'away', goals: { home: -1, away: 'x' } as never })
+    });
+
+    const [first, second] = normalizeTournamentDraw(draw).phases[0].rounds[0].matches;
+
+    expect(first.result?.goals).toEqual({ home: 2, away: 2 });
+    expect(first.result?.penalties).toEqual({ home: 4, away: 3 });
+    expect(second.result && 'goals' in second.result).toBeFalse();
+  });
+
+  it('keeps the statistics rows in the order given by the API', () => {
+    const statistics = normalizeTournamentDraw(buildGoalsKnockoutDraw()).statistics ?? [];
+
+    expect(statistics.map(row => row.participantId)).toEqual(['p3', 'p1', 'p4', 'p2']);
+    expect(statistics[1]).toEqual(jasmine.objectContaining({ drawn: 1, goalsFor: 2, goalsAgainst: 2, points: 1 }));
   });
 });

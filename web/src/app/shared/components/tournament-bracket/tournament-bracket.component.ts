@@ -24,6 +24,7 @@ import { DrawMatch, TournamentDraw, normalizeTournamentDraw } from '../../../cor
 import { EmptyStateComponent } from '../empty-state/empty-state.component';
 import { DrawMatchCardComponent } from './draw-match-card/draw-match-card.component';
 import { DrawStandingsTableComponent } from './draw-standings-table/draw-standings-table.component';
+import { DrawStatisticsTableComponent } from './draw-statistics-table/draw-statistics-table.component';
 import { DrawMatchDetailComponent } from './draw-match-detail/draw-match-detail.component';
 import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundView, buildDrawView } from './draw-view.model';
 import { DrawMatchListComponent, DrawMatchListGroup } from './draw-match-list/draw-match-list.component';
@@ -108,6 +109,7 @@ function browserStorage(): Storage | null {
     DrawMatchListComponent,
     DrawOverviewStageComponent,
     DrawStandingsTableComponent,
+    DrawStatisticsTableComponent,
     DrawMatchDetailComponent
   ],
   templateUrl: './tournament-bracket.component.html',
@@ -124,6 +126,11 @@ export class TournamentBracketComponent {
   readonly interactive = input(false);
   /** Draw-local participant id to emphasise in cards and standings. */
   readonly highlightParticipantId = input<string | null>(null);
+  /**
+   * Shows "Estadísticas del torneo" below the draw (standings statistics S2): the public Resultados tab and the admin
+   * results views turn it on.
+   */
+  readonly showStatistics = input(false);
 
   readonly matchSelected = output<DrawMatch>();
 

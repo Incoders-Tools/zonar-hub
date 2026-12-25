@@ -10,7 +10,7 @@ import { buildPublicRegistrationInfo } from '../../../../core/models/public-regi
 import { PublicRegistrationInfo } from '../../../../core/models';
 import { ES_TRANSLATIONS } from '../../../../core/i18n/i18n.es';
 import { PUBLIC_REQUEST } from '../../../../core/http/public-request.context';
-import { buildEightPairKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
+import { buildEightPairKnockoutDraw, buildGoalsKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
 import { TournamentDraw } from '../../../../core/models/tournament-draw.model';
 import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
 import { TournamentDetailPageComponent } from './tournament-detail-page.component';
@@ -521,6 +521,26 @@ describe('TournamentDetailPageComponent', () => {
       fixture.detectChanges();
       expect(element.querySelector('app-tournament-bracket')).toBeNull();
       expect(text('.tournament-detail__coming-soon')).toContain('La lista de inscriptos confirmados');
+
+      fixture.destroy();
+    }));
+
+    it('shows the tournament statistics below the draw on the results tab only (standings statistics S2)', fakeAsync(() => {
+      create();
+      loadTournament();
+      respondDraw(buildGoalsKnockoutDraw());
+
+      expect(element.querySelector('app-draw-statistics-table')).toBeNull();
+
+      element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab')[1].click();
+      fixture.detectChanges();
+      expect(text('app-draw-statistics-table h2')).toBe('Estadísticas del torneo');
+      expect(Array.from(element.querySelectorAll('app-draw-statistics-table tbody .standings__pair')).map(th => th.textContent?.trim()))
+        .toEqual(['Deportivo Este', 'Club Norte', 'Unión Oeste', 'Atlético Sur']);
+
+      element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab')[0].click();
+      fixture.detectChanges();
+      expect(element.querySelector('app-draw-statistics-table')).toBeNull();
 
       fixture.destroy();
     }));

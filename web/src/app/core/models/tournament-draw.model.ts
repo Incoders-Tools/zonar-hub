@@ -16,6 +16,8 @@ export type DrawMatchStatus = 'scheduled' | 'inProgress' | 'completed' | 'walkov
 export type DrawSide = 'home' | 'away';
 export type DrawRandomizationMode = 'random' | 'seeded';
 export type DrawSeparationConflictKind = 'firstRoundMatch' | 'sameGroup';
+/** How results are scored (standings statistics): games per set, or goals with draws and penalties. */
+export type DrawScoringKind = 'sets' | 'goals';
 
 export interface DrawParticipant {
   /** Draw-local participant id. */
@@ -42,9 +44,21 @@ export interface DrawStanding {
   setsAgainst: number;
   gamesFor: number;
   gamesAgainst: number;
+  /** Goals draws only (omitted for sets draws): `lost = played - won - drawn`. */
+  drawn?: number;
+  goalsFor?: number;
+  goalsAgainst?: number;
+  /** Goals draws only: win 3, draw 1, loss 0. */
+  points?: number;
   /** 1-based final position computed by the API resolver (D4). */
   position: number;
 }
+
+/**
+ * Whole-tournament statistics row (standings statistics S2): a standing row without `position`, over every decided match
+ * of every phase, knockout included. The API sends the rows already ordered like standings.
+ */
+export type DrawStatisticsRow = Omit<DrawStanding, 'position'>;
 
 export interface DrawGroup {
   /** Letter id: A, B, ... (API engine `Group.Id`). */
@@ -77,10 +91,20 @@ export interface DrawSetScore {
   tiebreak?: DrawTiebreakScore | null;
 }
 
+/** Goals or penalties of each side (goals draws). */
+export interface DrawGoalsScore {
+  home: number;
+  away: number;
+}
+
 export interface DrawMatchResult {
   status: DrawMatchStatus;
   sets: DrawSetScore[];
   winnerSide: DrawSide | null;
+  /** Goals draws only; omitted for set sports. Also the live score of a match in progress. */
+  goals?: DrawGoalsScore;
+  /** Penalty shoot-out that decided a knockout match level on goals; omitted otherwise. */
+  penalties?: DrawGoalsScore;
   /** Admin responses only (D13): the listed court the result was recorded on. Public responses never carry it. */
   courtId?: string | null;
   /** Court name: the listed court's name when `courtId` is set, else the free text entered. */
@@ -145,6 +169,11 @@ export interface TournamentDraw {
   participants: DrawParticipant[];
   phases: DrawPhase[];
   separationConflicts: DrawSeparationConflict[];
+  /**
+   * Whole-tournament statistics (S2), in the API order; `normalizeTournamentDraw` fills `[]` when the payload has none.
+   * The scoring kind rides on `options.scoring.kind` (read it with `drawScoringKind`).
+   */
+  statistics?: DrawStatisticsRow[];
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +251,7 @@ const SIDES: readonly DrawSide[] = ['home', 'away'];
 const STATUSES: readonly DrawStatus[] = ['draft', 'published'];
 const RANDOMIZATION_MODES: readonly DrawRandomizationMode[] = ['random', 'seeded'];
 const CONFLICT_KINDS: readonly DrawSeparationConflictKind[] = ['firstRoundMatch', 'sameGroup'];
+const SCORING_KINDS: readonly DrawScoringKind[] = ['sets', 'goals'];
 
 /** `InProgress`, `in_progress`, `in-progress` and `inProgress` all become `inProgress`. */
 function toCamelCase(value: string): string {
@@ -267,6 +297,23 @@ export function toDrawParticipationFormat(value: unknown): DrawParticipationForm
   return toMember(value, PARTICIPATION_FORMATS, PARTICIPATION_FORMAT_BY_NUMBER);
 }
 
+export function toDrawScoringKind(value: unknown): DrawScoringKind | null {
+  return toMember(value, SCORING_KINDS);
+}
+
+/** Scoring kind of a draw response (`options.scoring.kind`); stored draws without it are `sets`. */
+export function drawScoringKind(draw: Pick<TournamentDraw, 'options'> | null | undefined): DrawScoringKind {
+  const scoring = draw?.options?.['scoring'] as { kind?: unknown } | null | undefined;
+  return toDrawScoringKind(scoring?.kind) ?? 'sets';
+}
+
+/** `{ home, away }` of non-negative integers, else null (a malformed or absent score). */
+function normalizeGoals(value: unknown): DrawGoalsScore | null {
+  const score = value as Partial<DrawGoalsScore> | null | undefined;
+  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+  return score && valid(score.home) && valid(score.away) ? { home: score.home, away: score.away } : null;
+}
+
 function normalizeSlot(slot: DrawSlot | null | undefined): DrawSlot {
   return { ...(slot ?? {}), kind: toDrawSlotKind(slot?.kind) ?? 'bye' } as DrawSlot;
 }
@@ -295,10 +342,15 @@ function normalizeResult(result: DrawMatchResult | null | undefined): DrawMatchR
   if (!result) {
     return null;
   }
+  const goals = normalizeGoals(result.goals);
+  const penalties = normalizeGoals(result.penalties);
   return {
     status: toDrawMatchStatus(result.status) ?? 'scheduled',
     sets: (result.sets ?? []).map(normalizeSet),
     winnerSide: toDrawSide(result.winnerSide),
+    // Omitted when absent, so set-sport results keep their shape.
+    ...(goals ? { goals } : {}),
+    ...(penalties ? { penalties } : {}),
     ...(result.courtId ? { courtId: result.courtId } : {}),
     courtName: result.courtName ?? null,
     scheduledAt: result.scheduledAt ?? null,
@@ -365,7 +417,8 @@ export function normalizeTournamentDraw(draw: TournamentDraw): TournamentDraw {
       ...conflict,
       participantIds: conflict.participantIds ?? [],
       kind: toMember(conflict.kind, CONFLICT_KINDS) ?? 'firstRoundMatch'
-    }))
+    })),
+    statistics: draw.statistics ?? []
   };
 }
 

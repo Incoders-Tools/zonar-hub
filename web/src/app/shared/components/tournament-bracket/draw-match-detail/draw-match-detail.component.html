@@ -47,7 +47,40 @@
     </dl>
 
     <h3 class="match-detail__subtitle">{{ 'bracket.detail.score' | t }}</h3>
-    @if (setNumbers().length > 0) {
+    @if (hasGoals()) {
+      <!-- Goals draws (standings statistics S3): goals per team, penalties when a shoot-out decided it -->
+      <table class="match-detail__score match-detail__score--goals">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'bracket.standings.team' | t }}</th>
+            <th scope="col" class="match-detail__num">{{ 'bracket.detail.goals' | t }}</th>
+            @if (hasPenalties()) {
+              <th scope="col" class="match-detail__num">{{ 'bracket.detail.penalties' | t }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (side of [match().home, match().away]; track $index) {
+            <tr [class.match-detail__row--winner]="side.isWinner">
+              <th scope="row" class="match-detail__pair">
+                {{ side.name }}
+                @if (side.isWinner) {
+                  <mat-icon class="match-detail__winner-icon" aria-hidden="true">check</mat-icon>
+                  <span class="match-detail__sr-only">{{ 'bracket.match.winner' | t }}</span>
+                }
+              </th>
+              <td class="match-detail__num match-detail__set" [class.match-detail__set--won]="side.isWinner">{{ side.goals }}</td>
+              @if (hasPenalties()) {
+                <td class="match-detail__num match-detail__set" [class.match-detail__set--won]="side.isWinner">{{ side.penalties }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (match().isDraw) {
+        <p class="match-detail__draw">{{ 'bracket.match.draw' | t }}</p>
+      }
+    } @else if (setNumbers().length > 0) {
       <table class="match-detail__score">
         <thead>
           <tr>

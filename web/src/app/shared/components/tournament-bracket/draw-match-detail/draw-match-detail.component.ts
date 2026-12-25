@@ -10,7 +10,7 @@ import { formatMatchSchedule } from '../match-schedule.format';
 
 let nextId = 0;
 
-/** Modal panel with the details of one draw match: status, round, court, schedule, sets and duration. */
+/** Modal panel with the details of one draw match: status, round, court, schedule, sets or goals, and duration. */
 @Component({
   selector: 'app-draw-match-detail',
   standalone: true,
@@ -27,6 +27,9 @@ export class DrawMatchDetailComponent {
   readonly titleId = `draw-match-detail-title-${nextId++}`;
 
   readonly setNumbers = computed(() => this.match().home.sets.map((_, index) => index + 1));
+  /** Goals draws carry goals instead of sets (also the live score of a match in progress). */
+  readonly hasGoals = computed(() => this.match().home.goals != null && this.match().away.goals != null);
+  readonly hasPenalties = computed(() => this.match().home.penalties != null && this.match().away.penalties != null);
 
   readonly duration = computed(() => {
     const minutes = this.match().durationMinutes;
