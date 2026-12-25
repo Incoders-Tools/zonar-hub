@@ -89,6 +89,12 @@ public sealed class ZonarHubDbContext(DbContextOptions<ZonarHubDbContext> option
     /// <summary><c>tournament_draw_match_results</c>.</summary>
     public DbSet<TournamentDrawMatchResultRow> TournamentDrawMatchResults => Set<TournamentDrawMatchResultRow>();
 
+    /// <summary><c>tournament_court_slots</c>.</summary>
+    public DbSet<TournamentCourtSlotRow> TournamentCourtSlots => Set<TournamentCourtSlotRow>();
+
+    /// <summary><c>tournament_match_schedules</c>.</summary>
+    public DbSet<TournamentMatchScheduleRow> TournamentMatchSchedules => Set<TournamentMatchScheduleRow>();
+
     /// <summary><c>organization_api_keys</c>.</summary>
     public DbSet<OrganizationApiKeyRow> OrganizationApiKeys => Set<OrganizationApiKeyRow>();
 

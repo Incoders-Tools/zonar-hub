@@ -41,6 +41,11 @@ public static class AdminTournamentErrors
         "tournaments.invalid_team_size",
         "tournaments.errors.invalid_team_size");
 
+    /// <summary>A match duration outside <see cref="ZonarHub.Domain.Scheduling.MatchDuration"/> (15 to 300 minutes).</summary>
+    public static readonly Error InvalidMatchDuration = Error.Validation(
+        "tournaments.invalid_match_duration",
+        "tournaments.errors.invalid_match_duration");
+
     /// <summary>The gender exists but does not apply to tournaments (the seeded <c>unspecified</c>).</summary>
     public static readonly Error GenderNotAllowed = Error.Validation(
         "tournaments.gender_not_allowed",

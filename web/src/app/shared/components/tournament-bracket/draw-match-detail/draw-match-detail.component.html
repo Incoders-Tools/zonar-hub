@@ -24,12 +24,14 @@
       </div>
       <div class="match-detail__fact">
         <dt>{{ 'bracket.detail.court' | t }}</dt>
-        <dd class="match-detail__court">{{ match().courtName ?? ('bracket.detail.notAvailable' | t) }}</dd>
+        <dd class="match-detail__court">{{ court() ?? ('bracket.detail.notAvailable' | t) }}</dd>
       </div>
       <div class="match-detail__fact">
         <dt>{{ 'bracket.detail.schedule' | t }}</dt>
         <dd class="match-detail__schedule">
-          @if (match().scheduledAt) {
+          @if (plannedSchedule(); as planned) {
+            {{ planned }}
+          } @else if (match().scheduledAt) {
             {{ match().scheduledAt | formatDate }} {{ scheduledTime() }}
           } @else {
             {{ 'bracket.detail.notAvailable' | t }}

@@ -1,0 +1,273 @@
+@use '../../../../styles/mixins';
+
+// ── Schedule timeline: one floodlit lane per court ──
+// Open windows of a court are lit; closed hours stay hatched like an unlit court. Blocks carry the round tone as a
+// left stripe so rounds read apart without coloring the text.
+
+:host {
+  display: block;
+  --zst-hour-width: 7.5rem;
+  --zst-court-width: 8.5rem;
+  --zst-lane-height: 5.25rem;
+}
+
+.zst {
+  &__scroller {
+    overflow-x: auto;
+    border: 1px solid var(--zh-border-subtle);
+    border-radius: var(--zh-radius-lg);
+    background: var(--zh-surface-card);
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: var(--zst-court-width) calc(var(--zst-hours) * var(--zst-hour-width));
+    grid-auto-rows: var(--zst-lane-height);
+    grid-template-rows: 2rem;
+    min-width: max-content;
+  }
+
+  &__corner,
+  &__court {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--zh-space-sm);
+    border-right: 1px solid var(--zh-border-subtle);
+    background: var(--zh-surface-card);
+  }
+
+  &__corner {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__court {
+    border-top: 1px solid var(--zh-border-subtle);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-sm);
+    font-weight: 700;
+  }
+
+  &__axis {
+    position: relative;
+  }
+
+  &__hour {
+    position: absolute;
+    top: 50%;
+    transform: translate(var(--zh-space-2xs), -50%);
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__lane {
+    position: relative;
+    border-top: 1px solid var(--zh-border-subtle);
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--zh-surface-muted) 0 6px,
+      var(--zh-surface-subtle) 6px 12px
+    );
+  }
+
+  &__tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1px dashed var(--zh-border-subtle);
+  }
+
+  &__open {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-inline: 2px solid var(--zh-primary-alpha-30);
+    background: var(--zh-surface-card);
+    box-shadow: inset 0 0 0 999px var(--zh-primary-alpha-10);
+  }
+
+  &__blocks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__block-item {
+    position: absolute;
+    top: var(--zh-space-xs);
+    bottom: var(--zh-space-xs);
+    z-index: 1;
+    padding-inline: 2px;
+    box-sizing: border-box;
+  }
+
+  &__block,
+  &__agenda-item {
+    --zst-tone: var(--zh-draw-zone-a);
+    border: 1px solid var(--zh-border-default);
+    border-left: 4px solid var(--zst-tone);
+    border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-elevated);
+    color: var(--zh-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    @include mixins.control-transition;
+
+    &[data-tone='1'] { --zst-tone: var(--zh-draw-zone-b); }
+    &[data-tone='2'] { --zst-tone: var(--zh-draw-zone-c); }
+    &[data-tone='3'] { --zst-tone: var(--zh-draw-zone-d); }
+
+    &:hover {
+      border-color: var(--zh-border-strong);
+      border-left-color: var(--zst-tone);
+      box-shadow: var(--zh-shadow-sm);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__block {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    height: 100%;
+    padding: var(--zh-space-2xs) var(--zh-space-xs);
+    overflow: hidden;
+
+    &--flagged {
+      border-color: var(--zh-warning);
+      border-left-color: var(--zst-tone);
+      background: var(--zh-warning-soft);
+    }
+
+    &--selected {
+      box-shadow: 0 0 0 2px var(--zh-primary);
+    }
+  }
+
+  &__block-head {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-2xs);
+  }
+
+  &__block-time {
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__block-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    color: var(--zh-text-secondary);
+
+    &--flag {
+      color: var(--zh-warning);
+    }
+  }
+
+  &__block-title {
+    font-size: var(--zh-font-size-xs);
+    font-weight: 600;
+    @include mixins.truncate;
+  }
+
+  &__block-detail {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-xs);
+    @include mixins.truncate;
+  }
+
+  // ── Agenda (small screens) ──
+  &__agenda {
+    display: none;
+    flex-direction: column;
+    gap: var(--zh-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__agenda-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--zh-space-sm);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--zh-space-sm);
+
+    &--flagged {
+      border-color: var(--zh-warning);
+      border-left-color: var(--zst-tone);
+      background: var(--zh-warning-soft);
+    }
+  }
+
+  &__agenda-time {
+    display: flex;
+    flex-direction: column;
+    min-width: 3.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__agenda-end {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 400;
+  }
+
+  &__agenda-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__agenda-court {
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 600;
+  }
+
+  &__agenda-flag {
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-xs);
+  }
+
+  &__agenda-empty {
+    display: none;
+    margin: 0;
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-sm);
+  }
+}
+
+@media (max-width: 719px) {
+  .zst__scroller {
+    display: none;
+  }
+
+  .zst__agenda {
+    display: flex;
+  }
+
+  .zst__agenda-empty {
+    display: block;
+  }
+}

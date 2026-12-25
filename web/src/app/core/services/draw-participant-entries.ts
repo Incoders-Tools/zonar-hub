@@ -31,6 +31,8 @@ export interface DrawParticipantEntry {
   seedRank: number | null;
   /** Club or organisation; null when empty. */
   separationKey: string | null;
+  /** Registration the entry was imported from (match scheduling reads its availability); absent when typed or pasted. */
+  registrationId?: string | null;
 }
 
 export type DrawParticipantIssueKey =
@@ -188,14 +190,18 @@ export function parseDrawParticipantPaste(text: string, format: DrawParticipatio
   return { entries, issues: entryIssues(entries, format, positions, preset) };
 }
 
-/** Entries of stored or imported draw participants (a loaded draw, the confirmed registrations); ids are kept. */
+/**
+ * Entries of stored or imported draw participants (a loaded draw, the confirmed registrations); ids and the
+ * registration each one came from are kept.
+ */
 export function drawEntriesFromParticipants(participants: DrawParticipant[]): DrawParticipantEntry[] {
   return participants.map(participant => ({
     id: participant.id,
     displayName: participant.displayName,
     members: [...participant.members],
     seedRank: participant.seedRank,
-    separationKey: participant.separationKey ?? null
+    separationKey: participant.separationKey ?? null,
+    ...(participant.registrationId ? { registrationId: participant.registrationId } : {})
   }));
 }
 
@@ -215,7 +221,8 @@ export function toDrawRequestParticipants(entries: DrawParticipantEntry[]): Tour
       displayName: entry.displayName.trim(),
       members: entry.members.map(member => member.trim()),
       seedRank: entry.seedRank,
-      separationKey: entry.separationKey?.trim() || null
+      separationKey: entry.separationKey?.trim() || null,
+      ...(entry.registrationId ? { registrationId: entry.registrationId } : {})
     };
   });
 }

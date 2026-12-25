@@ -26,11 +26,12 @@ import { SportIconComponent } from '../../../../shared/components/sport-icon/spo
 import { PublicOrganizationCardComponent } from '../../../../shared/components/public-organization-card/public-organization-card.component';
 import { PublicDrawLiveService } from '../../../../core/services/public-draw-live.service';
 import { PublicDrawPanelComponent } from '../../components/public-draw-panel/public-draw-panel.component';
+import { PublicSchedulePanelComponent } from '../../components/public-schedule-panel/public-schedule-panel.component';
 import { PublicCourtBackdropComponent } from '../../components/public-court-backdrop/public-court-backdrop.component';
 import { PublicStatusChipComponent } from '../../components/public-status-chip/public-status-chip.component';
 import { RegistrationDisputeNoticeComponent } from '../../../registration/components/registration-dispute-notice/registration-dispute-notice.component';
 
-export type TournamentTab = 'bracket' | 'results' | 'participants';
+export type TournamentTab = 'bracket' | 'results' | 'schedule' | 'participants';
 
 export type TournamentDetailState = 'loading' | 'loaded' | 'notFound' | 'error';
 
@@ -62,11 +63,13 @@ interface TournamentTabDefinition {
  * Public tournament detail resolved by its share slug (`/tournaments/:slug`).
  * Once the tournament is loaded, its published draw is kept live by the page-scoped `PublicDrawLiveService`
  * (D10, S5): the draw tab shows the bracket and the results tab its list view. Without a published draw, and on
- * the participants tab (not public yet), a translated coming-soon state is shown instead of placeholder data.
+ * the participants tab (not public yet), a translated coming-soon state is shown instead of placeholder data. The
+ * schedule tab lists the scheduled matches by day (match scheduling S5), refreshed with the live draw, and says the
+ * schedule is not published yet while it has none.
  * The register call to action follows the public registration info (S2): a link to the wizard with the places left or
  * the waitlist hint while the window is open, the reason while it is closed, nothing when the info cannot be read; a
  * countdown says when the window closes or opens, and a link leads to the confirmed pairs (round 4 S3).
- * The `tab` query parameter (`?tab=bracket|results|participants`) selects the tab, so the published-draw link of the
+ * The `tab` query parameter (`?tab=bracket|results|schedule|participants`) selects the tab, so the published-draw link of the
  * backoffice lands on Cuadros; an unknown value keeps the current tab.
  */
 @Component({
@@ -74,7 +77,7 @@ interface TournamentTabDefinition {
   standalone: true,
   imports: [
     RouterLink, MatIcon, DecimalPipe, NgTemplateOutlet, TranslatePipe, FormatDatePipe, LoadingStateComponent, ErrorStateComponent,
-    SportIconComponent, PublicOrganizationCardComponent, PublicDrawPanelComponent, PublicCourtBackdropComponent,
+    SportIconComponent, PublicOrganizationCardComponent, PublicDrawPanelComponent, PublicSchedulePanelComponent, PublicCourtBackdropComponent,
     PublicStatusChipComponent, RegistrationDisputeNoticeComponent
   ],
   providers: [PublicDrawLiveService],
@@ -92,6 +95,8 @@ export class TournamentDetailPageComponent implements OnInit {
   private requestId = 0;
 
   readonly listPath = `/${PUBLIC_TOURNAMENTS_ROUTE}`;
+  /** Last live draw update: the schedule tab reloads with it, so results and moves show up without a reload. */
+  readonly drawUpdatedAt = this.liveDraw.updatedAt;
   readonly tournament = signal<PublicTournament | null>(null);
   readonly state = signal<TournamentDetailState>('loading');
   readonly errorKey = signal('common.unexpectedError');
@@ -139,12 +144,13 @@ export class TournamentDetailPageComponent implements OnInit {
   readonly tabs: TournamentTabDefinition[] = [
     { id: 'bracket', icon: 'account_tree', labelKey: 'tournaments.tab.bracket', comingSoonKey: 'publicTournaments.comingSoon.bracket' },
     { id: 'results', icon: 'scoreboard', labelKey: 'tournaments.tab.results', comingSoonKey: 'publicTournaments.comingSoon.results' },
+    { id: 'schedule', icon: 'event_note', labelKey: 'tournaments.tab.schedule', comingSoonKey: 'publicTournaments.schedule.empty' },
     { id: 'participants', icon: 'groups', labelKey: 'tournaments.tab.participants', comingSoonKey: 'publicTournaments.comingSoon.participants' }
   ];
 
   readonly activeTabDefinition = computed(() => this.tabs.find(tab => tab.id === this.activeTab()) ?? this.tabs[0]);
   /** The draw and results tabs show the published draw; participants are not public yet. */
-  readonly showsDraw = computed(() => this.activeTab() !== 'participants');
+  readonly showsDraw = computed(() => this.activeTab() === 'bracket' || this.activeTab() === 'results');
 
   readonly modalityName = computed(() => {
     const modality = this.tournament()?.modality;

@@ -470,6 +470,7 @@
     justify-content: center;
     gap: var(--zh-space-2xs);
     min-block-size: 48px;
+    min-inline-size: 0;
     padding: var(--zh-space-xs) var(--zh-space-sm);
     border: none;
     border-radius: var(--zh-radius-full);
@@ -496,9 +497,16 @@
     }
 
     mat-icon {
+      flex: none;
       font-size: 20px;
       width: 20px;
       height: 20px;
+    }
+
+    // Four tabs share a phone's width: a label that does not fit ends in an ellipsis instead of overflowing.
+    span {
+      @include mixins.truncate;
+      max-inline-size: 100%;
     }
 
     &:hover:not(.tournament-tabs__tab--active) {

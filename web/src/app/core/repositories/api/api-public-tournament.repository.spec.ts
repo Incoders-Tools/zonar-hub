@@ -162,6 +162,94 @@ describe('ApiPublicTournamentRepository', () => {
 
       await expectAsync(result).toBeRejectedWithError('common.networkUnavailable');
     });
+
+    it('maps the schedule of every match: day, time and court, null when missing or malformed (match scheduling S5)', async () => {
+      const raw = buildKnockoutDraw(4);
+      const [first, second] = raw.phases[0].rounds[0].matches as unknown as Record<string, unknown>[];
+      first['schedule'] = { date: '2026-12-26', start: '18:30:00', courtName: ' Cancha 2 ' };
+      second['schedule'] = { date: 'sábado', start: '18:30', courtName: 'Cancha 1' };
+      const result = repository.getDraw('open-norte-abc123');
+
+      http.expectOne('/api/public/tournaments/open-norte-abc123/draw').flush(raw);
+
+      const matches = (await result)!.phases[0].rounds.flatMap(round => round.matches) as unknown as Record<string, unknown>[];
+      expect(matches[0]['schedule']).toEqual({ date: '2026-12-26', start: '18:30', courtName: 'Cancha 2' });
+      expect(matches[1]['schedule']).toBeNull();
+      expect(matches[2]['schedule']).toBeNull();
+    });
+  });
+
+  describe('getSchedule (match scheduling S5)', () => {
+    const scheduleUrl = '/api/public/tournaments/copa%20verano/schedule';
+
+    it('reads GET /api/public/tournaments/{slug}/schedule as a public request', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      const request = http.expectOne(scheduleUrl);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.withCredentials).toBeFalse();
+      expect(request.request.headers.has('X-Organization-Id')).toBeFalse();
+      expect(request.request.context.get(PUBLIC_REQUEST)).toBeTrue();
+      request.flush({ items: [] });
+
+      expect(await result).toEqual([]);
+      expect(activeOrganizationReads).toBe(0);
+    });
+
+    it('maps the rows, ordered by date, time and court, with the result once the match started', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      http.expectOne(scheduleUrl).flush({
+        items: [
+          { matchId: 'KO-R2-M1', roundName: 'final', date: '2026-12-27', start: '10:00', courtName: 'Central', participants: ['A / B', null], result: null },
+          {
+            matchId: 'KO-R1-M2', roundName: 'semifinal', date: '2026-12-26', start: '18:30', courtName: 'Cancha 10', participants: ['C / D', 'E / F'],
+            result: { status: 'Completed', sets: [{ home: 6, away: 4 }, { home: 7, away: 6, tiebreak: { home: 7, away: 5 } }], winnerSide: 'Home' }
+          },
+          { matchId: 'KO-R1-M1', roundName: 'semifinal', date: '2026-12-26', start: '18:30:00', courtName: 'Cancha 2', participants: ['G / H', 'I / J'], result: { status: 'scheduled', sets: [] } },
+          { matchId: 'KO-R1-M3', roundName: 'semifinal', date: null, start: '20:00', courtName: 'Cancha 2', participants: [], result: null }
+        ]
+      });
+
+      expect(await result).toEqual([
+        { matchId: 'KO-R1-M1', roundName: 'semifinal', date: '2026-12-26', start: '18:30', courtName: 'Cancha 2', participants: ['G / H', 'I / J'], result: null },
+        {
+          matchId: 'KO-R1-M2', roundName: 'semifinal', date: '2026-12-26', start: '18:30', courtName: 'Cancha 10', participants: ['C / D', 'E / F'],
+          result: {
+            status: 'completed',
+            sets: [{ home: 6, away: 4, tiebreak: null }, { home: 7, away: 6, tiebreak: { home: 7, away: 5 } }],
+            winnerSide: 'home'
+          }
+        },
+        { matchId: 'KO-R2-M1', roundName: 'final', date: '2026-12-27', start: '10:00', courtName: 'Central', participants: ['A / B', ''], result: null }
+      ]);
+    });
+
+    it('keeps a result sent as plain text', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      http.expectOne(scheduleUrl).flush({
+        items: [{ matchId: 'RR-R1-M1', roundName: 'matchday', date: '2026-12-26', start: '09:00', courtName: null, participants: ['A', 'B'], result: '6-3 6-2' }]
+      });
+
+      expect((await result)[0].result).toEqual({ status: 'completed', sets: [], winnerSide: null, text: '6-3 6-2' });
+    });
+
+    it('resolves to an empty schedule when the API answers 404', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      http.expectOne(scheduleUrl).flush({ code: 'public_draws.not_found' }, { status: 404, statusText: 'Not Found' });
+
+      expect(await result).toEqual([]);
+    });
+
+    it('rejects other failures with the translated error key', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      http.expectOne(scheduleUrl).flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+      await expectAsync(result).toBeRejectedWithError('common.networkUnavailable');
+    });
   });
 
   it('rejects a server error on the detail route instead of reporting not found', async () => {

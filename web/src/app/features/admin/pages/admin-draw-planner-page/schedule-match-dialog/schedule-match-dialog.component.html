@@ -1,0 +1,73 @@
+<div class="schedule-match__overlay" (click)="cancel()">
+  <div class="schedule-match__panel" role="dialog" aria-modal="true" [attr.aria-labelledby]="idPrefix + '-title'"
+    (click)="$event.stopPropagation()" (keydown.escape)="cancel()">
+    <app-form-shell titleKey="adminSchedule.dialog.title">
+      <div class="schedule-match__match" [id]="idPrefix + '-title'">
+        <span class="schedule-match__round">{{ match().roundLabel }}</span>
+        <span class="schedule-match__names">
+          {{ match().homeName }} <span class="schedule-match__vs">{{ 'adminDraw.resultDialog.versus' | t }}</span> {{ match().awayName }}
+        </span>
+      </div>
+
+      @if (warnings().length > 0) {
+        <div class="schedule-match__warnings" data-state="match-warnings" role="status">
+          <p class="schedule-match__warnings-title"><mat-icon aria-hidden="true">warning</mat-icon>{{ 'adminSchedule.warnings.title' | t }}</p>
+          <ul>
+            @for (warning of warnings(); track warning) {
+              <li [attr.data-warning]="warning">{{ ('adminSchedule.warnings.' + warning) | t }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <form class="schedule-match__form" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="schedule-match__grid">
+          <zh-select [inputId]="idPrefix + '-court'" formControlName="courtId" [required]="true"
+            [label]="'adminSchedule.dialog.court' | t"
+            [placeholder]="'adminSchedule.dialog.courtPlaceholder' | t"
+            [options]="courtOptions()" />
+          <zh-select [inputId]="idPrefix + '-date'" formControlName="date" [required]="true"
+            [label]="'adminSchedule.dialog.date' | t"
+            [placeholder]="'adminSchedule.dialog.datePlaceholder' | t"
+            [options]="days()" />
+          <div class="schedule-match__field">
+            <label [for]="idPrefix + '-start'">{{ 'adminSchedule.dialog.start' | t }} *</label>
+            <input type="time" step="900" formControlName="start" data-field="start" [id]="idPrefix + '-start'"
+              [attr.aria-describedby]="idPrefix + '-end'" />
+            <span class="schedule-match__hint" [id]="idPrefix + '-end'" data-hint="end">
+              @if (end()) {
+                {{ ('adminSchedule.dialog.ends' | t).replace('{end}', end()).replace('{minutes}', '' + durationMinutes()) }}
+              } @else {
+                {{ ('adminSchedule.dialog.duration' | t).replace('{minutes}', '' + durationMinutes()) }}
+              }
+            </span>
+          </div>
+        </div>
+        <zh-switch formControlName="locked" [inputId]="idPrefix + '-locked'"
+          [label]="'adminSchedule.dialog.locked' | t"
+          [hint]="'adminSchedule.dialog.lockedHint' | t" />
+        <p class="schedule-match__hint">{{ 'adminSchedule.dialog.rulesHint' | t }}</p>
+        @if (errorKey(); as key) {
+          <p class="schedule-match__error" role="alert">{{ key | t }}</p>
+        }
+      </form>
+
+      <zh-form-actions formActions>
+        @if (entry()) {
+          <app-async-button actionsStart data-action="unschedule-match" variant="danger" [disabled]="saving()" (clicked)="unschedule()">
+            {{ 'adminSchedule.dialog.unschedule' | t }}
+          </app-async-button>
+        }
+        <app-async-button variant="outline" data-action="cancel-schedule-match" [disabled]="saving()" (clicked)="cancel()">
+          {{ 'common.cancel' | t }}
+        </app-async-button>
+        <app-async-button data-action="save-schedule-match" [loading]="saving()" [disabled]="!canSubmit()" (clicked)="submit()">
+          {{ 'adminSchedule.dialog.save' | t }}
+        </app-async-button>
+      </zh-form-actions>
+      @if (!isComplete()) {
+        <p class="schedule-match__hint" data-hint="save-disabled">{{ 'adminSchedule.dialog.disabledHint' | t }}</p>
+      }
+    </app-form-shell>
+  </div>
+</div>

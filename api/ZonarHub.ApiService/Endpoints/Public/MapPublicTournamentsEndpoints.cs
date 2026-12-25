@@ -5,6 +5,7 @@ using ZonarHub.Application.Features.PublicTournaments;
 using ZonarHub.Application.Features.PublicTournaments.GetAll;
 using ZonarHub.Application.Features.PublicTournaments.GetBySlug;
 using ZonarHub.Application.Features.PublicTournaments.GetDraw;
+using ZonarHub.Application.Features.PublicTournaments.GetSchedule;
 using ZonarHub.Application.Features.TournamentDraws;
 
 namespace ZonarHub.ApiService.Endpoints.Public;
@@ -46,8 +47,15 @@ public static class PublicTournamentsEndpointsExtensions
         group.MapGet("/{slug}/draw", GetDrawAsync)
             .WithName("GetPublicTournamentDraw")
             .WithSummary("Get the published draw of a public tournament")
-            .WithDescription("Anonymous. Returns the tournament's draw resolved with its results: winners advanced into their next match, byes advanced, group and round robin standings computed. The tournament must pass the same filters as the public detail (public, active, not cancelled); otherwise, and for malformed slugs, the response is 404 with code public_tournaments.not_found. A tournament without a published draw (none, or a private draft) returns 404 with code public_draws.not_found. The public draw carries participant display names and members, draw-local participant and match ids and court names only: no separation keys or conflicts, court ids, submitted request or owner ids. Responses are cacheable for 15 seconds.")
+            .WithDescription("Anonymous. Returns the tournament's draw resolved with its results: winners advanced into their next match, byes advanced, group and round robin standings computed. The tournament must pass the same filters as the public detail (public, active, not cancelled); otherwise, and for malformed slugs, the response is 404 with code public_tournaments.not_found. A tournament without a published draw (none, or a private draft) returns 404 with code public_draws.not_found. The public draw carries participant display names and members, draw-local participant and match ids, court names and each match's schedule ({ date, start, courtName } or null) only: no separation keys or conflicts, court ids, submitted request or owner ids. Responses are cacheable for 15 seconds.")
             .Produces<TournamentDrawResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{slug}/schedule", GetScheduleAsync)
+            .WithName("GetPublicTournamentSchedule")
+            .WithSummary("Get the match schedule of a public tournament")
+            .WithDescription("Anonymous. Returns { items: [{ matchId, roundName, date: YYYY-MM-DD, start: HH:mm, courtName, participants: [names], result }] } ordered by date, start and court name: the scheduled matches of the published draw, with the round's localization key, the court's current name, the display names of the participants known so far (as in the public draw) and the public result (null while none). Dates and times are the tournament's local wall-clock times. Same 404s as the public draw: public_tournaments.not_found for a tournament outside the showcase or a malformed slug, public_draws.not_found without a published draw. No court, registration or owner ids. Responses are cacheable for 15 seconds.")
+            .Produces<PublicTournamentScheduleResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
@@ -81,6 +89,16 @@ public static class PublicTournamentsEndpointsExtensions
     {
         var result = await sender.Send(new GetPublicTournamentDrawQuery(slug), cancellationToken);
         return result.Match(draw => Cached(httpContext, TypedResults.Ok(draw), DrawCacheControl));
+    }
+
+    internal static async Task<IResult> GetScheduleAsync(
+        string slug,
+        HttpContext httpContext,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPublicTournamentScheduleQuery(slug), cancellationToken);
+        return result.Match(schedule => Cached(httpContext, TypedResults.Ok(schedule), DrawCacheControl));
     }
 
     private static IResult Cached(HttpContext httpContext, IResult result, string cacheControl = CacheControl)

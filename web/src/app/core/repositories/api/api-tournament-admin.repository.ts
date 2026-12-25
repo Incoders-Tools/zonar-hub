@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api-base-url.token';
-import { Tournament } from '../../models';
+import { MATCH_DURATION_DEFAULT, Tournament } from '../../models';
 import { ActiveOrganizationService } from '../../services/active-organization.service';
 import { TournamentAdminRepository } from '../tournament-admin.repository';
 import { extractApiErrorCode } from './api-error.util';
@@ -36,6 +36,8 @@ interface TournamentApiDto {
   /** Teams modality only (teams S4); older responses without them mean no limit. */
   teamMinMembers?: number | null;
   teamMaxMembers?: number | null;
+  /** Match scheduling: 15–300; older responses without it mean the default (90). */
+  matchDurationMinutes?: number | null;
   description: string | null;
   rules: string | null;
   imageUrl: string | null;
@@ -81,6 +83,7 @@ interface TournamentWriteRequest {
   maxPairs?: number | null;
   teamMinMembers: number | null;
   teamMaxMembers: number | null;
+  matchDurationMinutes: number;
   description?: string | null;
   rules?: string | null;
   imageUrl?: string | null;
@@ -107,6 +110,7 @@ function tournamentErrorKey(error: unknown): string {
   // A gender that applies only to players ("Sin definir") cannot be a tournament's gender
   if (code === 'tournaments.gender_not_allowed') return 'tournaments.errors.gender_not_allowed';
   if (code === 'tournaments.invalid_team_size') return 'tournaments.errors.invalid_team_size';
+  if (code === 'tournaments.invalid_match_duration') return 'tournaments.errors.invalid_match_duration';
   return code === 'tournaments.invalid_category_tolerance' ? 'tournaments.errors.invalid_category_tolerance' : code;
 }
 
@@ -259,6 +263,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       maxPairs: tournament.maxPairs ?? null,
       teamMinMembers: tournament.teamMinMembers ?? null,
       teamMaxMembers: tournament.teamMaxMembers ?? null,
+      matchDurationMinutes: tournament.matchDurationMinutes ?? MATCH_DURATION_DEFAULT,
       description: tournament.description ?? null,
       rules: tournament.rules ?? null,
       imageUrl: tournament.imageUrl ?? null,
@@ -304,6 +309,7 @@ export class ApiTournamentAdminRepository implements TournamentAdminRepository {
       maxPairs: dto.maxPairs,
       teamMinMembers: dto.teamMinMembers ?? null,
       teamMaxMembers: dto.teamMaxMembers ?? null,
+      matchDurationMinutes: dto.matchDurationMinutes ?? MATCH_DURATION_DEFAULT,
       description: dto.description ?? '',
       rules: dto.rules ?? '',
       imageUrl: dto.imageUrl ?? undefined,

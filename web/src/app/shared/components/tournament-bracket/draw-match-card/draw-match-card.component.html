@@ -10,7 +10,7 @@
     [attr.data-match-id]="match().id"
     [attr.data-status]="match().status"
     [attr.data-entry]="entryState()"
-    [attr.aria-label]="entryLabelKey() ? match().ariaLabel + '. ' + (entryLabelKey()! | t) : match().ariaLabel"
+    [attr.aria-label]="ariaLabel()"
     (click)="activate($event)">
     <ng-container [ngTemplateOutlet]="body" />
   </button>
@@ -22,12 +22,19 @@
     [class.match-card--highlighted]="isHighlighted()"
     [attr.data-match-id]="match().id"
     [attr.data-status]="match().status"
-    [attr.aria-label]="match().ariaLabel">
+    [attr.aria-label]="ariaLabel()">
     <ng-container [ngTemplateOutlet]="body" />
   </article>
 }
 
 <ng-template #body>
+  <!-- Schedule (match scheduling S5): day, time and court; spoken through the card label -->
+  @if (schedule(); as slot) {
+    <span class="match-card__schedule" aria-hidden="true" [title]="spokenSchedule()">
+      <mat-icon class="match-card__schedule-icon">event</mat-icon>
+      <span class="match-card__schedule-text">{{ slot.text }}</span>
+    </span>
+  }
   @for (side of sides(); track $index) {
     <span
       class="match-card__row"
@@ -70,8 +77,8 @@
   @if (match().hasResult && !match().isBye && !compact()) {
     <span class="match-card__meta">
       <span class="match-card__status" [attr.data-status]="match().status">{{ match().statusLabel }}</span>
-      @if (match().courtName) {
-        <span class="match-card__court">{{ match().courtName }}</span>
+      @if (resultCourt(); as court) {
+        <span class="match-card__court">{{ court }}</span>
       }
     </span>
   }

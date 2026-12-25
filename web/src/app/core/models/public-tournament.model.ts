@@ -1,5 +1,6 @@
 import { AppLocale } from '../i18n/i18n.types';
 import { SportIconSource } from './sport.model';
+import { DrawMatch, DrawMatchStatus, DrawSetScore, DrawSide } from './tournament-draw.model';
 
 // ============================================================
 // Public tournament showcase — anonymous read-only contract of
@@ -119,6 +120,64 @@ export function isPublicTeamTournament(tournament: Pick<PublicTournament, 'modal
   if (!modality) return false;
   return [modality.key, modality.nameEs, modality.nameEn, modality.namePt]
     .some(value => { const v = (value ?? '').toLowerCase(); return v.includes('team') || v.includes('equip'); });
+}
+
+// ============================================================
+// Match scheduling (`odd/tasks/match-scheduling.md`, S5): day, time and court of the published draw's matches.
+// ============================================================
+
+/** Day, start time and court of one scheduled match, in the venue's local time. */
+export interface MatchSchedule {
+  /** `yyyy-MM-dd`. */
+  date: string;
+  /** `HH:mm`. */
+  start: string;
+  courtName: string | null;
+}
+
+/** A draw match of the public payload, which adds `schedule` per match (null when the match is not scheduled). */
+export type ScheduledDrawMatch = DrawMatch & { schedule?: MatchSchedule | null };
+
+const SCHEDULE_DATE = /^(\d{4}-\d{2}-\d{2})/;
+const SCHEDULE_TIME = /^(\d{2}:\d{2})/;
+
+/**
+ * Reads a schedule from an API value: `date` must start with `yyyy-MM-dd` and `start` with `HH:mm` (seconds and a
+ * time part are dropped); a blank court name becomes null. Anything else is not a schedule (null). Idempotent.
+ */
+export function toMatchSchedule(value: unknown): MatchSchedule | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const date = typeof raw['date'] === 'string' ? SCHEDULE_DATE.exec(raw['date'])?.[1] : undefined;
+  const start = typeof raw['start'] === 'string' ? SCHEDULE_TIME.exec(raw['start'])?.[1] : undefined;
+  if (!date || !start) return null;
+  const courtName = typeof raw['courtName'] === 'string' && raw['courtName'].trim() ? raw['courtName'].trim() : null;
+  return { date, start, courtName };
+}
+
+/** Schedule of a draw match; null when the payload carries none (admin drafts, older drafts, unscheduled matches). */
+export function matchScheduleOf(match: DrawMatch): MatchSchedule | null {
+  return toMatchSchedule((match as ScheduledDrawMatch).schedule);
+}
+
+/** Result of a scheduled match; `text` is set only when the API sends the result as plain text. */
+export interface PublicScheduleResult {
+  status: DrawMatchStatus;
+  sets: DrawSetScore[];
+  winnerSide: DrawSide | null;
+  text?: string;
+}
+
+/** One row of `GET /api/public/tournaments/{slug}/schedule`. */
+export interface PublicScheduleItem extends MatchSchedule {
+  /** Draw match id (`KO-R{round}-M{n}`, `RR-R{round}-M{n}`, `G-{group}-R{round}-M{n}`). */
+  matchId: string;
+  /** Round key of the draw (`final`, `semifinal`, `round_of_N`, `matchday`, ...). */
+  roundName: string;
+  /** Participant names, home first; fewer than two while a side is still to be decided. */
+  participants: string[];
+  /** Null while the match has not started. */
+  result: PublicScheduleResult | null;
 }
 
 /** Variants understood by the shared `app-status-badge` (`data-status`). */

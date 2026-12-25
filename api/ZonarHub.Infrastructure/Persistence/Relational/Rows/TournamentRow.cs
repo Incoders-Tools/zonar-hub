@@ -85,4 +85,7 @@ public sealed class TournamentRow
 
     /// <summary>Teams tournaments: most members of a registered team (1 to 50); null does not restrict.</summary>
     public int? TeamMaxMembers { get; set; }
+
+    /// <summary>Fixed duration of every match of the schedule, in minutes (15 to 300).</summary>
+    public int MatchDurationMinutes { get; set; }
 }

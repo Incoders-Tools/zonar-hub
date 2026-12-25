@@ -61,7 +61,8 @@ public static class TournamentDrawRequestMapper
                         participant.DisplayName!,
                         participant.Members,
                         participant.SeedRank,
-                        participant.SeparationKey))
+                        participant.SeparationKey,
+                        participant.RegistrationId))
                 .ToList(),
             new RandomizationPolicy(mode, submittedSeed),
             options is null

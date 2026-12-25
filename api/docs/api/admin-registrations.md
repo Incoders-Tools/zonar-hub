@@ -197,9 +197,11 @@ A player with the `unspecified` gender may register in a tournament (or a profil
 The draw participants are the confirmed registrations in creation order, in the shape of the draw request participants (`TournamentDrawRequestBody.participants`):
 
 ```json
-{ "id": "<registration id>", "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "seedRank": 1, "separationKey": "Norte" }
+{ "id": "<registration id>", "displayName": "Ana Gil / Bea Paz", "members": ["Ana Gil", "Bea Paz"], "seedRank": 1, "separationKey": "Norte", "registrationId": "<registration id>" }
 ```
 
 `seedRank` is the registration's seed rank (see [Seeds](#seeds)), `null` when unseeded.
+
+`registrationId` is the registration's id. Sent back in the draw request, it is stored with the draw participant, so the [match schedule](admin-schedule.md) reads the participant's [availability](#availability) from the registration. Draws saved without it schedule without availability.
 
 `members` are the player names in slot order. `displayName` is the team's name for a [team registration](#team-registrations), otherwise the members joined with ` / `. `separationKey` is the club that all members share, otherwise the first member's club. Both cases resolve to the first member's club, which is `null` when that member has no club.

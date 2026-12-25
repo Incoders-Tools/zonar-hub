@@ -70,7 +70,7 @@ internal static partial class RelationalPersistenceExtensions
     /// <summary>Player, eligibility profile and registration repositories (T5).</summary>
     static partial void RegisterRegistrationRepositories(IServiceCollection services);
 
-    /// <summary>Tournament draw repositories (T6).</summary>
+    /// <summary>Tournament draw repositories (T6) and the match schedule store.</summary>
     static partial void RegisterDrawRepositories(IServiceCollection services);
 
     /// <summary>API key and idempotency stores of the integration API.</summary>

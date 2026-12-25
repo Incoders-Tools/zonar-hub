@@ -19,6 +19,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { TournamentBracketComponent } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
 import { MatchResultDialogComponent } from './match-result-dialog/match-result-dialog.component';
+import { DrawSchedulePanelComponent } from './draw-schedule-panel/draw-schedule-panel.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { DrawPlannerService } from '../../../../core/services/draw-planner.service';
 import { TournamentService } from '../../../../core/services/tournament.service';
@@ -73,6 +74,10 @@ function errorKeyOf(error: unknown): string {
 
 type DrawAction = 'preview' | 'regenerate' | 'save' | 'publish' | 'unpublish' | 'delete';
 
+/** Steps of the draw page: the draw itself, then its schedule (match scheduling, available once the draw is saved). */
+export type DrawPlannerTab = 'draw' | 'schedule';
+const TABS: DrawPlannerTab[] = ['draw', 'schedule'];
+
 /** Import of the confirmed registrations: idle, reading them, none confirmed yet, or failed. */
 type ConfirmedImportStatus = 'idle' | 'loading' | 'empty' | 'error';
 
@@ -87,6 +92,8 @@ type ParticipantRow = FormGroup<{
   teamMembers: FormControl<string>;
   seedRank: FormControl<number | null>;
   separationKey: FormControl<string>;
+  /** Registration an imported row came from (no column): the scheduler reads its availability. */
+  registrationId: FormControl<string | null>;
 }>;
 
 const DEFAULT_SETTINGS: DrawFormatSettings = {
@@ -147,7 +154,8 @@ function participationFormatFor(tournament: Tournament | null): DrawParticipatio
     EmptyStateComponent,
     StatusBadgeComponent,
     TournamentBracketComponent,
-    MatchResultDialogComponent
+    MatchResultDialogComponent,
+    DrawSchedulePanelComponent
   ],
   providers: [DrawPlannerService],
   templateUrl: './admin-draw-planner-page.component.html',
@@ -201,6 +209,8 @@ export class AdminDrawPlannerPageComponent {
   readonly resultSaving = signal(false);
   /** Translation key of the last result save failure, shown inside the dialog. */
   readonly resultErrorKey = signal<string | null>(null);
+  /** Chosen step; the schedule needs a saved draw (`shownTab`). */
+  readonly activeTab = signal<DrawPlannerTab>('draw');
   /** The participants section can be collapsed; the choice is kept for the browser session (S6). */
   readonly participantsExpanded = signal(readParticipantsExpanded());
   private progressTimer: ReturnType<typeof setInterval> | null = null;
@@ -251,6 +261,9 @@ export class AdminDrawPlannerPageComponent {
   /** Published draw of a tournament whose page is not public: explain why nobody else sees it and how to fix it. */
   readonly publishedButPrivate = computed(() =>
     this.drawStatus() === 'published' && !!this.planner.tournament() && !this.planner.tournament()?.isPublic);
+  /** The schedule works on the saved draw: without one the "Cronograma" step is disabled. */
+  readonly scheduleAvailable = computed(() => this.draw() != null);
+  readonly shownTab = computed<DrawPlannerTab>(() => this.activeTab() === 'schedule' && this.scheduleAvailable() ? 'schedule' : 'draw');
   /** Results are entered on the saved draw only, never on an unsaved preview. */
   readonly canEnterResults = computed(() => this.draw() != null && !this.isPreview());
 
@@ -336,7 +349,17 @@ export class AdminDrawPlannerPageComponent {
         'adminDraw.help.resultEntry.concurrency'
       ]
     },
-    { titleKey: 'adminDraw.help.visibility.title', contentKey: 'adminDraw.help.visibility.content' }
+    { titleKey: 'adminDraw.help.visibility.title', contentKey: 'adminDraw.help.visibility.content' },
+    {
+      titleKey: 'adminDraw.help.schedule.title',
+      items: [
+        'adminDraw.help.schedule.duration',
+        'adminDraw.help.schedule.slots',
+        'adminDraw.help.schedule.generate',
+        'adminDraw.help.schedule.edit',
+        'adminDraw.help.schedule.publish'
+      ]
+    }
   ];
 
   constructor() {
@@ -387,6 +410,27 @@ export class AdminDrawPlannerPageComponent {
     this.participants.clear({ emitEvent: false });
     entries.forEach(entry => this.participants.push(this.buildRow(entry), { emitEvent: false }));
     this.participants.updateValueAndValidity();
+  }
+
+  /** Opens a step; the schedule step stays closed until the draw is saved and loads the tournament courts. */
+  setTab(tab: DrawPlannerTab): void {
+    if (tab === 'schedule' && !this.scheduleAvailable()) return;
+    this.activeTab.set(tab);
+    if (tab === 'schedule') void this.planner.loadCourts();
+  }
+
+  /** Arrow keys, Home and End move between the available steps (ARIA tabs). */
+  onTabKeydown(event: KeyboardEvent): void {
+    const available = TABS.filter(tab => tab === 'draw' || this.scheduleAvailable());
+    const index = available.indexOf(this.shownTab());
+    const next = event.key === 'ArrowRight' ? (index + 1) % available.length
+      : event.key === 'ArrowLeft' ? (index - 1 + available.length) % available.length
+        : event.key === 'Home' ? 0
+          : event.key === 'End' ? available.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    this.setTab(available[next]);
+    (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(`[data-tab="${available[next]}"]`)?.focus();
   }
 
   toggleParticipants(): void {
@@ -653,23 +697,25 @@ export class AdminDrawPlannerPageComponent {
       member2: new FormControl(format === 'team' ? '' : members[1] ?? '', { nonNullable: true }),
       teamMembers: new FormControl(format === 'team' ? members.join(' / ') : '', { nonNullable: true }),
       seedRank: new FormControl<number | null>(entry?.seedRank ?? null),
-      separationKey: new FormControl(entry?.separationKey ?? '', { nonNullable: true })
+      separationKey: new FormControl(entry?.separationKey ?? '', { nonNullable: true }),
+      registrationId: new FormControl<string | null>(entry?.registrationId ?? null)
     });
   }
 
   private rowToEntry(row: ReturnType<ParticipantRow['getRawValue']>, format: DrawParticipationFormat): DrawParticipantEntry {
     const seedRank = row.seedRank == null || (row.seedRank as unknown) === '' ? null : Number(row.seedRank);
     const separationKey = row.separationKey.trim() || null;
+    const origin = row.registrationId ? { registrationId: row.registrationId } : {};
     if (format === 'individual') {
       const name = row.member1.trim();
-      return { id: row.id, displayName: name, members: [name], seedRank, separationKey };
+      return { id: row.id, displayName: name, members: [name], seedRank, separationKey, ...origin };
     }
     if (format === 'team') {
       const members = row.teamMembers.split('/').map(member => member.trim()).filter(Boolean);
-      return { id: row.id, displayName: row.displayName.trim(), members, seedRank, separationKey };
+      return { id: row.id, displayName: row.displayName.trim(), members, seedRank, separationKey, ...origin };
     }
     const members = [row.member1.trim(), row.member2.trim()];
-    return { id: row.id, displayName: row.displayName.trim() || members.join(' / '), members, seedRank, separationKey };
+    return { id: row.id, displayName: row.displayName.trim() || members.join(' / '), members, seedRank, separationKey, ...origin };
   }
 
   private buildRequest(): TournamentDrawRequest {

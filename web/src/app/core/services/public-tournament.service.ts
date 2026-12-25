@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PublicTournament, TournamentDraw } from '../models';
+import { PublicScheduleItem, PublicTournament, TournamentDraw } from '../models';
 import { ApiPublicTournamentRepository } from '../repositories/api/api-public-tournament.repository';
 
 /**
@@ -47,5 +47,10 @@ export class PublicTournamentService {
   /** Published draw of a public tournament; null when there is none (or the tournament is not public). Rejects on other failures. */
   getDraw(slug: string): Promise<TournamentDraw | null> {
     return this.repository.getDraw(slug);
+  }
+
+  /** Scheduled matches of the published draw by date, time and court; empty when none are published. Rejects on other failures. */
+  getSchedule(slug: string): Promise<PublicScheduleItem[]> {
+    return this.repository.getSchedule(slug);
   }
 }

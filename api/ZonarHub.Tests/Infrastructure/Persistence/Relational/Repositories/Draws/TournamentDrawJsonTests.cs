@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ZonarHub.Domain.Draws;
 using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Infrastructure.Persistence.Relational.Repositories.Draws;
@@ -45,8 +46,8 @@ public class TournamentDrawJsonTests
         Assert.Equal(
             """
             {"version":1,"format":"singleElimination","participationFormat":"pair","randomizationMode":"seeded","seed":"18446744073709551615",
-            "participants":[{"id":"p1","displayName":"Ana / Bea","members":["Ana","Bea"],"seedRank":1,"separationKey":"Club Norte"},
-            {"id":"p2","displayName":"Caro / Dani","members":[],"seedRank":null,"separationKey":null}],
+            "participants":[{"id":"p1","displayName":"Ana / Bea","members":["Ana","Bea"],"seedRank":1,"separationKey":"Club Norte","registrationId":null},
+            {"id":"p2","displayName":"Caro / Dani","members":[],"seedRank":null,"separationKey":null,"registrationId":null}],
             "phases":[{"id":"KO","kind":"knockout","groups":[],"rounds":[
             {"number":1,"name":"semifinal","restingParticipantIds":[],"matches":[
             {"id":"KO-R1-M1","roundNumber":1,"number":1,"home":{"kind":"participant","participantId":"p1"},"away":{"kind":"bye"},"winnerAdvancesTo":"KO-R2-M1","loserAdvancesTo":"KO-R2-M2"},
@@ -96,6 +97,42 @@ public class TournamentDrawJsonTests
     }
 
     [Fact]
+    public void Structure_ParticipantRegistrationId_RoundTrips_AndOlderDocumentsWithoutItReadNull()
+    {
+        var registrationId = Guid.Parse("6f1c2a4e-0000-0000-0000-0000000000aa");
+        var draw = Generate(SingleElimination(
+            [new DrawParticipant("p1", "Ana / Bea", registrationId: registrationId), new DrawParticipant("p2", "Caro / Dani")]));
+
+        var json = TournamentDrawJson.WriteDraw(draw);
+        var participants = json.GetProperty("participants");
+        Assert.Equal(registrationId.ToString(), participants[0].GetProperty("registrationId").GetString());
+        Assert.Equal(JsonValueKind.Null, participants[1].GetProperty("registrationId").ValueKind);
+        Assert.Equal([registrationId, null], TournamentDrawJson.ReadDraw(json).Participants.Select(p => p.RegistrationId));
+        AssertRoundTrips(draw);
+
+        var older = JsonSerializer.SerializeToNode(json)!;
+        foreach (var participant in older["participants"]!.AsArray())
+            participant!.AsObject().Remove("registrationId");
+        Assert.All(TournamentDrawJson.ReadDraw(ToElement(older)).Participants, p => Assert.Null(p.RegistrationId));
+
+        var request = TournamentDrawJson.WriteRequest(
+            SingleElimination([new DrawParticipant("p1", "A", registrationId: registrationId), new DrawParticipant("p2", "B")]),
+            ScoringRules.Default);
+        Assert.Equal([registrationId, null], TournamentDrawJson.ReadRequest(request).Request.Participants.Select(p => p.RegistrationId));
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"not-a-guid\"")]
+    public void Structure_MalformedRegistrationId_IsRejected(string value)
+    {
+        var node = JsonSerializer.SerializeToNode(TournamentDrawJson.WriteDraw(Generate(SingleElimination(Participants(2)))))!;
+        node["participants"]![0]!["registrationId"] = JsonNode.Parse(value);
+
+        Assert.Throws<JsonException>(() => TournamentDrawJson.ReadDraw(ToElement(node)));
+    }
+
+    [Fact]
     public void Structure_UnknownVersion_IsRejected()
     {
         var node = JsonSerializer.SerializeToNode(TournamentDrawJson.WriteDraw(Generate(SingleElimination(Participants(2)))))!;
@@ -141,8 +178,8 @@ public class TournamentDrawJsonTests
         Assert.Equal(
             """
             {"version":1,"format":"groupsThenKnockout","participationFormat":"team","randomization":{"mode":"random","seed":"18446744073709551615"},
-            "participants":[{"id":"t1","displayName":"Team 1","members":["A","B","C"],"seedRank":1,"separationKey":"Norte"},
-            {"id":"t2","displayName":"Team 2","members":[],"seedRank":null,"separationKey":null}],
+            "participants":[{"id":"t1","displayName":"Team 1","members":["A","B","C"],"seedRank":1,"separationKey":"Norte","registrationId":null},
+            {"id":"t2","displayName":"Team 2","members":[],"seedRank":null,"separationKey":null,"registrationId":null}],
             "options":{"knockout":{"thirdPlaceMatch":true},"roundRobin":{"legs":2},"groups":{"groupCount":null,"groupSize":3,"qualifiersPerGroup":1}},
             "scoring":{"bestOf":5,"thirdSetSuperTiebreak":false}}
             """.ReplaceLineEndings(string.Empty),

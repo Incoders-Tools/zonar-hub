@@ -1,8 +1,10 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { DrawMatchView, DrawSideView } from '../draw-view.model';
+import { MatchScheduleLabel, formatMatchSchedule, spokenMatchSchedule } from '../match-schedule.format';
 
 /**
  * Result entry affordance of an admin card: `enter` (both participants known, nothing played yet), `edit` (a result
@@ -22,7 +24,10 @@ const ENTRY_ICONS: Record<DrawMatchEntryState, string> = {
   waiting: 'hourglass_empty'
 };
 
-/** One draw match: two pair rows with per-set games, winner check, BYE and pending placeholders. */
+/**
+ * One draw match: two pair rows with per-set games, winner check, BYE and pending placeholders, and the day, time and
+ * court line when the match is scheduled (match scheduling S5).
+ */
 @Component({
   selector: 'app-draw-match-card',
   standalone: true,
@@ -31,6 +36,8 @@ const ENTRY_ICONS: Record<DrawMatchEntryState, string> = {
   styleUrl: './draw-match-card.component.scss'
 })
 export class DrawMatchCardComponent {
+  private readonly i18n = inject(I18nService);
+
   readonly match = input.required<DrawMatchView>();
   /** Renders the card as a button that emits `activated`; bye matches are never activatable. */
   readonly activatable = input(true);
@@ -57,6 +64,28 @@ export class DrawMatchCardComponent {
   });
   readonly sides = computed<DrawSideView[]>(() => [this.match().home, this.match().away]);
   readonly isHighlighted = computed(() => this.match().home.isHighlighted || this.match().away.isHighlighted);
+  /** `Sáb 27/12 · 18:30 · Cancha 2` in the active locale; null when the match is not scheduled. */
+  readonly schedule = computed<MatchScheduleLabel | null>(() => {
+    const schedule = this.match().schedule;
+    return schedule ? formatMatchSchedule(schedule, this.i18n.locale()) : null;
+  });
+  readonly spokenSchedule = computed(() => {
+    const schedule = this.schedule();
+    return schedule
+      ? spokenMatchSchedule(schedule, this.i18n.translate('bracket.schedule.ariaLabel'), this.i18n.translate('bracket.schedule.ariaCourt'))
+      : null;
+  });
+  /** The result's court, unless the schedule line already names that court. */
+  readonly resultCourt = computed(() => {
+    const court = this.match().courtName;
+    return court && court !== this.schedule()?.court ? court : null;
+  });
+  readonly ariaLabel = computed(() => {
+    const entryKey = this.entryLabelKey();
+    return [this.match().ariaLabel, this.spokenSchedule(), entryKey ? this.i18n.translate(entryKey) : null]
+      .filter(Boolean)
+      .join('. ');
+  });
 
   activate(event: Event): void {
     this.activated.emit(event.currentTarget as HTMLElement);
