@@ -21,6 +21,10 @@ internal sealed record DemoPackTarget(Guid TournamentId, Guid OrganizationId, Gu
 /// key prefix writes nothing. The tournaments are the pack's first non-repeatable writes (enabling sports and the demo
 /// complex are reused when present), so a run that stopped halfway is never repeated on top of itself. A pack that creates
 /// no tournament (<see cref="TeamsPack"/>) carries its own idempotency instead.</para>
+/// <para>A pack may end with a step that keeps its own idempotency and runs after the pack's seeding, also when the
+/// marker made the pack seed nothing: both packs end with <see cref="DemoFutbolDraw"/>, so the futbol demo is drawn by
+/// whichever pack finds its teams in place first (with <c>multisport,teams</c> on an organization whose registrations
+/// are still of players, the <c>teams</c> pack draws right after converting them). A step's summary is its own line.</para>
 /// <para>Writes go through the backoffice use cases, acting as <see cref="DemoDataSeeder"/> does. An unknown pack is
 /// reported and skipped; a failing pack is reported by name and the next one still runs; the exit code stays 0.</para>
 /// </remarks>
@@ -40,14 +44,22 @@ internal static class DemoDataPacks
         TextWriter error,
         CancellationToken cancellationToken);
 
+    /// <summary>Runs a pack's last step and returns its summary, or null when it did nothing.</summary>
+    private delegate Task<string?> PackStep(
+        ZonarHubDbContext context,
+        ServiceProvider services,
+        DemoPackTarget target,
+        CancellationToken cancellationToken);
+
     /// <summary>A known pack.</summary>
     /// <param name="MarkedByTournaments">True when the pack's tournament keys are its idempotency marker (<see cref="MarkerPrefix"/>).</param>
-    private sealed record Pack(PackSeeder Seed, bool MarkedByTournaments);
+    /// <param name="Then">The step run after the seeding, also when the marker skipped it; it keeps its own idempotency.</param>
+    private sealed record Pack(PackSeeder Seed, bool MarkedByTournaments, PackStep Then);
 
     private static readonly Dictionary<string, Pack> Packs = new(StringComparer.Ordinal)
     {
-        [MultisportPack] = new Pack(DemoMultisportPack.SeedAsync, MarkedByTournaments: true),
-        [TeamsPack] = new Pack(DemoTeamsPack.SeedAsync, MarkedByTournaments: false),
+        [MultisportPack] = new Pack(DemoMultisportPack.SeedAsync, MarkedByTournaments: true, DemoFutbolDraw.SeedAsync),
+        [TeamsPack] = new Pack(DemoTeamsPack.SeedAsync, MarkedByTournaments: false, DemoFutbolDraw.SeedAsync),
     };
 
     /// <summary>The key prefix of every tournament the pack creates: its idempotency marker.</summary>
@@ -112,14 +124,12 @@ internal static class DemoDataPacks
             }
 
             var prefix = MarkerPrefix(pack);
-            if (known.MarkedByTournaments && await context.Tournaments.AsNoTracking().AnyAsync(
-                    t => t.OrganizationId == target.OrganizationId && t.Key != null && t.Key.StartsWith(prefix),
-                    cancellationToken))
-            {
+            var marked = known.MarkedByTournaments && await context.Tournaments.AsNoTracking().AnyAsync(
+                t => t.OrganizationId == target.OrganizationId && t.Key != null && t.Key.StartsWith(prefix),
+                cancellationToken);
+            if (marked)
                 await output.WriteLineAsync(
                     $"Demo data pack '{pack}': the organization of the tournament from {DemoDataSeeder.TournamentSlugSetting} already has it; nothing changed.");
-                return;
-            }
 
             var actor = await DemoDataSeeder.FindActorAsync(context, configuration, cancellationToken);
             if (actor is null)
@@ -131,8 +141,11 @@ internal static class DemoDataPacks
             }
 
             await using var services = DemoDataSeeder.BuildServices(configuration, actor.Value);
-            var summary = await known.Seed(context, services, target, error, cancellationToken);
-            await output.WriteLineAsync($"Demo data pack '{pack}': {summary}.");
+            if (!marked)
+                await output.WriteLineAsync($"Demo data pack '{pack}': {await known.Seed(context, services, target, error, cancellationToken)}.");
+
+            if (await known.Then(context, services, target, cancellationToken) is { } then)
+                await output.WriteLineAsync($"Demo data pack '{pack}': {then}.");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
