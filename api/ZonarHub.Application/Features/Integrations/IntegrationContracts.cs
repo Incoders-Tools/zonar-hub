@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 
@@ -69,7 +70,7 @@ public sealed record IntegrationTournamentListResponse(IReadOnlyList<Integration
 /// <param name="RoundOrder">1-based order of the round across the whole draw (phases in order, then rounds).</param>
 /// <param name="Position">Number of the match within its round (within its group for a group stage).</param>
 /// <param name="Participants">The known participants: home first, then away; a side still to be decided is absent.</param>
-/// <param name="Status"><c>played</c> (completed, walkover or retired) or <c>pending</c>.</param>
+/// <param name="Status"><c>played</c> (completed, a goals draw included, walkover or retired) or <c>pending</c>.</param>
 /// <param name="Result">The stored result, or null when none was recorded.</param>
 public sealed record IntegrationMatchResponse(
     string MatchId,
@@ -91,8 +92,14 @@ public sealed record IntegrationMatchListResponse(IReadOnlyList<IntegrationMatch
 
 /// <summary>
 /// Body of <c>PUT /api/integrations/v1/tournaments/{tournamentId}/matches/{matchId}/result</c>: the admin result body
-/// (<see cref="MatchResultBody"/>) plus its <see cref="Source"/>.
+/// (<see cref="MatchResultBody"/>, goals and penalties included) plus its <see cref="Source"/>.
 /// </summary>
+/// <param name="Goals">Goals of a goals draw, as in the admin body.</param>
+/// <param name="Penalties">Penalties of a level knockout match of a goals draw, as in the admin body.</param>
+/// <remarks>
+/// <see cref="Goals"/> and <see cref="Penalties"/> are left out of the serialized body when null, so the idempotency
+/// hash of a sets body is the one it had before they existed.
+/// </remarks>
 public sealed record IntegrationMatchResultBody(
     string? Status,
     IReadOnlyList<SetScoreBody?>? Sets,
@@ -102,11 +109,13 @@ public sealed record IntegrationMatchResultBody(
     DateTimeOffset? ScheduledAt = null,
     DateTimeOffset? StartedAt = null,
     DateTimeOffset? FinishedAt = null,
-    IntegrationResultSourceBody? Source = null)
+    IntegrationResultSourceBody? Source = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GoalScoreBody? Goals = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GoalScoreBody? Penalties = null)
 {
     /// <summary>The admin result body the result is recorded with.</summary>
     public MatchResultBody ToResultBody() =>
-        new(Status, Sets, WinnerSide, CourtId, CourtName, ScheduledAt, StartedAt, FinishedAt);
+        new(Status, Sets, WinnerSide, CourtId, CourtName, ScheduledAt, StartedAt, FinishedAt, Goals, Penalties);
 }
 
 /// <summary>Where a result came from; stored with the result for audit.</summary>

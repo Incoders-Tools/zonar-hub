@@ -287,7 +287,8 @@ describe('ApiTournamentDrawRepository', () => {
         ['winner_required', 400], ['winner_not_allowed', 400], ['sets_not_allowed_for_walkover', 400],
         ['sets_not_allowed_for_scheduled', 400], ['invalid_times', 400], ['unknown_match', 404],
         ['duplicate_result', 409], ['bye_match', 409], ['participants_pending', 409], ['locked_by_next_match', 409],
-        ['invalid_court', 400]
+        ['invalid_court', 400], ['goals_required', 400], ['goals_not_allowed', 400], ['invalid_goals', 400],
+        ['penalties_required', 400], ['penalties_not_allowed', 400]
       ];
       for (const [name, status] of codes) {
         const key = await failingSave(`draws.results.${name}`, status);

@@ -4,6 +4,8 @@
 
 One match of a draw: two pair rows with seed, names (surnames uppercase, one per line), per-set games right-aligned, winner check, `BYE` rows and translated placeholders for pending slots, plus a status / court line once a result exists and, when the match is scheduled, a slim schedule line on top (`Sáb 26/12 · 18:30 · Cancha 2`, `odd/tasks/match-scheduling.md` S5). Building block of `app-tournament-bracket`; the admin results screen (`admin-results-page`) also renders it, with views built by `buildDrawView`.
 
+Goals draws (`odd/tasks/standings-statistics.md` S3) show one goals figure per side instead of set games (`match-card__goals`, bold for the winner), the shoot-out goals as a superscript (`match-card__penalties`) with `(4–3 pen.)` in the status line, and a level result as an outlined "Empate" tag (`match-card__draw`; in the compact overview card a small line under the rows) with no winner or loser row. A match in progress shows its live goals. Sets draws are unchanged.
+
 ## Inputs
 
 | Input | Type | Default | Description |
@@ -33,7 +35,7 @@ The card's `aria-label` carries round, match number, both pairs, status, score a
 
 ## i18n notes
 
-Labels arrive translated in `DrawMatchView`; the keys used directly are `bracket.match.winner` and, for result entry, `bracket.match.enterResult`, `bracket.match.editResult` and `bracket.match.awaitingParticipants`; the schedule speaks through `bracket.schedule.ariaLabel` (`{day}`, `{time}`) and `bracket.schedule.ariaCourt` (`{court}`). Weekday, day/month order and the clock come from `Intl.DateTimeFormat` for the active locale (`Sáb 26/12 · 18:30` in es, `Sat 12/26 · 06:30 PM` in en); the schedule is venue-local and never shifted by the browser time zone.
+Labels arrive translated in `DrawMatchView`; the keys used directly are `bracket.match.winner`, `bracket.match.draw` and, for result entry, `bracket.match.enterResult`, `bracket.match.editResult` and `bracket.match.awaitingParticipants`; the schedule speaks through `bracket.schedule.ariaLabel` (`{day}`, `{time}`) and `bracket.schedule.ariaCourt` (`{court}`). Weekday, day/month order and the clock come from `Intl.DateTimeFormat` for the active locale (`Sáb 26/12 · 18:30` in es, `Sat 12/26 · 06:30 PM` in en); the schedule is venue-local and never shifted by the browser time zone.
 
 ## Theming notes
 

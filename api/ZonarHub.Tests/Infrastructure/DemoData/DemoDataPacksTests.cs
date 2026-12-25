@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using ZonarHub.Application.Features.TournamentDraws;
+using ZonarHub.Application.Features.TournamentDraws.Get;
+using ZonarHub.Infrastructure.DemoData;
 using ZonarHub.Infrastructure.Persistence.Relational;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 using ZonarHub.Tests.Infrastructure.Persistence.Relational;
@@ -8,9 +11,9 @@ namespace ZonarHub.Tests.Infrastructure.DemoData;
 
 /// <summary>The demo data packs step of <c>--migrate</c> (<c>DemoData:Packs</c>) against a real PostgreSQL database.</summary>
 [Collection(PostgreSqlCollection.Name)]
-public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
+public sealed class DemoDataPacksTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string Slug = "torneo-demo-2026";
+    internal const string Slug = "torneo-demo-2026";
     private const string AdminEmail = "admin@bootstrap.test";
     private const string AdminPassword = "S3cret-Bootstrap-Pw";
 
@@ -30,14 +33,14 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
     private static readonly Guid Rugby = Guid.Parse("725d42b7-2298-4f55-acf4-4ab99f910fd2");
     private static readonly Guid Pickleball = Guid.Parse("0f4f3d79-7e34-4df2-ae2f-93986db2b09c");
 
-    private const string Migrated = "Database migration completed with PostgreSql: 0 migration(s) applied.";
-    private const string AdminExists = "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.";
-    private const string PadelSeeded =
+    internal const string Migrated = "Database migration completed with PostgreSql: 0 migration(s) applied.";
+    internal const string AdminExists = "System admin bootstrap: the user from Bootstrap:SystemAdmin:Email already exists; nothing changed.";
+    internal const string PadelSeeded =
         "Demo data: seeded the tournament from DemoData:TournamentSlug with 28 player(s) and 13 registration(s): " +
         "6 confirmed (4 seeded), 4 pending, 2 waitlisted, 1 cancelled; 1 for gender review.";
     private const string PadelAlreadySeeded =
         "Demo data: the organization of the tournament from DemoData:TournamentSlug already has demo players; nothing changed.";
-    private const string MultisportSeeded =
+    internal const string MultisportSeeded =
         "Demo data pack 'multisport': enabled 5 sport(s), created the complex 'Complejo Demo Multideporte' with 6 court(s), " +
         "created 4 tournament(s); " +
         "Demo Tenis Singles: 9 player(s) and 7 registration(s): 4 confirmed (4 seeded), 2 pending, 1 waitlisted, 0 cancelled; 0 for gender review; " +
@@ -55,6 +58,20 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         "Demo data pack 'teams': nothing changed in the demo team tournaments.";
     private const string DemoTeamNotes = "Demo: equipo de ejemplo";
 
+    private readonly DemoDatabases _databases = new(fixture);
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _databases.ClearPoolsAsync();
+
+    internal static string FutbolDrawn(string pack) =>
+        $"Demo data pack '{pack}': Demo Fútbol 5 Libre: published a round-robin goals draw of 3 team(s) with 2 result(s), " +
+        "3-1 and 1-1; 1 match(es) left to play.";
+
+    private static string FutbolDrawWaits(string pack, int teams, int players) =>
+        $"Demo data pack '{pack}': Demo Fútbol 5 Libre: the demo draw waits for 3 or more confirmed registrations, all of " +
+        $"teams (it has {teams} of teams and {players} of players); nothing changed.";
+
     [Fact]
     public async Task Run_WithTheMultisportPack_SeedsItOnce_AfterTheTournamentSeeding()
     {
@@ -67,7 +84,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         var first = await RunAsync(Configuration(db, Slug, "multisport"));
         var second = await RunAsync(Configuration(db, Slug, "multisport"));
 
-        Assert.Equal((0, Lines(Migrated, AdminExists, PadelSeeded, expected), ""), first);
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelSeeded, expected, FutbolDrawn("multisport")), ""), first);
         Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded), ""), second);
 
         await using var context = PostgreSqlFixture.CreateContext(db);
@@ -190,7 +207,132 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         var (exitCode, output, error) = await RunAsync(Configuration(db, Slug, " Multisport , sports-day,, multisport "));
 
         Assert.Equal((0, "Demo data pack 'sports-day' from DemoData:Packs is unknown; ignored."), (exitCode, error));
-        Assert.Equal(Lines(Migrated, AdminExists, PadelSeeded, MultisportSeeded), output);
+        Assert.Equal(Lines(Migrated, AdminExists, PadelSeeded, MultisportSeeded, FutbolDrawn("multisport")), output);
+    }
+
+    [Fact]
+    public async Task Run_WithTheMultisportPack_PublishesAFutbolGoalsDraw_WithAWinADrawAndAMatchToPlay()
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+
+        Assert.Equal(0, (await RunAsync(Configuration(db, Slug, "multisport"))).ExitCode);
+
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        var futbol = await context.Tournaments.AsNoTracking().SingleAsync(t => t.Key == "demo-multisport-futbol");
+        // Only the futbol demo tournament gets a draw.
+        Assert.Equal([futbol.Id], await context.TournamentDraws.Select(d => d.TournamentId).ToListAsync());
+        var confirmed = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => r.TournamentId == futbol.Id && r.Status == "confirmed")
+            .Join(context.Teams, r => r.TeamId, t => t.Id, (r, t) => new { r.Id, t.Name })
+            .ToListAsync();
+        Assert.Equal(3, confirmed.Count);
+
+        var draw = await DrawAsync(db, futbol.Id);
+
+        Assert.Equal(("published", "roundRobin", "team", "goals"), (draw.Status, draw.Format, draw.ParticipationFormat, draw.Options.Scoring.Kind));
+        Assert.NotNull(draw.PublishedAt);
+        Assert.Equal(
+            confirmed.Select(c => (c.Id, c.Name)).Order(),
+            draw.Participants.Select(p => (p.RegistrationId!.Value, p.DisplayName)).Order());
+        var matches = draw.Phases.Single().Rounds.OrderBy(r => r.Number).SelectMany(r => r.Matches.OrderBy(m => m.Number)).ToList();
+        Assert.Equal(3, matches.Count);
+        Assert.Equal(
+            ("completed", "home", new GoalScoreBody(3, 1)),
+            (matches[0].Result!.Status, matches[0].Result!.WinnerSide, matches[0].Result!.Goals!));
+        Assert.Equal(
+            ("completed", (string?)null, new GoalScoreBody(1, 1)),
+            (matches[1].Result!.Status, matches[1].Result!.WinnerSide, matches[1].Result!.Goals!));
+        Assert.Null(matches[2].Result);
+
+        // 3-1-0 points: the winner 3, the two teams of the draw 1 each.
+        var standings = draw.Phases.Single().Groups.Single().Standings;
+        Assert.Equal(5, standings.Sum(s => s.Points));
+        Assert.Equal(2, standings.Sum(s => s.Drawn));
+        Assert.Equal((6, 6), (standings.Sum(s => s.GoalsFor!.Value), standings.Sum(s => s.GoalsAgainst!.Value)));
+        Assert.Equal(3, draw.Statistics.Count);
+    }
+
+    [Fact]
+    public async Task Run_WhenTheFutbolDemoTournamentAlreadyHasADraw_LeavesIt()
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+        Assert.Equal(0, (await RunAsync(Configuration(db, Slug, "multisport"))).ExitCode);
+        TournamentDrawRow before;
+        await using (var context = PostgreSqlFixture.CreateContext(db))
+        {
+            // The organizer's own draft, without results.
+            await context.TournamentDrawMatchResults.ExecuteDeleteAsync();
+            await context.TournamentDraws.ExecuteUpdateAsync(d => d
+                .SetProperty(x => x.Status, "draft")
+                .SetProperty(x => x.PublishedAtUtc, (DateTime?)null));
+            before = await context.TournamentDraws.AsNoTracking().SingleAsync();
+        }
+
+        var result = await RunAsync(Configuration(db, Slug, "multisport, teams"));
+
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded, TeamsAlreadyConverted), ""), result);
+        await using var check = PostgreSqlFixture.CreateContext(db);
+        var after = await check.TournamentDraws.AsNoTracking().SingleAsync();
+        Assert.Equal((before.Id, "draft", before.Revision, before.UpdatedAtUtc), (after.Id, after.Status, after.Revision, after.UpdatedAtUtc));
+        Assert.False(await check.TournamentDrawMatchResults.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Run_WhenTheFutbolDemoTournamentHasFewerThanThreeConfirmedTeams_DrawsNothing()
+    {
+        var db = await MigratedWithAdminAsync();
+        await AddTournamentAsync(db);
+        Assert.Equal(0, (await RunAsync(Configuration(db, Slug, "multisport"))).ExitCode);
+        await using (var context = PostgreSqlFixture.CreateContext(db))
+        {
+            await DeleteDrawsAsync(context);
+            var futbol = await context.Tournaments.Where(t => t.Key == "demo-multisport-futbol").Select(t => t.Id).SingleAsync();
+            var cancelled = await context.TournamentRegistrations
+                .Where(r => r.TournamentId == futbol && r.Status == "confirmed")
+                .OrderBy(r => r.CreatedAtUtc)
+                .Select(r => r.Id)
+                .FirstAsync();
+            await context.TournamentRegistrations.Where(r => r.Id == cancelled)
+                .ExecuteUpdateAsync(r => r.SetProperty(x => x.Status, "cancelled").SetProperty(x => x.SeedRank, (int?)null));
+        }
+
+        var first = await RunAsync(Configuration(db, Slug, "multisport"));
+        var second = await RunAsync(Configuration(db, Slug, "multisport"));
+
+        var expected = (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded, FutbolDrawWaits("multisport", 2, 0)), "");
+        Assert.Equal(expected, first);
+        Assert.Equal(expected, second);
+        await using var check = PostgreSqlFixture.CreateContext(db);
+        Assert.False(await check.TournamentDraws.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Run_WithTheMultisportAndTeamsPacks_OnProduction_DrawsTheFutbolDemoAfterTheTeamsConversion()
+    {
+        var db = await LegacyMultisportAsync();
+
+        var first = await RunAsync(Configuration(db, Slug, "multisport,teams"));
+        var second = await RunAsync(Configuration(db, Slug, "multisport,teams"));
+
+        // The multisport step finds the old registrations of players and waits; the teams pack converts them and draws.
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded, FutbolDrawWaits("multisport", 0, 3),
+                TeamsConverted, FutbolDrawn("teams")), ""),
+            first);
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded, TeamsAlreadyConverted), ""), second);
+
+        await using var context = PostgreSqlFixture.CreateContext(db);
+        var futbol = await context.Tournaments.AsNoTracking().SingleAsync(t => t.Key == "demo-multisport-futbol");
+        var teamRegistrations = await context.TournamentRegistrations.AsNoTracking()
+            .Where(r => r.TournamentId == futbol.Id && r.Status == "confirmed" && r.TeamId != null)
+            .Select(r => r.Id)
+            .ToListAsync();
+        var draw = await DrawAsync(db, futbol.Id);
+        Assert.Equal("published", draw.Status);
+        Assert.Equal(teamRegistrations.Order(), draw.Participants.Select(p => p.RegistrationId!.Value).Order());
+        Assert.Equal(2, draw.Phases.Single().Rounds.SelectMany(r => r.Matches).Count(m => m.Result is not null));
     }
 
     [Fact]
@@ -266,7 +408,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
     [Fact]
     public async Task Run_WithoutASystemAdministrator_SkipsThePackWithoutFailing()
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        var db = await _databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null, null, withAdmin: false));
         await AddTournamentAsync(db);
 
@@ -318,7 +460,9 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
             (0, Lines(Migrated, AdminExists, PadelAlreadySeeded),
                 "Demo data pack 'multisport' from DemoData:Packs failed: the player demo+8@zonarhub.test was refused (players.gender_not_allowed)."),
             first);
-        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded), ""), second);
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, MultisportAlreadySeeded, FutbolDrawWaits("multisport", 0, 0)), ""),
+            second);
         await using var check = PostgreSqlFixture.CreateContext(db);
         Assert.Equal(5, await check.Tournaments.CountAsync());
         Assert.Equal(1, await check.Players.CountAsync());
@@ -340,7 +484,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         var first = await RunAsync(Configuration(db, Slug, "teams"));
         var second = await RunAsync(Configuration(db, Slug, " Teams "));
 
-        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsConverted), ""), first);
+        Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsConverted, FutbolDrawn("teams")), ""), first);
         Assert.Equal((0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsAlreadyConverted), ""), second);
 
         await using var context = PostgreSqlFixture.CreateContext(db);
@@ -390,7 +534,9 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
 
         var result = await RunAsync(Configuration(db, Slug, "multisport, teams"));
 
-        Assert.Equal((0, Lines(Migrated, AdminExists, PadelSeeded, MultisportSeeded, TeamsAlreadyConverted), ""), result);
+        Assert.Equal(
+            (0, Lines(Migrated, AdminExists, PadelSeeded, MultisportSeeded, FutbolDrawn("multisport"), TeamsAlreadyConverted), ""),
+            result);
     }
 
     [Fact]
@@ -443,12 +589,14 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
             (0, Lines(Migrated, AdminExists, PadelAlreadySeeded,
                 "Demo data pack 'teams': " +
                 "Demo Fútbol 5 Libre: member limits set to 5 to 10, 3 registration(s) converted to teams: 1 confirmed (1 seeded), 1 pending, 1 waitlisted; 3 not converted; " +
-                "Demo Rugby Seven: member limits kept at 8 to 12, 0 registration(s) converted to teams: 0 confirmed (0 seeded), 0 pending, 0 waitlisted; 4 not converted."),
+                "Demo Rugby Seven: member limits kept at 8 to 12, 0 registration(s) converted to teams: 0 confirmed (0 seeded), 0 pending, 0 waitlisted; 4 not converted.",
+                FutbolDrawWaits("teams", 1, 2)),
                 Lines([.. futbolErrors, .. rugbyErrors])),
             first);
         // A later run meets the same refusals for what is left and converts nothing again.
         Assert.Equal(
-            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsAlreadyConverted), Lines([futbolErrors[0], futbolErrors[1], .. rugbyErrors])),
+            (0, Lines(Migrated, AdminExists, PadelAlreadySeeded, TeamsAlreadyConverted, FutbolDrawWaits("teams", 1, 2)),
+                Lines([futbolErrors[0], futbolErrors[1], .. rugbyErrors])),
             second);
 
         await using var check = PostgreSqlFixture.CreateContext(db);
@@ -481,8 +629,9 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
 
     /// <summary>
     /// What production has: the multisport pack as it ran before the API had teams. Its futbol and rugby registrations
-    /// carry their players and the team name in the notes, without a team, and the tournaments have no member limits. The
-    /// teams named in <paramref name="keptTeams"/> stay, as a run of the teams pack that stopped halfway leaves them.
+    /// carry their players and the team name in the notes, without a team, the tournaments have no member limits and the
+    /// futbol one has no draw. The teams named in <paramref name="keptTeams"/> stay, as a run of the teams pack that
+    /// stopped halfway leaves them.
     /// </summary>
     private async Task<string> LegacyMultisportAsync(params string[] keptTeams)
     {
@@ -491,6 +640,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         Assert.Equal(0, (await RunAsync(Configuration(db, Slug, "multisport"))).ExitCode);
 
         await using var context = PostgreSqlFixture.CreateContext(db);
+        await DeleteDrawsAsync(context);
         await context.TournamentRegistrations.Where(r => r.TeamId != null).ExecuteUpdateAsync(r => r.SetProperty(x => x.TeamId, (Guid?)null));
         var removed = context.Teams.Where(t => !keptTeams.Contains(t.Name)).Select(t => t.Id);
         await context.TeamMembers.Where(m => removed.Contains(m.TeamId)).ExecuteDeleteAsync();
@@ -518,15 +668,37 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
             .ToDictionary(r => r.Notes!["Demo: equipo ".Length..]);
     }
 
-    private async Task<string> MigratedWithAdminAsync()
+    private static async Task DeleteDrawsAsync(ZonarHubDbContext context)
     {
-        var db = await fixture.CreateEmptyDatabaseAsync();
+        await context.TournamentDrawMatchResults.ExecuteDeleteAsync();
+        await context.TournamentDraws.ExecuteDeleteAsync();
+    }
+
+    /// <summary>The tournament's draw as the backoffice reads it, acting as the bootstrap administrator.</summary>
+    private static async Task<TournamentDrawResponse> DrawAsync(string db, Guid tournamentId)
+    {
+        Guid adminId;
+        await using (var context = PostgreSqlFixture.CreateContext(db))
+            adminId = await context.Users.Where(u => u.Email == AdminEmail).Select(u => u.Id).SingleAsync();
+
+        await using var services = DemoDataSeeder.BuildServices(Configuration(db, null, null), adminId);
+        var draw = await DemoDataSeeder.SendAsync(services, new GetTournamentDrawQuery(tournamentId), CancellationToken.None);
+        Assert.True(draw.IsSuccess);
+        return draw.Value;
+    }
+
+    private Task<string> MigratedWithAdminAsync() => MigratedWithAdminAsync(_databases);
+
+    /// <summary>A new database of <paramref name="databases"/>, migrated, with the bootstrap administrator.</summary>
+    internal static async Task<string> MigratedWithAdminAsync(DemoDatabases databases)
+    {
+        var db = await databases.CreateEmptyAsync();
         await RunAsync(Configuration(db, null, null));
         return db;
     }
 
     /// <summary>A public men's doubles padel tournament of the 7ª category, like the owner's current one.</summary>
-    private static async Task<TournamentRow> AddTournamentAsync(string db)
+    internal static async Task<TournamentRow> AddTournamentAsync(string db)
     {
         await using var context = PostgreSqlFixture.CreateContext(db);
         var tenant = TestRows.Tenant("demo");
@@ -586,9 +758,9 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
         Assert.False(await context.OrganizationSports.AnyAsync());
     }
 
-    private static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines);
+    internal static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines);
 
-    private static IConfiguration Configuration(string connectionString, string? slug, string? packs, bool withAdmin = true) =>
+    internal static IConfiguration Configuration(string connectionString, string? slug, string? packs, bool withAdmin = true) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -601,7 +773,7 @@ public sealed class DemoDataPacksTests(PostgreSqlFixture fixture)
             })
             .Build();
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(IConfiguration configuration)
+    internal static async Task<(int ExitCode, string Output, string Error)> RunAsync(IConfiguration configuration)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();

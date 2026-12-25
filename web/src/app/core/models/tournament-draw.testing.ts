@@ -344,3 +344,75 @@ export function buildFivePairRoundRobinDraw(): TournamentDraw {
     [second.id]: buildMatchResult({ status: 'completed', sets: sets([6, 7, 5, 7], [6, 4], [10, 7]), winnerSide: 'home' })
   });
 }
+
+const TEAM_NAMES = ['Club Norte', 'Atlético Sur', 'Deportivo Este', 'Unión Oeste'];
+
+function goalsParticipants(): DrawParticipant[] {
+  return TEAM_NAMES.map((name, index) => ({ id: `p${index + 1}`, displayName: name, members: [], seedRank: null }));
+}
+
+const GOALS_OPTIONS = { scoring: { kind: 'goals', bestOf: 3, thirdSetSuperTiebreak: true } };
+
+/**
+ * Goals round robin of 4 teams (standings statistics S3). Matchday 1: p1 beats p4 2–1, p2 and p3 draw 1–1; matchday 2:
+ * p1 v p3 in progress 0–1 (live). Standings and statistics carry the goals fields; points are 3-1-0.
+ */
+export function buildGoalsRoundRobinDraw(): TournamentDraw {
+  const participants = goalsParticipants();
+  const rounds = buildRoundRobinRounds(participants.map(participant => participant.id), 'RR');
+  const goalsStanding = (participantId: string, position: number, values: Partial<DrawStanding>) =>
+    standing(participantId, position, { drawn: 0, goalsFor: 0, goalsAgainst: 0, points: 0, ...values });
+  const standings: DrawStanding[] = [
+    goalsStanding('p1', 1, { played: 1, won: 1, goalsFor: 2, goalsAgainst: 1, points: 3 }),
+    goalsStanding('p2', 2, { played: 1, drawn: 1, goalsFor: 1, goalsAgainst: 1, points: 1 }),
+    goalsStanding('p3', 3, { played: 1, drawn: 1, goalsFor: 1, goalsAgainst: 1, points: 1 }),
+    goalsStanding('p4', 4, { played: 1, lost: 1, goalsFor: 1, goalsAgainst: 2 })
+  ];
+  const phase: DrawPhase = {
+    id: 'RR',
+    kind: 'roundRobin',
+    groups: [{ id: 'RR', participantIds: participants.map(participant => participant.id), standings }],
+    rounds
+  };
+  const draw = buildDraw({
+    format: 'roundRobin',
+    participationFormat: 'team',
+    options: GOALS_OPTIONS,
+    participants,
+    phases: [phase],
+    statistics: standings.map(({ position: _position, ...row }) => row)
+  });
+  return withResults(draw, {
+    'RR-R1-M1': buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 2, away: 1 } }),
+    'RR-R1-M2': buildMatchResult({ status: 'completed', winnerSide: null, goals: { home: 1, away: 1 } }),
+    'RR-R2-M1': buildMatchResult({ status: 'inProgress', goals: { home: 0, away: 1 }, startedAt: '2026-11-20T18:00:00Z' })
+  });
+}
+
+/**
+ * Goals knockout of 4 teams: semifinal 1 level 2–2, home wins 4–3 on penalties; semifinal 2 away wins 0–3; the final is
+ * pending. Statistics rows count both semifinals, ordered by points, goal difference and goals for.
+ */
+export function buildGoalsKnockoutDraw(): TournamentDraw {
+  const participants = goalsParticipants();
+  const draw = buildDraw({
+    participationFormat: 'team',
+    options: GOALS_OPTIONS,
+    participants,
+    phases: [buildKnockoutPhase(participants.map(participant => participantSlot(participant.id)))],
+    statistics: [
+      { participantId: 'p3', played: 1, won: 1, drawn: 0, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0,
+        goalsFor: 3, goalsAgainst: 0, points: 3 },
+      { participantId: 'p1', played: 1, won: 0, drawn: 1, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0,
+        goalsFor: 2, goalsAgainst: 2, points: 1 },
+      { participantId: 'p4', played: 1, won: 0, drawn: 1, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0,
+        goalsFor: 2, goalsAgainst: 2, points: 1 },
+      { participantId: 'p2', played: 1, won: 0, drawn: 0, lost: 1, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0,
+        goalsFor: 0, goalsAgainst: 3, points: 0 }
+    ]
+  });
+  return withResults(draw, {
+    'KO-R1-M1': buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 2, away: 2 }, penalties: { home: 4, away: 3 } }),
+    'KO-R1-M2': buildMatchResult({ status: 'completed', winnerSide: 'away', goals: { home: 0, away: 3 } })
+  });
+}

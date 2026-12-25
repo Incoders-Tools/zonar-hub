@@ -189,7 +189,7 @@
            role="tabpanel"
            [attr.aria-labelledby]="'tournament-tab-' + activeTab()">
         @if (showsDraw()) {
-          <app-public-draw-panel [mode]="activeTab() === 'results' ? 'list' : null">
+          <app-public-draw-panel [mode]="activeTab() === 'results' ? 'list' : null" [showStatistics]="activeTab() === 'results'">
             <ng-container *ngTemplateOutlet="comingSoon"></ng-container>
           </app-public-draw-panel>
         } @else if (activeTab() === 'schedule') {

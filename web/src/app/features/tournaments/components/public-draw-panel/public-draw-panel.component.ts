@@ -32,6 +32,8 @@ export class PublicDrawPanelComponent {
    * the visitor's remembered mode; `null` shows the remembered mode (bracket when none was chosen).
    */
   readonly mode = input<DrawViewMode | null>(null);
+  /** Shows "Estadísticas del torneo" below the draw (standings statistics S2); the results tab turns it on. */
+  readonly showStatistics = input(false);
 
   private readonly bracket = viewChild(TournamentBracketComponent);
 

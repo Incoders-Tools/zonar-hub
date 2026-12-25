@@ -183,6 +183,50 @@
     font-weight: 600;
   }
 
+  // Goals draws: one score per side, a step larger than set games since it is the whole result.
+  &__goals {
+    min-inline-size: 1.5em;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-md);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+
+    &--won {
+      color: var(--zh-text-primary);
+      font-weight: 800;
+    }
+  }
+
+  &__penalties {
+    margin-inline-start: 1px;
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 600;
+  }
+
+  // A level result: an outlined tag beside the status, never the winner styling.
+  &__draw {
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border: 1px solid var(--zh-border-strong);
+    border-radius: var(--zh-radius-pill);
+    color: var(--zh-text-primary);
+    font-weight: 700;
+
+    &--compact {
+      align-self: center;
+      margin-block: 0 var(--zh-space-2xs);
+      padding-block: 0;
+      font-size: var(--zh-font-size-2xs);
+      line-height: 1.4;
+    }
+  }
+
+  &__penalty-note {
+    color: var(--zh-text-primary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
   &__check {
     display: inline-flex;
     inline-size: var(--zh-font-size-lg);
@@ -287,6 +331,11 @@
   &--compact &__name,
   &--compact &__set {
     font-size: var(--zh-font-size-xs);
+    line-height: 1.25;
+  }
+
+  &--compact &__goals {
+    font-size: var(--zh-font-size-sm);
     line-height: 1.25;
   }
 

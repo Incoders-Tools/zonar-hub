@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TournamentDraw } from '../../../../core/models/tournament-draw.model';
-import { buildEightPairKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
+import { buildEightPairKnockoutDraw, buildGoalsKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
 import { PublicDrawLiveService, PublicDrawLiveState } from '../../../../core/services/public-draw-live.service';
 import { DrawViewMode } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
 import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
@@ -24,10 +24,13 @@ class FakeLiveService {
 @Component({
   standalone: true,
   imports: [PublicDrawPanelComponent],
-  template: `<app-public-draw-panel [mode]="mode()"><p class="host-empty">No draw yet</p></app-public-draw-panel>`
+  template: `
+    <app-public-draw-panel [mode]="mode()" [showStatistics]="showStatistics()"><p class="host-empty">No draw yet</p></app-public-draw-panel>
+  `
 })
 class HostComponent {
   readonly mode = signal<DrawViewMode | null>('bracket');
+  readonly showStatistics = signal(false);
 }
 
 describe('PublicDrawPanelComponent', () => {
@@ -142,5 +145,17 @@ describe('PublicDrawPanelComponent', () => {
     fixture.componentInstance.mode.set(null);
     fixture.detectChanges();
     expect(pressed()).toBe('overview');
+  });
+
+  it('shows the tournament statistics below the draw only when the host asks for them (standings statistics S2)', () => {
+    live.state.set('loaded');
+    live.draw.set(buildGoalsKnockoutDraw());
+    fixture.detectChanges();
+    expect(element.querySelector('app-draw-statistics-table')).toBeNull();
+
+    fixture.componentInstance.showStatistics.set(true);
+    fixture.detectChanges();
+    expect(text('app-draw-statistics-table h2')).toBe('Estadísticas del torneo');
+    expect(element.querySelector('app-tournament-bracket app-draw-statistics-table')).not.toBeNull();
   });
 });

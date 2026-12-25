@@ -1,4 +1,5 @@
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Organizations;
 using ZonarHub.Domain.Sports;
@@ -56,7 +57,8 @@ public sealed class GetOrganizationSportsHandler
                 s.Icon,
                 s.IconSource.ToString().ToLowerInvariant(),
                 s.SortOrder,
-                s.IsActive && enabledSet.Contains(s.Id)))
+                s.IsActive && enabledSet.Contains(s.Id),
+                s.ScoringKind.ToWireName()))
             .ToList();
 
         return Result.Success(new OrganizationSportsResponse(items));

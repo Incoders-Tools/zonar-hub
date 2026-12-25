@@ -22,6 +22,12 @@ public sealed class UpdateSportHandler : IRequestHandler<UpdateSportCommand, Res
         UpdateSportCommand request,
         CancellationToken cancellationToken)
     {
+        var scoringKind = SportScoringKinds.Parse(request.ScoringKind);
+        if (scoringKind.IsFailure)
+        {
+            return Result.Failure<SportResponse>(scoringKind.Error);
+        }
+
         var sport = await _sports.GetByIdAsync(new SportId(request.Id), cancellationToken);
         if (sport is null)
         {
@@ -35,7 +41,8 @@ public sealed class UpdateSportHandler : IRequestHandler<UpdateSportCommand, Res
             request.ModalityIds,
             request.SortOrder,
             request.IsActive,
-            _clock.UtcNow);
+            _clock.UtcNow,
+            scoringKind.Value);
 
         if (updated.IsFailure)
         {

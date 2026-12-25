@@ -199,6 +199,14 @@
     }
   }
 
+  // Derived outcome of a goals match: winner, draw or the penalties still missing.
+  &__outcome {
+    margin: 0;
+    font-size: var(--zh-font-size-sm);
+    font-weight: 600;
+    color: var(--zh-text-primary);
+  }
+
   &__issue {
     margin: 0;
     font-size: var(--zh-font-size-sm);

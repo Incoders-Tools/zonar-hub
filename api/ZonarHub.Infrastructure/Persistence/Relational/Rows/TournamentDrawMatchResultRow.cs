@@ -17,6 +17,16 @@ public sealed class TournamentDrawMatchResultRow
 
     public string? WinnerSide { get; set; }
 
+    /// <summary>Goals of the home side (goals draws); null for sets and while none are recorded.</summary>
+    public int? HomeGoals { get; set; }
+
+    public int? AwayGoals { get; set; }
+
+    /// <summary>Penalties of the home side deciding a level knockout match (goals draws); null otherwise.</summary>
+    public int? HomePenalties { get; set; }
+
+    public int? AwayPenalties { get; set; }
+
     public Guid? CourtId { get; set; }
 
     public string? CourtName { get; set; }

@@ -187,6 +187,10 @@ internal sealed class TournamentDrawRepository(
         row.Status = status;
         row.Sets = sets;
         row.WinnerSide = winnerSide;
+        row.HomeGoals = result.Goals?.Home;
+        row.AwayGoals = result.Goals?.Away;
+        row.HomePenalties = result.Penalties?.Home;
+        row.AwayPenalties = result.Penalties?.Away;
         row.CourtId = courtId;
         row.CourtName = result.CourtName;
         row.ScheduledAtUtc = Utc(result.ScheduledAtUtc);
@@ -237,6 +241,10 @@ internal sealed class TournamentDrawRepository(
                 Status = result.Status,
                 Sets = result.Sets,
                 WinnerSide = result.WinnerSide,
+                HomeGoals = result.HomeGoals,
+                AwayGoals = result.AwayGoals,
+                HomePenalties = result.HomePenalties,
+                AwayPenalties = result.AwayPenalties,
                 CourtName = result.CourtName,
                 ScheduledAtUtc = result.ScheduledAtUtc,
                 StartedAtUtc = result.StartedAtUtc,
@@ -376,12 +384,20 @@ internal sealed class TournamentDrawRepository(
             row.CourtName,
             row.ScheduledAtUtc is { } scheduled ? AsUtc(scheduled) : null,
             row.StartedAtUtc is { } started ? AsUtc(started) : null,
-            row.FinishedAtUtc is { } finished ? AsUtc(finished) : null),
+            row.FinishedAtUtc is { } finished ? AsUtc(finished) : null)
+        {
+            Goals = Score(row.HomeGoals, row.AwayGoals),
+            Penalties = Score(row.HomePenalties, row.AwayPenalties),
+        },
         row.CourtId,
         AsUtc(row.UpdatedAtUtc),
         row.OriginChannel is { } channel
             ? new MatchResultOrigin(channel, row.OriginUserId, row.OriginApiKeyId, row.OriginReference, row.OriginReportedBy)
             : null);
+
+    /// <summary>The score of two stored columns; null when either is null.</summary>
+    private static GoalScore? Score(int? home, int? away) =>
+        home is { } h && away is { } a ? new GoalScore(h, a) : null;
 
     private delegate bool Parser<T>(string? name, out T value);
 

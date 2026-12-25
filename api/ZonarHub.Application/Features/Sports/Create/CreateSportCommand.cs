@@ -10,4 +10,5 @@ public sealed record CreateSportCommand(
     string Icon,
     SportIconSource IconSource,
     IEnumerable<Guid>? ModalityIds,
-    int SortOrder) : IRequest<Result<SportResponse>>;
+    int SortOrder,
+    string? ScoringKind = null) : IRequest<Result<SportResponse>>;

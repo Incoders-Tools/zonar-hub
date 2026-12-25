@@ -10,6 +10,7 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
 import { HelpButtonComponent, HelpSection } from '../../../../shared/components/help-button/help-button.component';
 import { ZhSelectComponent, ZhSelectOption } from '../../../../shared/components/zh-select/zh-select.component';
 import { ZhSwitchComponent } from '../../../../shared/components/zh-switch/zh-switch.component';
+import { ZhOptionCard, ZhOptionCardsComponent } from '../../../../shared/components/zh-option-cards/zh-option-cards.component';
 import { FormShellComponent } from '../../../../shared/components/form-shell/form-shell.component';
 import { ChildCollectionGridComponent, ChildGridColumn } from '../../../../shared/components/child-collection-grid/child-collection-grid.component';
 import { ProgressBarComponent } from '../../../../shared/components/progress-bar/progress-bar.component';
@@ -30,6 +31,8 @@ import {
   DrawMatch,
   DrawParticipationFormat,
   DrawRandomizationMode,
+  SCORING_KINDS,
+  ScoringKind,
   Tournament,
   TournamentDraw,
   TournamentDrawMatchResultRequest,
@@ -103,7 +106,9 @@ const DEFAULT_SETTINGS: DrawFormatSettings = {
   groupCount: 2,
   groupSize: 4,
   qualifiersPerGroup: 2,
-  thirdSetSuperTiebreak: true
+  thirdSetSuperTiebreak: true,
+  // A stored draw without a scoring kind is a sets draw; a new draw takes the tournament sport's kind.
+  scoringKind: 'sets'
 };
 
 const FORMATS: DrawFormat[] = ['singleElimination', 'roundRobin', 'groupsThenKnockout'];
@@ -146,6 +151,7 @@ function participationFormatFor(tournament: Tournament | null): DrawParticipatio
     HelpButtonComponent,
     ZhSelectComponent,
     ZhSwitchComponent,
+    ZhOptionCardsComponent,
     FormShellComponent,
     ChildCollectionGridComponent,
     ProgressBarComponent,
@@ -186,6 +192,7 @@ export class AdminDrawPlannerPageComponent {
     groupSize: new FormControl(DEFAULT_SETTINGS.groupSize, { nonNullable: true, validators: [Validators.required, Validators.min(2)] }),
     qualifiersPerGroup: new FormControl(DEFAULT_SETTINGS.qualifiersPerGroup, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
     thirdSetSuperTiebreak: new FormControl(DEFAULT_SETTINGS.thirdSetSuperTiebreak, { nonNullable: true }),
+    scoringKind: new FormControl<ScoringKind>(DEFAULT_SETTINGS.scoringKind, { nonNullable: true }),
     participants: new FormArray<ParticipantRow>([])
   });
 
@@ -221,6 +228,7 @@ export class AdminDrawPlannerPageComponent {
 
   readonly participationFormat = computed(() => this.formValue().participationFormat);
   readonly format = computed(() => this.formValue().format);
+  readonly scoringKind = computed(() => this.formValue().scoringKind);
 
   readonly entries = computed<DrawParticipantEntry[]>(() => {
     const format = this.participationFormat();
@@ -299,6 +307,15 @@ export class AdminDrawPlannerPageComponent {
     RANDOMIZATION_MODES.map(value => ({
       value, label: this.t(`adminDraw.randomization.mode.${value}`), description: this.t(`adminDraw.randomization.mode.${value}Hint`)
     })));
+  /** Sets (padel, tennis) or goals (football, rugby, S3); the default comes from the tournament sport. */
+  readonly scoringKindOptions = computed<ZhOptionCard[]>(() =>
+    SCORING_KINDS.map(value => ({
+      value,
+      label: this.t(`adminDraw.options.scoringKind.${value}`),
+      description: this.t(`adminDraw.options.scoringKind.${value}Hint`),
+      icon: value === 'goals' ? 'sports_soccer' : 'sports_tennis',
+      iconSource: 'material' as const
+    })));
   readonly legsOptions = computed<ZhSelectOption[]>(() =>
     [1, 2].map(legs => ({ value: String(legs), label: this.t(`adminDraw.options.legs.${legs}`) })));
   readonly tournamentOptions = computed<ZhSelectOption[]>(() =>
@@ -342,6 +359,7 @@ export class AdminDrawPlannerPageComponent {
         'adminDraw.help.resultEntry.open',
         'adminDraw.help.resultEntry.sets',
         'adminDraw.help.resultEntry.superTiebreak',
+        'adminDraw.help.resultEntry.goals',
         'adminDraw.help.resultEntry.statuses',
         'adminDraw.help.resultEntry.lock',
         'adminDraw.help.resultEntry.clear',
@@ -667,7 +685,8 @@ export class AdminDrawPlannerPageComponent {
         format: 'singleElimination',
         participationFormat: participationFormatFor(tournament),
         randomizationMode: 'seeded',
-        seed: ''
+        seed: '',
+        scoringKind: this.planner.sportScoringKind()
       }, { emitEvent: false });
       this.replaceParticipants([]);
       return;
@@ -732,7 +751,8 @@ export class AdminDrawPlannerPageComponent {
         groupCount: Number(value.groupCount),
         groupSize: Number(value.groupSize),
         qualifiersPerGroup: Number(value.qualifiersPerGroup),
-        thirdSetSuperTiebreak: value.thirdSetSuperTiebreak
+        thirdSetSuperTiebreak: value.thirdSetSuperTiebreak,
+        scoringKind: value.scoringKind
       }),
       participants: toDrawRequestParticipants(this.entries())
     };

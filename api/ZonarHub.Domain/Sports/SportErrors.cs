@@ -24,6 +24,11 @@ public static class SportErrors
         "sports.key_exists",
         "sports.errors.key_exists");
 
+    /// <summary>The scoring kind is not <c>sets</c> or <c>goals</c>.</summary>
+    public static readonly Error InvalidScoringKind = Error.Validation(
+        "sports.invalid_scoring_kind",
+        "sports.errors.invalid_scoring_kind");
+
     public static readonly Error ModalityRequired = Error.Validation(
         "sports.modality_required",
         "sports.errors.modality_required");

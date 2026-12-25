@@ -181,7 +181,7 @@ public class TournamentDrawJsonTests
             "participants":[{"id":"t1","displayName":"Team 1","members":["A","B","C"],"seedRank":1,"separationKey":"Norte","registrationId":null},
             {"id":"t2","displayName":"Team 2","members":[],"seedRank":null,"separationKey":null,"registrationId":null}],
             "options":{"knockout":{"thirdPlaceMatch":true},"roundRobin":{"legs":2},"groups":{"groupCount":null,"groupSize":3,"qualifiersPerGroup":1}},
-            "scoring":{"bestOf":5,"thirdSetSuperTiebreak":false}}
+            "scoring":{"bestOf":5,"thirdSetSuperTiebreak":false,"kind":"sets"}}
             """.ReplaceLineEndings(string.Empty),
             json.GetRawText());
 
@@ -245,7 +245,7 @@ public class TournamentDrawJsonTests
         var json = TournamentDrawJson.WriteOptions(options, new ScoringRules(3, false));
 
         Assert.Equal(
-            """{"version":1,"knockout":{"thirdPlaceMatch":true},"roundRobin":{"legs":1},"groups":{"groupCount":2,"groupSize":null,"qualifiersPerGroup":2},"scoring":{"bestOf":3,"thirdSetSuperTiebreak":false}}""",
+            """{"version":1,"knockout":{"thirdPlaceMatch":true},"roundRobin":{"legs":1},"groups":{"groupCount":2,"groupSize":null,"qualifiersPerGroup":2},"scoring":{"bestOf":3,"thirdSetSuperTiebreak":false,"kind":"sets"}}""",
             json.GetRawText());
         var (readOptions, readScoring) = TournamentDrawJson.ReadOptions(json);
         Assert.Equal(options, readOptions);
@@ -258,9 +258,49 @@ public class TournamentDrawJsonTests
         var json = TournamentDrawJson.WriteOptions(null, ScoringRules.Default);
 
         Assert.Equal(
-            """{"version":1,"knockout":null,"roundRobin":null,"groups":null,"scoring":{"bestOf":3,"thirdSetSuperTiebreak":true}}""",
+            """{"version":1,"knockout":null,"roundRobin":null,"groups":null,"scoring":{"bestOf":3,"thirdSetSuperTiebreak":true,"kind":"sets"}}""",
             json.GetRawText());
         Assert.Equal(new DrawOptions(), TournamentDrawJson.ReadOptions(json).Options);
+    }
+
+    [Fact]
+    public void Scoring_GoalsKind_RoundTripsInTheOptionsAndTheRequest()
+    {
+        var goals = new ScoringRules(kind: ScoringKind.Goals);
+        var request = new DrawRequest(DrawFormat.RoundRobin, ParticipationFormat.Team, Pairs(3), RandomizationPolicy.Seeded(1));
+
+        var options = TournamentDrawJson.WriteOptions(null, goals);
+
+        Assert.EndsWith("""
+            "scoring":{"bestOf":3,"thirdSetSuperTiebreak":true,"kind":"goals"}}
+            """, options.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(goals, TournamentDrawJson.ReadOptions(options).Scoring);
+        Assert.Equal(goals, TournamentDrawJson.ReadRequest(TournamentDrawJson.WriteRequest(request, goals)).Scoring);
+    }
+
+    [Fact]
+    public void Scoring_StoredWithoutKind_ReadsAsSets()
+    {
+        using var options = JsonDocument.Parse(
+            """{"version":1,"knockout":null,"roundRobin":null,"groups":null,"scoring":{"bestOf":5,"thirdSetSuperTiebreak":false}}""");
+        using var request = JsonDocument.Parse(
+            """{"version":1,"format":"singleElimination","participationFormat":"pair","randomization":{"mode":"seeded","seed":null},"participants":[],"options":null,"scoring":{"bestOf":3,"thirdSetSuperTiebreak":true}}""");
+
+        Assert.Equal(new ScoringRules(5, false, ScoringKind.Sets), TournamentDrawJson.ReadOptions(options.RootElement).Scoring);
+        Assert.Equal(ScoringRules.Default, TournamentDrawJson.ReadRequest(request.RootElement).Scoring);
+    }
+
+    [Theory]
+    [InlineData("\"points\"")]
+    [InlineData("\"Goals\"")]
+    [InlineData("null")]
+    [InlineData("2")]
+    public void Scoring_UnknownKind_IsRejected(string kind)
+    {
+        using var document = JsonDocument.Parse(
+            $$$"""{"version":1,"knockout":null,"roundRobin":null,"groups":null,"scoring":{"bestOf":3,"thirdSetSuperTiebreak":true,"kind":{{{kind}}}}}""");
+
+        Assert.Throws<JsonException>(() => TournamentDrawJson.ReadOptions(document.RootElement));
     }
 
     [Theory]

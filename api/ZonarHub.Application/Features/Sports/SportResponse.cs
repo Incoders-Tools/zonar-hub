@@ -1,7 +1,9 @@
+using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Sports;
 
 namespace ZonarHub.Application.Features.Sports;
 
+/// <param name="ScoringKind">How the sport's matches are scored by default: <c>sets</c> or <c>goals</c>.</param>
 public sealed record SportResponse(
     Guid Id,
     string Name,
@@ -12,7 +14,8 @@ public sealed record SportResponse(
     bool IsActive,
     int SortOrder,
     DateTime CreatedAt,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    string ScoringKind)
 {
     public static SportResponse FromDomain(Sport sport) =>
         new(
@@ -25,5 +28,6 @@ public sealed record SportResponse(
             sport.IsActive,
             sport.SortOrder,
             sport.CreatedAtUtc,
-            sport.UpdatedAtUtc);
+            sport.UpdatedAtUtc,
+            sport.ScoringKind.ToWireName());
 }

@@ -13,6 +13,7 @@ using ZonarHub.Domain.Courts;
 using ZonarHub.Domain.Draws;
 using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Sports;
 using ZonarHub.Domain.Users;
 using ZonarHub.Infrastructure.Persistence.InMemory;
 using ZonarHub.Tests.Application.AdminTournaments;
@@ -21,7 +22,7 @@ namespace ZonarHub.Tests.Application.TournamentDraws;
 
 /// <summary>
 /// Wires the real draw handlers to the in-memory user/organization stores, the recording tournament repository, the
-/// in-memory complex and court repositories and an in-memory draw repository.
+/// in-memory sport, complex and court repositories and an in-memory draw repository.
 /// </summary>
 internal sealed class TournamentDrawsTestHarness
 {
@@ -33,9 +34,11 @@ internal sealed class TournamentDrawsTestHarness
         Draws = new InMemoryTournamentDrawRepository(Now);
         Complexes = new InMemoryComplexRepository(new InMemoryComplexStore());
         Courts = new InMemoryCourtRepository(new InMemoryCourtStore());
+        Sports = new InMemorySportStore();
+        var sports = new InMemorySportRepository(Sports);
         var users = Tournaments.Users;
-        Preview = new PreviewTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments);
-        Save = new SaveTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, Draws);
+        Preview = new PreviewTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, sports);
+        Save = new SaveTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, Draws, sports);
         Get = new GetTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, Draws);
         Status = new SetTournamentDrawStatusHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, Draws);
         Delete = new DeleteTournamentDrawHandler(users.CurrentUser, users.Users, users.Organizations, Tournaments.Tournaments, Draws);
@@ -50,6 +53,7 @@ internal sealed class TournamentDrawsTestHarness
     public InMemoryTournamentDrawRepository Draws { get; }
     public InMemoryComplexRepository Complexes { get; }
     public InMemoryCourtRepository Courts { get; }
+    public InMemorySportStore Sports { get; }
     public ListTournamentDrawCourtsHandler ListCourts { get; }
     public PreviewTournamentDrawHandler Preview { get; }
     public SaveTournamentDrawHandler Save { get; }
@@ -77,6 +81,15 @@ internal sealed class TournamentDrawsTestHarness
         await AdminTournamentsItemAccessTests.AuthenticateAsync(Tournaments, UserRole.Admin, Guid.NewGuid());
         Draws.SeedDraft(tournament, TournamentDrawBodies.Knockout(4));
         return tournament;
+    }
+
+    /// <summary>Stores <paramref name="tournament"/> with a new catalog sport scored by <paramref name="scoringKind"/>.</summary>
+    public async Task<TournamentAdminDto> WithSportAsync(TournamentAdminDto tournament, string key, ScoringKind scoringKind)
+    {
+        var sport = Sport.Reconstitute(
+            SportId.New(), key, key, key, SportIconSource.Unicode, null, 1, true, Now, Now, scoringKind);
+        Sports.Data[sport.Id] = sport;
+        return await Tournaments.Tournaments.UpdateAsync(tournament with { SportId = sport.Id.Value });
     }
 
     /// <summary>A complex of <paramref name="organizationId"/>.</summary>

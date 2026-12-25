@@ -1,8 +1,8 @@
 namespace ZonarHub.Domain.Draws.Results;
 
 /// <summary>
-/// A <see cref="Draw"/> with its results applied by <see cref="DrawProgression.Resolve"/>: who plays each match and
-/// the standings of each group and round-robin phase.
+/// A <see cref="Draw"/> with its results applied by <see cref="DrawProgression.Resolve"/>: who plays each match, the
+/// standings of each group and round-robin phase, and the statistics of the whole draw.
 /// </summary>
 public sealed class ResolvedDraw
 {
@@ -12,12 +12,14 @@ public sealed class ResolvedDraw
         Draw draw,
         ScoringRules rules,
         IReadOnlyList<ResolvedMatch> matches,
-        IReadOnlyList<Standings> standings)
+        IReadOnlyList<Standings> standings,
+        IReadOnlyList<StandingRow> statistics)
     {
         Draw = draw;
         Rules = rules;
         Matches = matches;
         Standings = standings;
+        Statistics = statistics;
         _matchesById = matches.ToDictionary(match => match.Id, StringComparer.Ordinal);
     }
 
@@ -31,6 +33,13 @@ public sealed class ResolvedDraw
 
     /// <summary>Standings of each group (in group order) and of each round-robin phase; none for a knockout.</summary>
     public IReadOnlyList<Standings> Standings { get; }
+
+    /// <summary>
+    /// Tally of every participant with at least one decided match, over the decided matches of every phase (groups,
+    /// round robin and knockout), in standings order without the head-to-head step (<see cref="StandingsCalculator"/>);
+    /// ties keep the draw's participant order. Empty while nothing was played.
+    /// </summary>
+    public IReadOnlyList<StandingRow> Statistics { get; }
 
     /// <summary>The match with <paramref name="matchId"/>, or <c>null</c> when the draw has none.</summary>
     public ResolvedMatch? FindMatch(string matchId) => _matchesById.GetValueOrDefault(matchId);
@@ -62,7 +71,7 @@ public sealed record ResolvedMatch(
 
     /// <summary>
     /// The participant advancing: the only participant of a bye, or the winning side of a decided result between
-    /// resolved participants; otherwise <c>null</c>.
+    /// resolved participants; otherwise <c>null</c> (also for a goals draw, which has no winner).
     /// </summary>
     public string? WinnerParticipantId => IsBye ? HomeParticipantId ?? AwayParticipantId : DecidedSide(winner: true);
 
@@ -82,11 +91,16 @@ public sealed record ResolvedMatch(
 /// Ranking of a group, or of a round-robin phase (<see cref="GroupId"/> <c>null</c>). Rows are in position order;
 /// positions are final only when <see cref="IsComplete"/>.
 /// </summary>
-/// <param name="IsComplete">Every match is decided (completed, walkover or retired).</param>
+/// <param name="IsComplete">Every match is decided (completed, a goals draw included, walkover or retired).</param>
 public sealed record Standings(string PhaseId, string? GroupId, IReadOnlyList<StandingRow> Rows, bool IsComplete);
 
-/// <summary>Tally of one participant over the decided matches of a group or round robin.</summary>
+/// <summary>Tally of one participant over the decided matches of a group or round robin (or of the whole draw).</summary>
 /// <param name="Position">1-based rank in the current order.</param>
+/// <param name="Lost"><see cref="Played"/> minus <see cref="Won"/> and <see cref="Drawn"/>.</param>
+/// <param name="Drawn">Goals draws: matches ended level (always 0 for sets).</param>
+/// <param name="GoalsFor">Goals draws: goals scored (a walkover counts 3-0); 0 for sets.</param>
+/// <param name="GoalsAgainst">Goals draws: goals conceded; 0 for sets.</param>
+/// <param name="Points">Goals draws: 3 a win, 1 a draw, 0 a loss; 0 for sets.</param>
 public sealed record StandingRow(
     string ParticipantId,
     int Position,
@@ -96,9 +110,15 @@ public sealed record StandingRow(
     int SetsFor,
     int SetsAgainst,
     int GamesFor,
-    int GamesAgainst)
+    int GamesAgainst,
+    int Drawn = 0,
+    int GoalsFor = 0,
+    int GoalsAgainst = 0,
+    int Points = 0)
 {
     public int SetDifference => SetsFor - SetsAgainst;
 
     public int GameDifference => GamesFor - GamesAgainst;
+
+    public int GoalDifference => GoalsFor - GoalsAgainst;
 }

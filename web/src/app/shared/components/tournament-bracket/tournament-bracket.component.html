@@ -246,6 +246,11 @@
         }
       </section>
     }
+
+    <!-- Whole-tournament statistics (standings statistics S2), below every phase, when the host asks for them -->
+    @if (showStatistics()) {
+      <app-draw-statistics-table class="draw-view__statistics" [draw]="draw()" [highlightParticipantId]="highlightParticipantId()" />
+    }
   }
 
   @if (selectedMatch(); as detail) {
@@ -258,7 +263,11 @@
     @for (group of phase.groups; track group.id) {
       <article class="draw-group" [attr.aria-labelledby]="idPrefix + (compact ? '-overview-group-' : '-group-') + group.id">
         <h3 class="draw-group__title" [id]="idPrefix + (compact ? '-overview-group-' : '-group-') + group.id">{{ group.label }}</h3>
-        <app-draw-standings-table [rows]="group.standings" [caption]="standingsCaption(group.label)" />
+        <app-draw-standings-table
+          [rows]="group.standings"
+          [caption]="standingsCaption(group.label)"
+          [scoringKind]="drawView.scoringKind"
+          [participationFormat]="drawView.participationFormat" />
         <div class="draw-matchdays" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
           @for (round of group.matchdays; track round.key) {
             <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round, compact: compact }" />
@@ -273,7 +282,11 @@
   <div class="draw-rr" [class.draw-rr--overview]="compact">
     @if (phase.standings.length > 0) {
       <div class="draw-rr__standings">
-        <app-draw-standings-table [rows]="phase.standings" [caption]="'bracket.standings.title' | t" />
+        <app-draw-standings-table
+          [rows]="phase.standings"
+          [caption]="'bracket.standings.title' | t"
+          [scoringKind]="drawView.scoringKind"
+          [participationFormat]="drawView.participationFormat" />
       </div>
     }
     <div class="draw-matchdays draw-matchdays--wide" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">

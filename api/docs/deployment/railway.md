@@ -212,7 +212,31 @@ tournaments with the keys `demo-multisport-futbol` and `demo-multisport-rugby` i
 
 To convert production, set `DemoData__Packs=teams` (or `multisport,teams`) and redeploy.
 
-The log has one line per pack that counts what it created, by tournament and registration status.
+Both packs end with the futbol draw step (`DemoFutbolDraw.cs`), which gives `Demo Fútbol 5 Libre` (key
+`demo-multisport-futbol`) data for the goals standings and the tournament statistics:
+
+- It runs after the pack's seeding, also when the `multisport` pack finds its tournaments and seeds nothing.
+- It does nothing when the organization has no such tournament or the tournament already has a draw (draft or
+  published, the demo's or an organizer's).
+- It waits, with a log line and no write, while the tournament has fewer than 3 confirmed registrations or a confirmed
+  one without a team. So with `multisport,teams` on an organization whose futbol registrations are still of players
+  (production before the conversion), `multisport` waits and `teams` draws right after converting them; on a fresh
+  organization `multisport` draws.
+- Otherwise, through the backoffice use cases, it imports the confirmed registrations as draw participants (their
+  registration ids kept), saves a round-robin draw of teams with `goals` scoring (seeded, seed `2026`) and publishes it,
+  then records two results from the admin: the first match in round order 3-1 (home wins), the second 1-1 (a draw). The
+  other matches stay scheduled.
+- A refused step is reported as the pack's failure, with the refused use case's error code and message key. A draw
+  saved before the failure stays as it is and later runs skip it; delete the draw from the backoffice to let the step
+  run again.
+
+A failing pack logs `Demo data pack '<pack>' from DemoData:Packs failed: <reason>` and the deploy goes on. The reason
+is the exception's message followed by those of its inner exceptions, joined by ` ---> `, so a database refusal or a
+connection failure keeps its cause, for example `An error occurred while saving the entity changes. See the inner
+exception for details. ---> P0001: ...`.
+
+The log has one line per pack that counts what it created, by tournament and registration status, and one line from
+the futbol draw step when it draws or waits.
 
 - Idempotency, per pack and organization: every tournament of a pack has the key `demo-<pack>-<sport>`, for example
   `demo-multisport-tenis`. When the organization already has a tournament whose key starts with `demo-<pack>-`, the pack

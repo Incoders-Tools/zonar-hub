@@ -6,6 +6,8 @@ import { MatchSchedule } from '../../../../core/models/public-tournament.model';
 import {
   buildEightPairKnockoutDraw,
   buildFivePairRoundRobinDraw,
+  buildGoalsKnockoutDraw,
+  buildGoalsRoundRobinDraw,
   buildSixPairByeKnockoutDraw
 } from '../../../../core/models/tournament-draw.testing';
 
@@ -211,6 +213,76 @@ describe('DrawMatchCardComponent', () => {
       renderEntry(phase.rounds[0].matches[0]);
       expect(element.querySelector('button')).toBeNull();
       expect(element.querySelector('.match-card__entry')).toBeNull();
+    });
+  });
+
+  describe('goals scores (standings statistics S3)', () => {
+    const goalsMatch = (matchdayIndex: number, matchIndex: number) =>
+      (buildDrawView(buildGoalsRoundRobinDraw(), t).phases[0] as DrawRoundRobinPhaseView).matchdays[matchdayIndex].matches[matchIndex];
+    const goalsKnockoutMatch = (matchIndex: number) =>
+      (buildDrawView(buildGoalsKnockoutDraw(), t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[matchIndex];
+    const goals = () => Array.from(element.querySelectorAll('.match-card__row')).map(row => text(row.querySelector('.match-card__goals')));
+
+    it('shows one goals figure per side instead of sets, the winner marked, and speaks the score', () => {
+      const match = goalsMatch(0, 0);
+      render(match);
+
+      expect(match.scoreText).toBe('2 – 1');
+      expect(goals()).toEqual(['2', '1']);
+      expect(element.querySelector('.match-card__set')).toBeNull();
+      const [home, away] = Array.from(element.querySelectorAll('.match-card__row'));
+      expect(home.classList).toContain('match-card__row--winner');
+      expect(away.classList).toContain('match-card__row--loser');
+      expect(element.querySelector('.match-card__goals--won')?.closest('.match-card__row')).toBe(home);
+      expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Fecha 1, partido 1: Club Norte contra Unión Oeste. Finalizado. Resultado 2 – 1. Ganador: Club Norte');
+    });
+
+    it('shows a draw as "Empate" with no winner or loser on either side', () => {
+      const match = goalsMatch(0, 1);
+      render(match);
+
+      expect(match.isDraw).toBeTrue();
+      expect(goals()).toEqual(['1', '1']);
+      expect(element.querySelector('.match-card__row--winner, .match-card__row--loser, .match-card__goals--won')).toBeNull();
+      expect(element.querySelector('.match-card__winner-icon')).toBeNull();
+      expect(text(element.querySelector('.match-card__draw'))).toBe('Empate');
+      expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Fecha 1, partido 2: Atlético Sur contra Deportivo Este. Finalizado. Resultado 1 – 1. Empate');
+    });
+
+    it('shows the penalty shoot-out of a level knockout match and the winner it gives', () => {
+      const match = goalsKnockoutMatch(0);
+      render(match);
+
+      expect(match.scoreText).toBe('2 – 2 (4–3 pen.)');
+      expect(match.isDraw).toBeFalse();
+      expect(goals()).toEqual(['24', '23']);
+      expect(Array.from(element.querySelectorAll('.match-card__penalties')).map(text)).toEqual(['4', '3']);
+      expect(text(element.querySelector('.match-card__penalty-note'))).toBe('(4–3 pen.)');
+      expect(element.querySelector('.match-card__row--winner .match-card__name')?.textContent).toBe('Club Norte');
+      expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Semifinales, partido 1: Club Norte contra Unión Oeste. Finalizado. Resultado 2 – 2. Penales 4 a 3. Ganador: Club Norte');
+    });
+
+    it('shows the live goals of a match in progress without a winner', () => {
+      const match = goalsMatch(1, 0);
+      render(match);
+
+      expect(match.status).toBe('inProgress');
+      expect(goals()).toEqual(['0', '1']);
+      expect(element.querySelector('.match-card__row--winner, .match-card__row--loser, .match-card__draw')).toBeNull();
+      expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Fecha 2, partido 1: Club Norte contra Deportivo Este. En juego. Resultado 0 – 1');
+    });
+
+    it('keeps the per-set games of a sets draw and no goals figure', () => {
+      render(knockoutMatch(0, 0));
+
+      expect(element.querySelector('.match-card__goals')).toBeNull();
+      expect(Array.from(element.querySelectorAll('.match-card__row')[0].querySelectorAll('.match-card__set')).map(text)).toEqual(['6', '6']);
+      expect(knockoutMatch(0, 0).scoreText).toBe('6-4, 6-3');
+      expect(knockoutMatch(0, 0).isDraw).toBeFalse();
     });
   });
 });

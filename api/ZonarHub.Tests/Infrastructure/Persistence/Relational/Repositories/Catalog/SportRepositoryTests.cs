@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Domain.Sports;
 using ZonarHub.Infrastructure.Persistence.Relational;
 using ZonarHub.Infrastructure.Persistence.Relational.Repositories.Catalog;
@@ -27,7 +28,28 @@ public sealed class SportRepositoryTests(PostgreSqlFixture fixture)
         Assert.Equal(SportIconSource.Svg, sport.IconSource);
         Assert.Equal(1, sport.SortOrder);
         Assert.True(sport.IsActive);
+        Assert.Equal(ScoringKind.Sets, sport.ScoringKind);
         Assert.Equal(DateTimeKind.Utc, sport.CreatedAtUtc.Kind);
+    }
+
+    [Fact]
+    public async Task ScoringKind_IsStoredOnAddAndUpdate_AndTheSeedsScoreFootballAndRugbyInGoals()
+    {
+        var sport = NewSport("Handball", "hb-" + Token());
+        await SeedAsync(sport);
+        await using var context = await OpenAsync(fixture, GetType());
+        Assert.Equal(ScoringKind.Sets, (await ReadAsync(sport.Id))!.ScoringKind);
+        Assert.Equal("sets", (await context.Sports.AsNoTracking().SingleAsync(s => s.Id == sport.Id.Value)).ScoringKind);
+
+        new SportRepository(context).Update(Sport.Reconstitute(
+            sport.Id, "Handball", sport.Key, "icon", SportIconSource.Svg, [Single], 1, true, Created, Now, ScoringKind.Goals));
+        await new EfUnitOfWork(context).SaveChangesAsync();
+
+        Assert.Equal(ScoringKind.Goals, (await ReadAsync(sport.Id))!.ScoringKind);
+        var repository = new SportRepository(context);
+        Assert.Equal(ScoringKind.Goals, (await repository.GetByKeyAsync("futbol"))!.ScoringKind);
+        Assert.Equal(ScoringKind.Goals, (await repository.GetByKeyAsync("rugby"))!.ScoringKind);
+        Assert.Equal(ScoringKind.Sets, (await repository.GetByKeyAsync("tenis"))!.ScoringKind);
     }
 
     [Fact]

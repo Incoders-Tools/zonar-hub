@@ -1,0 +1,33 @@
+@use '../../../../../styles/mixins';
+
+:host {
+  display: block;
+}
+
+.draw-statistics {
+  @include mixins.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zh-space-md);
+  min-inline-size: 0;
+  padding: var(--zh-space-md);
+
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--zh-space-2xs);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--zh-font-size-lg);
+    font-weight: 800;
+  }
+
+  &__description {
+    margin: 0;
+    max-inline-size: 70ch;
+    color: var(--zh-text-secondary);
+    font-size: var(--zh-font-size-sm);
+  }
+}

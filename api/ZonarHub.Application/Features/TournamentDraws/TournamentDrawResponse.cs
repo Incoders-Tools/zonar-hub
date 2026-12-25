@@ -9,6 +9,10 @@ namespace ZonarHub.Application.Features.TournamentDraws;
 /// <param name="Status"><c>draft</c> or <c>published</c> (a preview is a <c>draft</c>).</param>
 /// <param name="Seed">Seed used, as an unsigned 64-bit decimal string.</param>
 /// <param name="PublishedAt">Publication time; null for drafts.</param>
+/// <param name="Statistics">
+/// Whole-draw tally per participant over every decided match of every phase (standings order, then participant order);
+/// empty while nothing was played.
+/// </param>
 /// <param name="SeparationConflicts">Admin only (always a list there); null and omitted from the public draw.</param>
 public sealed record TournamentDrawResponse(
     string Status,
@@ -20,6 +24,7 @@ public sealed record TournamentDrawResponse(
     DrawOptionsResponse Options,
     IReadOnlyList<DrawParticipantResponse> Participants,
     IReadOnlyList<DrawPhaseResponse> Phases,
+    IReadOnlyList<DrawStatisticsRowResponse> Statistics,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<DrawSeparationConflictResponse>? SeparationConflicts);
 
@@ -31,7 +36,10 @@ public sealed record DrawOptionsResponse(
     ScoringOptionsResponse Scoring);
 
 /// <summary>Scoring rules the results are validated with.</summary>
-public sealed record ScoringOptionsResponse(int BestOf, bool ThirdSetSuperTiebreak);
+/// <param name="Kind"><c>sets</c> or <c>goals</c> (draws stored before the kind existed read as <c>sets</c>).</param>
+/// <param name="BestOf">Sets of a match; meaningless for goals.</param>
+/// <param name="ThirdSetSuperTiebreak">Deciding set played as a super tie-break; meaningless for goals.</param>
+public sealed record ScoringOptionsResponse(string Kind, int BestOf, bool ThirdSetSuperTiebreak);
 
 /// <summary>
 /// An entry of the draw. Null seed ranks, separation keys and registration ids are omitted; the public draw never has
@@ -62,7 +70,10 @@ public sealed record DrawGroupResponse(
     IReadOnlyList<string> ParticipantIds,
     IReadOnlyList<DrawStandingResponse> Standings);
 
-/// <summary>Tally of one participant over the decided matches of a group or round robin.</summary>
+/// <summary>
+/// Tally of one participant over the decided matches of a group or round robin. The goals fields are written for goals
+/// draws only (omitted for sets); <c>lost</c> is <c>played - won - drawn</c>.
+/// </summary>
 public sealed record DrawStandingResponse(
     string ParticipantId,
     int Played,
@@ -72,7 +83,29 @@ public sealed record DrawStandingResponse(
     int SetsAgainst,
     int GamesFor,
     int GamesAgainst,
-    int Position);
+    int Position,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Drawn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? GoalsFor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? GoalsAgainst = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Points = null);
+
+/// <summary>
+/// A row of the draw's <see cref="TournamentDrawResponse.Statistics"/>: the standing row shape of its scoring kind
+/// without the position (the list order is the rank).
+/// </summary>
+public sealed record DrawStatisticsRowResponse(
+    string ParticipantId,
+    int Played,
+    int Won,
+    int Lost,
+    int SetsFor,
+    int SetsAgainst,
+    int GamesFor,
+    int GamesAgainst,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Drawn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? GoalsFor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? GoalsAgainst = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Points = null);
 
 /// <summary>A round; <see cref="Name"/> is a localization key (<c>final</c>, <c>semifinal</c>, <c>matchday</c>, ...).</summary>
 public sealed record DrawRoundResponse(
@@ -113,11 +146,15 @@ public sealed record DrawSlotResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Rank = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ResolvedParticipantId = null);
 
-/// <summary>A stored match result. Times are UTC.</summary>
+/// <summary>
+/// A stored match result. Times are UTC. A goals draw is <c>completed</c> with a null <see cref="WinnerSide"/>.
+/// </summary>
 /// <param name="CourtId">
 /// Court the result was recorded on (D13); admin only, omitted when none was chosen and always in the public draw.
 /// </param>
 /// <param name="CourtName">Court shown for the match: the chosen court's name or the free-text name.</param>
+/// <param name="Goals">Goals of a goals draw; omitted when none were recorded (always for sets).</param>
+/// <param name="Penalties">Penalties deciding a level knockout match of a goals draw; omitted otherwise.</param>
 public sealed record DrawMatchResultResponse(
     string Status,
     IReadOnlyList<DrawSetScoreResponse> Sets,
@@ -126,7 +163,9 @@ public sealed record DrawMatchResultResponse(
     string? CourtName,
     DateTime? ScheduledAt,
     DateTime? StartedAt,
-    DateTime? FinishedAt);
+    DateTime? FinishedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GoalScoreBody? Goals = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GoalScoreBody? Penalties = null);
 
 /// <summary>Games of one set and, for a 7-6 set, its tie-break points (null otherwise).</summary>
 public sealed record DrawSetScoreResponse(int Home, int Away, TiebreakScoreBody? Tiebreak);

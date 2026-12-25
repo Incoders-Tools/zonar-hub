@@ -1,4 +1,5 @@
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.TournamentDraws;
 using ZonarHub.Domain.Common;
 using ZonarHub.Domain.Sports;
 using ZonarHub.Domain.Tenants;
@@ -47,7 +48,8 @@ public sealed class GetTenantSportsHandler
                 s.Icon,
                 s.IconSource.ToString().ToLowerInvariant(),
                 s.SortOrder,
-                s.IsActive && enabledSet.Contains(s.Id)))
+                s.IsActive && enabledSet.Contains(s.Id),
+                s.ScoringKind.ToWireName()))
             .ToList();
 
         return Result.Success(new TenantSportsResponse(items));

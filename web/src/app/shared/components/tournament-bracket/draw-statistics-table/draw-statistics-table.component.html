@@ -1,0 +1,19 @@
+@if (draw()) {
+  @let stats = statistics();
+  <section class="draw-statistics" [attr.aria-labelledby]="titleId" [attr.data-scoring]="stats.scoringKind">
+    <header class="draw-statistics__header">
+      <h2 class="draw-statistics__title" [id]="titleId">{{ 'bracket.statistics.title' | t }}</h2>
+      <p class="draw-statistics__description">{{ 'bracket.statistics.description' | t }}</p>
+    </header>
+    @if (stats.rows.length > 0) {
+      <app-draw-standings-table
+        [rows]="stats.rows"
+        [caption]="'bracket.statistics.title' | t"
+        [scoringKind]="stats.scoringKind"
+        [participationFormat]="stats.participationFormat"
+        numbering="rank" />
+    } @else {
+      <app-empty-state class="draw-statistics__empty" message="bracket.statistics.empty" />
+    }
+  </section>
+}

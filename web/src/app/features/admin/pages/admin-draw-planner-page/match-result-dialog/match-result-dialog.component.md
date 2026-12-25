@@ -7,6 +7,7 @@ Result dialog of one draw match on the admin draw page (F3, D3/D4/D9). The organ
 ## Feature context and business intent
 
 - Scoring (S6, D3): best of 3 sets; the third set is a super tie-break to 10 when the draw options say so (`options.scoring.thirdSetSuperTiebreak`, default true). Walkover and retirement are supported.
+- Goals draws (S3, `options.scoring.kind: "goals"`; absent = sets): goals per side instead of sets, the winner of a completed match follows the score, a level score is a draw ("Empate", no winner) in a group or round robin match and is decided on penalties in a knockout match (`matchAllowsDraw`).
 - Progression (D4): a result can be entered only when both slots are resolved participants and the match is not a bye (the page checks it before opening the dialog). Once the winner played the next match, the result is locked: only the court and the times may change.
 
 ## Inputs
@@ -40,13 +41,17 @@ Result dialog of one draw match on the admin draw page (F3, D3/D4/D9). The organ
 | Control | Shown when | Rules |
 | --- | --- | --- |
 | `status` | always | `scheduled` · `inProgress` · `completed` · `walkover` · `retired` (radio group). |
-| `winnerSide` | completed, walkover, retired | Required for those statuses; ignored otherwise. |
+| `winnerSide` | completed, walkover, retired (goals draw: walkover, retired) | Required for those statuses; ignored otherwise. A completed goals match derives it from the score. |
+| `goals` (`home`, `away`) | goals draw, every status but walkover | Whole numbers 0–99; required when completed, optional live score when scheduled or in progress, optional score at the stop when retired. A half-filled pair is `invalid_goals`. |
+| `penalties` (`home`, `away`) | goals draw, knockout match completed level on goals | Required, not level (`penalties_required`); decides the winner. Never sent otherwise. |
 | `sets[]` (one row per possible set, 3) | in progress, completed, retired | Regular set: 6-0..6-4, 7-5 or 7-6. Tie-break inputs appear on a 7-6 row only (won by the set winner, to 7 by 2, beyond 7 by exactly 2). Super tie-break set: to 10 by 2, beyond by exactly 2, no tie-break inputs. Empty trailing rows are not sent; a half-filled row or an empty row before a filled one is invalid. |
 | `courtId` (court select) | always | `''` = no court (placeholder), a listed court id, or `OTHER_COURT` ("Other court"). A stored `courtId` preselects that court (kept as an option with its stored name when it is no longer listed); a stored `courtName` without id preselects "Other court" with the text. |
 | `courtName` | "Other court" chosen | Optional free text; trimmed, empty → null. |
 
 Court in the body: a listed court sends `courtId` and no `courtName` (the API stores the court's current name); "Other court" sends `courtName`; no court sends `courtName: null`. Clearing a result keeps the stored court the same way. An ineligible court is refused by the API with `draws.errors.results.invalid_court`.
 | `scheduledAt`, `startedAt`, `finishedAt` | always | Optional `datetime-local` (local time), sent as UTC ISO. The end cannot be before the start (the end input gets `min`). |
+
+Goals draw body: `sets: []`, `goals` (omitted when empty and for a walkover), `penalties` only for a knockout match level on goals, `winnerSide` derived for a completed match (null for a draw) and chosen for walkover and retired. A sets draw never sends `goals` or `penalties`. The outcome line (`data-field="outcome"`, `role="status"`) shows "Gana {name}", "Gana {name} por penales", "Empate" or that the penalties are missing.
 
 Status rules: completed needs a decided score whose winner is the chosen side; in progress keeps a partial score and no winner; walkover needs a winner and no sets; retired needs a winner and a partial score; scheduled has no sets and no winner. A locked match keeps its status, winner and sets.
 
@@ -75,7 +80,7 @@ The first issue is shown under the form (prefixed with the set label for set iss
 
 ## i18n notes
 
-Keys under `adminDraw.resultDialog.*` (court picker: `adminDraw.resultDialog.courts.*`, `fields.otherCourtName`; retry reuses `common.retry`), statuses reuse `bracket.status.*`, issue messages reuse `draws.errors.results.*`; es, en and pt. `{n}`, `{set}` and `{name}` are interpolated in the component.
+Keys under `adminDraw.resultDialog.*` (court picker: `adminDraw.resultDialog.courts.*`, `fields.otherCourtName`; retry reuses `common.retry`; goals draws: `fields.goals`, `fields.penalties`, `goalsHint`, `penaltiesHint`, `goalsStatusHint.*`, `outcome.*`, `aria.goals`, `aria.penalties`), statuses reuse `bracket.status.*`, issue messages reuse `draws.errors.results.*`; es, en and pt. `{n}`, `{set}` and `{name}` are interpolated in the component.
 
 ## Theming notes
 

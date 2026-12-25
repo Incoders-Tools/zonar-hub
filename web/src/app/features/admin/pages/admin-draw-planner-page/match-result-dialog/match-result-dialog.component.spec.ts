@@ -7,6 +7,7 @@ import { OTHER_COURT } from '../../../../../core/services/match-result-rules';
 import { chooseZhSelectOption, zhSelectOptions, zhSelectTrigger } from '../../../../../shared/components/zh-select/zh-select.testing';
 import {
   buildEightPairKnockoutDraw,
+  buildGroupsThenKnockoutDraw,
   buildKnockoutDraw,
   buildMatchResult,
   sets,
@@ -370,6 +371,170 @@ describe('MatchResultDialogComponent', () => {
     setGames(1, 6, 2);
     expect(saveButton().disabled).toBeTrue();
     expect(text('.match-result__issue')).toBe('No se puede cambiar: el ganador ya jugó el partido siguiente.');
+  });
+
+  it('keeps a sets draw on sets: no goals or penalties fields and the winner is chosen', () => {
+    render(buildKnockoutDraw(4), 'KO-R1-M1');
+    for (const status of ['scheduled', 'inProgress', 'completed', 'retired']) {
+      setStatus(status);
+      expect(element.querySelector('[data-field="goals"]')).withContext(status).toBeNull();
+      expect(element.querySelector('[data-field="penalties"]')).withContext(status).toBeNull();
+      expect(element.querySelector('[data-field="outcome"]')).withContext(status).toBeNull();
+    }
+    setStatus('completed');
+    expect(element.querySelector('[data-field="winner"]')).not.toBeNull();
+    expect(element.querySelector('[data-field="sets"]')).not.toBeNull();
+    expect(text('[data-hint="status"]')).toBe('Indicá el ganador y un resultado completo que coincida con él.');
+  });
+
+  describe('goals draw (S3)', () => {
+    function goalsDraw(draw: TournamentDraw): TournamentDraw {
+      draw.options = { ...(draw.options ?? {}), scoring: { kind: 'goals', bestOf: 3, thirdSetSuperTiebreak: true } };
+      return draw;
+    }
+
+    function setGoals(home: number | '', away: number | ''): void {
+      type('[data-field="goals"] input[data-goals="home"]', String(home));
+      type('[data-field="goals"] input[data-goals="away"]', String(away));
+    }
+
+    function setPenalties(home: number | '', away: number | ''): void {
+      type('[data-field="penalties"] input[data-penalties="home"]', String(home));
+      type('[data-field="penalties"] input[data-penalties="away"]', String(away));
+    }
+
+    const groupMatch = 'G-B-R1-M2';
+
+    it('records goals per side instead of sets and derives the winner', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1');
+      setStatus('completed');
+
+      expect(element.querySelector('[data-field="sets"]')).toBeNull();
+      expect(element.querySelector('[data-field="winner"]')).toBeNull();
+      expect(element.querySelector('[data-field="goals"] legend')?.textContent).toContain('Goles');
+      const homeName = fixture.componentInstance.homeName();
+      expect(element.querySelector('[data-goals="home"]')!.getAttribute('aria-label')).toBe(`Goles de ${homeName}`);
+      expect(saveButton().disabled).toBeTrue();
+      expect(text('.match-result__issue')).toBe('Cargá los goles de los dos lados.');
+
+      setGoals(2, '');
+      expect(text('.match-result__issue')).toBe('Los goles y los penales son números enteros de 0 a 99.');
+      setGoals(2, 1);
+      expect(text('[data-field="outcome"]')).toBe(`Gana ${homeName}`);
+      expect(element.querySelector('[data-field="penalties"]')).toBeNull();
+      expect(saveButton().disabled).toBeFalse();
+
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'completed', sets: [], goals: { home: 2, away: 1 }, winnerSide: 'home', courtName: null,
+        scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+    });
+
+    it('saves an equal score in a group match as a draw ("Empate") without penalties', () => {
+      render(goalsDraw(buildGroupsThenKnockoutDraw()), groupMatch);
+      setStatus('completed');
+      setGoals(1, 1);
+
+      expect(text('[data-field="outcome"]')).toBe('Empate');
+      expect(element.querySelector('[data-field="penalties"]')).toBeNull();
+      expect(saveButton().disabled).toBeFalse();
+
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'completed', sets: [], goals: { home: 1, away: 1 }, winnerSide: null, courtName: null,
+        scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+    });
+
+    it('asks for penalties when a knockout match ends level and decides the winner with them', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1');
+      setStatus('completed');
+      setGoals(2, 2);
+
+      expect(element.querySelector('[data-field="penalties"]')).not.toBeNull();
+      expect(text('[data-field="outcome"]')).toBe('Cargá los penales para definir el ganador.');
+      expect(saveButton().disabled).toBeTrue();
+      expect(text('.match-result__issue')).toBe('Un empate en eliminación se define por penales: cargá los penales con un ganador.');
+
+      setPenalties(4, 4);
+      expect(saveButton().disabled).toBeTrue();
+      setPenalties(3, 5);
+      const awayName = fixture.componentInstance.awayName();
+      expect(text('[data-field="outcome"]')).toBe(`Gana ${awayName} por penales`);
+      expect(saveButton().disabled).toBeFalse();
+
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'completed', sets: [], goals: { home: 2, away: 2 }, penalties: { home: 3, away: 5 }, winnerSide: 'away',
+        courtName: null, scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+
+      setGoals(3, 2);
+      expect(element.querySelector('[data-field="penalties"]')).toBeNull();
+    });
+
+    it('asks only for the winner of a walkover and sends no goals', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1');
+      setStatus('walkover');
+
+      expect(element.querySelector('[data-field="goals"]')).toBeNull();
+      expect(text('[data-hint="status"]')).toBe('Indicá quién avanza; un W.O. no lleva goles.');
+      expect(saveButton().disabled).toBeTrue();
+      setWinner('away');
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'walkover', sets: [], winnerSide: 'away', courtName: null, scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+    });
+
+    it('keeps the chosen winner of a retired match with the score at the stop', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1');
+      setStatus('retired');
+
+      expect(element.querySelector('[data-field="winner"]')).not.toBeNull();
+      setWinner('away');
+      setGoals(1, 0);
+      expect(saveButton().disabled).toBeFalse();
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'retired', sets: [], goals: { home: 1, away: 0 }, winnerSide: 'away', courtName: null,
+        scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+    });
+
+    it('saves a live score without a winner while scheduled or in progress', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1');
+      expect(element.querySelector('[data-field="goals"]')).not.toBeNull();
+      expect(saveButton().disabled).toBeFalse();
+
+      setStatus('inProgress');
+      expect(element.querySelector('[data-field="winner"]')).toBeNull();
+      expect(element.querySelector('[data-field="outcome"]')).toBeNull();
+      setGoals(0, 1);
+      saveButton().click();
+      expect(submitted).toEqual([{
+        status: 'inProgress', sets: [], goals: { home: 0, away: 1 }, winnerSide: null, courtName: null,
+        scheduledAt: null, startedAt: null, finishedAt: null
+      }]);
+    });
+
+    it('fills the goals and penalties of a stored result', () => {
+      const draw = withResults(goalsDraw(buildKnockoutDraw(4)), {
+        'KO-R1-M1': buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 1, away: 1 }, penalties: { home: 5, away: 4 } })
+      });
+      render(draw, 'KO-R1-M1');
+
+      expect(element.querySelector<HTMLInputElement>('[data-goals="home"]')!.value).toBe('1');
+      expect(element.querySelector<HTMLInputElement>('[data-penalties="away"]')!.value).toBe('4');
+      expect(saveButton().disabled).toBeFalse();
+    });
+
+    it('shows the translated API error of a goal rule', () => {
+      render(goalsDraw(buildKnockoutDraw(4)), 'KO-R1-M1', { errorKey: 'draws.errors.results.penalties_not_allowed' });
+      expect(text('.match-result__api-error'))
+        .toBe('Los penales solo se cargan cuando un partido de eliminación termina empatado.');
+    });
   });
 
   it('emits cancelled from the cancel button and the Escape key', () => {

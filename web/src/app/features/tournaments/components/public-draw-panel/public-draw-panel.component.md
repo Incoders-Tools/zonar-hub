@@ -13,6 +13,7 @@ Visitors follow a tournament's draw and results while it is played. The panel sh
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mode` | `'bracket' \| 'list' \| 'overview' \| null` | `null` | View the host imposes for its context (the results tab passes `list`), applied whenever it changes without replacing the visitor's remembered mode; `null` shows the remembered mode (S1). The visitor can still switch inside the view. |
+| `showStatistics` | `boolean` | `false` | Shows "Estadísticas del torneo" below the draw (`showStatistics` of `app-tournament-bracket`, `odd/tasks/standings-statistics.md` S2). The results tab passes `true`. |
 
 Content projection: the host's empty state, shown when the tournament has no published draw.
 

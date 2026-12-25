@@ -105,7 +105,8 @@ public static class SportsEndpointsExtensions
             body.Icon,
             iconSource,
             body.ModalityIds,
-            body.SortOrder);
+            body.SortOrder,
+            body.ScoringKind);
 
         var result = await sender.Send(command, cancellationToken);
         return result.Match(s => TypedResults.Created($"{RoutePrefix}/{s.Id}", s));
@@ -129,7 +130,8 @@ public static class SportsEndpointsExtensions
             iconSource,
             body.ModalityIds,
             body.SortOrder,
-            body.IsActive);
+            body.IsActive,
+            body.ScoringKind);
 
         var result = await sender.Send(command, cancellationToken);
         return result.Match(s => (IResult)TypedResults.Ok(s));
@@ -145,18 +147,26 @@ public static class SportsEndpointsExtensions
     }
 }
 
+/// <param name="ScoringKind">
+/// <c>sets</c> (default when absent) or <c>goals</c>; any other value is 400 <c>sports.invalid_scoring_kind</c>.
+/// </param>
 public sealed record CreateSportRequest(
     string Name,
     string Key,
     string Icon,
     string IconSource,
     IEnumerable<Guid>? ModalityIds,
-    int SortOrder);
+    int SortOrder,
+    string? ScoringKind = null);
 
+/// <param name="ScoringKind">
+/// <c>sets</c> or <c>goals</c>; absent keeps the current kind; any other value is 400 <c>sports.invalid_scoring_kind</c>.
+/// </param>
 public sealed record UpdateSportRequest(
     string Name,
     string Icon,
     string IconSource,
     IEnumerable<Guid>? ModalityIds,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    string? ScoringKind = null);
