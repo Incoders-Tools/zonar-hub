@@ -192,6 +192,10 @@
           <app-public-draw-panel [mode]="activeTab() === 'results' ? 'list' : null">
             <ng-container *ngTemplateOutlet="comingSoon"></ng-container>
           </app-public-draw-panel>
+        } @else if (activeTab() === 'schedule') {
+          <app-public-schedule-panel [slug]="t.slug" [refreshToken]="drawUpdatedAt()">
+            <ng-container *ngTemplateOutlet="comingSoon"></ng-container>
+          </app-public-schedule-panel>
         } @else {
           <ng-container *ngTemplateOutlet="comingSoon"></ng-container>
         }

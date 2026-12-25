@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DrawMatchCardComponent } from './draw-match-card.component';
 import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundRobinPhaseView, buildDrawView } from '../draw-view.model';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import { MatchSchedule } from '../../../../core/models/public-tournament.model';
 import {
   buildEightPairKnockoutDraw,
   buildFivePairRoundRobinDraw,
@@ -87,6 +88,81 @@ describe('DrawMatchCardComponent', () => {
 
     render(knockoutMatch(2, 0));
     expect(element.querySelector('.match-card__meta')).toBeNull();
+  });
+
+  describe('schedule line (match scheduling S5)', () => {
+    const saturday: MatchSchedule = { date: '2026-12-26', start: '18:30', courtName: 'Cancha 2' };
+
+    /** Match `KO-R{round + 1}-M{index + 1}` of the eight-pair draw with the given `schedule` in the payload. */
+    function scheduledMatch(roundIndex: number, matchIndex: number, schedule: unknown): DrawMatchView {
+      const draw = buildEightPairKnockoutDraw();
+      const round = draw.phases[0].rounds[roundIndex];
+      round.matches[matchIndex] = { ...round.matches[matchIndex], schedule } as typeof round.matches[number];
+      return (buildDrawView(draw, t).phases[0] as DrawKnockoutPhaseView).rounds[roundIndex].matches[matchIndex];
+    }
+
+    it('maps the payload schedule into the match view, and none for a bye or a malformed value', () => {
+      expect(scheduledMatch(0, 0, saturday).schedule).toEqual(saturday);
+      expect(scheduledMatch(0, 0, { date: '2026-12-26' }).schedule).toBeNull();
+      expect(knockoutMatch(0, 0).schedule).toBeNull();
+
+      const byeDraw = buildSixPairByeKnockoutDraw();
+      const byeRound = byeDraw.phases[0].rounds[0];
+      byeRound.matches[0] = { ...byeRound.matches[0], schedule: saturday } as typeof byeRound.matches[number];
+      expect((buildDrawView(byeDraw, t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0].schedule).toBeNull();
+    });
+
+    it('shows the day, time and court in one compact line and speaks it in the card label', () => {
+      render(scheduledMatch(0, 0, saturday));
+
+      const line = element.querySelector('.match-card__schedule');
+      expect(text(line?.querySelector('.match-card__schedule-text') ?? null)).toBe('Sáb 26/12 · 18:30 · Cancha 2');
+      expect(line?.getAttribute('aria-hidden')).toBe('true');
+      expect(element.querySelector('button.match-card')?.getAttribute('aria-label'))
+        .toContain('Programado para el Sábado, 26 de diciembre a las 18:30 en Cancha 2');
+    });
+
+    it('follows the active locale', async () => {
+      await TestBed.inject(I18nService).setLocale('en');
+      render(scheduledMatch(0, 0, saturday));
+
+      expect(text(element.querySelector('.match-card__schedule-text'))).toBe('Sat 12/26 · 06:30 PM · Cancha 2');
+      await TestBed.inject(I18nService).setLocale('es');
+    });
+
+    it('omits the court when the schedule has none and keeps the line in the compact overview card', () => {
+      render(scheduledMatch(0, 0, { ...saturday, courtName: null }));
+      fixture.componentRef.setInput('compact', true);
+      fixture.detectChanges();
+
+      expect(text(element.querySelector('.match-card__schedule-text'))).toBe('Sáb 26/12 · 18:30');
+      expect(element.querySelector('.match-card__schedule')?.getAttribute('title')).toBe('Programado para el Sábado, 26 de diciembre a las 18:30');
+    });
+
+    it('shows no schedule line without a schedule', () => {
+      render(knockoutMatch(1, 0));
+
+      expect(element.querySelector('.match-card__schedule')).toBeNull();
+    });
+
+    it('names the result court only when it differs from the scheduled court', () => {
+      render(scheduledMatch(1, 0, { ...saturday, courtName: 'Central' }));
+      expect(element.querySelector('.match-card__court')).toBeNull();
+      expect(text(element.querySelector('.match-card__status'))).toBe('Programado');
+
+      render(scheduledMatch(1, 0, saturday));
+      expect(text(element.querySelector('.match-card__court'))).toBe('Central');
+    });
+
+    it('keeps the result entry label last in the spoken label of an admin card', () => {
+      render(scheduledMatch(1, 0, saturday));
+      fixture.componentRef.setInput('resultEntry', true);
+      fixture.detectChanges();
+
+      const label = element.querySelector('button.match-card')?.getAttribute('aria-label') ?? '';
+      expect(label).toContain('a las 18:30 en Cancha 2. Cargar resultado');
+      expect(label).toMatch(/\. Cargar resultado$/);
+    });
   });
 
   describe('result entry affordance (S2)', () => {

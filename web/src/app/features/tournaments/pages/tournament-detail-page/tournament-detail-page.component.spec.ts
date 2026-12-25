@@ -352,6 +352,79 @@ describe('TournamentDetailPageComponent', () => {
     });
   });
 
+  describe('schedule tab (match scheduling S5)', () => {
+    const scheduleUrl = `${detailUrl}/schedule`;
+    const scheduleItems = [
+      { matchId: 'KO-R1-M1', roundName: 'quarterfinal', date: '2026-12-26', start: '18:30', courtName: 'Cancha 2', participants: ['Gómez / Pérez', 'Club Sur'], result: null },
+      { matchId: 'KO-R2-M1', roundName: 'semifinal', date: '2026-12-27', start: '10:00', courtName: 'Central', participants: [], result: null }
+    ];
+
+    const expectNoScheduleRequest = () => expect(http.match(scheduleUrl).length).withContext('schedule requests').toBe(0);
+
+    const respondSchedule = (items: unknown[] | null) => {
+      const request = http.expectOne(scheduleUrl);
+      expect(request.request.context.get(PUBLIC_REQUEST)).toBeTrue();
+      if (items) {
+        request.flush({ items });
+      } else {
+        request.flush(...notFound('public_draws.not_found'));
+      }
+      tick();
+      fixture.detectChanges();
+    };
+
+    it('opens on Programación with ?tab=schedule and lists the scheduled matches by day', fakeAsync(() => {
+      queryParamMap$.next(convertToParamMap({ tab: 'schedule' }));
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+      respondSchedule(scheduleItems);
+
+      const tab = element.querySelector('#tournament-tab-schedule')!;
+      expect(tab.getAttribute('aria-selected')).toBe('true');
+      expect(text('#tournament-tab-schedule span')).toBe('Programación');
+      expect(element.querySelector('app-tournament-bracket')).toBeNull();
+      expect(Array.from(element.querySelectorAll('.schedule-day__label')).map(node => node.textContent?.trim()))
+        .toEqual(['Sábado, 26 de diciembre', 'Domingo, 27 de diciembre']);
+      expect(text('.schedule-match__court-name')).toBe('Cancha 2');
+
+      fixture.destroy();
+    }));
+
+    it('says the schedule is not published yet when there is none', fakeAsync(() => {
+      create();
+      loadTournament();
+      respondDraw(null);
+      expectNoScheduleRequest();
+
+      element.querySelector<HTMLButtonElement>('#tournament-tab-schedule')!.click();
+      fixture.detectChanges();
+      respondSchedule(null);
+
+      expect(component.activeTab()).toBe('schedule');
+      expect(text('.tournament-detail__coming-soon')).toContain('La programación todavía no fue publicada.');
+
+      fixture.destroy();
+    }));
+
+    it('reloads the schedule with each live draw refresh while the tab is open', fakeAsync(() => {
+      queryParamMap$.next(convertToParamMap({ tab: 'schedule' }));
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+      respondSchedule(scheduleItems.slice(0, 1));
+      expect(element.querySelectorAll('.schedule-match').length).toBe(1);
+
+      tick(REFRESH_MS);
+      respondDraw(buildEightPairKnockoutDraw());
+      respondSchedule(scheduleItems);
+      expect(element.querySelectorAll('.schedule-match').length).toBe(2);
+
+      fixture.destroy();
+    }));
+
+  });
+
   describe('published draw (D10)', () => {
     it('shows the shared loading state while the draw is first requested', fakeAsync(() => {
       create();
@@ -419,7 +492,7 @@ describe('TournamentDetailPageComponent', () => {
       fixture.detectChanges();
       expect(text('.tournament-detail__coming-soon')).toContain('Los resultados en vivo');
 
-      element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab')[2].click();
+      element.querySelector<HTMLButtonElement>('#tournament-tab-participants')!.click();
       fixture.detectChanges();
       expect(text('.tournament-detail__coming-soon')).toContain('La lista de inscriptos confirmados');
 
@@ -440,7 +513,7 @@ describe('TournamentDetailPageComponent', () => {
       fixture.detectChanges();
       expect(element.querySelectorAll<HTMLButtonElement>('.draw-view__mode-btn')[0].getAttribute('aria-pressed')).toBe('true');
 
-      element.querySelectorAll<HTMLButtonElement>('.tournament-tabs__tab')[2].click();
+      element.querySelector<HTMLButtonElement>('#tournament-tab-participants')!.click();
       fixture.detectChanges();
       expect(element.querySelector('app-tournament-bracket')).toBeNull();
       expect(text('.tournament-detail__coming-soon')).toContain('La lista de inscriptos confirmados');

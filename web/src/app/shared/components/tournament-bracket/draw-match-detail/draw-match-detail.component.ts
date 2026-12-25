@@ -6,6 +6,7 @@ import { FormatDatePipe } from '../../../pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { StatusBadgeComponent } from '../../status-badge/status-badge.component';
 import { DrawMatchView, formatDuration } from '../draw-view.model';
+import { formatMatchSchedule } from '../match-schedule.format';
 
 let nextId = 0;
 
@@ -33,6 +34,17 @@ export class DrawMatchDetailComponent {
     this.i18n.locale();
     return minutes == null ? null : formatDuration(minutes, key => this.i18n.translate(key));
   });
+
+  /** Planned day and time (match scheduling S5), e.g. `Sábado, 27 de diciembre · 18:30`; null without a schedule. */
+  readonly plannedSchedule = computed(() => {
+    const schedule = this.match().schedule;
+    if (!schedule) return null;
+    const label = formatMatchSchedule(schedule, this.i18n.locale());
+    return `${label.longDay} · ${label.time}`;
+  });
+
+  /** Court the result names, else the scheduled court. */
+  readonly court = computed(() => this.match().courtName ?? this.match().schedule?.courtName ?? null);
 
   readonly scheduledTime = computed(() => {
     const value = this.match().scheduledAt;
