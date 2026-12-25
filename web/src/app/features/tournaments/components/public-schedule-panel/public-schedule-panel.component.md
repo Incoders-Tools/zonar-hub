@@ -26,6 +26,7 @@ None.
 - `PublicTournamentService.getSchedule` → `ApiPublicTournamentRepository.getSchedule` (`GET /api/public/tournaments/{slug}/schedule`, public request; 404 → empty list; rows sorted by date, time and court; malformed rows dropped).
 - `buildScheduleDays` and `scheduleRoundLabel` (`public-schedule.view.ts`, pure).
 - `formatScheduleDay` / `formatScheduleShortDay` / `formatScheduleTime` (`shared/components/tournament-bracket/match-schedule.format.ts`), shared with the match cards.
+- `formatSetsScore` / `formatGoalsScore` / `formatPenalties` / `isGoalsDraw` (`shared/components/tournament-bracket/draw-view.model.ts`), the score rules of the match cards.
 - Shared `app-loading-state`, `app-error-state`; `TranslatePipe`, `TranslatePluralPipe`, `MatIcon`.
 
 ## States
@@ -43,7 +44,7 @@ Rows:
 - **Time** (`HH:mm` or the locale's clock, venue-local, in a `<time datetime>`), **court** (when known).
 - **Round**: from the draw round key and the match id — `Cuartos de final`, `Final`, `Ronda de 16`, `Tercer puesto`; group matches `Grupo A · Fecha 2` and round robin `Fecha 3` (round number read from `G-{group}-R{n}-M{m}` / `RR-R{n}-M{m}`); an unknown key is shown as sent.
 - **Participants**: home `vs` away; a missing name shows "Por definir" in italics.
-- **Result**: none → "Por jugar"; otherwise the status (`En juego`, `Finalizado`, `W.O.`, `Abandono`) and the score from the home side (`6-4, 7-6(7-5)`), or the API's text; the winner is bold with a check.
+- **Result**: none → "Por jugar"; otherwise the status (`En juego`, `Finalizado`, `W.O.`, `Abandono`) and the score from the home side (`6-4, 7-6(7-5)`), or the API's text; the winner is bold with a check. A goals result (standings statistics S3: the result carries `goals`) reads `2 – 1`, a shoot-out adds `(4–3 pen.)`, and a completed match level without a winner nor penalties (a group or round-robin draw) shows the "Empate" pill; a live goals score is never a draw.
 
 Day filter: "Todos los días" plus one button per day (`Sáb 26/12` with its match count). Selecting a day shows only that day; a day that leaves the schedule after a refresh falls back to every day.
 
@@ -60,7 +61,7 @@ None (read-only).
 
 ## i18n
 
-`publicTournaments.schedule.*` (`title`, `empty`, `loading`, `errorTitle`, `dayFilter`, `allDays`, `matches.one|other`, `versus`, `court`, `pending`), `bracket.round.*`, `bracket.group.title`, `bracket.status.*`, `bracket.tbd`, `bracket.match.winner`, in es/en/pt. Day names, day/month order and the clock come from `Intl.DateTimeFormat` for the active locale and follow locale changes.
+`publicTournaments.schedule.*` (`title`, `empty`, `loading`, `errorTitle`, `dayFilter`, `allDays`, `matches.one|other`, `versus`, `court`, `pending`), `bracket.round.*`, `bracket.group.title`, `bracket.status.*`, `bracket.tbd`, `bracket.match.winner`, `bracket.match.draw`, `bracket.match.penalties`, in es/en/pt. Day names, day/month order and the clock come from `Intl.DateTimeFormat` for the active locale and follow locale changes.
 
 ## Theming
 

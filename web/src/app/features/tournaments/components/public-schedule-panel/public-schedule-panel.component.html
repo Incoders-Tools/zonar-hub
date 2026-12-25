@@ -82,6 +82,9 @@
                       @if (row.scoreText) {
                         <span class="schedule-match__score">{{ row.scoreText }}</span>
                       }
+                      @if (row.isDraw) {
+                        <span class="schedule-match__draw">{{ 'bracket.match.draw' | t }}</span>
+                      }
                     } @else {
                       <span class="schedule-match__pending">{{ 'publicTournaments.schedule.pending' | t }}</span>
                     }

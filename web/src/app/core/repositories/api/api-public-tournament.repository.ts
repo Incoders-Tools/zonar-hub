@@ -13,6 +13,7 @@ import {
   toMatchSchedule
 } from '../../models';
 import {
+  DrawGoalsScore,
   DrawSetScore,
   TournamentDraw,
   normalizeTournamentDraw,
@@ -171,14 +172,26 @@ export class ApiPublicTournamentRepository {
       return value.trim() ? { status: 'completed', sets: [], winnerSide: null, text: value.trim() } : null;
     }
     if (!value || typeof value !== 'object') return null;
-    const raw = value as { status?: unknown; sets?: DrawSetScore[] | null; winnerSide?: unknown };
+    const raw = value as { status?: unknown; sets?: DrawSetScore[] | null; winnerSide?: unknown; goals?: unknown; penalties?: unknown };
     const status = toDrawMatchStatus(raw.status) ?? 'scheduled';
     if (status === 'scheduled') return null;
+    const goals = this.toGoals(raw.goals);
+    const penalties = this.toGoals(raw.penalties);
     return {
       status,
       sets: (raw.sets ?? []).map(set => ({ home: set.home, away: set.away, tiebreak: set.tiebreak ?? null })),
-      winnerSide: toDrawSide(raw.winnerSide)
+      winnerSide: toDrawSide(raw.winnerSide),
+      // Goals results only (standings statistics S3); omitted otherwise, so set results keep their shape.
+      ...(goals ? { goals } : {}),
+      ...(penalties ? { penalties } : {})
     };
+  }
+
+  /** `{ home, away }` of non-negative integers, else null. */
+  private toGoals(value: unknown): DrawGoalsScore | null {
+    const score = value as Partial<DrawGoalsScore> | null | undefined;
+    const valid = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+    return score && valid(score.home) && valid(score.away) ? { home: score.home, away: score.away } : null;
   }
 
   private toModel(dto: PublicTournamentDto): PublicTournament {

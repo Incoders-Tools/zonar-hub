@@ -1,6 +1,6 @@
 import { AppLocale } from '../i18n/i18n.types';
 import { SportIconSource } from './sport.model';
-import { DrawMatch, DrawMatchStatus, DrawSetScore, DrawSide } from './tournament-draw.model';
+import { DrawGoalsScore, DrawMatch, DrawMatchStatus, DrawSetScore, DrawSide } from './tournament-draw.model';
 
 // ============================================================
 // Public tournament showcase — anonymous read-only contract of
@@ -165,6 +165,10 @@ export interface PublicScheduleResult {
   status: DrawMatchStatus;
   sets: DrawSetScore[];
   winnerSide: DrawSide | null;
+  /** Goals draws only (standings statistics S3); omitted for set sports. Also the live score. */
+  goals?: DrawGoalsScore;
+  /** Shoot-out that decided a knockout match level on goals; omitted otherwise. */
+  penalties?: DrawGoalsScore;
   text?: string;
 }
 

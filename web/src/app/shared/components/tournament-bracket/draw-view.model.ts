@@ -1,4 +1,5 @@
 import {
+  DrawGoalsScore,
   DrawMatch,
   DrawMatchStatus,
   DrawParticipant,
@@ -6,6 +7,7 @@ import {
   DrawParticipationFormat,
   DrawRound,
   DrawScoringKind,
+  DrawSetScore,
   DrawSide,
   DrawSlot,
   DrawStanding,
@@ -171,6 +173,31 @@ function format(template: string, params: Record<string, string | number>): stri
 function surname(member: string): string {
   const words = member.trim().split(/\s+/);
   return (words[words.length - 1] ?? '').toLocaleUpperCase();
+}
+
+/** `6-4, 7-6(7-5)` from the home side; empty without sets. */
+export function formatSetsScore(sets: readonly DrawSetScore[]): string {
+  return sets.map(set => `${set.home}-${set.away}${set.tiebreak ? `(${set.tiebreak.home}-${set.tiebreak.away})` : ''}`).join(', ');
+}
+
+/** `2 – 1` from the home side. */
+export function formatGoalsScore(goals: DrawGoalsScore): string {
+  return `${goals.home} – ${goals.away}`;
+}
+
+/** `(4–3 pen.)` in the active locale. */
+export function formatPenalties(penalties: DrawGoalsScore, t: Translate): string {
+  return format(t('bracket.match.penalties'), { home: penalties.home, away: penalties.away });
+}
+
+/** A level goals result decided without a winner nor a shoot-out: a group or round-robin draw, shown as "Empate". */
+export function isGoalsDraw(
+  status: DrawMatchStatus,
+  winnerSide: DrawSide | null,
+  goals: DrawGoalsScore | null,
+  penalties: DrawGoalsScore | null
+): boolean {
+  return goals != null && status === 'completed' && !winnerSide && !penalties && goals.home === goals.away;
 }
 
 /** `+3`, `0`, `−2`: a real minus sign, so the differences line up with the plus. */
@@ -351,17 +378,12 @@ class DrawViewBuilder {
     const isGoals = this.scoringKind === 'goals';
     const goals = isGoals ? result?.goals ?? null : null;
     const penalties = isGoals && goals ? result?.penalties ?? null : null;
-    const goalsText = goals ? `${goals.home} – ${goals.away}` : '';
-    const penaltiesText = penalties
-      ? format(this.t('bracket.match.penalties'), { home: penalties.home, away: penalties.away })
-      : '';
+    const goalsText = goals ? formatGoalsScore(goals) : '';
+    const penaltiesText = penalties ? formatPenalties(penalties, this.t) : '';
     const scoreText = isGoals
       ? [goalsText, penaltiesText].filter(Boolean).join(' ')
-      : (result?.sets ?? [])
-        .map(set => `${set.home}-${set.away}${set.tiebreak ? `(${set.tiebreak.home}-${set.tiebreak.away})` : ''}`)
-        .join(', ');
-    // A level goals result decided without a winner nor a shoot-out: a group or round-robin draw.
-    const isDraw = goals != null && status === 'completed' && !winnerSide && !penalties && goals.home === goals.away;
+      : formatSetsScore(result?.sets ?? []);
+    const isDraw = isGoalsDraw(status, winnerSide, goals, penalties);
     const isBye = match.home.kind === 'bye' || match.away.kind === 'bye';
 
     const aria = [format(this.t('bracket.match.ariaLabel'), { round: roundLabel, number: match.number, home: home.name, away: away.name })];

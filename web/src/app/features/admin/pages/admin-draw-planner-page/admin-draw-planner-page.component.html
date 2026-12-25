@@ -460,7 +460,12 @@
               <mat-icon aria-hidden="true">info</mat-icon>{{ 'adminDraw.hints.resultEntryPreview' | t }}
             </p>
           }
-          <app-tournament-bracket [draw]="shown" [interactive]="canEnterResults()" (matchSelected)="openResult($event)" />
+          <!-- Tournament statistics only for the saved draw, never for an unsaved preview (standings statistics S2) -->
+          <app-tournament-bracket
+            [draw]="shown"
+            [interactive]="canEnterResults()"
+            [showStatistics]="!isPreview()"
+            (matchSelected)="openResult($event)" />
         } @else {
           <app-empty-state message="adminDraw.result.empty" />
         }

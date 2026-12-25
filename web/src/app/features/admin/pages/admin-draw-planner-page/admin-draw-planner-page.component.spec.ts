@@ -975,6 +975,22 @@ describe('AdminDrawPlannerPageComponent', () => {
       expect(element.querySelector('[data-entry]')).withContext('no result entry marks on a preview').toBeNull();
     });
 
+    it('shows the tournament statistics below the bracket of the saved draw, not of a preview (standings statistics S2)', async () => {
+      // A draft without results: a draw with results locks the preview.
+      drawRepo.get.and.resolveTo(draftDraw());
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+
+      const bracket = () => fixture.debugElement.query(By.directive(TournamentBracketComponent)).componentInstance as TournamentBracketComponent;
+      expect(bracket().showStatistics()).toBeTrue();
+      expect(element.querySelector('.draw-admin__result app-draw-statistics-table')).not.toBeNull();
+
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani']]);
+      await click('preview');
+      expect(bracket().showStatistics()).toBeFalse();
+      expect(element.querySelector('.draw-admin__result app-draw-statistics-table')).toBeNull();
+    });
+
     it('marks the matches of the saved draw as result entry points (S2)', async () => {
       drawRepo.get.and.resolveTo(draftWithResults());
       await render();

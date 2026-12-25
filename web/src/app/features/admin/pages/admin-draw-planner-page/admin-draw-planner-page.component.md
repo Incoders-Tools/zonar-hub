@@ -113,6 +113,7 @@ Concurrent modification (D12): when save draft, publish, unpublish, delete or a 
 ## Result entry (F3)
 
 - Only on the saved draw: the bracket is `interactive` when a draw is stored and no unsaved preview is shown (hint `result-entry`); on a preview the hint `result-entry-preview` (a `status` with an info icon) asks to save first.
+- Tournament statistics (standings statistics S2): the bracket of the saved draw (draft or published) gets `showStatistics`, so "Estadísticas del torneo" shows below it; an unsaved preview shows none.
 - Discoverable entry (S2): in interactive mode every match card shows its result entry state (`data-entry`): "Cargar resultado" on a match with both participants and nothing played (accent border, `match-card--awaiting-result`), "Editar resultado" once a result is recorded, and "Esperando rivales" while a participant is pending. Cards lift on hover and focus; the state is part of the card's accessible name. A preview shows none of it.
 - The same entry, filtered by status and participant, also lives on the results screen (`../admin-results-page/`), which reuses `MatchResultDialogComponent` and `DrawPlannerService.saveMatchResult`.
 - Activating a match: when both slots are resolved participants and it is not a bye, the result dialog opens; otherwise a warning toast explains why (`draws.errors.results.participants_pending` / `bye_match`). Bye cards are not activatable.
