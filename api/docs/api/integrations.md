@@ -123,7 +123,7 @@ curl -H "X-Api-Key: $KEY" "https://api.example.com/api/integrations/v1/tournamen
 - Lists the playable matches of the tournament's draw in draw order, whether the draw is a draft or published. Byes are never listed.
 - `roundName` is a localization key (`final`, `semifinal`, `quarterfinal`, `round_of_16`, …, `matchday`). `roundOrder` is the 1-based order of the round across the whole draw. `position` is the match number within its round, or within its group in a group stage.
 - `participants` lists the known sides, home first. A side that is not decided yet (for example the winner of a pending match) is absent. `side` is the value a result's `winnerSide` refers to.
-- `status` is `played` when the result is `completed`, `walkover` or `retired`, and `pending` otherwise. `result` is the stored result (same shape as in the admin draw) or null.
+- `status` is `played` when the result is `completed` (a goals draw without winner included), `walkover` or `retired`, and `pending` otherwise. `result` is the stored result (same shape as in the admin draw, with `goals` and `penalties` when recorded) or null.
 - `status=pending|played|all` (default `all`), any case. Any other value gets `400 integrations.invalid_status_filter`.
 - `participant` keeps the matches where a pair or member name contains the text, ignoring case and accents: `jose` finds "José Pérez".
 - `404 integrations.tournament_not_found` for an unknown tournament or one of another organization. `404 draws.not_found` when the tournament has no draw.
@@ -141,7 +141,18 @@ curl -X PUT "https://api.example.com/api/integrations/v1/tournaments/$TOURNAMENT
       }'
 ```
 
-The body is the admin result body (`status`, `sets`, `winnerSide`, `courtId`, `courtName`, `scheduledAt`, `startedAt`, `finishedAt`, see `PUT /api/admin/tournaments/{id}/draw/matches/{matchId}/result`) plus `source`:
+The body is the admin result body (`status`, `sets`, `winnerSide`, `courtId`, `courtName`, `scheduledAt`, `startedAt`, `finishedAt`, and `goals` and `penalties` for goals draws; see [admin draws](admin-draws.md#results)) plus `source`. A goals result:
+
+```json
+{
+  "status": "completed",
+  "goals": { "home": 1, "away": 1 },
+  "penalties": { "home": 4, "away": 3 },
+  "source": { "channel": "whatsapp", "reference": "wamid.HBgLNTQ5MTE" }
+}
+```
+
+`winnerSide` may be omitted for a completed goals result: it follows the goals, then the penalties. The idempotency hash leaves out `goals` and `penalties` when they are absent, so a sets body hashes as before.
 
 | Field | Rule |
 | --- | --- |

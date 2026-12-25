@@ -102,6 +102,14 @@
                 formControlName="participationFormat" />
             </div>
 
+            <!-- Scoring kind (S3): defaults to the tournament sport's; goals allow draws in groups and penalties in knockout -->
+            <div class="draw-admin__field" data-field="scoring-kind">
+              <span class="draw-admin__field-label" id="draw-admin-scoring-kind-label">{{ 'adminDraw.options.scoringKind.label' | t }}</span>
+              <zh-option-cards mode="single" variant="subtle" [columns]="2" formControlName="scoringKind"
+                ariaLabelledby="draw-admin-scoring-kind-label" [options]="scoringKindOptions()" />
+              <span class="draw-admin__field-hint">{{ 'adminDraw.options.scoringKind.hint' | t }}</span>
+            </div>
+
             @if (format() === 'groupsThenKnockout') {
               <fieldset class="draw-admin__fieldset">
                 <legend>{{ 'adminDraw.options.groups.sizing' | t }}</legend>
@@ -166,9 +174,11 @@
                 <zh-switch formControlName="thirdPlaceMatch" inputId="draw-admin-third-place"
                   [label]="'adminDraw.options.thirdPlaceMatch' | t" />
               }
-              <zh-switch formControlName="thirdSetSuperTiebreak" inputId="draw-admin-super-tiebreak"
-                [label]="'adminDraw.options.superTiebreak' | t"
-                [hint]="'adminDraw.options.superTiebreakHint' | t" />
+              @if (scoringKind() === 'sets') {
+                <zh-switch formControlName="thirdSetSuperTiebreak" inputId="draw-admin-super-tiebreak"
+                  [label]="'adminDraw.options.superTiebreak' | t"
+                  [hint]="'adminDraw.options.superTiebreakHint' | t" />
+              }
             </div>
           </section>
 
@@ -450,7 +460,12 @@
               <mat-icon aria-hidden="true">info</mat-icon>{{ 'adminDraw.hints.resultEntryPreview' | t }}
             </p>
           }
-          <app-tournament-bracket [draw]="shown" [interactive]="canEnterResults()" (matchSelected)="openResult($event)" />
+          <!-- Tournament statistics only for the saved draw, never for an unsaved preview (standings statistics S2) -->
+          <app-tournament-bracket
+            [draw]="shown"
+            [interactive]="canEnterResults()"
+            [showStatistics]="!isPreview()"
+            (matchSelected)="openResult($event)" />
         } @else {
           <app-empty-state message="adminDraw.result.empty" />
         }

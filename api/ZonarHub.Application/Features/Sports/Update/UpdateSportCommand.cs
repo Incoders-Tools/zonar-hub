@@ -11,4 +11,5 @@ public sealed record UpdateSportCommand(
     SportIconSource IconSource,
     IEnumerable<Guid>? ModalityIds,
     int SortOrder,
-    bool IsActive) : IRequest<Result<SportResponse>>;
+    bool IsActive,
+    string? ScoringKind = null) : IRequest<Result<SportResponse>>;

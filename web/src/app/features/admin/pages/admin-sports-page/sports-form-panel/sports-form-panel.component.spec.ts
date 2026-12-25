@@ -143,6 +143,54 @@ describe('SportsFormPanelComponent', () => {
     expect(component.cancelled.emit).toHaveBeenCalled();
   });
 
+  describe('scoring kind (S3)', () => {
+    function scoringCards(): HTMLElement[] {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-field="scoringKind"] .zh-option-card'));
+    }
+
+    function scoringInput(kind: 'sets' | 'goals'): HTMLInputElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`[data-field="scoringKind"] [data-value="${kind}"] input`)!;
+    }
+
+    it('offers "Por sets" (pádel, tenis) and "Por goles" (fútbol, rugby) and defaults a new sport to sets', () => {
+      fixture.componentRef.setInput('sport', null);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-field="scoringKind"]')?.textContent).toContain('Forma de puntuar');
+      expect(scoringCards().map(card => card.querySelector('.zh-option-card__label')?.textContent?.trim())).toEqual(['Por sets', 'Por goles']);
+      expect(scoringCards().map(card => card.querySelector('.zh-option-card__description')?.textContent?.trim()))
+        .toEqual(['Pádel, tenis', 'Fútbol, rugby']);
+      expect(component.form.get('scoringKind')?.value).toBe('sets');
+      expect(scoringInput('sets').checked).toBeTrue();
+    });
+
+    it('reads the scoring kind of the edited sport, sets when it has none', () => {
+      fixture.componentRef.setInput('sport', { ...mockSportActive, scoringKind: 'goals' });
+      fixture.detectChanges();
+      expect(component.form.get('scoringKind')?.value).toBe('goals');
+      expect(scoringInput('goals').checked).toBeTrue();
+
+      fixture.componentRef.setInput('sport', mockSportActive);
+      fixture.detectChanges();
+      expect(component.form.get('scoringKind')?.value).toBe('sets');
+    });
+
+    it('saves the chosen scoring kind', async () => {
+      const save = spyOn(facade, 'saveSport').and.resolveTo(true);
+      fixture.componentRef.setInput('sport', null);
+      fixture.detectChanges();
+      component.form.patchValue({ name: 'Fútbol', key: 'futbol' });
+      component.onModalitySelectionChanged(new Set(['m-1']));
+      scoringInput('goals').click();
+      fixture.detectChanges();
+
+      await component.onSave();
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ key: 'futbol', scoringKind: 'goals' }));
+    });
+  });
+
   it('should validate form', () => {
     fixture.componentRef.setInput('sport', null);
     fixture.detectChanges();

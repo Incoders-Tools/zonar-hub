@@ -2,14 +2,21 @@
 
 :host {
   display: block;
+  // Surface behind the sticky columns; the host card sets it when it is not the elevated surface.
+  --standings-bg: var(--zh-surface-elevated);
+  --standings-num-width: 2.75rem;
 }
 
 .standings {
-  overflow-x: auto;
+  &--scroll {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
 
   &__table {
     inline-size: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: var(--zh-font-size-sm);
     font-variant-numeric: tabular-nums;
   }
@@ -30,12 +37,13 @@
     color: var(--zh-text-secondary);
     font-size: var(--zh-font-size-xs);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
+    vertical-align: bottom;
   }
 
   abbr {
     text-decoration: none;
+    cursor: help;
   }
 
   &__num {
@@ -44,6 +52,17 @@
 
   thead &__num {
     text-align: end;
+  }
+
+  // "Sets" / "Games" over their for, against and difference columns.
+  &__group-head {
+    padding-block-end: var(--zh-space-2xs);
+    border-block-end-color: var(--zh-border-default);
+    text-align: center;
+  }
+
+  &__group-start {
+    border-inline-start: 1px solid var(--zh-border-subtle);
   }
 
   &__position {
@@ -56,7 +75,56 @@
     font-weight: 600;
   }
 
-  &__row--highlighted {
-    background: var(--zh-surface-selected);
+  &__diff {
+    color: var(--zh-text-secondary);
+  }
+
+  // Points decide a goals table: the one column that carries weight.
+  &__points,
+  &__points-head {
+    background: var(--zh-primary-soft);
+  }
+
+  &__points {
+    color: var(--zh-text-primary);
+    font-weight: 800;
+  }
+
+  // The number and participant columns stay visible while the figures scroll.
+  &__sticky-num,
+  &__sticky-name {
+    position: sticky;
+    z-index: 1;
+    background: var(--standings-bg);
+  }
+
+  &__sticky-num {
+    inset-inline-start: 0;
+    min-inline-size: var(--standings-num-width);
+    max-inline-size: var(--standings-num-width);
+    box-sizing: border-box;
+  }
+
+  &__sticky-name {
+    inset-inline-start: var(--standings-num-width);
+    border-inline-end: 1px solid var(--zh-border-subtle);
+  }
+
+  // The highlight is translucent: lay it over the opaque surface so scrolled figures never show through.
+  &__row--highlighted > * {
+    background: linear-gradient(var(--zh-surface-selected), var(--zh-surface-selected)), var(--standings-bg);
+  }
+
+  &__row--highlighted > .standings__points {
+    background: linear-gradient(var(--zh-primary-soft), var(--zh-primary-soft)),
+      linear-gradient(var(--zh-surface-selected), var(--zh-surface-selected)), var(--standings-bg);
+  }
+
+  @include mixins.mobile {
+    &__pair {
+      min-inline-size: 8rem;
+      max-inline-size: 12rem;
+      white-space: normal;
+    }
   }
 }

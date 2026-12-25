@@ -267,6 +267,20 @@ describe('AdminResultsPageComponent (S2)', () => {
     expect(cardIds().length).toBe(5);
   });
 
+  it('shows the tournament statistics of the same draw below the match list (standings statistics S2)', async () => {
+    await render();
+
+    const table = element.querySelector('app-draw-statistics-table.results-admin__statistics') as HTMLElement;
+    expect(table).not.toBeNull();
+    expect(table.querySelector('.draw-statistics__title')?.textContent?.trim()).toBe('Estadísticas del torneo');
+    const list = element.querySelector('app-draw-match-list.results-admin__rounds')!;
+    expect(list.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).withContext('below the list').toBeTruthy();
+
+    await pickFilter(1);
+    await search('nadie');
+    expect(element.querySelector('app-draw-statistics-table')).withContext('filters narrow the list only').not.toBeNull();
+  });
+
   it('opens another tournament from the picker', async () => {
     await render();
 

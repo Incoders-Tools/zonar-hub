@@ -1266,6 +1266,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<string>("ScoringKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("sets")
+                        .HasColumnName("scoring_kind");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -1299,6 +1307,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Key = "padel",
                             ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440002\",\"550e8400-e29b-41d4-a716-446655440001\"]",
                             Name = "Padel",
+                            ScoringKind = "sets",
                             SortOrder = 1,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -1312,6 +1321,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Key = "tenis",
                             ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440001\",\"550e8400-e29b-41d4-a716-446655440002\"]",
                             Name = "Tenis",
+                            ScoringKind = "sets",
                             SortOrder = 2,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -1325,6 +1335,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Key = "futbol",
                             ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440003\"]",
                             Name = "Futbol",
+                            ScoringKind = "goals",
                             SortOrder = 3,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -1338,6 +1349,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Key = "rugby",
                             ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440003\"]",
                             Name = "Rugby",
+                            ScoringKind = "goals",
                             SortOrder = 4,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
@@ -1351,6 +1363,7 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                             Key = "pickleball",
                             ModalityIds = "[\"550e8400-e29b-41d4-a716-446655440002\",\"550e8400-e29b-41d4-a716-446655440001\"]",
                             Name = "Pickleball",
+                            ScoringKind = "sets",
                             SortOrder = 5,
                             UpdatedAtUtc = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
@@ -2145,6 +2158,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("character varying(64)")
                         .HasColumnName("match_id");
 
+                    b.Property<int?>("AwayGoals")
+                        .HasColumnType("integer")
+                        .HasColumnName("away_goals");
+
+                    b.Property<int?>("AwayPenalties")
+                        .HasColumnType("integer")
+                        .HasColumnName("away_penalties");
+
                     b.Property<Guid?>("CourtId")
                         .HasColumnType("uuid")
                         .HasColumnName("court_id");
@@ -2161,6 +2182,14 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.Property<DateTime?>("FinishedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at_utc");
+
+                    b.Property<int?>("HomeGoals")
+                        .HasColumnType("integer")
+                        .HasColumnName("home_goals");
+
+                    b.Property<int?>("HomePenalties")
+                        .HasColumnType("integer")
+                        .HasColumnName("home_penalties");
 
                     b.Property<Guid?>("OriginApiKeyId")
                         .HasColumnType("uuid")

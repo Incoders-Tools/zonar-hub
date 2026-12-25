@@ -189,6 +189,11 @@
     display: block;
   }
 
+  // "Estadísticas del torneo" (standings statistics S2), styled by the shared app-draw-statistics-table.
+  &__statistics {
+    display: block;
+  }
+
   &__sr-only {
     @include visually-hidden;
   }

@@ -153,4 +153,15 @@
     margin: 0;
     color: var(--zh-text-secondary);
   }
+
+  // A level goals result, said in words under the score.
+  &__draw {
+    inline-size: fit-content;
+    margin: var(--zh-space-xs) 0 0;
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border: 1px solid var(--zh-border-strong);
+    border-radius: var(--zh-radius-pill);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 700;
+  }
 }

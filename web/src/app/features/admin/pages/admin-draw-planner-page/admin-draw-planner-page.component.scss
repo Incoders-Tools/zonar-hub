@@ -183,7 +183,9 @@
     flex-direction: column;
     gap: var(--zh-space-xs);
 
-    label {
+    // A group label (option cards) has no single control to point `for` at.
+    label,
+    &-label {
       font-size: var(--zh-font-size-sm);
       font-weight: 500;
       color: var(--zh-text-primary);

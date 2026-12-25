@@ -109,6 +109,9 @@
           [showCount]="true"
           (matchActivated)="openResult($event.match.source)" />
       }
+
+      <!-- Whole-tournament statistics of the same draw (standings statistics S2); the filters narrow the list only -->
+      <app-draw-statistics-table class="results-admin__statistics" [draw]="draw()" />
     }
   }
 

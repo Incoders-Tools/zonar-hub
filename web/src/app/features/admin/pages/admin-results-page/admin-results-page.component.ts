@@ -13,6 +13,7 @@ import { ErrorStateComponent } from '../../../../shared/components/error-state/e
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { DrawMatchListComponent } from '../../../../shared/components/tournament-bracket/draw-match-list/draw-match-list.component';
+import { DrawStatisticsTableComponent } from '../../../../shared/components/tournament-bracket/draw-statistics-table/draw-statistics-table.component';
 import { buildDrawView } from '../../../../shared/components/tournament-bracket/draw-view.model';
 import { MatchResultDialogComponent } from '../admin-draw-planner-page/match-result-dialog/match-result-dialog.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -65,6 +66,7 @@ function localToday(): string {
     EmptyStateComponent,
     StatusBadgeComponent,
     DrawMatchListComponent,
+    DrawStatisticsTableComponent,
     MatchResultDialogComponent
   ],
   providers: [DrawPlannerService],

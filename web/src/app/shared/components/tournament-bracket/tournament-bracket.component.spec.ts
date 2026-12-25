@@ -8,6 +8,8 @@ import {
   buildDraw,
   buildEightPairKnockoutDraw,
   buildFivePairRoundRobinDraw,
+  buildGoalsKnockoutDraw,
+  buildGoalsRoundRobinDraw,
   buildGroupsThenKnockoutDraw,
   buildKnockoutDraw,
   buildSixPairByeKnockoutDraw
@@ -19,10 +21,14 @@ describe('TournamentBracketComponent (draw view)', () => {
   let element: HTMLElement;
   let wide$: BehaviorSubject<BreakpointState>;
 
-  function render(draw: TournamentDraw | null, options: { wide?: boolean; interactive?: boolean; highlight?: string } = {}): void {
+  function render(
+    draw: TournamentDraw | null,
+    options: { wide?: boolean; interactive?: boolean; highlight?: string; showStatistics?: boolean } = {}
+  ): void {
     wide$.next({ matches: options.wide ?? true, breakpoints: {} });
     fixture = TestBed.createComponent(TournamentBracketComponent);
     fixture.componentRef.setInput('draw', draw);
+    if (options.showStatistics != null) fixture.componentRef.setInput('showStatistics', options.showStatistics);
     fixture.componentRef.setInput('interactive', options.interactive ?? false);
     fixture.componentRef.setInput('highlightParticipantId', options.highlight ?? null);
     fixture.detectChanges();
@@ -588,7 +594,8 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(standingRows.map(row => text(row.querySelector('.standings__pair')))).toEqual([
         'Castro / Rojas', 'Gómez / Pérez', 'Medina / Silva', 'Torres / Molina'
       ]);
-      expect(Array.from(standingRows[0].querySelectorAll('td, th')).map(text)).toEqual(['1', 'Castro / Rojas', '3', '3', '0', '+5', '+18']);
+      expect(Array.from(standingRows[0].querySelectorAll('td, th')).map(text)).toEqual(
+        ['1', 'Castro / Rojas', '3', '3', '0', '6', '1', '+5', '40', '22', '+18']);
     });
 
     it('lists each group matches by matchday', () => {
@@ -622,6 +629,52 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(matchdays.map(day => text(day.querySelector('h4')))).toEqual(['Fecha 1', 'Fecha 2', 'Fecha 3', 'Fecha 4', 'Fecha 5']);
       expect(matchdays.map(day => day.querySelectorAll('app-draw-match-card').length)).toEqual([2, 2, 2, 2, 2]);
       expect(text(matchdays[0].querySelector('.draw-matchday__resting'))).toBe('Descansa: Gómez / Pérez');
+    });
+  });
+
+  describe('goals draws (standings statistics S3)', () => {
+    it('shows the goals standings columns and goal scores in the round robin', () => {
+      render(buildGoalsRoundRobinDraw());
+
+      expect(texts('.draw-rr thead th')).toEqual(['#', 'Equipo', 'PJ', 'PG', 'PE', 'PP', 'GF', 'GC', 'DG', 'Pts']);
+      expect(Array.from(element.querySelectorAll('.draw-rr tbody tr')[1].children).map(text)).toEqual(
+        ['2', 'Atlético Sur', '1', '0', '1', '0', '1', '1', '0', '1']);
+      expect(texts('.match-card__goals', card('RR-R1-M1'))).toEqual(['2', '1']);
+      expect(text(card('RR-R1-M2').querySelector('.match-card__draw'))).toBe('Empate');
+    });
+
+    it('shows a shoot-out in the list mode of a goals knockout', () => {
+      render(buildGoalsKnockoutDraw());
+      modeButton('list').click();
+      fixture.detectChanges();
+
+      expect(text(card('KO-R1-M1').querySelector('.match-card__penalty-note'))).toBe('(4–3 pen.)');
+    });
+  });
+
+  describe('tournament statistics (standings statistics S2)', () => {
+    it('is not shown unless the host asks for it', () => {
+      render(buildGoalsKnockoutDraw());
+
+      expect(element.querySelector('app-draw-statistics-table')).toBeNull();
+    });
+
+    it('is shown below every phase when the host asks for it, in the list mode too', () => {
+      render(buildGoalsKnockoutDraw(), { showStatistics: true });
+      modeButton('list').click();
+      fixture.detectChanges();
+
+      const statistics = element.querySelector('app-draw-statistics-table') as HTMLElement;
+      const lastPhase = Array.from(element.querySelectorAll('.draw-view__phase')).pop() as HTMLElement;
+      expect(lastPhase.compareDocumentPosition(statistics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(text(statistics.querySelector('h2'))).toBe('Estadísticas del torneo');
+      expect(texts('tbody .standings__pair', statistics)).toEqual(['Deportivo Este', 'Club Norte', 'Unión Oeste', 'Atlético Sur']);
+    });
+
+    it('is not shown for an empty draw', () => {
+      render(buildDraw(), { showStatistics: true });
+
+      expect(element.querySelector('app-draw-statistics-table')).toBeNull();
     });
   });
 

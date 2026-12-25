@@ -2,7 +2,7 @@ namespace ZonarHub.Domain.Draws.Results;
 
 /// <summary>
 /// Lifecycle of a match result. <see cref="Completed"/>, <see cref="Walkover"/> and <see cref="Retired"/> decide the
-/// match; the others do not.
+/// match (a completed goals draw is decided without a winner); the others do not.
 /// </summary>
 public enum MatchStatus
 {
@@ -12,7 +12,10 @@ public enum MatchStatus
     /// <summary>Being played: a partial score and no winner.</summary>
     InProgress = 2,
 
-    /// <summary>Played to the end: a finished score whose winner is <see cref="MatchResult.WinnerSide"/>.</summary>
+    /// <summary>
+    /// Played to the end: a finished score whose winner is <see cref="MatchResult.WinnerSide"/>, or a goals draw (no
+    /// winner) in a group or round robin.
+    /// </summary>
     Completed = 3,
 
     /// <summary>Not played: <see cref="MatchResult.WinnerSide"/> advances, with no sets.</summary>
@@ -39,6 +42,9 @@ public sealed record SetScore(int Home, int Away, TiebreakScore? Tiebreak = null
 /// <summary>Points of a set tie-break from the home and away sides.</summary>
 public sealed record TiebreakScore(int Home, int Away);
 
+/// <summary>Goals (or penalties) of the home and away sides: 0 to <see cref="GoalScoring.MaxGoals"/> each.</summary>
+public sealed record GoalScore(int Home, int Away);
+
 /// <summary>
 /// The result of one draw match, validated by <see cref="MatchResultValidator"/>. Times are UTC.
 /// </summary>
@@ -47,7 +53,7 @@ public sealed record MatchResult
     /// <param name="matchId">Id of the draw match (e.g. <c>KO-R1-M3</c>).</param>
     /// <param name="status">Lifecycle status.</param>
     /// <param name="sets">Sets in playing order; copied, never shared with the caller.</param>
-    /// <param name="winnerSide">Winning side; required for decided statuses, absent otherwise.</param>
+    /// <param name="winnerSide">Winning side; required for decided statuses (except a goals draw), absent otherwise.</param>
     /// <param name="courtName">Court shown for the match.</param>
     /// <param name="scheduledAtUtc">Planned start.</param>
     /// <param name="startedAtUtc">Actual start.</param>
@@ -78,7 +84,13 @@ public sealed record MatchResult
 
     public IReadOnlyList<SetScore> Sets { get; }
 
-    public MatchSide? WinnerSide { get; }
+    public MatchSide? WinnerSide { get; init; }
+
+    /// <summary>Goals of a goals draw (<see cref="ScoringKind.Goals"/>); <c>null</c> for sets and while none are recorded.</summary>
+    public GoalScore? Goals { get; init; }
+
+    /// <summary>Penalties deciding a level knockout match of a goals draw; <c>null</c> otherwise.</summary>
+    public GoalScore? Penalties { get; init; }
 
     public string? CourtName { get; init; }
 
@@ -88,13 +100,18 @@ public sealed record MatchResult
 
     public DateTime? FinishedAtUtc { get; init; }
 
-    /// <summary>The match has a winner: completed, walkover or retired.</summary>
+    /// <summary>The match is decided: completed (a goals draw included), walkover or retired.</summary>
     public bool IsDecided => Status is MatchStatus.Completed or MatchStatus.Walkover or MatchStatus.Retired;
 
     /// <summary>
-    /// Same status, sets and winner as <paramref name="other"/>: only details such as the court or times differ, so
-    /// the change cannot affect progression or standings.
+    /// Same status, sets, goals, penalties and winner as <paramref name="other"/>: only details such as the court or
+    /// times differ, so the change cannot affect progression or standings.
     /// </summary>
     internal bool HasSameOutcome(MatchResult? other) =>
-        other is not null && Status == other.Status && WinnerSide == other.WinnerSide && Sets.SequenceEqual(other.Sets);
+        other is not null
+        && Status == other.Status
+        && WinnerSide == other.WinnerSide
+        && Sets.SequenceEqual(other.Sets)
+        && Goals == other.Goals
+        && Penalties == other.Penalties;
 }

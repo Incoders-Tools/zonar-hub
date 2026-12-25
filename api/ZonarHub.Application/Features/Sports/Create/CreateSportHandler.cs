@@ -1,5 +1,6 @@
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Common;
+using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Domain.Sports;
 using MediatR;
 
@@ -22,6 +23,12 @@ public sealed class CreateSportHandler : IRequestHandler<CreateSportCommand, Res
         CreateSportCommand request,
         CancellationToken cancellationToken)
     {
+        var scoringKind = SportScoringKinds.Parse(request.ScoringKind);
+        if (scoringKind.IsFailure)
+        {
+            return Result.Failure<SportResponse>(scoringKind.Error);
+        }
+
         var key = (request.Key ?? string.Empty).Trim().ToLowerInvariant();
         var existing = await _sports.GetByKeyAsync(key, cancellationToken);
         if (existing is not null)
@@ -37,7 +44,8 @@ public sealed class CreateSportHandler : IRequestHandler<CreateSportCommand, Res
             request.IconSource,
             request.ModalityIds,
             request.SortOrder,
-            _clock.UtcNow);
+            _clock.UtcNow,
+            scoringKind.Value ?? ScoringKind.Sets);
 
         if (created.IsFailure)
         {

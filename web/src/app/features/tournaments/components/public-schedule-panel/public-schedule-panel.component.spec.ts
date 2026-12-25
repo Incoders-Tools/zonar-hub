@@ -115,6 +115,45 @@ describe('PublicSchedulePanelComponent (match scheduling S5)', () => {
     expect(text(final.querySelector('.schedule-match__pending'))).toBe('Por jugar');
   });
 
+  it('shows goal results as goals, a level group match as a draw and a shoot-out as penalties (standings statistics S3)', async () => {
+    getSchedule.and.resolveTo([
+      item({ matchId: 'KO-R1-M1', start: '09:00', result: { status: 'completed', sets: [], winnerSide: 'home', goals: { home: 2, away: 1 } } }),
+      item({ matchId: 'G-A-R1-M1', roundName: 'matchday', start: '10:00', result: { status: 'completed', sets: [], winnerSide: null, goals: { home: 1, away: 1 } } }),
+      item({
+        matchId: 'KO-R1-M2', start: '11:00',
+        result: { status: 'completed', sets: [], winnerSide: 'away', goals: { home: 2, away: 2 }, penalties: { home: 3, away: 4 } }
+      }),
+      item({ matchId: 'KO-R1-M3', start: '12:00', result: { status: 'inProgress', sets: [], winnerSide: null, goals: { home: 0, away: 0 } } })
+    ]);
+    await render();
+
+    const [won, drawn, shootOut, live] = all('.schedule-match');
+    expect(text(won.querySelector('.schedule-match__score'))).toBe('2 – 1');
+    expect(won.querySelector('.schedule-match__draw')).toBeNull();
+    expect(won.querySelectorAll('.schedule-match__side')[0].classList).toContain('schedule-match__side--winner');
+
+    expect(text(drawn.querySelector('.schedule-match__score'))).toBe('1 – 1');
+    expect(text(drawn.querySelector('.schedule-match__draw'))).toBe('Empate');
+    expect(drawn.querySelector('.schedule-match__side--winner')).toBeNull();
+
+    expect(text(shootOut.querySelector('.schedule-match__score'))).toBe('2 – 2 (3–4 pen.)');
+    expect(shootOut.querySelector('.schedule-match__draw')).toBeNull();
+    expect(shootOut.querySelectorAll('.schedule-match__side')[1].classList).toContain('schedule-match__side--winner');
+
+    expect(text(live.querySelector('.schedule-match__score'))).withContext('live score, not a draw yet').toBe('0 – 0');
+    expect(live.querySelector('.schedule-match__draw')).toBeNull();
+  });
+
+  it('keeps set results as sets, without a draw label', async () => {
+    getSchedule.and.resolveTo(SCHEDULE.slice(0, 2));
+    await render();
+
+    const [played, live] = all('.schedule-match');
+    expect(text(played.querySelector('.schedule-match__score'))).toBe('6-4, 7-6(7-5)');
+    expect(text(live.querySelector('.schedule-match__score'))).toBe('3-2');
+    expect(element.querySelector('.schedule-match__draw')).toBeNull();
+  });
+
   it('filters by day and goes back to every day', async () => {
     getSchedule.and.resolveTo(SCHEDULE);
     await render();

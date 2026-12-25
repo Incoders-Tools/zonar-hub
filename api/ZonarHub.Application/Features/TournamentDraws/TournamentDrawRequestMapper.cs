@@ -8,7 +8,7 @@ namespace ZonarHub.Application.Features.TournamentDraws;
 
 /// <summary>A draw request translated to the domain: the request as submitted and its scoring rules.</summary>
 /// <param name="Request">Request as submitted; its seed is null when the client sent none.</param>
-/// <param name="Scoring">Scoring rules of the draw (best of 3).</param>
+/// <param name="Scoring">Scoring rules of the draw (best of 3 sets, or goals).</param>
 /// <param name="Seed">Seed to generate with: the submitted one, or a freshly generated one.</param>
 public sealed record DrawSubmission(DrawRequest Request, ScoringRules Scoring, ulong Seed)
 {
@@ -25,9 +25,12 @@ public static class TournamentDrawRequestMapper
     /// <summary>
     /// Translates a draw request body. Unknown enum names fail with the matching <see cref="DrawErrors"/> code; a seed
     /// that is not an unsigned 64-bit decimal fails with <see cref="TournamentDrawErrors.InvalidSeed"/>; an absent or
-    /// blank seed is generated with a cryptographic random number generator (the only non-deterministic step, D5).
+    /// blank seed is generated with a cryptographic random number generator (the only non-deterministic step, D5). A
+    /// scoring <c>kind</c> other than <c>sets</c> or <c>goals</c> fails with
+    /// <see cref="TournamentDrawErrors.InvalidScoringKind"/>; an absent one (or an absent scoring section) is
+    /// <paramref name="defaultKind"/>, the tournament sport's kind.
     /// </summary>
-    public static Result<DrawSubmission> ToSubmission(TournamentDrawRequestBody body)
+    public static Result<DrawSubmission> ToSubmission(TournamentDrawRequestBody body, ScoringKind defaultKind = ScoringKind.Sets)
     {
         ArgumentNullException.ThrowIfNull(body);
 
@@ -74,9 +77,11 @@ public static class TournamentDrawRequestMapper
                         ? new GroupStageOptions(groups.GroupCount, groups.GroupSize, groups.QualifiersPerGroup)
                         : null));
 
-        var scoring = options?.Scoring is { } scoringBody
-            ? new ScoringRules(thirdSetSuperTiebreak: scoringBody.ThirdSetSuperTiebreak)
-            : ScoringRules.Default;
+        var kind = defaultKind;
+        if (options?.Scoring?.Kind is { } kindName && !DrawWireNames.TryParse(kindName, out kind))
+            return Result.Failure<DrawSubmission>(TournamentDrawErrors.InvalidScoringKind);
+
+        var scoring = new ScoringRules(thirdSetSuperTiebreak: options?.Scoring?.ThirdSetSuperTiebreak ?? true, kind: kind);
 
         return Result.Success(new DrawSubmission(request, scoring, submittedSeed ?? GenerateSeed()));
     }
@@ -84,7 +89,8 @@ public static class TournamentDrawRequestMapper
     /// <summary>
     /// Translates a match result body for <paramref name="matchId"/>. Unknown status or side names fail with
     /// <see cref="MatchResultErrors.InvalidStatus"/> / <see cref="MatchResultErrors.InvalidWinnerSide"/>, a null set
-    /// with <see cref="MatchResultErrors.InvalidSet"/>; times are converted to UTC. Scores are validated by the domain.
+    /// with <see cref="MatchResultErrors.InvalidSet"/>; times are converted to UTC. Scores (sets, goals and penalties) are
+    /// validated by the domain.
     /// </summary>
     public static Result<MatchResult> ToMatchResult(string matchId, MatchResultBody body)
     {
@@ -118,7 +124,11 @@ public static class TournamentDrawRequestMapper
             string.IsNullOrWhiteSpace(body.CourtName) ? null : body.CourtName.Trim(),
             body.ScheduledAt?.UtcDateTime,
             body.StartedAt?.UtcDateTime,
-            body.FinishedAt?.UtcDateTime));
+            body.FinishedAt?.UtcDateTime)
+        {
+            Goals = body.Goals is { } goals ? new GoalScore(goals.Home, goals.Away) : null,
+            Penalties = body.Penalties is { } penalties ? new GoalScore(penalties.Home, penalties.Away) : null,
+        });
     }
 
     private static ulong GenerateSeed() => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)));

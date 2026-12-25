@@ -59,7 +59,10 @@
           <span class="match-card__placeholder" [title]="side.name">{{ side.name }}</span>
         }
       }
-      @if (side.sets.length > 0) {
+      @if (side.goals != null) {
+        <!-- Goals draws (standings statistics S3): one figure per side, the shoot-out as a superscript -->
+        <span class="match-card__goals" [class.match-card__goals--won]="side.isWinner">{{ side.goals }}@if (side.penalties != null) {<sup class="match-card__penalties">{{ side.penalties }}</sup>}</span>
+      } @else if (side.sets.length > 0) {
         <span class="match-card__sets">
           @for (set of side.sets; track $index) {
             <span class="match-card__set" [class.match-card__set--won]="set.won">{{ set.games }}@if (set.tiebreak != null) {<sup class="match-card__tiebreak">{{ set.tiebreak }}</sup>}</span>
@@ -74,9 +77,18 @@
       </span>
     </span>
   }
+  @if (match().isDraw && compact()) {
+    <span class="match-card__draw match-card__draw--compact">{{ 'bracket.match.draw' | t }}</span>
+  }
   @if (match().hasResult && !match().isBye && !compact()) {
     <span class="match-card__meta">
       <span class="match-card__status" [attr.data-status]="match().status">{{ match().statusLabel }}</span>
+      @if (match().isDraw) {
+        <span class="match-card__draw">{{ 'bracket.match.draw' | t }}</span>
+      }
+      @if (match().penaltiesText) {
+        <span class="match-card__penalty-note">{{ match().penaltiesText }}</span>
+      }
       @if (resultCourt(); as court) {
         <span class="match-card__court">{{ court }}</span>
       }

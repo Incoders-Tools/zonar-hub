@@ -17,13 +17,14 @@ internal static class CatalogSeeds
     private const string DoublesModalityId = "550e8400-e29b-41d4-a716-446655440002";
     private const string TeamsModalityId = "550e8400-e29b-41d4-a716-446655440003";
 
-    // Each sport lists its modalities with the primary one first; the tournament form preselects it.
+    // Each sport lists its modalities with the primary one first; the tournament form preselects it. Football and rugby
+    // score their draws in goals, the rest in sets.
     internal static readonly IReadOnlyList<SportRow> Sports =
     [
         Sport("1c65fdf8-76fc-4a91-a2b5-1d70791bfde1", "Padel", "padel", "padel", "svg", 1, [DoublesModalityId, SingleModalityId]),
         Sport("f57e77a7-24ba-4fd3-a0d3-0b89df6222d2", "Tenis", "tenis", "🎾", "unicode", 2, [SingleModalityId, DoublesModalityId]),
-        Sport("293aabec-31db-4f5a-9e22-8eb218f4d11a", "Futbol", "futbol", "⚽", "unicode", 3, [TeamsModalityId]),
-        Sport("725d42b7-2298-4f55-acf4-4ab99f910fd2", "Rugby", "rugby", "🏉", "unicode", 4, [TeamsModalityId]),
+        Sport("293aabec-31db-4f5a-9e22-8eb218f4d11a", "Futbol", "futbol", "⚽", "unicode", 3, [TeamsModalityId], "goals"),
+        Sport("725d42b7-2298-4f55-acf4-4ab99f910fd2", "Rugby", "rugby", "🏉", "unicode", 4, [TeamsModalityId], "goals"),
         Sport("0f4f3d79-7e34-4df2-ae2f-93986db2b09c", "Pickleball", "pickleball", "🏓", "unicode", 5, [DoublesModalityId, SingleModalityId]),
     ];
 
@@ -209,7 +210,8 @@ internal static class CatalogSeeds
         string icon,
         string iconSource,
         int sortOrder,
-        string[] modalityIds) => new()
+        string[] modalityIds,
+        string scoringKind = "sets") => new()
     {
         Id = Guid.Parse(id),
         Name = name,
@@ -218,6 +220,7 @@ internal static class CatalogSeeds
         IconSource = iconSource,
         ModalityIds = modalityIds.Select(Guid.Parse).ToList(),
         SortOrder = sortOrder,
+        ScoringKind = scoringKind,
         IsActive = true,
         CreatedAtUtc = SeededAtUtc,
         UpdatedAtUtc = SeededAtUtc,

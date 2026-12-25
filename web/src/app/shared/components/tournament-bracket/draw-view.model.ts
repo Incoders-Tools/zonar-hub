@@ -1,13 +1,19 @@
 import {
+  DrawGoalsScore,
   DrawMatch,
   DrawMatchStatus,
   DrawParticipant,
   DrawPhase,
+  DrawParticipationFormat,
   DrawRound,
+  DrawScoringKind,
+  DrawSetScore,
   DrawSide,
   DrawSlot,
   DrawStanding,
-  TournamentDraw
+  DrawStatisticsRow,
+  TournamentDraw,
+  drawScoringKind
 } from '../../../core/models/tournament-draw.model';
 import { MatchSchedule, matchScheduleOf } from '../../../core/models/public-tournament.model';
 
@@ -34,6 +40,10 @@ export interface DrawSideView {
   lines: string[];
   seedRank: number | null;
   sets: DrawSetView[];
+  /** Goals of this side (goals draws, also live); null for set sports or without a score. */
+  goals: number | null;
+  /** Shoot-out goals of this side when penalties decided the match. */
+  penalties: number | null;
   isWinner: boolean;
   isLoser: boolean;
   isHighlighted: boolean;
@@ -59,8 +69,13 @@ export interface DrawMatchView {
   /** Day, time and court from the match schedule (match scheduling S5); null when the payload has none or for a bye. */
   schedule: MatchSchedule | null;
   durationMinutes: number | null;
-  /** `6-4, 7-6(5)`; empty without sets. */
+  scoringKind: DrawScoringKind;
+  /** `6-4, 7-6(5)` for sets; `2 – 1` or `2 – 2 (4–3 pen.)` for goals; empty without a score. */
   scoreText: string;
+  /** Decided level on goals without a shoot-out (a group or round-robin draw): shown as "Empate", no winner. */
+  isDraw: boolean;
+  /** `(4–3 pen.)` when a shoot-out decided the match, else empty. */
+  penaltiesText: string;
   ariaLabel: string;
   source: DrawMatch;
 }
@@ -84,9 +99,19 @@ export interface DrawStandingRowView {
   name: string;
   played: number;
   won: number;
+  drawn: number;
   lost: number;
+  setsFor: number;
+  setsAgainst: number;
+  /** Signed: `+3`, `0`, `−2` (minus sign). */
   setsDiff: string;
+  gamesFor: number;
+  gamesAgainst: number;
   gamesDiff: string;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalsDiff: string;
+  points: number;
   isHighlighted: boolean;
 }
 
@@ -123,6 +148,8 @@ export interface DrawRoundRobinPhaseView {
 export type DrawPhaseView = DrawKnockoutPhaseView | DrawGroupStagePhaseView | DrawRoundRobinPhaseView;
 
 export interface DrawView {
+  scoringKind: DrawScoringKind;
+  participationFormat: DrawParticipationFormat;
   phases: DrawPhaseView[];
   hasKnockout: boolean;
   isEmpty: boolean;
@@ -148,19 +175,49 @@ function surname(member: string): string {
   return (words[words.length - 1] ?? '').toLocaleUpperCase();
 }
 
+/** `6-4, 7-6(7-5)` from the home side; empty without sets. */
+export function formatSetsScore(sets: readonly DrawSetScore[]): string {
+  return sets.map(set => `${set.home}-${set.away}${set.tiebreak ? `(${set.tiebreak.home}-${set.tiebreak.away})` : ''}`).join(', ');
+}
+
+/** `2 – 1` from the home side. */
+export function formatGoalsScore(goals: DrawGoalsScore): string {
+  return `${goals.home} – ${goals.away}`;
+}
+
+/** `(4–3 pen.)` in the active locale. */
+export function formatPenalties(penalties: DrawGoalsScore, t: Translate): string {
+  return format(t('bracket.match.penalties'), { home: penalties.home, away: penalties.away });
+}
+
+/** A level goals result decided without a winner nor a shoot-out: a group or round-robin draw, shown as "Empate". */
+export function isGoalsDraw(
+  status: DrawMatchStatus,
+  winnerSide: DrawSide | null,
+  goals: DrawGoalsScore | null,
+  penalties: DrawGoalsScore | null
+): boolean {
+  return goals != null && status === 'completed' && !winnerSide && !penalties && goals.home === goals.away;
+}
+
+/** `+3`, `0`, `−2`: a real minus sign, so the differences line up with the plus. */
 function signed(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
+  if (value > 0) return `+${value}`;
+  return value < 0 ? `−${-value}` : '0';
 }
 
 class DrawViewBuilder {
   private readonly participants = new Map<string, DrawParticipant>();
   private readonly matches = new Map<string, DrawMatch>();
 
+  private readonly scoringKind: DrawScoringKind;
+
   constructor(
     private readonly draw: TournamentDraw,
     private readonly t: Translate,
     private readonly highlightId: string | null
   ) {
+    this.scoringKind = drawScoringKind(draw);
     for (const participant of draw.participants) {
       this.participants.set(participant.id, participant);
     }
@@ -176,6 +233,8 @@ class DrawViewBuilder {
   build(): DrawView {
     const phases = this.draw.phases.map(phase => this.phase(phase));
     return {
+      scoringKind: this.scoringKind,
+      participationFormat: this.draw.participationFormat,
       phases,
       hasKnockout: phases.some(phase => phase.kind === 'knockout'),
       isEmpty: phases.every(phase => this.phaseIsEmpty(phase))
@@ -271,17 +330,42 @@ class DrawViewBuilder {
   }
 
   private standings(standings: DrawStanding[]): DrawStandingRowView[] {
-    return standings.map(standing => ({
+    return standings.map(standing => this.standingRow(standing, standing.position));
+  }
+
+  /** Whole-tournament rows in the API order, numbered by rank (1, 2, ...). */
+  statistics(): DrawStandingRowView[] {
+    return (this.draw.statistics ?? []).map((row, index) => this.standingRow(row, index + 1));
+  }
+
+  /** Totals as sent; the differences are computed here (the API does not send them). */
+  private standingRow(standing: DrawStatisticsRow, position: number): DrawStandingRowView {
+    const setsFor = standing.setsFor ?? 0;
+    const setsAgainst = standing.setsAgainst ?? 0;
+    const gamesFor = standing.gamesFor ?? 0;
+    const gamesAgainst = standing.gamesAgainst ?? 0;
+    const goalsFor = standing.goalsFor ?? 0;
+    const goalsAgainst = standing.goalsAgainst ?? 0;
+    return {
       participantId: standing.participantId,
-      position: standing.position,
+      position,
       name: this.participants.get(standing.participantId)?.displayName ?? this.t('bracket.tbd'),
       played: standing.played,
       won: standing.won,
+      drawn: standing.drawn ?? 0,
       lost: standing.lost,
-      setsDiff: signed(standing.setsFor - standing.setsAgainst),
-      gamesDiff: signed(standing.gamesFor - standing.gamesAgainst),
+      setsFor,
+      setsAgainst,
+      setsDiff: signed(setsFor - setsAgainst),
+      gamesFor,
+      gamesAgainst,
+      gamesDiff: signed(gamesFor - gamesAgainst),
+      goalsFor,
+      goalsAgainst,
+      goalsDiff: signed(goalsFor - goalsAgainst),
+      points: standing.points ?? 0,
       isHighlighted: standing.participantId === this.highlightId
-    }));
+    };
   }
 
   private match(match: DrawMatch, roundLabel: string, isThirdPlace: boolean): DrawMatchView {
@@ -291,17 +375,29 @@ class DrawViewBuilder {
     const home = this.side(match, 'home', winnerSide);
     const away = this.side(match, 'away', winnerSide);
     const statusLabel = this.t(`bracket.status.${status}`);
-    const scoreText = (result?.sets ?? [])
-      .map(set => `${set.home}-${set.away}${set.tiebreak ? `(${set.tiebreak.home}-${set.tiebreak.away})` : ''}`)
-      .join(', ');
+    const isGoals = this.scoringKind === 'goals';
+    const goals = isGoals ? result?.goals ?? null : null;
+    const penalties = isGoals && goals ? result?.penalties ?? null : null;
+    const goalsText = goals ? formatGoalsScore(goals) : '';
+    const penaltiesText = penalties ? formatPenalties(penalties, this.t) : '';
+    const scoreText = isGoals
+      ? [goalsText, penaltiesText].filter(Boolean).join(' ')
+      : formatSetsScore(result?.sets ?? []);
+    const isDraw = isGoalsDraw(status, winnerSide, goals, penalties);
     const isBye = match.home.kind === 'bye' || match.away.kind === 'bye';
 
     const aria = [format(this.t('bracket.match.ariaLabel'), { round: roundLabel, number: match.number, home: home.name, away: away.name })];
     if (!isBye) {
       aria.push(statusLabel);
     }
-    if (scoreText) {
-      aria.push(format(this.t('bracket.match.ariaScore'), { score: scoreText }));
+    if (goalsText || (!isGoals && scoreText)) {
+      aria.push(format(this.t('bracket.match.ariaScore'), { score: isGoals ? goalsText : scoreText }));
+    }
+    if (penalties) {
+      aria.push(format(this.t('bracket.match.ariaPenalties'), { home: penalties.home, away: penalties.away }));
+    }
+    if (isDraw) {
+      aria.push(this.t('bracket.match.draw'));
     }
     if (winnerSide) {
       aria.push(format(this.t('bracket.match.ariaWinner'), { name: (winnerSide === 'home' ? home : away).name }));
@@ -323,7 +419,10 @@ class DrawViewBuilder {
       scheduledAt: result?.scheduledAt ?? null,
       schedule: isBye ? null : matchScheduleOf(match),
       durationMinutes: this.duration(result?.startedAt ?? null, result?.finishedAt ?? null),
+      scoringKind: this.scoringKind,
       scoreText,
+      isDraw,
+      penaltiesText,
       ariaLabel: aria.join('. '),
       source: match
     };
@@ -343,8 +442,12 @@ class DrawViewBuilder {
       const ownTiebreak = set.tiebreak ? (side === 'home' ? set.tiebreak.home : set.tiebreak.away) : null;
       return { games: own, tiebreak: ownTiebreak != null && own < other ? ownTiebreak : null, won: own > other };
     });
+    const goals = this.scoringKind === 'goals' ? match.result?.goals ?? null : null;
+    const penalties = goals ? match.result?.penalties ?? null : null;
     const base = {
       sets,
+      goals: goals ? goals[side] : null,
+      penalties: penalties ? penalties[side] : null,
       isWinner: winnerSide === side,
       isLoser: winnerSide != null && winnerSide !== side
     };
@@ -390,9 +493,31 @@ class DrawViewBuilder {
 
 export function buildDrawView(draw: TournamentDraw | null, t: Translate, highlightParticipantId: string | null = null): DrawView {
   if (!draw) {
-    return { phases: [], hasKnockout: false, isEmpty: true };
+    return { scoringKind: 'sets', participationFormat: 'pair', phases: [], hasKnockout: false, isEmpty: true };
   }
   return new DrawViewBuilder(draw, t, highlightParticipantId).build();
+}
+
+/** Whole-tournament statistics of a draw (standings statistics S2): its scoring kind and rows numbered by rank. */
+export interface DrawStatisticsView {
+  scoringKind: DrawScoringKind;
+  participationFormat: DrawParticipationFormat;
+  rows: DrawStandingRowView[];
+}
+
+export function buildDrawStatistics(
+  draw: TournamentDraw | null,
+  t: Translate,
+  highlightParticipantId: string | null = null
+): DrawStatisticsView {
+  if (!draw) {
+    return { scoringKind: 'sets', participationFormat: 'pair', rows: [] };
+  }
+  return {
+    scoringKind: drawScoringKind(draw),
+    participationFormat: draw.participationFormat,
+    rows: new DrawViewBuilder(draw, t, highlightParticipantId).statistics()
+  };
 }
 
 /** `85` → `1 h 25 min`; `40` → `40 min`. */

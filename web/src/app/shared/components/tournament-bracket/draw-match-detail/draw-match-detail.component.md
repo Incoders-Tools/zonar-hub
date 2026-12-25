@@ -25,7 +25,8 @@ It follows the repository's overlay dialog pattern (`app-confirm-dialog`): a fix
 ## States
 
 - With sets: score table (pair rows, one column per set), winner row emphasised with check icon and hidden "Winner" text.
-- Without sets: both pair names and "No score yet".
+- With goals (goals draws, standings statistics S3): table with the team and its goals, plus a Penales column when a shoot-out decided the match; a draw adds an "Empate" tag under the table and marks no winner. A match in progress shows its live goals.
+- Without sets or goals: both pair names and "No score yet".
 - Scheduled match (`match.schedule`, match scheduling S5): the date and time fact reads the planned long day and time (`Sábado, 26 de diciembre · 18:30`, locale-aware); the court fact reads the result's court, else the scheduled court.
 - Court or schedule missing: "To be confirmed".
 - Duration shown only when both timestamps exist and the difference is positive (`1 h 25 min`, `40 min`).

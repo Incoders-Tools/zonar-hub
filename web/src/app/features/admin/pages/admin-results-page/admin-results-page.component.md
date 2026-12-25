@@ -22,6 +22,7 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 - `DrawPlannerService` (provided by the page, same service as the draw page): `load` (tournament + stored draw), `loadCourts` (courts of the dialog, cached), `saveMatchResult` (`PUT /api/admin/tournaments/{id}/draw/matches/{matchId}/result`; the stored draw becomes the re-resolved response, so the list refreshes itself).
 - `MatchResultDialogComponent` (`../admin-draw-planner-page/match-result-dialog/`): the result dialog, reused unchanged.
 - `DrawMatchListComponent` with `resultEntry` and `showCount` (`shared/components/tournament-bracket/draw-match-list/`, S1): the same list renderer as the list mode of the shared bracket, with the match cards (names, scores and the "Cargar / Editar resultado" affordance) and the match count of each round; `buildDrawView` (`draw-view.model.ts`) prepares the matches.
+- `DrawStatisticsTableComponent` (`shared/components/tournament-bracket/draw-statistics-table/`, standings statistics S2): "Estadísticas del torneo" of the same draw below the match list, with its own empty state.
 - `results-page.rules.ts` (pure, spec `results-page.rules.spec.ts`): default tournament, round groups, status and participant filters, counts.
 - `matchResultAvailability` (`core/services/match-result-rules.ts`): a match with a pending participant or a bye cannot take a result.
 - `TournamentService` (picker list), `PublicTournamentLinkService` (`tabUrl(slug, 'bracket')`), `NotificationService`, `I18nService`.
@@ -34,6 +35,7 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 - Status filter: Pendientes (scheduled and in progress, the default), Jugados (completed, walkover, retired), Todos. Each chip shows its count for the current search.
 - Participant search: display names and member surnames, ignoring case and accents (same rule as the integration API `participant` filter); placeholders ("Ganador R1 P3") never match.
 - Result entry: activating a card opens the dialog when both participants are known; otherwise a warning toast (`draws.errors.results.participants_pending`). Saving or clearing refreshes the list from the response; an API error stays in the dialog; a concurrent change (`draws.errors.concurrent_modification`) closes it, warns and reloads the draw.
+- Tournament statistics (standings statistics S2): "Estadísticas del torneo" sits below the list whenever a saved draw is shown, over every decided match of every phase; the status filter and the search narrow the list only, never the statistics.
 - Refresh ("Actualizar") reads the draw again, for example after results recorded by the integration API, while the list stays on screen.
 - Links: "Abrir planificador de cuadros" always; "Ver página pública" only for a published draw of a public tournament with a share slug, otherwise a hint explains when the public page shows the draw.
 

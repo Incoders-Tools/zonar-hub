@@ -1,6 +1,7 @@
 import {
   DrawParticipantEntry,
   drawEntriesFromParticipants,
+  drawFormatSettingsFromOptions,
   drawOptionsForRequest,
   isValidDrawSeed,
   parseDrawParticipantPaste,
@@ -172,23 +173,45 @@ describe('draw request mapping', () => {
   it('sends only the options of the selected format', () => {
     const settings = {
       thirdPlaceMatch: true, legs: 2, groupSizing: 'count' as const, groupCount: 3, groupSize: 4,
-      qualifiersPerGroup: 2, thirdSetSuperTiebreak: false
+      qualifiersPerGroup: 2, thirdSetSuperTiebreak: false, scoringKind: 'sets' as const
     };
 
     expect(drawOptionsForRequest('singleElimination', settings)).toEqual({
-      knockout: { thirdPlaceMatch: true }, scoring: { thirdSetSuperTiebreak: false }
+      knockout: { thirdPlaceMatch: true }, scoring: { kind: 'sets', thirdSetSuperTiebreak: false }
     });
     expect(drawOptionsForRequest('roundRobin', settings)).toEqual({
-      roundRobin: { legs: 2 }, scoring: { thirdSetSuperTiebreak: false }
+      roundRobin: { legs: 2 }, scoring: { kind: 'sets', thirdSetSuperTiebreak: false }
     });
     expect(drawOptionsForRequest('groupsThenKnockout', settings)).toEqual({
       groups: { groupCount: 3, qualifiersPerGroup: 2 },
       roundRobin: { legs: 2 },
       knockout: { thirdPlaceMatch: true },
-      scoring: { thirdSetSuperTiebreak: false }
+      scoring: { kind: 'sets', thirdSetSuperTiebreak: false }
     });
     expect(drawOptionsForRequest('groupsThenKnockout', { ...settings, groupSizing: 'size' }).groups)
       .toEqual({ groupSize: 4, qualifiersPerGroup: 2 });
+  });
+
+  it('sends the goals scoring kind without the super tie-break, which only applies to sets', () => {
+    const settings = {
+      thirdPlaceMatch: false, legs: 1, groupSizing: 'size' as const, groupCount: 2, groupSize: 4,
+      qualifiersPerGroup: 2, thirdSetSuperTiebreak: true, scoringKind: 'goals' as const
+    };
+
+    expect(drawOptionsForRequest('roundRobin', settings)).toEqual({ roundRobin: { legs: 1 }, scoring: { kind: 'goals' } });
+  });
+
+  it('reads the stored scoring kind, and a stored draw without one as the default', () => {
+    const defaults = {
+      thirdPlaceMatch: false, legs: 1, groupSizing: 'size' as const, groupCount: 2, groupSize: 4,
+      qualifiersPerGroup: 2, thirdSetSuperTiebreak: true, scoringKind: 'sets' as const
+    };
+
+    expect(drawFormatSettingsFromOptions({ scoring: { kind: 'goals', bestOf: 3, thirdSetSuperTiebreak: true } }, defaults).scoringKind)
+      .toBe('goals');
+    expect(drawFormatSettingsFromOptions({ scoring: { kind: 'Goals' } }, defaults).scoringKind).toBe('goals');
+    expect(drawFormatSettingsFromOptions({ scoring: { thirdSetSuperTiebreak: false } }, defaults).scoringKind).toBe('sets');
+    expect(drawFormatSettingsFromOptions({ scoring: { kind: 'points' } }, defaults).scoringKind).toBe('sets');
   });
 
   it('accepts empty or unsigned 64-bit decimal seeds only', () => {

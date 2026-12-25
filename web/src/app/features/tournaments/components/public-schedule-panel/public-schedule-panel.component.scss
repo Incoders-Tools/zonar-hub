@@ -306,6 +306,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // A goals draw (standings statistics S3): the same outlined pill as the draw match card.
+  &__draw {
+    padding: var(--zh-space-2xs) var(--zh-space-sm);
+    border: 1px solid var(--zh-border-strong);
+    border-radius: var(--zh-radius-pill);
+    color: var(--zh-text-primary);
+    font-size: var(--zh-font-size-2xs);
+    font-weight: 700;
+  }
+
   &__pending {
     color: var(--zh-text-muted);
     font-size: var(--zh-font-size-xs);

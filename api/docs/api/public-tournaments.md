@@ -65,7 +65,7 @@ The draw and schedule routes read the match schedule through `ZonarHub.Applicati
 
 ## PublicDraw
 
-The draw is resolved with its results when it is read. Winners and byes move into their next match, and standings are computed for each group and for a round robin. A stored result for a match the draw no longer has is ignored.
+The draw is resolved with its results when it is read. Winners and byes move into their next match, standings are computed for each group and for a round robin, and `statistics` tallies every participant over the whole draw. A stored result for a match the draw no longer has is ignored. Scoring, results, standings and statistics are described in [admin draws](admin-draws.md).
 
 ```json
 {
@@ -79,7 +79,7 @@ The draw is resolved with its results when it is read. Winners and byes move int
     "knockout": { "thirdPlaceMatch": false },
     "roundRobin": { "legs": 1 },
     "groups": { "groupCount": 2, "groupSize": null, "qualifiersPerGroup": 2 },
-    "scoring": { "bestOf": 3, "thirdSetSuperTiebreak": true }
+    "scoring": { "kind": "sets | goals", "bestOf": 3, "thirdSetSuperTiebreak": true }
   },
   "participants": [
     { "id": "p1", "displayName": "Pair 1", "members": ["Ana Pérez", "Bea Gómez"], "seedRank": 1 }
@@ -119,7 +119,9 @@ The draw is resolved with its results when it is read. Winners and byes move int
                 "courtName": "Central | null",
                 "scheduledAt": "2026-11-02T12:00:00Z | null",
                 "startedAt": "… | null",
-                "finishedAt": "… | null"
+                "finishedAt": "… | null",
+                "goals": { "home": 2, "away": 1 },
+                "penalties": { "home": 4, "away": 3 }
               },
               "schedule": { "date": "2026-11-20", "start": "09:00", "courtName": "Cancha 1" }
             }
@@ -127,13 +129,18 @@ The draw is resolved with its results when it is read. Winners and byes move int
         }
       ]
     }
+  ],
+  "statistics": [
+    { "participantId": "p1", "played": 2, "won": 2, "lost": 0, "setsFor": 4, "setsAgainst": 1,
+      "gamesFor": 25, "gamesAgainst": 17 }
   ]
 }
 ```
 
 - `groups` lists the groups of a group stage. A round robin has a single group with id `RR` that carries its standings. A knockout has `[]`.
 - A slot `kind` is one of `participant` (`participantId`), `bye`, `winnerOf` or `loserOf` (`matchId`), or `groupPosition` (`groupId`, `rank`). `resolvedParticipantId` names who plays in the slot once that is known. Members that are null are omitted.
-- `result` is `null` until a result, court or schedule is recorded. Round `name` is a localization key (`final`, `semifinal`, `matchday`, …).
+- `result` is `null` until a result, court or schedule is recorded. Round `name` is a localization key (`final`, `semifinal`, `matchday`, …). `goals` and `penalties` appear only in goals draws, when recorded; a goals draw (a level group or round-robin match) is `completed` with `winnerSide: null`.
+- Standing rows of a goals draw add `drawn`, `goalsFor`, `goalsAgainst` and `points`. `statistics` rows have the standing row shape of the draw's scoring kind without `position`; the list order is the rank, and it is `[]` while nothing was played.
 - `options` sections that the draw does not use are `null`. `scoring` is always present. A `seedRank` that is null is omitted.
 - `schedule` is the match's day, start and court from the [match schedule](admin-schedule.md), omitted while it has none. Dates and times are the tournament's local wall-clock times; `courtName` is the court's current name. The admin draw endpoints never return `schedule`.
 - The public draw never includes `separationKey`, `separationConflicts`, `registrationId`, court ids, the submitted request, or tournament, organization or tenant ids. The admin draw endpoints return the same shape plus those separation fields and `registrationId`.

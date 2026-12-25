@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using ZonarHub.Application.Abstractions;
+using ZonarHub.Application.Features.TournamentDraws;
+using ZonarHub.Domain.Draws.Results;
 using ZonarHub.Domain.Sports;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 
@@ -78,6 +81,7 @@ internal sealed class SportRepository(ZonarHubDbContext context) : ISportReposit
             nameof(SportRow.IconSource),
             nameof(SportRow.ModalityIds),
             nameof(SportRow.SortOrder),
+            nameof(SportRow.ScoringKind),
             nameof(SportRow.IsActive),
             nameof(SportRow.UpdatedAtUtc));
 
@@ -95,7 +99,10 @@ internal sealed class SportRepository(ZonarHubDbContext context) : ISportReposit
             r.SortOrder,
             r.IsActive,
             r.CreatedAtUtc,
-            r.UpdatedAtUtc);
+            r.UpdatedAtUtc,
+            DrawWireNames.TryParse(r.ScoringKind, out ScoringKind kind)
+                ? kind
+                : throw new JsonException($"Unknown stored scoring_kind '{r.ScoringKind}'."));
 
     private static SportRow ToRow(Sport s) => new()
     {
@@ -106,6 +113,7 @@ internal sealed class SportRepository(ZonarHubDbContext context) : ISportReposit
         IconSource = s.IconSource.ToString().ToLowerInvariant(),
         ModalityIds = s.ModalityIds.ToList(),
         SortOrder = s.SortOrder,
+        ScoringKind = s.ScoringKind.ToWireName(),
         IsActive = s.IsActive,
         CreatedAtUtc = s.CreatedAtUtc,
         UpdatedAtUtc = s.UpdatedAtUtc,

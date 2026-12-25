@@ -216,7 +216,7 @@ describe('AdminDrawPlannerPageComponent', () => {
     expect(body.format).toBe('singleElimination');
     expect(body.participationFormat).toBe('pair');
     expect(body.randomization).toEqual({ mode: 'seeded' });
-    expect(body.options).toEqual({ knockout: { thirdPlaceMatch: true }, scoring: { thirdSetSuperTiebreak: true } });
+    expect(body.options).toEqual({ knockout: { thirdPlaceMatch: true }, scoring: { kind: 'sets', thirdSetSuperTiebreak: true } });
     expect(body.participants[0]).toEqual({
       id: 'p1', displayName: 'Ana / Bea', members: ['Ana', 'Bea'], seedRank: 1, separationKey: 'Club Norte'
     });
@@ -506,6 +506,80 @@ describe('AdminDrawPlannerPageComponent', () => {
 
       expect(component.form.controls.thirdPlaceMatch.value).toBeFalse();
       expect(component.form.controls.thirdSetSuperTiebreak.value).toBeFalse();
+    });
+  });
+
+  describe('scoring kind (S3)', () => {
+    function scoringCard(kind: 'sets' | 'goals'): HTMLInputElement {
+      const input = element.querySelector<HTMLInputElement>(`[data-field="scoring-kind"] [data-value="${kind}"] input`);
+      if (!input) throw new Error(`scoring kind ${kind} not rendered`);
+      return input;
+    }
+
+    function superTiebreakSwitch(): HTMLInputElement | null {
+      return element.querySelector<HTMLInputElement>('zh-switch[formcontrolname="thirdSetSuperTiebreak"] input');
+    }
+
+    it('defaults a new draw to the goals kind of the tournament sport, hides the super tie-break and sends the kind', async () => {
+      lookups = { sports: [{ id: 's-1', name: 'Fútbol', scoringKind: 'goals' }] };
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+
+      expect(text('[data-field="scoring-kind"]')).toContain('Forma de puntuar');
+      expect(scoringCard('goals').checked).toBeTrue();
+      expect(scoringCard('sets').checked).toBeFalse();
+      expect(superTiebreakSwitch()).toBeNull();
+
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani']]);
+      await click('preview');
+
+      expect(lastRequest(drawRepo.preview).options).toEqual({ knockout: { thirdPlaceMatch: false }, scoring: { kind: 'goals' } });
+    });
+
+    it('defaults to sets with the super tie-break when the sport scores by sets or is unknown', async () => {
+      lookups = { sports: [{ id: 's-1', name: 'Pádel', scoringKind: 'sets' }] };
+      drawRepo.saveDraft.and.resolveTo(draftDraw());
+      await render();
+
+      expect(scoringCard('sets').checked).toBeTrue();
+      expect(superTiebreakSwitch()).not.toBeNull();
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani']]);
+      await click('save');
+      expect(lastRequest(drawRepo.saveDraft).options.scoring).toEqual({ kind: 'sets', thirdSetSuperTiebreak: true });
+    });
+
+    it('lets the admin switch the kind: goals hides the super tie-break and the request follows', async () => {
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+      expect(scoringCard('sets').checked).toBeTrue();
+
+      scoringCard('goals').click();
+      fixture.detectChanges();
+      expect(superTiebreakSwitch()).toBeNull();
+
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani']]);
+      await click('preview');
+      expect(lastRequest(drawRepo.preview).options.scoring).toEqual({ kind: 'goals' });
+
+      scoringCard('sets').click();
+      fixture.detectChanges();
+      expect(superTiebreakSwitch()).not.toBeNull();
+    });
+
+    it('loads the kind of a stored draw, and a stored draw without one as sets, whatever the sport says', async () => {
+      lookups = { sports: [{ id: 's-1', name: 'Fútbol', scoringKind: 'goals' }] };
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+      expect(scoringCard('sets').checked).toBeTrue();
+
+      const goalsDraw = draftDraw();
+      goalsDraw.options = { knockout: { thirdPlaceMatch: false }, scoring: { kind: 'goals', bestOf: 3, thirdSetSuperTiebreak: true } };
+      lookups = { sports: [{ id: 's-1', name: 'Pádel', scoringKind: 'sets' }] };
+      drawRepo.get.and.resolveTo(goalsDraw);
+      await component.reload();
+      fixture.detectChanges();
+      expect(scoringCard('goals').checked).toBeTrue();
+      expect(superTiebreakSwitch()).toBeNull();
     });
   });
 
@@ -899,6 +973,22 @@ describe('AdminDrawPlannerPageComponent', () => {
       expect(element.querySelector('[data-hint="result-entry-preview"]')).not.toBeNull();
       expect(element.querySelector('[data-hint="result-entry"]')).toBeNull();
       expect(element.querySelector('[data-entry]')).withContext('no result entry marks on a preview').toBeNull();
+    });
+
+    it('shows the tournament statistics below the bracket of the saved draw, not of a preview (standings statistics S2)', async () => {
+      // A draft without results: a draw with results locks the preview.
+      drawRepo.get.and.resolveTo(draftDraw());
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+
+      const bracket = () => fixture.debugElement.query(By.directive(TournamentBracketComponent)).componentInstance as TournamentBracketComponent;
+      expect(bracket().showStatistics()).toBeTrue();
+      expect(element.querySelector('.draw-admin__result app-draw-statistics-table')).not.toBeNull();
+
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani']]);
+      await click('preview');
+      expect(bracket().showStatistics()).toBeFalse();
+      expect(element.querySelector('.draw-admin__result app-draw-statistics-table')).toBeNull();
     });
 
     it('marks the matches of the saved draw as result entry points (S2)', async () => {

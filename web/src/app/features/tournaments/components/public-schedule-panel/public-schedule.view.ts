@@ -6,6 +6,12 @@ import {
   formatScheduleShortDay,
   formatScheduleTime
 } from '../../../../shared/components/tournament-bracket/match-schedule.format';
+import {
+  formatGoalsScore,
+  formatPenalties,
+  formatSetsScore,
+  isGoalsDraw
+} from '../../../../shared/components/tournament-bracket/draw-view.model';
 
 /**
  * Presentation model of the public "Programación" view (`odd/tasks/match-scheduling.md`, S5): scheduled matches grouped
@@ -35,8 +41,13 @@ export interface ScheduleRowView {
   /** Null while the match has not started. */
   status: DrawMatchStatus | null;
   statusLabel: string | null;
-  /** `6-4, 7-6(5)` from the home side; the API text when it sends one; empty without sets. */
+  /**
+   * `6-4, 7-6(5)` from the home side; `2 – 1` or `2 – 2 (4–3 pen.)` for goals (standings statistics S3); the API text
+   * when it sends one; empty without a score.
+   */
   scoreText: string;
+  /** A completed goals match level without a winner nor a shoot-out (a group or round-robin draw): shown as "Empate". */
+  isDraw: boolean;
 }
 
 export interface ScheduleDayView {
@@ -87,9 +98,12 @@ function row(item: PublicScheduleItem, locale: AppLocale, t: Translate): Schedul
     const name = item.participants[index] ?? '';
     return { name: name || t('bracket.tbd'), isWinner: winner, isPending: !name };
   };
-  const scoreText = result
-    ? result.text ?? result.sets.map(set => `${set.home}-${set.away}${set.tiebreak ? `(${set.tiebreak.home}-${set.tiebreak.away})` : ''}`).join(', ')
+  const goals = result?.goals ?? null;
+  const penalties = goals ? result?.penalties ?? null : null;
+  const goalsText = goals
+    ? [formatGoalsScore(goals), penalties ? formatPenalties(penalties, t) : ''].filter(Boolean).join(' ')
     : '';
+  const scoreText = result ? result.text ?? (goalsText || formatSetsScore(result.sets)) : '';
   return {
     matchId: item.matchId,
     time: formatScheduleTime(item.date, item.start, locale),
@@ -100,7 +114,8 @@ function row(item: PublicScheduleItem, locale: AppLocale, t: Translate): Schedul
     away: side(1, result?.winnerSide === 'away'),
     status: result?.status ?? null,
     statusLabel: result ? t(`bracket.status.${result.status}`) : null,
-    scoreText
+    scoreText,
+    isDraw: result ? isGoalsDraw(result.status, result.winnerSide, goals, penalties) : false
   };
 }
 

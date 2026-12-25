@@ -12,18 +12,24 @@ namespace ZonarHub.Application.Features.TournamentDraws.Preview;
 public sealed record PreviewTournamentDrawCommand(Guid TournamentId, TournamentDrawRequestBody Body)
     : IRequest<Result<TournamentDrawResponse>>;
 
+/// <remarks>
+/// A request without a scoring kind takes the tournament sport's (<see cref="TournamentDrawScope.SportScoringKindAsync"/>).
+/// </remarks>
 public sealed class PreviewTournamentDrawHandler
     : IRequestHandler<PreviewTournamentDrawCommand, Result<TournamentDrawResponse>>
 {
     private readonly TournamentDrawScope _scope;
+    private readonly ISportRepository _sports;
 
     public PreviewTournamentDrawHandler(
         ICurrentUser currentUser,
         IUserRepository users,
         IOrganizationRepository organizations,
-        ITournamentAdminRepository tournaments)
+        ITournamentAdminRepository tournaments,
+        ISportRepository sports)
     {
         _scope = new TournamentDrawScope(currentUser, users, organizations, tournaments);
+        _sports = sports;
     }
 
     public async Task<Result<TournamentDrawResponse>> Handle(
@@ -34,7 +40,9 @@ public sealed class PreviewTournamentDrawHandler
         if (tournament.IsFailure)
             return Result.Failure<TournamentDrawResponse>(tournament.Error);
 
-        var submission = TournamentDrawRequestMapper.ToSubmission(request.Body);
+        var submission = TournamentDrawRequestMapper.ToSubmission(
+            request.Body,
+            await TournamentDrawScope.SportScoringKindAsync(_sports, tournament.Value, cancellationToken));
         if (submission.IsFailure)
             return Result.Failure<TournamentDrawResponse>(submission.Error);
 

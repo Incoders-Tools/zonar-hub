@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api-base-url.token';
-import { Sport } from '../../models';
+import { ScoringKind, Sport, toScoringKind } from '../../models';
 import { SportRepository } from '../sport.repository';
 import { extractApiErrorCode } from './api-error.util';
 
@@ -15,6 +15,8 @@ interface SportApiDto {
   modalityIds: string[];
   isActive: boolean;
   sortOrder: number;
+  /** Absent on an API without scoring kinds: read as `sets`. */
+  scoringKind?: ScoringKind;
   createdAt: string;
   updatedAt: string;
 }
@@ -31,6 +33,7 @@ interface ScopedSportEntryDto {
   iconSource: 'unicode' | 'svg';
   sortOrder: number;
   isEnabled: boolean;
+  scoringKind?: ScoringKind;
 }
 
 interface ScopedSportsResponse {
@@ -44,6 +47,7 @@ interface CreateSportRequest {
   iconSource: 'unicode' | 'svg';
   modalityIds: string[];
   sortOrder: number;
+  scoringKind: ScoringKind;
 }
 
 interface UpdateSportRequest {
@@ -53,6 +57,7 @@ interface UpdateSportRequest {
   modalityIds: string[];
   sortOrder: number;
   isActive: boolean;
+  scoringKind: ScoringKind;
 }
 
 interface SetScopedSportsRequest {
@@ -98,7 +103,8 @@ export class ApiSportRepository implements SportRepository {
         icon: sport.icon,
         iconSource: sport.iconSource,
         modalityIds: sport.modalityIds,
-        sortOrder: sport.sortOrder
+        sortOrder: sport.sortOrder,
+        scoringKind: sport.scoringKind ?? 'sets'
       };
 
       const created = await firstValueFrom(this.http.post<SportApiDto>(this.endpoint, request));
@@ -121,7 +127,8 @@ export class ApiSportRepository implements SportRepository {
         iconSource: changes.iconSource ?? current.iconSource,
         modalityIds: changes.modalityIds ?? current.modalityIds,
         isActive: changes.isActive ?? current.isActive,
-        sortOrder: changes.sortOrder ?? current.sortOrder
+        sortOrder: changes.sortOrder ?? current.sortOrder,
+        scoringKind: changes.scoringKind ?? current.scoringKind ?? 'sets'
       };
 
       const updated = await firstValueFrom(this.http.put<SportApiDto>(`${this.endpoint}/${id}`, request));
@@ -200,6 +207,7 @@ export class ApiSportRepository implements SportRepository {
       modalityIds: dto.modalityIds,
       isActive: dto.isActive,
       sortOrder: dto.sortOrder,
+      scoringKind: toScoringKind(dto.scoringKind),
       createdAt: dto.createdAt,
       updatedAt: dto.updatedAt
     };
@@ -215,6 +223,7 @@ export class ApiSportRepository implements SportRepository {
       modalityIds: [],
       isActive: dto.isEnabled,
       sortOrder: dto.sortOrder,
+      scoringKind: toScoringKind(dto.scoringKind),
       createdAt: '',
       updatedAt: ''
     };

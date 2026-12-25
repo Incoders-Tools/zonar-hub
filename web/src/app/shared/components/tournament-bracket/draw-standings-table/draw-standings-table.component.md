@@ -2,16 +2,28 @@
 
 ## Purpose
 
-Read-only standings of a group or a round robin: position, pair, played, won, lost, set difference and game difference, in the order the API resolver returns (D4). Internal building block of `app-tournament-bracket`.
+Read-only standings of a group or a round robin, in the order the API resolver returns (D4), with the totals for, against and difference (standings statistics S1, S3). Internal building block of `app-tournament-bracket` and of `app-draw-statistics-table`.
 
 It is a plain semantic table instead of `app-data-table` on purpose: standings must keep the API order (no user sorting), have no selection, actions or pagination, and must stay compact inside a group card.
 
+## Variants (columns)
+
+| Scoring kind | Columns |
+|---|---|
+| `sets` | #, Pareja / Equipo / Jugador, PJ, PG, PP, Sets (AF, EC, Dif.), Games (AF, EC, Dif.) |
+| `goals` | #, Equipo, PJ, PG, PE, PP, GF, GC, DG, Pts |
+
+Sets and Games are column groups (`scope="colgroup"`) over two header rows. In goals tables the points column carries a soft brand tint, since points decide the order.
+
 ## Inputs
 
-| Input | Type | Description |
-|---|---|---|
-| `rows` | `DrawStandingRowView[]` | Prepared by `buildDrawView` (differences already signed, `+3` / `-2` / `0`). |
-| `caption` | `string` | Translated caption, for example "Group A standings" (visually hidden). |
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `rows` | `DrawStandingRowView[]` | required | Prepared by `buildDrawView` / `buildDrawStatistics`: totals as sent by the API, differences computed and signed (`+3`, `0`, `−2` with a minus sign). |
+| `caption` | `string` | required | Translated caption, for example "Posiciones del Grupo A" (visually hidden). |
+| `scoringKind` | `'sets' \| 'goals'` | `'sets'` | Column set (the draw's `options.scoring.kind`). |
+| `participationFormat` | `'individual' \| 'pair' \| 'team'` | `'pair'` | Participant column name: Jugador, Pareja or Equipo. Goals tables always say Equipo. |
+| `numbering` | `'position' \| 'rank'` | `'position'` | Title of the `#` column: the standings position, or the place in the tournament statistics. |
 
 ## Outputs
 
@@ -23,20 +35,24 @@ None.
 
 ## States
 
-Normal rows and a highlighted row (`highlightParticipantId` of the parent). An empty `rows` array renders headers only; the parent hides the table when there are no standings.
+Normal rows and a highlighted row (`highlightParticipantId` of the parent). An empty `rows` array renders headers only; the parents hide the table (round robin) or show an empty state (statistics) instead.
 
 ## Accessibility notes
 
-`caption` names the table; column headers use `scope="col"` and `abbr` with the full name in `title`; the pair cell is the row header (`scope="row"`).
+`caption` names the table; column headers use `scope="col"` (`colgroup` for Sets and Games) and `abbr` with the full name in `title` ("Sets a favor", "Diferencia de gol"); the participant cell is the row header (`scope="row"`). Differences keep their sign in text, never by colour alone.
+
+## Responsive behaviour
+
+The table scrolls sideways inside its container. The `#` and participant columns are sticky (`position: sticky`) over an opaque `--standings-bg` (default `--zh-surface-elevated`, the card surface), so the figures pass under them. On phones the participant name wraps (8–12rem) instead of widening the table.
 
 ## i18n notes
 
-`bracket.standings.*` keys (short and full header names) in es, en and pt.
+`bracket.standings.*` (short and full header names, `team`, `player`, `setsGroup`, `forShort`, `goalsFor`, `points`, ...) and `bracket.statistics.rank`, in es, en and pt.
 
 ## Theming notes
 
-Tokens only: `--zh-border-subtle`, `--zh-text-*`, `--zh-surface-selected` for the highlighted row. Scrolls horizontally on narrow containers.
+Tokens only: `--zh-border-*`, `--zh-text-*`, `--zh-surface-selected` for the highlighted row (laid over the opaque surface), `--zh-primary-soft` for the points column. A host on another surface sets `--standings-bg`.
 
 ## Reuse guidance
 
-Use through `app-tournament-bracket`. Do not sort or recompute standings here.
+Use through `app-tournament-bracket` or `app-draw-statistics-table`. Do not sort or recompute standings here; the differences come from `draw-view.model.ts`.

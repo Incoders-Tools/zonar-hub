@@ -1,27 +1,64 @@
-<div class="standings">
-  <table class="standings__table">
+<!-- Scrolls sideways on narrow screens; the number and participant columns stay put -->
+<div class="standings standings--scroll">
+  <table class="standings__table" [attr.data-scoring]="scoringKind()">
     <caption class="standings__caption">{{ caption() }}</caption>
     <thead>
-      <tr>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.position' | t">{{ 'bracket.standings.positionShort' | t }}</abbr></th>
-        <th scope="col" class="standings__pair-head">{{ 'bracket.standings.pair' | t }}</th>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.played' | t">{{ 'bracket.standings.playedShort' | t }}</abbr></th>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.won' | t">{{ 'bracket.standings.wonShort' | t }}</abbr></th>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.lost' | t">{{ 'bracket.standings.lostShort' | t }}</abbr></th>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.sets' | t">{{ 'bracket.standings.setsShort' | t }}</abbr></th>
-        <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.games' | t">{{ 'bracket.standings.gamesShort' | t }}</abbr></th>
-      </tr>
+      @if (scoringKind() === 'goals') {
+        <tr>
+          <th scope="col" class="standings__num standings__sticky-num"><abbr [attr.title]="numberTitleKey() | t">{{ 'bracket.standings.positionShort' | t }}</abbr></th>
+          <th scope="col" class="standings__pair-head standings__sticky-name">{{ participantKey() | t }}</th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.played' | t">{{ 'bracket.standings.playedShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.won' | t">{{ 'bracket.standings.wonShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.drawn' | t">{{ 'bracket.standings.drawnShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.lost' | t">{{ 'bracket.standings.lostShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.goalsFor' | t">{{ 'bracket.standings.goalsForShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.goalsAgainst' | t">{{ 'bracket.standings.goalsAgainstShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.goalDifference' | t">{{ 'bracket.standings.goalDifferenceShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num standings__points-head"><abbr [attr.title]="'bracket.standings.points' | t">{{ 'bracket.standings.pointsShort' | t }}</abbr></th>
+        </tr>
+      } @else {
+        <tr>
+          <th scope="col" rowspan="2" class="standings__num standings__sticky-num"><abbr [attr.title]="numberTitleKey() | t">{{ 'bracket.standings.positionShort' | t }}</abbr></th>
+          <th scope="col" rowspan="2" class="standings__pair-head standings__sticky-name">{{ participantKey() | t }}</th>
+          <th scope="col" rowspan="2" class="standings__num"><abbr [attr.title]="'bracket.standings.played' | t">{{ 'bracket.standings.playedShort' | t }}</abbr></th>
+          <th scope="col" rowspan="2" class="standings__num"><abbr [attr.title]="'bracket.standings.won' | t">{{ 'bracket.standings.wonShort' | t }}</abbr></th>
+          <th scope="col" rowspan="2" class="standings__num"><abbr [attr.title]="'bracket.standings.lost' | t">{{ 'bracket.standings.lostShort' | t }}</abbr></th>
+          <th scope="colgroup" colspan="3" class="standings__group-head">{{ 'bracket.standings.setsGroup' | t }}</th>
+          <th scope="colgroup" colspan="3" class="standings__group-head">{{ 'bracket.standings.gamesGroup' | t }}</th>
+        </tr>
+        <tr>
+          <th scope="col" class="standings__num standings__group-start"><abbr [attr.title]="'bracket.standings.setsFor' | t">{{ 'bracket.standings.forShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.setsAgainst' | t">{{ 'bracket.standings.againstShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.sets' | t">{{ 'bracket.standings.differenceShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num standings__group-start"><abbr [attr.title]="'bracket.standings.gamesFor' | t">{{ 'bracket.standings.forShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.gamesAgainst' | t">{{ 'bracket.standings.againstShort' | t }}</abbr></th>
+          <th scope="col" class="standings__num"><abbr [attr.title]="'bracket.standings.games' | t">{{ 'bracket.standings.differenceShort' | t }}</abbr></th>
+        </tr>
+      }
     </thead>
     <tbody>
       @for (row of rows(); track row.participantId) {
         <tr [class.standings__row--highlighted]="row.isHighlighted">
-          <td class="standings__num standings__position">{{ row.position }}</td>
-          <th scope="row" class="standings__pair">{{ row.name }}</th>
+          <td class="standings__num standings__position standings__sticky-num">{{ row.position }}</td>
+          <th scope="row" class="standings__pair standings__sticky-name">{{ row.name }}</th>
           <td class="standings__num">{{ row.played }}</td>
           <td class="standings__num">{{ row.won }}</td>
-          <td class="standings__num">{{ row.lost }}</td>
-          <td class="standings__num">{{ row.setsDiff }}</td>
-          <td class="standings__num">{{ row.gamesDiff }}</td>
+          @if (scoringKind() === 'goals') {
+            <td class="standings__num">{{ row.drawn }}</td>
+            <td class="standings__num">{{ row.lost }}</td>
+            <td class="standings__num">{{ row.goalsFor }}</td>
+            <td class="standings__num">{{ row.goalsAgainst }}</td>
+            <td class="standings__num standings__diff">{{ row.goalsDiff }}</td>
+            <td class="standings__num standings__points">{{ row.points }}</td>
+          } @else {
+            <td class="standings__num">{{ row.lost }}</td>
+            <td class="standings__num standings__group-start">{{ row.setsFor }}</td>
+            <td class="standings__num">{{ row.setsAgainst }}</td>
+            <td class="standings__num standings__diff">{{ row.setsDiff }}</td>
+            <td class="standings__num standings__group-start">{{ row.gamesFor }}</td>
+            <td class="standings__num">{{ row.gamesAgainst }}</td>
+            <td class="standings__num standings__diff">{{ row.gamesDiff }}</td>
+          }
         </tr>
       }
     </tbody>

@@ -225,6 +225,29 @@ describe('ApiPublicTournamentRepository', () => {
       ]);
     });
 
+    it('keeps the goals and penalties of a goal result, and drops malformed ones (standings statistics S3)', async () => {
+      const result = repository.getSchedule('copa verano');
+
+      http.expectOne(scheduleUrl).flush({
+        items: [
+          {
+            matchId: 'KO-R1-M1', roundName: 'final', date: '2026-12-26', start: '09:00', courtName: null, participants: ['A', 'B'],
+            result: { status: 'completed', sets: [], winnerSide: 'away', goals: { home: 2, away: 2 }, penalties: { home: 3, away: 4 } }
+          },
+          {
+            matchId: 'KO-R1-M2', roundName: 'final', date: '2026-12-26', start: '10:00', courtName: null, participants: ['C', 'D'],
+            result: { status: 'completed', sets: [], winnerSide: null, goals: { home: -1, away: 'x' }, penalties: null }
+          }
+        ]
+      });
+
+      const [withGoals, malformed] = await result;
+      expect(withGoals.result).toEqual({
+        status: 'completed', sets: [], winnerSide: 'away', goals: { home: 2, away: 2 }, penalties: { home: 3, away: 4 }
+      });
+      expect(malformed.result).toEqual({ status: 'completed', sets: [], winnerSide: null });
+    });
+
     it('keeps a result sent as plain text', async () => {
       const result = repository.getSchedule('copa verano');
 

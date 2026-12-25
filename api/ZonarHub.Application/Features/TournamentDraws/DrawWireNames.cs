@@ -54,6 +54,10 @@ public static class DrawWireNames
         (MatchSide.Home, "home"),
         (MatchSide.Away, "away"));
 
+    private static readonly WireMap<ScoringKind> ScoringKinds = new(
+        (ScoringKind.Sets, "sets"),
+        (ScoringKind.Goals, "goals"));
+
     private static readonly WireMap<TournamentDrawStatus> DrawStatuses = new(
         (TournamentDrawStatus.Draft, "draft"),
         (TournamentDrawStatus.Published, "published"));
@@ -74,6 +78,9 @@ public static class DrawWireNames
 
     public static string ToWireName(this TournamentDrawStatus value) => DrawStatuses.Name(value);
 
+    /// <summary><c>sets</c> or <c>goals</c>: the draw scoring kind and the sport's <c>scoringKind</c>.</summary>
+    public static string ToWireName(this ScoringKind value) => ScoringKinds.Name(value);
+
     public static bool TryParse(string? name, out DrawFormat value) => Formats.TryParse(name, out value);
 
     public static bool TryParse(string? name, out ParticipationFormat value) => ParticipationFormats.TryParse(name, out value);
@@ -89,6 +96,8 @@ public static class DrawWireNames
     public static bool TryParse(string? name, out MatchSide value) => MatchSides.TryParse(name, out value);
 
     public static bool TryParse(string? name, out TournamentDrawStatus value) => DrawStatuses.TryParse(name, out value);
+
+    public static bool TryParse(string? name, out ScoringKind value) => ScoringKinds.TryParse(name, out value);
 
     private sealed class WireMap<TEnum>
         where TEnum : struct, Enum

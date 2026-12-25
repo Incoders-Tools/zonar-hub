@@ -1,8 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DrawMatchDetailComponent } from './draw-match-detail.component';
-import { DrawKnockoutPhaseView, DrawMatchView, buildDrawView } from '../draw-view.model';
+import { DrawKnockoutPhaseView, DrawMatchView, DrawRoundRobinPhaseView, buildDrawView } from '../draw-view.model';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { buildEightPairKnockoutDraw } from '../../../../core/models/tournament-draw.testing';
+import {
+  buildEightPairKnockoutDraw,
+  buildGoalsKnockoutDraw,
+  buildGoalsRoundRobinDraw
+} from '../../../../core/models/tournament-draw.testing';
 
 describe('DrawMatchDetailComponent', () => {
   let fixture: ComponentFixture<DrawMatchDetailComponent>;
@@ -101,5 +105,39 @@ describe('DrawMatchDetailComponent', () => {
     expect(text(element.querySelector('.match-detail__title'))).toBe('Match details');
     expect(text(element.querySelector('.match-detail__duration'))).toBe('1 h 25 min');
     i18n.setLocale('es');
+  });
+
+  describe('goals scores (standings statistics S3)', () => {
+    const translate = (key: string) => i18n.translate(key);
+    const headers = () => Array.from(element.querySelectorAll('.match-detail__score thead th')).map(text);
+    /** Cell texts without the decorative check icon (its ligature name is text). */
+    const cells = () => Array.from(element.querySelectorAll('.match-detail__score tbody tr')).map(tr => Array.from(tr.children).map(cell => {
+      const copy = cell.cloneNode(true) as Element;
+      copy.querySelectorAll('mat-icon').forEach(icon => icon.remove());
+      return text(copy);
+    }));
+
+    it('shows the goals of each team and the winner, without set columns', () => {
+      render((buildDrawView(buildGoalsRoundRobinDraw(), translate).phases[0] as DrawRoundRobinPhaseView).matchdays[0].matches[0]);
+
+      expect(headers()).toEqual(['Equipo', 'Goles']);
+      expect(cells()).toEqual([['Club Norte Ganador', '2'], ['Unión Oeste', '1']]);
+      expect(element.querySelector('.match-detail__draw')).toBeNull();
+    });
+
+    it('states a draw in text and marks no winner', () => {
+      render((buildDrawView(buildGoalsRoundRobinDraw(), translate).phases[0] as DrawRoundRobinPhaseView).matchdays[0].matches[1]);
+
+      expect(cells()).toEqual([['Atlético Sur', '1'], ['Deportivo Este', '1']]);
+      expect(element.querySelector('.match-detail__row--winner')).toBeNull();
+      expect(text(element.querySelector('.match-detail__draw'))).toBe('Empate');
+    });
+
+    it('adds the penalties column when a shoot-out decided the match', () => {
+      render((buildDrawView(buildGoalsKnockoutDraw(), translate).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0]);
+
+      expect(headers()).toEqual(['Equipo', 'Goles', 'Penales']);
+      expect(cells()).toEqual([['Club Norte Ganador', '2', '4'], ['Unión Oeste', '2', '3']]);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   DrawCourt,
   DrawParticipant,
+  ScoringKind,
   Tournament,
   TournamentDraw,
   TournamentDrawMatchResultRequest,
@@ -41,6 +42,7 @@ export class DrawPlannerService {
   private readonly errorState = signal<string | null>(null);
   private readonly courtsState = signal<DrawCourt[]>([]);
   private readonly courtsStatusState = signal<DrawCourtsStatus>('idle');
+  private readonly sportScoringKindState = signal<ScoringKind>('sets');
   /** Tournament the cached courts belong to. */
   private courtsTournamentId: string | null = null;
 
@@ -54,6 +56,8 @@ export class DrawPlannerService {
   readonly error = this.errorState.asReadonly();
   readonly courts = this.courtsState.asReadonly();
   readonly courtsStatus = this.courtsStatusState.asReadonly();
+  /** Scoring kind of the tournament sport (S3), the default of a new draw; `sets` when the catalog is unavailable. */
+  readonly sportScoringKind = this.sportScoringKindState.asReadonly();
 
   readonly hasResults = computed(() => tournamentDrawHasResults(this.drawState()));
   /** The draw shown in the page: the unsaved preview first, else the stored draw. */
@@ -77,6 +81,7 @@ export class DrawPlannerService {
         this.displayNames.loadLookups()
       ]);
       this.tournamentState.set(tournament ? withTournamentDisplayNames(tournament, lookups) : null);
+      this.sportScoringKindState.set(lookups.sports?.find(sport => sport.id === tournament?.sportId)?.scoringKind ?? 'sets');
       this.drawState.set(draw);
     } catch (error) {
       this.errorState.set(error instanceof Error ? error.message : 'common.unexpectedError');

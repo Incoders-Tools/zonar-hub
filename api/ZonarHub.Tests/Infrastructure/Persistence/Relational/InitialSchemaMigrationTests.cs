@@ -111,6 +111,9 @@ public sealed class InitialSchemaMigrationTests(PostgreSqlFixture fixture)
             await context.Sports.OrderBy(s => s.SortOrder).Select(s => s.Key).ToListAsync());
         var padel = await context.Sports.SingleAsync(s => s.Key == "padel");
         Assert.Equal(("padel", "svg"), (padel.Icon, padel.IconSource));
+        Assert.Equal(
+            [("padel", "sets"), ("tenis", "sets"), ("futbol", "goals"), ("rugby", "goals"), ("pickleball", "sets")],
+            (await context.Sports.OrderBy(s => s.SortOrder).ToListAsync()).Select(s => (s.Key, s.ScoringKind)));
 
         Assert.Equal(
             ["auth.change_email", "auth.invite_user", "auth.magic_link", "auth.password_reset", "auth.reauthentication",

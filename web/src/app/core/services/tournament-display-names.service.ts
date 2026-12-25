@@ -12,7 +12,8 @@ export interface TournamentNameLookups {
   categories?: readonly Pick<Category, 'id' | 'name'>[];
   genders?: readonly Pick<Gender, 'id' | 'name'>[];
   modalities?: readonly Pick<TournamentModality, 'id' | 'key' | 'nameEs'>[];
-  sports?: readonly Pick<Sport, 'id' | 'name'>[];
+  /** `scoringKind` gives the draw planner the default scoring of the tournament sport (S3). */
+  sports?: readonly Pick<Sport, 'id' | 'name' | 'scoringKind'>[];
 }
 
 /** Every complex of the tournament: `complexIds` when the form set several, else its single `complexId`. */
