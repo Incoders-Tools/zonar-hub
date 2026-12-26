@@ -1,5 +1,5 @@
 .profile-page {
-  padding: var(--zh-space-lg);
+  padding: var(--zh-admin-page-padding, var(--zh-space-lg));
   max-width: 800px;
   margin: 0 auto;
 
@@ -183,7 +183,7 @@
 
 @media (max-width: 599px) {
   .profile-page {
-    padding: var(--zh-space-md);
+    padding: var(--zh-admin-page-padding, var(--zh-space-md));
   }
 
   .profile-card {

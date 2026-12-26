@@ -168,3 +168,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// Phones: a form dialog fills the screen instead of floating as a narrow card (round 4 S3).
+// Include `dialog-overlay-phone` in the fixed overlay and `dialog-panel-phone` in its panel.
+@mixin dialog-overlay-phone {
+  @include mobile {
+    align-items: stretch;
+    padding: 0;
+  }
+}
+
+@mixin dialog-panel-phone {
+  @include mobile {
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    height: 100dvh;
+    padding: var(--zh-space-sm);
+    padding-bottom: calc(var(--zh-space-sm) + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+}

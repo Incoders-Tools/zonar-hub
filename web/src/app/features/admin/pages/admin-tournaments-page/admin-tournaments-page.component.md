@@ -12,7 +12,7 @@ None.
 ## Dependencies
 - `TournamentsFacadeService` — component-scoped orchestration (load, filters, sorting, save, delete)
 - `PublicTournamentLinkService` — share URL `{origin}/tournaments/{publicSlug}` and clipboard copy with toast feedback
-- `AuthService`, `TenantContextService` (plan enforcement), `ActiveOrganizationService` (reload on organization change), `Router`
+- `ActiveOrganizationService` (reload on organization change), `Router`
 - `PermissionService` — shows the draw action only with the `draw-planner` tool
 - Shared: `ZhCollectionViewComponent`, `FilterPanelComponent`, `ConfirmDialogComponent`, `AsyncButtonComponent`, `HelpButtonComponent`, `SocialSharePreviewComponent`, `TranslatePipe`
 - `TournamentsFormComponent` — inline create/edit panel (see `tournaments-form/tournaments-form.component.md`)
@@ -26,8 +26,8 @@ None.
 
 ## Variants and States
 - Loading / empty / error — delegated to `ZhCollectionViewComponent`
-- Form panel — create or edit
-- Dialogs — delete, bulk delete, plan enforcement
+- Form panel — create or edit. "Create" always opens the form; the plan limit (1 tournament per calendar month on the initial plan) is enforced by the server and shown by the form as `tournaments.errors.plan_month_limit`.
+- Dialogs — delete, bulk delete
 - Share preview overlay
 - Changing the active organization closes the panel and dialogs and reloads.
 
@@ -38,7 +38,7 @@ The help button covers tournament management plus a "Public visibility and link"
 Row actions expose translated labels (`title`/`aria-label` in the table, visible text in cards).
 
 ## i18n
-`admin.tournaments.*` (including `admin.tournaments.share.*`, `admin.tournaments.actions.draw` and `admin.tournaments.help.public*`), `share.label`, `share.detail.*`, `share.capacity.max`, `registrations.capacity.unlimited`, `common.*`, `plan.enforcement.*` in es, en and pt.
+`admin.tournaments.*` (including `admin.tournaments.share.*`, `admin.tournaments.actions.draw` and `admin.tournaments.help.public*`), `share.label`, `share.detail.*`, `share.capacity.max`, `registrations.capacity.unlimited`, `common.*` in es, en and pt.
 
 ## Theming
 No page-specific colors; shared components carry the tokens.

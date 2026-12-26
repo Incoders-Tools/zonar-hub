@@ -1,4 +1,5 @@
 using ZonarHub.Domain.Common;
+using ZonarHub.Domain.Plans;
 
 namespace ZonarHub.Domain.Organizations;
 
@@ -17,6 +18,9 @@ public sealed class Organization : Entity<OrganizationId>
     public string? LogoUrl { get; private set; }
     public OrganizationPublicProfile PublicProfile { get; private set; } = OrganizationPublicProfile.Empty;
     public bool IsActive { get; private set; }
+
+    /// <summary>The organization's plan; a new organization gets <see cref="Plan.Initial"/>.</summary>
+    public Plan Plan { get; private set; } = Plan.Initial;
     public Guid CreatedByUserId { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
@@ -58,6 +62,7 @@ public sealed class Organization : Entity<OrganizationId>
             LogoUrl = string.IsNullOrWhiteSpace(logoUrl) ? null : logoUrl.Trim(),
             PublicProfile = publicProfile ?? OrganizationPublicProfile.Empty,
             IsActive = true,
+            Plan = Plan.Initial,
             CreatedByUserId = createdByUserId,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
@@ -76,9 +81,11 @@ public sealed class Organization : Entity<OrganizationId>
         Guid createdByUserId,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
-        OrganizationPublicProfile? publicProfile = null) =>
+        OrganizationPublicProfile? publicProfile = null,
+        Plan? plan = null) =>
         new(id)
         {
+            Plan = plan ?? Plan.Initial,
             TenantId = tenantId,
             DisplayName = displayName,
             LegalName = legalName,

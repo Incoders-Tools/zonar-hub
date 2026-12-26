@@ -52,7 +52,7 @@ Renderer genérico de colecciones que permite alternar entre tabla (`app-data-ta
 
 ## Comportamiento de template / estructura UI
 - Toolbar con toggle table/cards.
-- Modo inicial: valor guardado en `localStorage`; si no existe, `table` cuando `paginated` es true, `cards` cuando no lo es.
+- Modo inicial: valor guardado en `localStorage`; si no existe, `cards` en un teléfono (`(max-width: 599px)`, el breakpoint del mixin `mobile`: las columnas de una tabla no entran; `odd/tasks/production-review-round-4.md` S3), y en pantallas más anchas `table` cuando `paginated` (o `serverSide`) es true, `cards` cuando no lo es.
 - Modo tabla delega render, selección, sort, paginación y estados a `app-data-table`.
 - Modo cards gestiona sus propios estados y renderiza cards con template proyectado o JSON fallback.
 - Grilla de cards: `repeat(auto-fill, minmax(min(100%, 18rem), 1fr))`; cada card es el marco común (superficie `--zh-surface-card`, borde, `--zh-radius-md`, `--zh-elevation-sm`, hover/focus-within con `--zh-elevation-md`, sin desplazamiento con `prefers-reduced-motion`) y un *container* para las container queries.

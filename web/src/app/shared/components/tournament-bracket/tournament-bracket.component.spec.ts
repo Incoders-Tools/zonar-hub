@@ -12,7 +12,8 @@ import {
   buildGoalsRoundRobinDraw,
   buildGroupsThenKnockoutDraw,
   buildKnockoutDraw,
-  buildSixPairByeKnockoutDraw
+  buildSixPairByeKnockoutDraw,
+  buildTeamRoundRobinDraw
 } from '../../../core/models/tournament-draw.testing';
 import { DRAW_VIEW_MODE_STORAGE_KEY } from './draw-overview.rules';
 
@@ -102,12 +103,11 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(texts('.match-card__name', away)).toEqual(['Club Sur']);
     });
 
-    it('shows the games of each set right-aligned per side', () => {
+    it('shows one row per set below the pairs, home – away (S9)', () => {
       render(buildEightPairKnockoutDraw());
 
-      const [home, away] = rows('KO-R1-M2');
-      expect(texts('.match-card__set', home)).toEqual(['4', '6', '8']);
-      expect(texts('.match-card__set', away)).toEqual(['6', '3', '10']);
+      expect(texts('.set-scores__visual', card('KO-R1-M2'))).toEqual(['Set 1 4 – 6', 'Set 2 6 – 3', 'Super tie-break 8 – 10']);
+      expect(card('KO-R1-M2').querySelector('.match-card__set')).toBeNull();
     });
 
     it('shows the winner check only on the winning side', () => {
@@ -413,7 +413,7 @@ describe('TournamentBracketComponent (draw view)', () => {
       const column = element.querySelector('.draw-overview .draw-ko__column') as HTMLElement;
       expect(element.querySelector(`#${column.getAttribute('aria-labelledby')}`)?.classList).toContain('draw-overview-ko__round-title');
       const first = rows('KO-R1-M1');
-      expect(Array.from(first[0].querySelectorAll('.match-card__set')).map(text)).toEqual(['6', '6']);
+      expect(texts('.set-scores__visual', card('KO-R1-M1'))).toEqual(['Set 1 6 – 4', 'Set 2 6 – 3']);
       expect(text(first[0].querySelector('.match-card__seed'))).toBe('1');
       expect(first[0].querySelector('.match-card__names')?.getAttribute('title')).toBe('Gómez / Pérez');
       expect(card('KO-R1-M1').querySelector('.match-card__meta')).toBeNull();
@@ -472,6 +472,21 @@ describe('TournamentBracketComponent (draw view)', () => {
       render(buildFivePairRoundRobinDraw());
       expect(element.querySelector('.draw-rr--overview app-draw-standings-table')).not.toBeNull();
       expect(element.querySelector('.draw-rr--overview .draw-matchday__resting')).not.toBeNull();
+    });
+
+    it('gives the standings the width they need instead of a squeezed scroll box (round 4 S2)', () => {
+      for (const draw of [buildFivePairRoundRobinDraw(), buildGroupsThenKnockoutDraw()]) {
+        render(draw);
+        modeButton('overview').click();
+        fixture.detectChanges();
+
+        const tables = Array.from(element.querySelectorAll<HTMLElement>('.draw-overview .standings'));
+        expect(tables.length).toBeGreaterThan(0);
+        for (const table of tables) {
+          expect(table.classList).not.toContain('standings--scroll');
+          expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);
+        }
+      }
     });
 
     it('keeps the result entry affordance in the overview when interactive', () => {
@@ -632,6 +647,69 @@ describe('TournamentBracketComponent (draw view)', () => {
     });
   });
 
+  describe('teams and layout (production review round 4 S1, S2)', () => {
+    it('shows team names on every card and in the standings, never the members', () => {
+      render(buildTeamRoundRobinDraw());
+
+      expect(texts('.match-card__name', card('RR-R1-M1'))).toEqual(['Los Halcones', 'Deportivo Esquina']);
+      expect(texts('.draw-rr tbody .standings__pair')).toEqual(['Los Halcones', 'Real Potrero', 'Atlético Barrio', 'Deportivo Esquina']);
+      expect(text(element)).not.toMatch(/demo/i);
+      expect(element.querySelector('.match-card__set, .set-scores')).toBeNull();
+      expect(texts('.match-card__goals', card('RR-R1-M1'))).toEqual(['3', '1']);
+    });
+
+    it('names the standings participant column Equipo, Pareja or Jugador after the format', () => {
+      render(buildTeamRoundRobinDraw());
+      expect(text(element.querySelector('.draw-rr thead th:nth-child(2)'))).toBe('Equipo');
+
+      render(buildFivePairRoundRobinDraw());
+      expect(text(element.querySelector('.draw-rr thead th:nth-child(2)'))).toBe('Pareja');
+
+      render({ ...buildFivePairRoundRobinDraw(), participationFormat: 'individual' });
+      expect(text(element.querySelector('.draw-rr thead th:nth-child(2)'))).toBe('Jugador');
+    });
+
+    it('flows the matchdays in columns that fill the width, one column on a phone', () => {
+      render(buildFivePairRoundRobinDraw());
+      const matchdays = element.querySelector('.draw-rr .draw-matchdays') as HTMLElement;
+      const tracks = () => getComputedStyle(matchdays).gridTemplateColumns.split(' ').filter(Boolean);
+
+      // Widths stay inside the test window, so the page never overflows.
+      element.style.display = 'block';
+      element.style.width = '720px';
+      expect(getComputedStyle(matchdays).display).toBe('grid');
+      expect(tracks().length).toBe(2);
+      expect(Array.from(matchdays.children).every(child => child.classList.contains('draw-matchday'))).toBeTrue();
+      expect(parseFloat(tracks()[0])).toBeGreaterThanOrEqual(260);
+
+      element.style.width = '360px';
+      expect(tracks().length).toBe(1);
+    });
+
+    it('flows the group matchdays in columns inside each group', () => {
+      render(buildGroupsThenKnockoutDraw());
+      element.style.display = 'block';
+      element.style.width = '760px';
+
+      const matchdays = element.querySelector('.draw-group .draw-matchdays') as HTMLElement;
+      expect(getComputedStyle(matchdays).display).toBe('grid');
+      expect(getComputedStyle(matchdays).gridTemplateColumns.split(' ').length).toBeGreaterThan(1);
+    });
+
+    it('lays the knockout list rounds out in a multi-column card grid', () => {
+      render(buildKnockoutDraw(16));
+      modeButton('list').click();
+      fixture.detectChanges();
+      element.style.display = 'block';
+      element.style.width = '720px';
+
+      const cards = element.querySelector('.draw-list__cards') as HTMLElement;
+      const tracks = getComputedStyle(cards).gridTemplateColumns.split(' ');
+      expect(tracks.length).toBe(2);
+      expect(parseFloat(tracks[0])).toBeGreaterThanOrEqual(260);
+    });
+  });
+
   describe('goals draws (standings statistics S3)', () => {
     it('shows the goals standings columns and goal scores in the round robin', () => {
       render(buildGoalsRoundRobinDraw());
@@ -694,7 +772,7 @@ describe('TournamentBracketComponent (draw view)', () => {
       expect(text(dialog.querySelector('.match-detail__round'))).toBe('Cuartos de final');
       expect(text(dialog.querySelector('.match-detail__court'))).toBe('Cancha 1');
       expect(text(dialog.querySelector('.match-detail__duration'))).toBe('1 h 25 min');
-      expect(texts('.match-detail__set', dialog)).toEqual(['6', '6', '4', '3']);
+      expect(texts('.set-scores__visual', dialog)).toEqual(['Set 1 6 – 4', 'Set 2 6 – 3']);
       expect(selected).toEqual([]);
     });
 

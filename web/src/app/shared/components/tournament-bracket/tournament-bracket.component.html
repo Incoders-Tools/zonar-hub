@@ -267,7 +267,8 @@
           [rows]="group.standings"
           [caption]="standingsCaption(group.label)"
           [scoringKind]="drawView.scoringKind"
-          [participationFormat]="drawView.participationFormat" />
+          [participationFormat]="drawView.participationFormat"
+          [scroll]="!compact" />
         <div class="draw-matchdays" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
           @for (round of group.matchdays; track round.key) {
             <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round, compact: compact }" />
@@ -286,10 +287,11 @@
           [rows]="phase.standings"
           [caption]="'bracket.standings.title' | t"
           [scoringKind]="drawView.scoringKind"
-          [participationFormat]="drawView.participationFormat" />
+          [participationFormat]="drawView.participationFormat"
+          [scroll]="!compact" />
       </div>
     }
-    <div class="draw-matchdays draw-matchdays--wide" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
+    <div class="draw-matchdays" role="group" [attr.aria-label]="'bracket.matchdays.title' | t">
       @for (round of phase.matchdays; track round.key) {
         <ng-container *ngTemplateOutlet="matchday; context: { $implicit: round, compact: compact }" />
       }

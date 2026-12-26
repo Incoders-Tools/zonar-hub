@@ -103,6 +103,10 @@
         }
       </div>
 
+      @if (planMonthLimitErrorKey(); as errorKey) {
+        <span class="tournaments-form__error tournaments-form__field--full" role="alert" data-error="plan-month-limit">{{ errorKey | t }}</span>
+      }
+
       <!-- Computed Status Badge -->
       @if (computedStatus()) {
         <div class="tournaments-form__field">

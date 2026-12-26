@@ -24,6 +24,7 @@ Sets and Games are column groups (`scope="colgroup"`) over two header rows. In g
 | `scoringKind` | `'sets' \| 'goals'` | `'sets'` | Column set (the draw's `options.scoring.kind`). |
 | `participationFormat` | `'individual' \| 'pair' \| 'team'` | `'pair'` | Participant column name: Jugador, Pareja or Equipo. Goals tables always say Equipo. |
 | `numbering` | `'position' \| 'rank'` | `'position'` | Title of the `#` column: the standings position, or the place in the tournament statistics. |
+| `scroll` | `boolean` | `true` | `true`: scrolls sideways inside its container (`standings--scroll`). `false`: the table takes the width it needs (`standings--fit`); the Completo overview uses it, since its stage scales the whole phase (`odd/tasks/production-review-round-4.md` S2). |
 
 ## Outputs
 
@@ -35,7 +36,7 @@ None.
 
 ## States
 
-Normal rows and a highlighted row (`highlightParticipantId` of the parent). An empty `rows` array renders headers only; the parents hide the table (round robin) or show an empty state (statistics) instead.
+Normal rows and a highlighted row (`highlightParticipantId` of the parent). Each row header carries `data-draw-slot="<participantId>"`, the slot of the draw animation (`zh-draw-shuffle`, round 4 S5). An empty `rows` array renders headers only; the parents hide the table (round robin) or show an empty state (statistics) instead.
 
 ## Accessibility notes
 
@@ -43,7 +44,7 @@ Normal rows and a highlighted row (`highlightParticipantId` of the parent). An e
 
 ## Responsive behaviour
 
-The table scrolls sideways inside its container. The `#` and participant columns are sticky (`position: sticky`) over an opaque `--standings-bg` (default `--zh-surface-elevated`, the card surface), so the figures pass under them. On phones the participant name wraps (8–12rem) instead of widening the table.
+By default the table scrolls sideways inside its container; with `scroll` false it takes its natural width instead. The `#` and participant columns are sticky (`position: sticky`) over an opaque `--standings-bg` (default `--zh-surface-elevated`, the card surface), so the figures pass under them. On phones the participant name wraps (8–12rem) instead of widening the table.
 
 ## i18n notes
 

@@ -275,6 +275,45 @@ describe('ZhCollectionViewComponent', () => {
     });
   });
 
+  describe('default mode by screen width (round 4 S3)', () => {
+    function createWithPhone(isPhone: boolean): ComponentFixture<TestHostComponent> {
+      spyOn(window, 'matchMedia').and.callFake((query: string) => ({
+        matches: isPhone && query === '(max-width: 599px)',
+        media: query
+      }) as MediaQueryList);
+      const phoneFixture = TestBed.createComponent(TestHostComponent);
+      phoneFixture.detectChanges();
+      return phoneFixture;
+    }
+
+    function modeOf(target: ComponentFixture<TestHostComponent>): string {
+      const view = target.debugElement.query(By.directive(ZhCollectionViewComponent));
+      return (view.componentInstance as ZhCollectionViewComponent<TestRow>).currentMode();
+    }
+
+    it('opens a paginated list as cards on a phone when nothing is remembered', () => {
+      const phoneFixture = createWithPhone(true);
+
+      expect(modeOf(phoneFixture)).toBe('cards');
+      expect(phoneFixture.debugElement.query(By.directive(DataTableComponent))).toBeNull();
+      expect(phoneFixture.nativeElement.querySelectorAll('.zh-collection-view__card').length).toBe(1);
+    });
+
+    it('keeps the remembered table on a phone', () => {
+      localStorage.setItem(STORAGE_KEY, 'table');
+      const phoneFixture = createWithPhone(true);
+
+      expect(modeOf(phoneFixture)).toBe('table');
+    });
+
+    it('still opens a paginated list as a table on a wider screen', () => {
+      const wideFixture = createWithPhone(false);
+
+      expect(modeOf(wideFixture)).toBe('table');
+      expect(wideFixture.debugElement.query(By.directive(DataTableComponent))).toBeTruthy();
+    });
+  });
+
   describe('pagination', () => {
     const makeRows = (count: number): TestRow[] =>
       Array.from({ length: count }, (_, i) => ({ id: String(i + 1), name: `Row ${i + 1}` }));

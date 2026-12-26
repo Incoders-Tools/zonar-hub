@@ -5,7 +5,9 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import {
   buildEightPairKnockoutDraw,
   buildGoalsKnockoutDraw,
-  buildGoalsRoundRobinDraw
+  buildGoalsRoundRobinDraw,
+  buildTeamRoundRobinDraw,
+  buildTiebreakFinalDraw
 } from '../../../../core/models/tournament-draw.testing';
 
 describe('DrawMatchDetailComponent', () => {
@@ -43,14 +45,33 @@ describe('DrawMatchDetailComponent', () => {
     expect(text(element.querySelector(`#${dialog.getAttribute('aria-labelledby')}`))).toBe('Detalle del partido');
   });
 
-  it('shows the score table with the winner marked in text', () => {
+  it('shows both pairs with the winner marked in text, then one row per set (S9)', () => {
     render(match(0, 1));
 
-    const rows = Array.from(element.querySelectorAll('.match-detail__score tbody tr'));
-    expect(Array.from(element.querySelectorAll('.match-detail__score thead th')).map(text)).toEqual(['Pareja', 'Set 1', 'Set 2', 'Set 3']);
-    expect(rows[1].classList).toContain('match-detail__row--winner');
-    expect(text(rows[1].querySelector('.match-detail__sr-only'))).toBe('Ganador');
+    const sides = Array.from(element.querySelectorAll('.match-detail__side'));
+    expect(sides.length).toBe(2);
+    expect(sides[1].classList).toContain('match-detail__side--winner');
+    expect(text(sides[1].querySelector('.match-detail__sr-only'))).toBe('Ganador');
+    expect(Array.from(element.querySelectorAll('.set-scores__visual')).map(text))
+      .toEqual(['Set 1 4 – 6', 'Set 2 6 – 3', 'Super tie-break 8 – 10']);
+    expect(element.querySelector('.match-detail__score')).toBeNull();
     expect(text(element.querySelector('.match-detail__duration'))).toBe('1 h 50 min');
+  });
+
+  it('shows the tie-break of a 7-6 set in parentheses on its row, never as a superscript (S9)', () => {
+    render((buildDrawView(buildTiebreakFinalDraw(), key => i18n.translate(key)).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0]);
+
+    expect(Array.from(element.querySelectorAll('.set-scores__visual')).map(text)).toEqual(['Set 1 7 – 6 (12–10)', 'Set 2 6 – 4']);
+    expect(Array.from(element.querySelectorAll('.set-scores__sr-only')).map(text)).toEqual(['Set 1: 7-6, tie-break 12-10', 'Set 2: 6-4']);
+    expect(element.querySelector('sup')).toBeNull();
+  });
+
+  it('names teams by their team name, never their members (S1)', () => {
+    render((buildDrawView(buildTeamRoundRobinDraw(), key => i18n.translate(key)).phases[0] as DrawRoundRobinPhaseView).matchdays[0].matches[0]);
+
+    expect(text(element)).toContain('Los Halcones');
+    expect(text(element)).not.toMatch(/demo/i);
+    expect(element.querySelector('.set-scores')).toBeNull();
   });
 
   it('shows pending data as translated placeholders and no duration without both timestamps', () => {

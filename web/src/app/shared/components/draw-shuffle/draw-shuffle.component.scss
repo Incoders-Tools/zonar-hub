@@ -1,0 +1,197 @@
+@use '../../../../styles/mixins';
+
+// Global styles (ViewEncapsulation.None): the papers are created outside Angular's view. Every class is prefixed.
+// Only transforms and opacity move; `will-change` is set on a flying paper and dropped when it lands.
+
+.zh-draw-shuffle {
+  --zh-draw-shuffle-z: var(--zh-z-popover, 1000);
+  --zh-draw-shuffle-paper-bg: var(--zh-surface-card);
+  --zh-draw-shuffle-paper-ink: var(--zh-text-primary);
+  --zh-draw-shuffle-paper-edge: var(--zh-border-default);
+  --zh-draw-shuffle-accent: var(--zh-public-ball);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.zh-draw-shuffle__layer {
+  position: fixed;
+  inset: 0;
+  // Above the bowl: a paper leaves the bowl in front of it.
+  z-index: calc(var(--zh-draw-shuffle-z) + 1);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+// The urn: a light card docked at the bottom right; the page and its actions stay usable around it.
+.zh-draw-shuffle__panel {
+  @include mixins.card;
+  position: fixed;
+  right: var(--zh-space-lg);
+  bottom: var(--zh-space-lg);
+  z-index: var(--zh-draw-shuffle-z);
+  display: grid;
+  gap: var(--zh-space-sm);
+  width: min(18rem, calc(100vw - 2 * var(--zh-space-md)));
+  padding: var(--zh-space-md);
+  box-shadow: var(--zh-elevation-lg);
+
+  @include mixins.mobile {
+    right: var(--zh-space-md);
+    bottom: var(--zh-space-md);
+    grid-template-columns: 7.5rem 1fr;
+    align-items: center;
+  }
+}
+
+// Floodlit glass bowl: the public hero's dark court hue, a rim ellipse and a glint.
+.zh-draw-shuffle__bowl {
+  position: relative;
+  height: 9.5rem;
+  border-radius: 18% 18% 50% 50% / 12% 12% 62% 62%;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--zh-public-hero-glow) 55%, transparent), transparent 70%),
+    var(--zh-public-hero-base);
+  box-shadow: inset 0 -0.75rem 1.5rem var(--zh-public-glass-strong);
+  overflow: hidden;
+
+  @include mixins.mobile {
+    height: 6.5rem;
+  }
+}
+
+.zh-draw-shuffle__rim {
+  position: absolute;
+  inset: 0.35rem 0.5rem auto;
+  height: 1.4rem;
+  border: 2px solid var(--zh-public-glass-border);
+  border-radius: 50%;
+  background: var(--zh-public-glass);
+}
+
+.zh-draw-shuffle__glass {
+  position: absolute;
+  top: 22%;
+  left: 12%;
+  width: 12%;
+  height: 52%;
+  border-radius: var(--zh-radius-full);
+  background: var(--zh-public-court-line);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.zh-draw-shuffle__pool {
+  position: absolute;
+  inset: 0;
+}
+
+// A slip of paper with a fold crease; the drawn one carries the ball-yellow edge.
+.zh-draw-shuffle__paper {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: var(--zh-space-xs);
+  border: 1px solid var(--zh-draw-shuffle-paper-edge);
+  border-radius: var(--zh-radius-sm);
+  background:
+    linear-gradient(180deg, transparent 48%, var(--zh-draw-shuffle-paper-edge) 50%, transparent 52%),
+    var(--zh-draw-shuffle-paper-bg);
+  color: var(--zh-draw-shuffle-paper-ink);
+  box-shadow: var(--zh-elevation-sm);
+  pointer-events: none;
+}
+
+.zh-draw-shuffle__paper-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zh-draw-shuffle__paper--folded {
+  width: 3.25rem;
+  height: 1.35rem;
+  font-size: var(--zh-font-size-2xs);
+  transform-origin: center;
+
+  .zh-draw-shuffle__paper-label {
+    opacity: 0.55;
+  }
+}
+
+.zh-draw-shuffle__paper--flying {
+  position: fixed;
+  min-height: 1.75rem;
+  border-inline-start: 3px solid var(--zh-draw-shuffle-accent);
+  font-size: var(--zh-font-size-sm);
+  font-weight: 700;
+  transform-origin: center;
+  box-shadow: var(--zh-elevation-md);
+}
+
+.zh-draw-shuffle__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zh-space-sm);
+  min-width: 0;
+
+  @include mixins.mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.zh-draw-shuffle__text {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--zh-space-2xs);
+  min-width: 0;
+}
+
+.zh-draw-shuffle__status {
+  @include mixins.truncate;
+  margin: 0;
+  color: var(--zh-text-primary);
+  font-size: var(--zh-font-size-sm);
+  font-weight: 600;
+}
+
+.zh-draw-shuffle__count {
+  color: var(--zh-text-secondary);
+  font-size: var(--zh-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.zh-draw-shuffle__skip {
+  flex: none;
+  min-height: 2.25rem;
+  padding-inline: var(--zh-space-md);
+  border: 1px solid var(--zh-border-strong);
+  border-radius: var(--zh-radius-pill);
+  background: var(--zh-surface-elevated);
+  color: var(--zh-text-primary);
+  font: inherit;
+  font-size: var(--zh-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--zh-surface-hover);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // The component never plays under reduced motion; nothing is left visible if a run was already going.
+  .zh-draw-shuffle {
+    display: none;
+  }
+}

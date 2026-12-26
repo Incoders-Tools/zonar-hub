@@ -12,7 +12,7 @@ Visitors follow a tournament's draw and results while it is played. The panel sh
 
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
-| `mode` | `'bracket' \| 'list' \| 'overview' \| null` | `null` | View the host imposes for its context (the results tab passes `list`), applied whenever it changes without replacing the visitor's remembered mode; `null` shows the remembered mode (S1). The visitor can still switch inside the view. |
+| `mode` | `'bracket' \| 'list' \| 'overview' \| null` | `null` | View the host imposes for its context (the results tab passes `list`), applied whenever it changes; `null` shows the mode the visitor picked during this visit, Cuadro (`bracket`) until they pick another one. A mode remembered in the browser (`zh.drawView.mode`) is never restored here (`odd/tasks/production-review-round-4.md` S4), so every visit opens in Cuadro and Completo and Pantalla completa only show on the visitor's click. The visitor can still switch inside the view. |
 | `showStatistics` | `boolean` | `false` | Shows "Estadísticas del torneo" below the draw (`showStatistics` of `app-tournament-bracket`, `odd/tasks/standings-statistics.md` S2). The results tab passes `true`. |
 
 Content projection: the host's empty state, shown when the tournament has no published draw.
@@ -53,6 +53,7 @@ None (read-only).
 - The refresh note has `role="status"`, so screen readers announce it once. The "updated at" label is not a live region, to avoid an announcement every 30 s.
 - Retry is a real `button` with a visible focus ring.
 - Icons are `aria-hidden`.
+- Phones (below 600 px, round 4 S3): the status row aligns to the start, the bracket's view toggle spans the width with buttons at least 44 px tall, and the overview zoom controls are hidden (a phone pinches to zoom) unless the view is already fullscreen. Pantalla completa stays visible in Completo as a compact button (icon and label, at least 44 px tall) below the view toggle, so the visitor can choose it (round 4 S4); it is never entered automatically. These rules reach into `app-tournament-bracket` with `::ng-deep` under `.public-draw-panel`, so the backoffice keeps its toolbar.
 
 ## i18n
 

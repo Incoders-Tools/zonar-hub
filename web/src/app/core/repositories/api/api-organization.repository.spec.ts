@@ -61,6 +61,22 @@ describe('ApiOrganizationRepository public profile contract', () => {
     expect(org.contactEmail).toBe('hola@alpha.example.com');
   });
 
+  it('maps the read-only plan, absent when the response predates it, and never sends it (round 4 S6)', async () => {
+    const result = repository.getAll();
+    const { planKey: _key, planName: _name, ...legacy } = { ...dto, planKey: 'initial', planName: 'Inicial' };
+    http.expectOne('/api/admin/organizations').flush({ items: [{ ...dto, planKey: 'initial', planName: 'Inicial' }, legacy] });
+
+    const [org, older] = await result;
+    expect([org.planKey, org.planName]).toEqual(['initial', 'Inicial']);
+    expect([older.planKey, older.planName]).toEqual([undefined, undefined]);
+
+    const { result: updated, request } = await updateWith({ displayName: 'Beta' }, { ...dto, planKey: 'initial', planName: 'Inicial' } as typeof dto);
+    expect(Object.keys(request.request.body)).not.toContain('planKey');
+    expect(Object.keys(request.request.body)).not.toContain('planName');
+    request.flush({ ...dto, displayName: 'Beta', planKey: 'initial', planName: 'Inicial' });
+    expect((await updated).planName).toBe('Inicial');
+  });
+
   it('treats a response without the profile fields as no consent and no links', async () => {
     const legacy = Object.fromEntries(Object.entries(dto).filter(([key]) => !PROFILE_KEYS.includes(key)));
     const result = repository.getAll();

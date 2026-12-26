@@ -26,6 +26,9 @@ interface OrganizationApiDto {
   youtubeUrl?: string | null;
   whatsappPhone?: string | null;
   contactEmail?: string | null;
+  /** Read-only plan of the organization (round 4 S6); never sent back. */
+  planKey?: string | null;
+  planName?: string | null;
 }
 
 /**
@@ -252,7 +255,9 @@ export class ApiOrganizationRepository extends OrganizationRepository {
       tiktokUrl: dto.tiktokUrl ?? undefined,
       youtubeUrl: dto.youtubeUrl ?? undefined,
       whatsappPhone: dto.whatsappPhone ?? undefined,
-      contactEmail: dto.contactEmail ?? undefined
+      contactEmail: dto.contactEmail ?? undefined,
+      planKey: dto.planKey ?? undefined,
+      planName: dto.planName ?? undefined
     };
   }
 }

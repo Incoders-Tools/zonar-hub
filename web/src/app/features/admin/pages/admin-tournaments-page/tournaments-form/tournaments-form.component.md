@@ -55,6 +55,11 @@ Create/edit form for a tournament in the tournaments admin page: identity, sport
 - Hint `admin.tournaments.form.matchDuration.hint` through the shared `app-field-hint`: the draw planner's schedule books this much court time per match. The same value can be changed from the planner's "Cronograma" step.
 - Saved as an integer in the tournament create/update request.
 
+## Plan month limit (round 4 S6)
+
+- The organization's plan limits its tournaments per calendar month (the initial plan: 1). Only the API can check it, because it needs the organization's other tournaments: a create, a date change or an un-cancel into a month already at the limit returns `409 tournaments.plan_month_limit`.
+- The repository maps it to `tournaments.errors.plan_month_limit`; the facade shows it in the error toast, and the form shows it under the dates (`data-error="plan-month-limit"`, `role="alert"`) after that save attempt, keeping the form open: "Tu plan permite 1 torneo por mes y ese mes ya tiene un torneo." (es, with en and pt translations).
+
 ## Eligibility profile (R2b)
 - `zh-select` next to gender and category, listing the organization's profiles (`facade.eligibilityProfiles()`); inactive ones carry an "inactive" suffix and stay assignable.
 - Help text (`admin.tournaments.form.eligibilityProfileHint`): an active profile defines who may register in each place and replaces the tournament's category, gender and modality; an inactive profile is ignored and the tournament's own rules apply (L8).

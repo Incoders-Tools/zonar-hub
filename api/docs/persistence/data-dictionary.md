@@ -23,6 +23,7 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `categories` | System | HasData | yes | 8 categories; `promotional` is inactive. |
 | `tournament_modalities` | System | HasData | yes | 3 modalities. |
 | `tournament_statuses` | System | HasData | yes | 4 statuses. |
+| `plans` | System | HasData | yes | Organization plans (migration `AddPlans`); `key` is unique. `max_tournaments_per_month` is the most non-cancelled tournaments an organization may have in one calendar month (null is unlimited). Seeded: `initial` ("Inicial", 1). |
 | `tournament_rules` | System | HasData | yes | 3 rule sets; `name_es`, `name_en`, `name_pt` are the localized names and `name` is the fallback when the reader's locale has none. |
 | `roles` | System | HasData | yes | 6 system roles. |
 | `system_modules` | System | HasData | yes | 4 permission modules. |
@@ -31,7 +32,7 @@ Columns: table, data class, seeded by (`HasData` = model seed, `API` = written b
 | `system_settings` | Configuration | API | yes | `owner_scope_key` (`lower(key)\|scope\|tenant id or empty\|user id or empty`) is unique. |
 | `tenants` | Tenant | API | no | |
 | `users` | Tenant | API | no | Holds password hashes and tokens. |
-| `organizations` | Tenant | API | no | |
+| `organizations` | Tenant | API | no | `plan_id` (migration `AddPlans`) is the organization's plan, a required foreign key to `plans`; its column default is the `initial` plan, which the migration assigned to every existing organization and the API gives every new one. |
 | `user_organization_assignments` | Tenant | API | no | |
 | `user_organization_permissions` | Tenant | API | no | `tool_key` references `system_tools.key`. |
 | `organization_sports` | Tenant | API | no | |

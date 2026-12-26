@@ -522,7 +522,7 @@
 
 @media (max-width: 599px) {
   .players-page {
-    padding: var(--zh-space-md);
+    padding: var(--zh-admin-page-padding, var(--zh-space-md));
 
     &__title-row {
       flex-direction: column;

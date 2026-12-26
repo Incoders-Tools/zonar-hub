@@ -31,6 +31,10 @@ No expone outputs ni modelos two-way.
 - Renderiza `.form-shell`, título opcional, descripción opcional, `.form-shell__content` y `.form-shell__actions`.
 - No crea `<form>` ni maneja Reactive Forms por sí mismo; el consumidor debe proveer el formulario y submit.
 
+- En teléfonos (menos de 600px), dentro de un panel de diálogo marcado con el atributo `data-dialog-panel`, el shell pierde
+  su propia tarjeta (sin borde, sombra, fondo ni padding): el diálogo ya ocupa la pantalla (mixins `dialog-overlay-phone`
+  y `dialog-panel-phone`) y los campos ganan el ancho (`odd/tasks/production-review-round-4.md` S3).
+
 ## Estados y variantes
 - Variantes reales: con/sin título y con/sin descripción.
 - Loading/submitting/success/error/disabled: no son gestionados por el shell; deben implementarse en el formulario consumidor, normalmente con `app-async-button` para submit y estados de página/formulario.

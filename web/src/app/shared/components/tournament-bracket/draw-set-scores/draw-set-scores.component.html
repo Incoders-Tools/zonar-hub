@@ -1,0 +1,23 @@
+@if (rows().length > 0) {
+  <span class="set-scores" role="list" [class.set-scores--compact]="compact()" [attr.aria-label]="label() || null">
+    @for (row of rows(); track $index) {
+      <span
+        class="set-scores__row"
+        role="listitem"
+        [class.set-scores__row--live]="row.isLive"
+        [class.set-scores__row--super]="row.isSuperTiebreak">
+        <span class="set-scores__visual" aria-hidden="true">
+          <span class="set-scores__label">{{ row.label }}</span>&ngsp;<span class="set-scores__games">
+            <span class="set-scores__game" [class.set-scores__game--won]="row.homeWon">{{ row.home }}</span>
+            <span class="set-scores__dash"> – </span>
+            <span class="set-scores__game" [class.set-scores__game--won]="row.awayWon">{{ row.away }}</span>
+          </span>&ngsp;<span class="set-scores__tiebreak">{{ row.tiebreak ?? '' }}</span>
+        </span>
+        <span class="set-scores__sr-only">{{ row.spoken }}</span>
+        @if (row.isLive) {
+          <span class="set-scores__sr-only set-scores__live">{{ 'bracket.score.live' | t }}</span>
+        }
+      </span>
+    }
+  </span>
+}

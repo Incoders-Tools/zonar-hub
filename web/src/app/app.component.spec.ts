@@ -7,6 +7,7 @@ import { I18nService } from './core/i18n/i18n.service';
 import { provideEagerTranslations } from './core/i18n/i18n.testing';
 import { User } from './core/models';
 import { ApiSystemSettingRepository } from './core/repositories/api/api-system-setting.repository';
+import { AppUpdateService } from './core/services/app-update.service';
 
 class AuthServiceStub {
   readonly user = signal<User | null>(null);
@@ -46,6 +47,15 @@ describe('AppComponent', () => {
 
     expect(TestBed.inject(I18nService).locale()).toBe('es');
     expect(document.documentElement.lang).toBe('es');
+  });
+
+  it('starts the new-version check and hosts its banner', () => {
+    const start = spyOn(TestBed.inject(AppUpdateService), 'start');
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('app-update-banner')).not.toBeNull();
   });
 
   it('applies the signed-in user saved locale preference', () => {

@@ -71,6 +71,7 @@
     font-size: var(--zh-font-size-sm);
     font-weight: 600;
     text-decoration: none;
+    min-block-size: 44px;
     transition: color var(--zh-transition-fast), border-color var(--zh-transition-fast);
 
     mat-icon {
@@ -259,6 +260,7 @@
     align-items: center;
     align-self: flex-start;
     gap: var(--zh-space-xs);
+    min-block-size: 44px;
     padding-block: var(--zh-space-xs);
     color: var(--zh-public-hero-ink);
     font-size: var(--zh-font-size-sm);
@@ -507,6 +509,23 @@
     span {
       @include mixins.truncate;
       max-inline-size: 100%;
+    }
+
+    // A phone shows the short label of a long tab (Programación → Agenda), larger screens the full one.
+    .tournament-tabs__label--short {
+      display: none;
+    }
+
+    @include mixins.mobile {
+      padding-inline: var(--zh-space-2xs);
+
+      .tournament-tabs__label--has-short {
+        display: none;
+      }
+
+      .tournament-tabs__label--short {
+        display: block;
+      }
     }
 
     &:hover:not(.tournament-tabs__tab--active) {

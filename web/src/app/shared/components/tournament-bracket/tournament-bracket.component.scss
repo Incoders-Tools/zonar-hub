@@ -5,6 +5,8 @@
   // Space between bracket columns; connectors use half of it on each side.
   --draw-gap: var(--zh-space-xl);
   --draw-line: 2px;
+  // Narrowest match card of the multi-column match layouts (round 4 S2): matchdays, rounds and group matches.
+  --draw-card-min: 17rem;
 }
 
 .draw-view {
@@ -148,9 +150,10 @@
     font-weight: 700;
   }
 
+  // The matches of one matchday stack inside its column of the matchday grid.
   &__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--zh-space-sm);
     margin: 0;
     padding: 0;
@@ -385,7 +388,8 @@
   // Narrower gap than the bracket mode; the connectors take half of it on each side.
   --draw-gap: var(--zh-space-lg);
   display: grid;
-  grid-template-columns: repeat(var(--draw-columns, 1), var(--draw-overview-column, 11rem));
+  // Wide enough for a pair's two surnames on one line (round 4 S2); the stage scales the whole phase to fit.
+  grid-template-columns: repeat(var(--draw-columns, 1), var(--draw-overview-column, 13rem));
   grid-template-rows: auto 1fr auto;
   column-gap: var(--draw-gap);
   row-gap: var(--zh-space-xs);
@@ -411,8 +415,9 @@
   }
 }
 
+// Group cards as wide as their standings need (round 4 S2: never a squeezed scroll box); matchdays stack below.
 .draw-groups--overview {
-  grid-auto-columns: 18rem;
+  grid-auto-columns: minmax(18rem, max-content);
   grid-auto-flow: column;
   grid-template-columns: none;
   gap: var(--zh-space-sm);
@@ -422,8 +427,12 @@
     padding: var(--zh-space-sm);
   }
 
+  .draw-matchdays {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--zh-space-sm);
+  }
+
   .draw-view__cards {
-    grid-template-columns: 1fr;
     gap: var(--zh-space-xs);
   }
 }
@@ -432,22 +441,20 @@
   flex-direction: row;
   align-items: flex-start;
 
+  // The standings take the width they need (round 4 S2); the matchdays follow side by side.
   .draw-rr__standings {
     flex: none;
-    inline-size: 22rem;
+    inline-size: max-content;
   }
 
   .draw-matchdays {
-    flex-direction: row;
+    grid-auto-columns: 11rem;
+    grid-auto-flow: column;
+    grid-template-columns: none;
     gap: var(--zh-space-sm);
   }
 
-  .draw-matchday {
-    inline-size: 11rem;
-  }
-
   .draw-view__cards {
-    grid-template-columns: 1fr;
     gap: var(--zh-space-xs);
   }
 }
@@ -493,9 +500,11 @@
   }
 }
 
+// Matchdays flow in columns that fill the width (round 4 S2): one column per matchday, one column on a phone.
 .draw-matchdays {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--draw-card-min)), 1fr));
+  align-items: start;
   gap: var(--zh-space-md);
 }
 

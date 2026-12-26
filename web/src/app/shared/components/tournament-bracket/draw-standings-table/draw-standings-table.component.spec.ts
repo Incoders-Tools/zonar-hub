@@ -75,6 +75,14 @@ describe('DrawStandingsTableComponent', () => {
     });
   });
 
+  it('marks each row header with its participant id as the draw animation slot (round 4 S5)', () => {
+    render({ caption: 'Posiciones', rows: setsRows() });
+
+    const headers = Array.from(element.querySelectorAll('tbody th[scope="row"]'));
+    expect(headers.map(header => header.getAttribute('data-draw-slot'))).toEqual(['p1', 'p2']);
+    expect(element.querySelectorAll('[data-draw-slot]').length).toBe(2);
+  });
+
   it('names the participant column after the participation format', () => {
     render({ caption: 'Posiciones', rows: setsRows(), participationFormat: 'team' });
     expect(text(headerRows()[0][1])).toBe('Equipo');

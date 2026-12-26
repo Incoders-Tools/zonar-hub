@@ -33,4 +33,14 @@
     padding: var(--zh-space-md);
     border-radius: var(--zh-radius-lg);
   }
+
+  // A dialog panel marked `data-dialog-panel` already is the surface on a phone (it fills the screen): no card inside
+  // the card, so the fields get the width (round 4 S3).
+  :host-context([data-dialog-panel]) .form-shell {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }

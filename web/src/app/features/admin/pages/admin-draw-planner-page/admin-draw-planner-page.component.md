@@ -36,6 +36,7 @@ None (route-level container). The tournament id comes from the `tournamentId` ro
 - `draw-participant-entries.ts` (pure): paste parser, participant validation, draw participants to entries (`drawEntriesFromParticipants`, used for a loaded draw and the import), request mapping, seed validation.
 - `match-result-rules.ts` (pure): result availability (bye / pending participants), lock rule and score rules used by result entry.
 - `MatchResultDialogComponent` (`./match-result-dialog/`): the result dialog.
+- `DrawShuffleComponent` (`shared/components/draw-shuffle/`) and `draw-shuffle.sequence.ts`: the animated draw (round 4 S5).
 - `TournamentService` (picker list), `NotificationService` (toasts), `I18nService`.
 - Shared: `FormShellComponent`, `ChildCollectionGridComponent` (participant rows, add/remove/reorder), `ZhSelectComponent`, `AsyncButtonComponent`, `ConfirmDialogComponent`, `HelpButtonComponent`, `ProgressBarComponent`, `LoadingStateComponent`, `ErrorStateComponent`, `EmptyStateComponent`, `StatusBadgeComponent`, `TournamentBracketComponent` (the shared draw view).
 
@@ -101,6 +102,27 @@ Every action uses `app-async-button` (loading + duplicate-click guard). API fail
 
 Emphasis (S8): "Save draft" is the primary (green in the default theme) action of the form; "Preview" and "Regenerate with another seed" are `secondary`.
 
+## Animated draw (round 4 S5)
+
+After every successful Preview or Regenerate the page plays the draw over the rendered grid (`afterNextRender`, so the
+slots exist): papers with the participant labels shuffle in a bowl docked at the bottom right, then one paper at a time
+flies into its slot. Timings and the component contract are in
+`shared/components/draw-shuffle/draw-shuffle.component.md`.
+
+- **Papers and order.** `drawShufflePapers(shownDraw)` gives one paper per participant in slot order: groups zone by zone
+  and row by row, a round robin by its table, a knockout by first-round match (home, then away). Byes and undecided
+  slots have no paper. Labels are the display names (pair "A / B", team name, player); the announcement says where the
+  paper went (`adminDraw.animation.toGroup|toMatch|toTable`).
+- **Slots.** `findDrawSlotTarget` searches the result section (`#drawResult`) for the earliest of
+  `[data-draw-slot="<participantId>"]`, a match-card name whose `title` is the label, or a table row header with the
+  label. The shared bracket does not mark its slots with `data-draw-slot` yet; the other two cover every format.
+- **"Ver sorteo"** (`data-action="replay-draw"`, result header) replays the shown draw, preview or saved; it is
+  disabled while a run plays and not offered under `prefers-reduced-motion`.
+- **"Saltar"** (inside the bowl) shows the final grid at once.
+- **Never blocks.** The form and its actions stay usable. Saving, discarding or reloading changes the shown draw, which
+  ends a running animation at once (`effect` on `shownDraw`).
+- **Reduced motion.** The component ends without animating and the grid is final immediately.
+
 ## Public link of the published draw (S8)
 
 - While the draw is `published` and the tournament is public with a `publicSlug`, the state section shows the public link (`data-state="public-link"`). It is the tournament's public URL `/tournaments/<slug>`, the same link as the tournament form's "Public link" (round 3, S5 and L2), not a separate draw page: the URL, "Open" (`/tournaments/<slug>?tab=bracket`, so it lands on the Cuadros tab; a link styled as the primary button, new tab, `rel="noopener noreferrer"`) and "Copy link" (`PublicTournamentLinkService.copyShareUrl`, shared copy toasts). It appears right after a successful publish and on every later load while the draw stays published; "Unpublish" stays available and the hint `public-link-edit` explains to unpublish, edit and publish again.
@@ -130,7 +152,7 @@ Concurrent modification (D12): when save draft, publish, unpublish, delete or a 
 
 ## Business help
 
-Inline hints (`data-hint`): result entry (or save first on a preview), results lock, fix participants, saving a published draw returns it to draft, preview vs save vs regenerate, save before publish, unpublish before delete, a draw with results cannot be deleted, and public visibility (public tournament → shown on its public page; private tournament → not public until the tournament is public). The help button explains the steps, the paste syntax, the import of confirmed registrations, states, results, result entry (opening a match, set rules, super tie-break, goals draws, statuses, the lock rule, clearing, the court picker, concurrent changes) and visibility (clubs are never shown publicly).
+Inline hints (`data-hint`): result entry (or save first on a preview), results lock, fix participants, saving a published draw returns it to draft, preview vs save vs regenerate, save before publish, unpublish before delete, a draw with results cannot be deleted, and public visibility (public tournament → shown on its public page; private tournament → not public until the tournament is public). The help button explains the steps, the paste syntax, the import of confirmed registrations, states, results, result entry (opening a match, set rules, super tie-break, goals draws, statuses, the lock rule, clearing, the court picker, concurrent changes) the draw animation ("Saltar", "Ver sorteo", reduced motion) and visibility (clubs are never shown publicly).
 
 ## Accessibility notes
 
@@ -139,10 +161,12 @@ Inline hints (`data-hint`): result entry (or save first on a preview), results l
 - The participants heading contains the disclosure button, so the section keeps its `h3` label; the chevron is decorative. A new participant row receives the focus.
 - On/off options are `zh-switch` (native checkbox with `role="switch"`; Space and Enter toggle it; the hint is linked with `aria-describedby`).
 - Decorative icons are `aria-hidden`; the progress bar exposes its stage label.
+- The animated draw announces each placement in a polite live region; the papers are `aria-hidden`; "Saltar" never takes
+  the focus by itself.
 
 ## i18n notes
 
-Keys under `adminDraw.*` (page, including `adminDraw.import.*`, `adminDraw.publicLink.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. The schedule step adds `adminDraw.tabs.*`, `adminDraw.help.schedule.*` and the keys listed in its own doc. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
+Keys under `adminDraw.*` (page, including `adminDraw.import.*`, `adminDraw.publicLink.*` and `adminDraw.help.import.*`, `adminDraw.resultDialog.*` and `adminDraw.help.resultEntry.*`) and `draws.errors.*` (API problem codes: engine, `invalid_seed`, `not_draft`, `concurrent_modification`, and `draws.errors.results.*` including `invalid_court`), plus `admin.tournaments.actions.draw`, in es, en and pt. The schedule step adds `adminDraw.tabs.*`, `adminDraw.help.schedule.*` and the keys listed in its own doc. The animated draw adds `adminDraw.animation.*` (`{name}`, `{group}`, `{match}`, `{position}`), `adminDraw.help.animation.*` and the component's `drawShuffle.*`. Messages with counts use `{count}`, `{min}`, `{max}` and `{n}` placeholders interpolated in the component.
 
 ## Theming notes
 

@@ -13,6 +13,12 @@
     overscroll-behavior-inline: contain;
   }
 
+  // Never squeezed: the table sets its own width and the container grows with it.
+  &--fit {
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+
   &__table {
     inline-size: 100%;
     border-collapse: separate;
@@ -120,11 +126,14 @@
       linear-gradient(var(--zh-surface-selected), var(--zh-surface-selected)), var(--standings-bg);
   }
 
+  // `& &__pair` outranks `th, td { white-space: nowrap }`: with plain `&__pair` the name stayed on one line, spilled
+  // out of its capped cell and overlapped the figures on phones (round 4 S3).
   @include mixins.mobile {
-    &__pair {
+    & &__pair {
       min-inline-size: 8rem;
       max-inline-size: 12rem;
       white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 }

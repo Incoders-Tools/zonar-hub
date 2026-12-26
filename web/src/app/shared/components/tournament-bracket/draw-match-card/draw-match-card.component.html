@@ -42,11 +42,13 @@
       [class.match-card__row--loser]="side.isLoser"
       [class.match-card__row--bye]="side.state === 'bye'"
       [class.match-card__row--pending]="side.state === 'pending'"
-      [class.match-card__row--highlighted]="side.isHighlighted">
+      [class.match-card__row--highlighted]="side.isHighlighted"
+      [class.match-card__row--goals]="side.goals != null">
       @switch (side.state) {
         @case ('participant') {
           <span class="match-card__seed" [class.match-card__seed--empty]="!side.seedRank">{{ side.seedRank ?? '' }}</span>
-          <span class="match-card__names" [title]="side.name">
+          <!-- Slot of the draw animation (round 4 S5): the paper of this participant lands here -->
+          <span class="match-card__names" [title]="side.name" [attr.data-draw-slot]="side.participantId">
             @for (line of side.lines; track $index) {
               <span class="match-card__name">{{ line }}</span>
             }
@@ -62,12 +64,6 @@
       @if (side.goals != null) {
         <!-- Goals draws (standings statistics S3): one figure per side, the shoot-out as a superscript -->
         <span class="match-card__goals" [class.match-card__goals--won]="side.isWinner">{{ side.goals }}@if (side.penalties != null) {<sup class="match-card__penalties">{{ side.penalties }}</sup>}</span>
-      } @else if (side.sets.length > 0) {
-        <span class="match-card__sets">
-          @for (set of side.sets; track $index) {
-            <span class="match-card__set" [class.match-card__set--won]="set.won">{{ set.games }}@if (set.tiebreak != null) {<sup class="match-card__tiebreak">{{ set.tiebreak }}</sup>}</span>
-          }
-        </span>
       }
       <span class="match-card__check">
         @if (side.isWinner) {
@@ -76,6 +72,10 @@
         }
       </span>
     </span>
+  }
+  <!-- Set sports (round 4 S9): one row per set below the names, the tie-break in parentheses -->
+  @if (match().scoreRows.length > 0) {
+    <app-draw-set-scores class="match-card__score" [rows]="match().scoreRows" [compact]="compact()" />
   }
   @if (match().isDraw && compact()) {
     <span class="match-card__draw match-card__draw--compact">{{ 'bracket.match.draw' | t }}</span>

@@ -37,6 +37,8 @@ export interface ZhCardActionGroups {
 }
 
 const STORAGE_PREFIX = 'zh.collection-view.mode';
+/** Same breakpoint as the `mobile` SCSS mixin: a table's columns do not fit, so a list opens as cards. */
+const PHONE_QUERY = '(max-width: 599px)';
 
 /**
  * Generic collection renderer that hosts both a table and a card grid for the
@@ -45,7 +47,8 @@ const STORAGE_PREFIX = 'zh.collection-view.mode';
  * choice is persisted in localStorage per `viewKey`.
  *
  * Default mode rule (per product spec):
- *  - If the listing is paginated → default to table.
+ *  - On a phone (below 600px) → default to cards (round 4 S3: a table's columns do not fit).
+ *  - Otherwise, if the listing is paginated → default to table.
  *  - If it is not paginated → default to cards.
  *  - The user's last choice for this page (saved by `viewKey`) overrides the
  *    default on subsequent visits.
@@ -109,7 +112,7 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
   readonly currentMode = this.mode.asReadonly();
 
   constructor() {
-    // Initial mode = stored choice, fallback to (paginated ? table : cards).
+    // Initial mode = stored choice, fallback to cards on a phone, else (paginated ? table : cards).
     effect(() => {
       const key = this.viewKey();
       if (!key) return;
@@ -117,7 +120,7 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
       if (stored) {
         this.mode.set(stored);
       } else {
-        this.mode.set(this.paginated() || this.serverSide() ? 'table' : 'cards');
+        this.mode.set(!this.isPhone() && (this.paginated() || this.serverSide()) ? 'table' : 'cards');
       }
     }, { allowSignalWrites: true });
   }
@@ -191,6 +194,10 @@ export class ZhCollectionViewComponent<T extends Record<string, unknown>> {
 
   protected onCardAction(action: string, row: T): void {
     this.rowAction.emit({ action, row });
+  }
+
+  private isPhone(): boolean {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   }
 
   private readStoredMode(key: string): ZhCollectionViewMode | null {

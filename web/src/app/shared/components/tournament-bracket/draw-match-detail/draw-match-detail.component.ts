@@ -7,14 +7,18 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { StatusBadgeComponent } from '../../status-badge/status-badge.component';
 import { DrawMatchView, formatDuration } from '../draw-view.model';
 import { formatMatchSchedule } from '../match-schedule.format';
+import { DrawSetScoresComponent } from '../draw-set-scores/draw-set-scores.component';
 
 let nextId = 0;
 
-/** Modal panel with the details of one draw match: status, round, court, schedule, sets or goals, and duration. */
+/**
+ * Modal panel with the details of one draw match: status, round, court, schedule, duration, and the score: goals per
+ * team, or the two sides then one row per set (round 4 S9).
+ */
 @Component({
   selector: 'app-draw-match-detail',
   standalone: true,
-  imports: [CdkTrapFocus, MatIcon, TranslatePipe, FormatDatePipe, StatusBadgeComponent],
+  imports: [CdkTrapFocus, MatIcon, TranslatePipe, FormatDatePipe, StatusBadgeComponent, DrawSetScoresComponent],
   templateUrl: './draw-match-detail.component.html',
   styleUrl: './draw-match-detail.component.scss'
 })
@@ -26,7 +30,6 @@ export class DrawMatchDetailComponent {
 
   readonly titleId = `draw-match-detail-title-${nextId++}`;
 
-  readonly setNumbers = computed(() => this.match().home.sets.map((_, index) => index + 1));
   /** Goals draws carry goals instead of sets (also the live score of a match in progress). */
   readonly hasGoals = computed(() => this.match().home.goals != null && this.match().away.goals != null);
   readonly hasPenalties = computed(() => this.match().home.penalties != null && this.match().away.penalties != null);
@@ -55,10 +58,6 @@ export class DrawMatchDetailComponent {
     if (!date || Number.isNaN(date.getTime())) return '';
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   });
-
-  setLabel(number: number): string {
-    return this.i18n.translate('bracket.detail.set').replace('{n}', String(number));
-  }
 
   close(): void {
     this.closed.emit();

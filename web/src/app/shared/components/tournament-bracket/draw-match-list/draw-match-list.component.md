@@ -41,7 +41,7 @@ Titles arrive translated (from `buildDrawView` or the page rules); the component
 
 ## Theming considerations
 
-Headings use `--zh-primary` / `--zh-on-primary` like the bracket header bar; the count chip mixes `--zh-on-primary` with transparency. Semantic tokens only.
+Each group's cards flow in a responsive grid (`repeat(auto-fill, minmax(min(100%, var(--draw-card-min, 17rem)), 1fr))`): as many columns as fit the width, one on a phone (`odd/tasks/production-review-round-4.md` S2). Headings use `--zh-primary` / `--zh-on-primary` like the bracket header bar; the count chip mixes `--zh-on-primary` with transparency. Semantic tokens only.
 
 ## Reuse guidance
 

@@ -29,6 +29,11 @@ export class DrawStandingsTableComponent {
   readonly participationFormat = input<DrawParticipationFormat>('pair');
   /** `position`: the standings position; `rank`: the place in the tournament statistics (S2). */
   readonly numbering = input<'position' | 'rank'>('position');
+  /**
+   * `true`: scrolls sideways inside its container. `false`: the table takes the width it needs (the Completo overview,
+   * whose stage scales the whole phase, round 4 S2).
+   */
+  readonly scroll = input(true);
 
   readonly participantKey = computed(() =>
     this.scoringKind() === 'goals' ? PARTICIPANT_KEYS.team : PARTICIPANT_KEYS[this.participationFormat()]);

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
@@ -13,6 +13,16 @@ import { PermissionService } from '../../../../core/auth/permission.service';
 import { ZhCollectionViewComponent } from '../../../../shared/components/zh-collection-view/zh-collection-view.component';
 import { cardActionIcons } from '../../../../shared/components/zh-collection-view/zh-collection-view.testing';
 import { Tournament } from '../../../../core/models';
+import { TournamentsFormComponent } from './tournaments-form/tournaments-form.component';
+
+/** The form has its own spec; this page only proves that it opens. */
+@Component({ selector: 'app-tournaments-form', standalone: true, template: '' })
+class TournamentsFormStubComponent {
+  readonly tournament = input<Tournament | null>(null);
+  readonly saving = input(false);
+  readonly saved = output<void>();
+  readonly cancelled = output<void>();
+}
 
 const base: Tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Pública', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -36,11 +46,13 @@ describe('AdminTournamentsPageComponent public link action', () => {
   let fixture: ComponentFixture<AdminTournamentsPageComponent>;
   let notification: jasmine.SpyObj<NotificationService>;
   let allowedTools: string[];
+  const planType = signal<string | null>('pro');
 
   beforeEach(async () => {
     localStorage.removeItem('zh.collection-view.mode.admin-tournaments');
     localStorage.removeItem('zh-date-format');
     allowedTools = ['tournaments', 'draw-planner'];
+    planType.set('pro');
     notification = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
     const facade = {
       load: jasmine.createSpy('load').and.resolveTo(),
@@ -63,7 +75,7 @@ describe('AdminTournamentsPageComponent public link action', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { isSystemAdmin: signal(false) } },
-        { provide: TenantContextService, useValue: { planType: signal('pro') } },
+        { provide: TenantContextService, useValue: { planType } },
         {
           provide: ActiveOrganizationService,
           useValue: { organizationChanged: signal(0), activeOrganizationId: signal('org-1'), activeOrganizationName: signal('Organización Activa') }
@@ -74,6 +86,10 @@ describe('AdminTournamentsPageComponent public link action', () => {
     })
       .overrideComponent(AdminTournamentsPageComponent, {
         set: { providers: [{ provide: TournamentsFacadeService, useValue: facade }] }
+      })
+      .overrideComponent(AdminTournamentsPageComponent, {
+        remove: { imports: [TournamentsFormComponent] },
+        add: { imports: [TournamentsFormStubComponent] }
       })
       .compileComponents();
 
@@ -220,6 +236,21 @@ describe('AdminTournamentsPageComponent public link action', () => {
 
     expect(navigate).toHaveBeenCalledOnceWith(['/admin/tournaments', 't-2', 'draw']);
   });
+
+  for (const plan of ['starter', null] as const) {
+    it(`opens the create form for a tenant admin of a ${plan ?? 'planless'} tenant that already has tournaments (S6)`, async () => {
+      planType.set(plan);
+      await render('table');
+
+      fixture.componentInstance.openCreate();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.showFormPanel()).toBeTrue();
+      expect(fixture.componentInstance.editingTournament()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.tournaments-page__form-panel app-tournaments-form')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
+    });
+  }
 
   it('hides the draw action without the draw planner tool', async () => {
     allowedTools = ['tournaments'];

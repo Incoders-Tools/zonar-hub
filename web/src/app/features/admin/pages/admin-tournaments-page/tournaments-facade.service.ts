@@ -23,7 +23,11 @@ export interface TournamentFilters {
 }
 
 /** Save refusals whose own translation explains the problem better than the generic toast. */
-const TRANSLATED_SAVE_ERRORS = new Set(['tournaments.errors.forbidden', 'tournaments.errors.invalid_team_size']);
+const TRANSLATED_SAVE_ERRORS = new Set([
+  'tournaments.errors.forbidden',
+  'tournaments.errors.invalid_team_size',
+  'tournaments.errors.plan_month_limit'
+]);
 
 @Injectable()
 export class TournamentsFacadeService {
@@ -452,7 +456,7 @@ export class TournamentsFacadeService {
     } catch (error) {
       const message = (error as Error).message;
       this.errorState.set(message);
-      // Refusals with a translated key (the tenant, the team size of teams S4) say why; any other failure keeps the generic toast.
+      // Refusals with a translated key (the tenant, the team size of teams S4, the plan month limit of round 4 S6) say why; any other failure keeps the generic toast.
       this.notification.error(TRANSLATED_SAVE_ERRORS.has(message) ? message : 'toast.error');
       return false;
     } finally {
