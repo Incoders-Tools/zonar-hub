@@ -195,9 +195,12 @@ function format(template: string, params: Record<string, string | number>): stri
   return Object.entries(params).reduce((text, [key, value]) => text.split(`{${key}}`).join(String(value)), template);
 }
 
-/** Last word of a member name, uppercase: "Martín Gómez" → "GÓMEZ". */
+/**
+ * Last word of a member name, uppercase, ignoring a trailing note in parentheses:
+ * "Martín Gómez" → "GÓMEZ", "Martín Gómez (Demo)" → "GÓMEZ".
+ */
 function surname(member: string): string {
-  const words = member.trim().split(/\s+/);
+  const words = member.trim().replace(/\s*\([^()]*\)\s*$/, '').split(/\s+/);
   return (words[words.length - 1] ?? '').toLocaleUpperCase();
 }
 

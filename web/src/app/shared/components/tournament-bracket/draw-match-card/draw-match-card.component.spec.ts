@@ -174,6 +174,15 @@ describe('DrawMatchCardComponent', () => {
       expect(element.querySelector('.match-card__names')?.getAttribute('title')).toBe('Los Halcones');
     });
 
+    it('takes the surname before a trailing note in parentheses', () => {
+      const draw = buildEightPairKnockoutDraw();
+      const demo = { ...draw, participants: draw.participants.map(p => ({ ...p, members: (p.members ?? []).map(m => `${m} (Demo)`) })) };
+      render((buildDrawView(demo, t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0]);
+
+      const names = element.querySelector('.match-card__names') as HTMLElement;
+      expect(Array.from(names.querySelectorAll('.match-card__name')).map(text)).toEqual(['GÓMEZ', 'PÉREZ']);
+    });
+
     it('keeps the pair surnames on one line', () => {
       render(knockoutMatch(0, 0));
 
