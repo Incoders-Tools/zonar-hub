@@ -13,6 +13,12 @@
     overscroll-behavior-inline: contain;
   }
 
+  // Never squeezed: the table sets its own width and the container grows with it.
+  &--fit {
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+
   &__table {
     inline-size: 100%;
     border-collapse: separate;

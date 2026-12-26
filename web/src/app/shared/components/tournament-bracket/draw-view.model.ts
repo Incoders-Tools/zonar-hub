@@ -31,14 +31,38 @@ export interface DrawSetView {
   won: boolean;
 }
 
+/**
+ * One set of the set-per-row score block (production review round 4 S9): `Set 1   7 – 6  (12–10)`. Games and tie-break
+ * points read home – away, like the names above them.
+ */
+export interface DrawScoreRowView {
+  /** `Set 1`, or `Super tie-break` for a deciding super tie-break. */
+  label: string;
+  home: number;
+  away: number;
+  homeWon: boolean;
+  awayWon: boolean;
+  /** `(12–10)` when the tie-break points of a 7-6 set are recorded, else null. */
+  tiebreak: string | null;
+  isSuperTiebreak: boolean;
+  /** The set being played: the last set of a match in progress. */
+  isLive: boolean;
+  /** Spoken form: `Set 1: 7-6, tie-break 12-10`. */
+  spoken: string;
+}
+
 export interface DrawSideView {
   state: 'participant' | 'bye' | 'pending';
   participantId: string | null;
   /** Accessible / plain-text name: display name, BYE or the translated placeholder. */
   name: string;
-  /** Visual lines: member surnames in uppercase, else the display name. Empty for bye and pending sides. */
+  /**
+   * Visual name parts shown on one line: the team name for teams (round 4 S1), else member surnames in uppercase,
+   * else the display name. Empty for bye and pending sides.
+   */
   lines: string[];
   seedRank: number | null;
+  /** Per-set games of this side; always empty in a goals draw. */
   sets: DrawSetView[];
   /** Goals of this side (goals draws, also live); null for set sports or without a score. */
   goals: number | null;
@@ -72,6 +96,8 @@ export interface DrawMatchView {
   scoringKind: DrawScoringKind;
   /** `6-4, 7-6(5)` for sets; `2 – 1` or `2 – 2 (4–3 pen.)` for goals; empty without a score. */
   scoreText: string;
+  /** Set-per-row score block (S9); empty for goals draws and before any set. */
+  scoreRows: DrawScoreRowView[];
   /** Decided level on goals without a shoot-out (a group or round-robin draw): shown as "Empate", no winner. */
   isDraw: boolean;
   /** `(4–3 pen.)` when a shoot-out decided the match, else empty. */
@@ -200,6 +226,12 @@ export function isGoalsDraw(
   return goals != null && status === 'completed' && !winnerSide && !penalties && goals.home === goals.away;
 }
 
+/** Draws whose deciding third set is a super tie-break (`options.scoring.thirdSetSuperTiebreak`, older drafts at the root). */
+function hasThirdSetSuperTiebreak(draw: TournamentDraw): boolean {
+  const options = draw.options as { scoring?: { thirdSetSuperTiebreak?: unknown }; thirdSetSuperTiebreak?: unknown } | null;
+  return (options?.scoring?.thirdSetSuperTiebreak ?? options?.thirdSetSuperTiebreak) === true;
+}
+
 /** `+3`, `0`, `−2`: a real minus sign, so the differences line up with the plus. */
 function signed(value: number): string {
   if (value > 0) return `+${value}`;
@@ -211,6 +243,7 @@ class DrawViewBuilder {
   private readonly matches = new Map<string, DrawMatch>();
 
   private readonly scoringKind: DrawScoringKind;
+  private readonly superTiebreak: boolean;
 
   constructor(
     private readonly draw: TournamentDraw,
@@ -218,6 +251,7 @@ class DrawViewBuilder {
     private readonly highlightId: string | null
   ) {
     this.scoringKind = drawScoringKind(draw);
+    this.superTiebreak = hasThirdSetSuperTiebreak(draw);
     for (const participant of draw.participants) {
       this.participants.set(participant.id, participant);
     }
@@ -421,11 +455,40 @@ class DrawViewBuilder {
       durationMinutes: this.duration(result?.startedAt ?? null, result?.finishedAt ?? null),
       scoringKind: this.scoringKind,
       scoreText,
+      scoreRows: isGoals ? [] : this.scoreRows(result?.sets ?? [], status === 'inProgress'),
       isDraw,
       penaltiesText,
       ariaLabel: aria.join('. '),
       source: match
     };
+  }
+
+  /**
+   * One row per set (S9). The third set is a super tie-break when the draw plays one, or when its score can only be one
+   * (10 or more points); a 7-6 set carries its tie-break points in parentheses.
+   */
+  private scoreRows(sets: readonly DrawSetScore[], inProgress: boolean): DrawScoreRowView[] {
+    return sets.map((set, index) => {
+      const isSuperTiebreak = index === 2 && (this.superTiebreak || Math.max(set.home, set.away) >= 10);
+      const label = isSuperTiebreak ? this.t('bracket.score.superTiebreak') : format(this.t('bracket.detail.set'), { n: index + 1 });
+      const games = { n: index + 1, home: set.home, away: set.away };
+      const spoken = isSuperTiebreak
+        ? format(this.t('bracket.score.superTiebreakSpoken'), games)
+        : set.tiebreak
+          ? format(this.t('bracket.score.setWithTiebreakSpoken'), { ...games, tiebreakHome: set.tiebreak.home, tiebreakAway: set.tiebreak.away })
+          : format(this.t('bracket.score.setSpoken'), games);
+      return {
+        label,
+        home: set.home,
+        away: set.away,
+        homeWon: set.home > set.away,
+        awayWon: set.away > set.home,
+        tiebreak: set.tiebreak && !isSuperTiebreak ? `(${set.tiebreak.home}–${set.tiebreak.away})` : null,
+        isSuperTiebreak,
+        isLive: inProgress && index === sets.length - 1,
+        spoken
+      };
+    });
   }
 
   private duration(startedAt: string | null, finishedAt: string | null): number | null {
@@ -436,7 +499,8 @@ class DrawViewBuilder {
 
   private side(match: DrawMatch, side: DrawSide, winnerSide: DrawSide | null): DrawSideView {
     const slot = side === 'home' ? match.home : match.away;
-    const sets: DrawSetView[] = (match.result?.sets ?? []).map(set => {
+    // Goals draws have no sets nor games (round 4 S1), whatever the payload carries.
+    const sets: DrawSetView[] = (this.scoringKind === 'goals' ? [] : match.result?.sets ?? []).map(set => {
       const own = side === 'home' ? set.home : set.away;
       const other = side === 'home' ? set.away : set.home;
       const ownTiebreak = set.tiebreak ? (side === 'home' ? set.tiebreak.home : set.tiebreak.away) : null;
@@ -464,7 +528,9 @@ class DrawViewBuilder {
         state: 'participant',
         participantId: participant.id,
         name: participant.displayName,
-        lines: participant.members.length > 0 ? participant.members.map(surname) : [participant.displayName],
+        lines: this.draw.participationFormat !== 'team' && participant.members.length > 0
+          ? participant.members.map(surname)
+          : [participant.displayName],
         seedRank: participant.seedRank,
         isHighlighted: participant.id === this.highlightId
       };

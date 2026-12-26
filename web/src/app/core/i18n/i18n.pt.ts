@@ -468,6 +468,12 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'bracket.detail.pair': 'Dupla',
   'bracket.detail.goals': 'Gols',
   'bracket.detail.penalties': 'Pênaltis',
+  'bracket.score.label': 'Placar por set',
+  'bracket.score.superTiebreak': 'Super tie-break',
+  'bracket.score.setSpoken': 'Set {n}: {home}-{away}',
+  'bracket.score.setWithTiebreakSpoken': 'Set {n}: {home}-{away}, tie-break {tiebreakHome}-{tiebreakAway}',
+  'bracket.score.superTiebreakSpoken': 'Super tie-break: {home}-{away}',
+  'bracket.score.live': 'Em andamento',
   'bracket.duration.hoursMinutes': '{h} h {m} min',
   'bracket.duration.minutes': '{m} min',
 

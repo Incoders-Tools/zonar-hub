@@ -74,7 +74,17 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
   panel's sort builder for multi-criteria order; the host passes the first criterion as `sortState`.
 - Standings and tournament statistics use `app-draw-standings-table` (`shared/components/tournament-bracket`), not
   `app-data-table`: API order, abbreviated headers with `abbr` titles, signed differences (`+3`, `0`, `−2`), sideways
-  scroll with the number and participant columns sticky. Goals tables tint the points column with `--zh-primary-soft`.
+  scroll with the number and participant columns sticky (`scroll` false in the Completo overview: the table takes the width
+  it needs). Goals tables tint the points column with `--zh-primary-soft`.
+
+## Draw matches
+
+- Match cards (`app-draw-match-card`) show one line per side: the team name for team draws (never the members), pair
+  surnames joined by ` / `. Goals draws show one goals figure per side and never set or game cells.
+- Set scores use `app-draw-set-scores` everywhere (cards and detail): one row per set below the names,
+  `Set 1   7 – 6  (12–10)`, tie-break points in parentheses at the same size, never superscripts.
+- Matchdays, rounds and group matches flow in a responsive grid, `repeat(auto-fill, minmax(min(100%, var(--draw-card-min)), 1fr))`
+  with `--draw-card-min` 17rem: as many columns as fit, one on a phone.
 
 ## Schedule timeline
 

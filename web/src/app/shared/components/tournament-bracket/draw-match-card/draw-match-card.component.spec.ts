@@ -8,7 +8,11 @@ import {
   buildFivePairRoundRobinDraw,
   buildGoalsKnockoutDraw,
   buildGoalsRoundRobinDraw,
-  buildSixPairByeKnockoutDraw
+  buildMatchResult,
+  buildSixPairByeKnockoutDraw,
+  buildTeamRoundRobinDraw,
+  buildTiebreakFinalDraw,
+  withResults
 } from '../../../../core/models/tournament-draw.testing';
 
 describe('DrawMatchCardComponent', () => {
@@ -71,16 +75,102 @@ describe('DrawMatchCardComponent', () => {
     expect(home.querySelector('.match-card__winner-icon')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('marks the games of the set winner and shows tie-break points on the tie-break loser', () => {
-    const phase = buildDrawView(buildFivePairRoundRobinDraw(), t).phases[0] as DrawRoundRobinPhaseView;
-    render(phase.matchdays[0].matches[1]);
+  describe('set-per-row score block (production review round 4 S9)', () => {
+    const visual = () => Array.from(element.querySelectorAll('.set-scores__row')).map(row => text(row.querySelector('.set-scores__visual')));
+    const spoken = () => Array.from(element.querySelectorAll('.set-scores__row')).map(row => text(row.querySelector('.set-scores__sr-only')));
 
-    const [home, away] = Array.from(element.querySelectorAll('.match-card__row'));
-    const homeSets = Array.from(home.querySelectorAll('.match-card__set'));
-    expect(homeSets.map(text)).toEqual(['65', '6', '10']);
-    expect(text(homeSets[0].querySelector('.match-card__tiebreak'))).toBe('5');
-    expect(homeSets[0].classList).not.toContain('match-card__set--won');
-    expect(away.querySelector('.match-card__set')?.classList).toContain('match-card__set--won');
+    it('shows one row per set below the names, the tie-break in parentheses and no superscript', () => {
+      const match = (buildDrawView(buildTiebreakFinalDraw(), t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0];
+      render(match);
+
+      expect(visual()).toEqual(['Set 1 7 – 6 (12–10)', 'Set 2 6 – 4']);
+      expect(element.querySelector('sup')).toBeNull();
+      expect(element.querySelector('.match-card__row .set-scores')).toBeNull();
+      const rows = Array.from(element.querySelectorAll('.match-card__row'));
+      expect(rows[rows.length - 1].compareDocumentPosition(element.querySelector('.set-scores') as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('marks the winner on the names, not on the games, and speaks each set', () => {
+      const match = (buildDrawView(buildTiebreakFinalDraw(), t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0];
+      render(match);
+
+      const [home, away] = Array.from(element.querySelectorAll('.match-card__row'));
+      expect(home.classList).toContain('match-card__row--winner');
+      expect(home.querySelector('.match-card__winner-icon')).not.toBeNull();
+      expect(away.classList).toContain('match-card__row--loser');
+      expect(spoken()).toEqual(['Set 1: 7-6, tie-break 12-10', 'Set 2: 6-4']);
+      expect(element.querySelector('.set-scores__visual')?.getAttribute('aria-hidden')).toBe('true');
+      expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Final, partido 1: Fernández / Romero contra Fernández / Ruiz. Finalizado. Resultado 7-6(12-10), 6-4. Ganador: Fernández / Romero');
+    });
+
+    it('names a deciding super tie-break and keeps the home – away order of a lost tie-break', () => {
+      const phase = buildDrawView(buildFivePairRoundRobinDraw(), t).phases[0] as DrawRoundRobinPhaseView;
+      render(phase.matchdays[0].matches[1]);
+
+      expect(visual()).toEqual(['Set 1 6 – 7 (5–7)', 'Set 2 6 – 4', 'Super tie-break 10 – 7']);
+      expect(spoken()[2]).toBe('Super tie-break: 10-7');
+    });
+
+    it('shows the live sets of a match in progress, the last one marked as being played', () => {
+      render(knockoutMatch(0, 2));
+
+      expect(visual()).toEqual(['Set 1 6 – 2', 'Set 2 3 – 1']);
+      const rows = Array.from(element.querySelectorAll('.set-scores__row'));
+      expect(rows.map(row => row.classList.contains('set-scores__row--live'))).toEqual([false, true]);
+    });
+
+    it('keeps the block in the compact overview card', () => {
+      render(knockoutMatch(0, 0));
+      fixture.componentRef.setInput('compact', true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.set-scores--compact')).not.toBeNull();
+      expect(visual()).toEqual(['Set 1 6 – 4', 'Set 2 6 – 3']);
+    });
+
+    it('shows no score block before a match has sets', () => {
+      render(knockoutMatch(1, 0));
+
+      expect(element.querySelector('.set-scores')).toBeNull();
+    });
+  });
+
+  describe('teams (production review round 4 S1)', () => {
+    const teamMatch = (matchdayIndex: number, matchIndex: number, draw = buildTeamRoundRobinDraw()) =>
+      (buildDrawView(draw, t).phases[0] as DrawRoundRobinPhaseView).matchdays[matchdayIndex].matches[matchIndex];
+
+    it('shows the team name on one line, never its members', () => {
+      render(teamMatch(0, 0));
+
+      const [home, away] = Array.from(element.querySelectorAll('.match-card__row'));
+      expect(Array.from(home.querySelectorAll('.match-card__name')).map(text)).toEqual(['Los Halcones']);
+      expect(Array.from(away.querySelectorAll('.match-card__name')).map(text)).toEqual(['Deportivo Esquina']);
+      expect(text(element)).not.toMatch(/demo/i);
+      expect(element.querySelector('.match-card__names')?.getAttribute('title')).toBe('Los Halcones');
+    });
+
+    it('keeps the pair surnames on one line', () => {
+      render(knockoutMatch(0, 0));
+
+      const names = element.querySelector('.match-card__names') as HTMLElement;
+      expect(Array.from(names.querySelectorAll('.match-card__name')).map(text)).toEqual(['GÓMEZ', 'PÉREZ']);
+      const [first, second] = Array.from(names.querySelectorAll<HTMLElement>('.match-card__name'));
+      expect(getComputedStyle(names).whiteSpace).toBe('nowrap');
+      expect(second.getBoundingClientRect().top).toBe(first.getBoundingClientRect().top);
+    });
+
+    it('never shows set or game cells in a goals draw, even when a payload carries sets', () => {
+      const draw = withResults(buildTeamRoundRobinDraw(), {
+        'RR-R3-M1': buildMatchResult({ status: 'scheduled', sets: [{ home: 6, away: 4 }] })
+      });
+      for (const match of [teamMatch(0, 0, draw), teamMatch(1, 0, draw), teamMatch(2, 0, draw)]) {
+        render(match);
+
+        expect(element.querySelector('.match-card__set, .set-scores')).toBeNull();
+      }
+      expect(text(element.querySelector('.match-card__row'))).not.toContain('6');
+    });
   });
 
   it('shows the status and court only once the match has a result', () => {
@@ -280,7 +370,7 @@ describe('DrawMatchCardComponent', () => {
       render(knockoutMatch(0, 0));
 
       expect(element.querySelector('.match-card__goals')).toBeNull();
-      expect(Array.from(element.querySelectorAll('.match-card__row')[0].querySelectorAll('.match-card__set')).map(text)).toEqual(['6', '6']);
+      expect(Array.from(element.querySelectorAll('.set-scores__visual')).map(text)).toEqual(['Set 1 6 – 4', 'Set 2 6 – 3']);
       expect(knockoutMatch(0, 0).scoreText).toBe('6-4, 6-3');
       expect(knockoutMatch(0, 0).isDraw).toBeFalse();
     });

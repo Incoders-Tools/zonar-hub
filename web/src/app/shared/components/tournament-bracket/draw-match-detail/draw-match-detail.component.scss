@@ -119,6 +119,42 @@
     font-weight: 600;
   }
 
+  // Set sports: the two sides (winner bold with its check), then the set-per-row block (S9).
+  &__sides {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 var(--zh-space-sm);
+    padding: 0;
+    list-style: none;
+  }
+
+  &__side {
+    display: flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+    padding: var(--zh-space-xs) var(--zh-space-sm);
+    border-block-end: 1px solid var(--zh-border-subtle);
+    font-weight: 600;
+
+    &--winner {
+      background: var(--zh-primary-soft);
+      font-weight: 800;
+    }
+
+    &--loser {
+      color: var(--zh-text-secondary);
+    }
+  }
+
+  &__side-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__sets {
+    padding-inline: var(--zh-space-sm);
+  }
+
   &__row--winner {
     background: var(--zh-primary-soft);
   }

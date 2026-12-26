@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '../../../pipes/translate.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { DrawMatchView, DrawSideView } from '../draw-view.model';
+import { DrawSetScoresComponent } from '../draw-set-scores/draw-set-scores.component';
 import { MatchScheduleLabel, formatMatchSchedule, spokenMatchSchedule } from '../match-schedule.format';
 
 /**
@@ -25,13 +26,14 @@ const ENTRY_ICONS: Record<DrawMatchEntryState, string> = {
 };
 
 /**
- * One draw match: two pair rows with per-set games, winner check, BYE and pending placeholders, and the day, time and
+ * One draw match: two participant rows (team name, or pair surnames on one line) with the winner check, then one row
+ * per set below them (round 4 S9) or one goals figure per side, BYE and pending placeholders, and the day, time and
  * court line when the match is scheduled (match scheduling S5).
  */
 @Component({
   selector: 'app-draw-match-card',
   standalone: true,
-  imports: [NgTemplateOutlet, MatIcon, TranslatePipe],
+  imports: [NgTemplateOutlet, MatIcon, TranslatePipe, DrawSetScoresComponent],
   templateUrl: './draw-match-card.component.html',
   styleUrl: './draw-match-card.component.scss'
 })
