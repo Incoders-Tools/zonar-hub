@@ -20,6 +20,11 @@ local keyword mock (`generateReply`); no AI service is called yet.
 | `modeChanged` | `ChatbotMode` | The embedded panel was closed (`floating`) or the mode switched. |
 | `tournamentSelected` | `string` (tournament id) | A tournament was chosen in the conversation, so the host page can select it too. |
 
+## Position
+
+The floating bubble sits at `bottom: var(--zh-floating-action-bottom, <spacing>)`. A layout with a bottom bar sets the
+variable so the bubble never covers it: the admin layout sets it above its 64px bottom nav below 960px (round 4 S3).
+
 ## Quick replies (S12)
 
 - A message may carry `quickReplies` (`ChatQuickReply`: `id`, `label`, `kind` `tournament` \| `otherTournament`,

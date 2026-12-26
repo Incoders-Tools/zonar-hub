@@ -1,5 +1,5 @@
 .roles-page {
-  padding: var(--zh-space-lg);
+  padding: var(--zh-admin-page-padding, var(--zh-space-lg));
   max-width: 1200px;
   margin: 0 auto;
 
@@ -80,7 +80,7 @@
 
 @media (max-width: 599px) {
   .roles-page {
-    padding: var(--zh-space-md);
+    padding: var(--zh-admin-page-padding, var(--zh-space-md));
 
     &__title-row {
       flex-direction: column;

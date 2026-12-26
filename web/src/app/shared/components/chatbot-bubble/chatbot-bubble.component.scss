@@ -5,7 +5,8 @@
 
 .chatbot {
   position: fixed;
-  bottom: var(--zh-space-lg);
+  // A layout with a bottom bar sets --zh-floating-action-bottom so the bubble never covers it (admin bottom nav).
+  bottom: var(--zh-floating-action-bottom, var(--zh-space-lg));
   right: var(--zh-space-lg);
   z-index: 900;
   display: flex;
@@ -431,7 +432,7 @@
 
 @media (max-width: 599px) {
   .chatbot {
-    bottom: var(--zh-space-md);
+    bottom: var(--zh-floating-action-bottom, var(--zh-space-md));
     right: var(--zh-space-md);
   }
 

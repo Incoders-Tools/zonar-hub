@@ -4,7 +4,7 @@
   gap: var(--zh-space-lg);
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--zh-space-lg);
+  padding: var(--zh-admin-page-padding, var(--zh-space-lg));
 
   &__header {
     display: flex;
@@ -84,7 +84,7 @@
   }
 
   @media (max-width: 767px) {
-    padding: var(--zh-space-md);
+    padding: var(--zh-admin-page-padding, var(--zh-space-md));
 
     &__intro {
       padding: var(--zh-space-md);

@@ -233,6 +233,76 @@
   }
 }
 
+// Phones (same breakpoint as the `mobile` mixin): each edit row stacks its fields, each with its column label above,
+// between the drag handle and the remove button, so no field is squeezed into a sideways-scrolling column.
+@media (max-width: 599px) {
+  .child-grid__table--edit {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    tbody {
+      display: block;
+    }
+
+    .child-grid__row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: var(--zh-space-xs);
+      row-gap: var(--zh-space-xs);
+      align-items: start;
+      padding-block: var(--zh-space-sm);
+    }
+
+    .child-grid__td {
+      display: block;
+      padding: 0;
+    }
+
+    .child-grid__td--drag {
+      grid-column: 1;
+      grid-row: 1 / span 20;
+      width: auto;
+      padding-block-start: var(--zh-space-lg);
+    }
+
+    .child-grid__td--field {
+      grid-column: 2;
+      min-width: 0;
+
+      &::before {
+        content: attr(data-label);
+        display: block;
+        margin-block-end: 2px;
+        font-size: var(--zh-font-size-xs);
+        font-weight: 600;
+        color: var(--zh-text-secondary);
+      }
+    }
+
+    .child-grid__td--actions {
+      grid-column: 3;
+      grid-row: 1;
+      width: auto;
+    }
+
+    .child-grid__input,
+    .child-grid__select {
+      min-height: 40px;
+    }
+
+    .child-grid__btn-remove {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
+}
+
 // CDK drag-drop styles
 .cdk-drag-preview {
   background: var(--zh-surface-elevated);

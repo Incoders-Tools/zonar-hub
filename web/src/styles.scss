@@ -33,6 +33,9 @@ body {
 
 body {
   min-height: 100vh;
+  // A long word (an email, a URL, a club name) breaks instead of pushing a phone screen sideways (round 4 S3).
+  // `break-word` keeps min-content sizes, so tables and nowrap labels are unaffected.
+  overflow-wrap: break-word;
 }
 
 button,

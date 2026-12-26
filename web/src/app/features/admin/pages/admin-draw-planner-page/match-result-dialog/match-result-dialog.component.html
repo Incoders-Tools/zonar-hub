@@ -1,5 +1,5 @@
 <div class="match-result__overlay" (click)="cancel()">
-  <div class="match-result__panel" role="dialog" aria-modal="true" [attr.aria-labelledby]="idPrefix + '-versus'"
+  <div class="match-result__panel" data-dialog-panel role="dialog" aria-modal="true" [attr.aria-labelledby]="idPrefix + '-versus'"
     (click)="$event.stopPropagation()" (keydown.escape)="cancel()">
     <app-form-shell titleKey="adminDraw.resultDialog.title">
       <p class="match-result__versus" [id]="idPrefix + '-versus'">

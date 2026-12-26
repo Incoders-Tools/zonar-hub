@@ -173,7 +173,8 @@
              cdkDropList
              [cdkDropListDisabled]="!reorderable() || disabled()"
              (cdkDropListDropped)="onDrop($event)">
-          <table class="child-grid__table">
+          <!-- Below 600px each row stacks as labelled fields (data-label), so no field is squeezed (round 4 S3) -->
+          <table class="child-grid__table child-grid__table--edit">
             <thead>
               <tr>
                 @if (reorderable()) {
@@ -202,15 +203,17 @@
                     </td>
                   }
                   @for (col of columns(); track col.key) {
-                    <td class="child-grid__td" [formGroup]="getFormGroup(i)">
+                    <td class="child-grid__td child-grid__td--field" [formGroup]="getFormGroup(i)" [attr.data-label]="col.labelKey | t">
                       @switch (col.type) {
                         @case ('text') {
                           <input type="text" [formControlName]="col.key"
+                            [attr.aria-label]="col.labelKey | t"
                             class="child-grid__input"
                             [class.child-grid__input--error]="getFormGroup(i).get(col.key)?.invalid && getFormGroup(i).get(col.key)?.touched">
                         }
                         @case ('number') {
                           <input type="number" [formControlName]="col.key"
+                            [attr.aria-label]="col.labelKey | t"
                             class="child-grid__input"
                             [class.child-grid__input--error]="getFormGroup(i).get(col.key)?.invalid && getFormGroup(i).get(col.key)?.touched">
                         }
@@ -221,6 +224,7 @@
                         }
                         @case ('select') {
                           <select [formControlName]="col.key"
+                            [attr.aria-label]="col.labelKey | t"
                             class="child-grid__select"
                             [class.child-grid__select--error]="getFormGroup(i).get(col.key)?.invalid && getFormGroup(i).get(col.key)?.touched">
                             <option value="">--</option>
@@ -230,7 +234,7 @@
                           </select>
                         }
                         @case ('checkbox') {
-                          <input type="checkbox" [formControlName]="col.key">
+                          <input type="checkbox" [formControlName]="col.key" [attr.aria-label]="col.labelKey | t">
                         }
                         @case ('display') {
                           <span>{{ getFormGroup(i).get(col.key)?.value }}</span>
@@ -243,6 +247,7 @@
                       class="child-grid__btn-remove"
                       [disabled]="disabled()"
                       (click)="removeRow(i)"
+                      [attr.aria-label]="removeLabelKey() | t"
                       [title]="removeLabelKey() | t">
                       <mat-icon>close</mat-icon>
                     </button>

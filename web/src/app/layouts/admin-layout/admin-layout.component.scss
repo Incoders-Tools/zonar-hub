@@ -1,11 +1,16 @@
 .admin-layout {
+  // Spacing the backoffice pages read (round 4 S3): `.admin-main` already pads the page, so on phones a page adds no
+  // padding of its own and its form panels keep a slim one; the floating assistant sits above the bottom nav.
+  --zh-admin-page-padding: var(--zh-space-lg);
+  --zh-admin-panel-padding: var(--zh-space-lg);
+
   display: grid;
-  grid-template-columns: var(--zh-sidebar-width) 1fr;
+  grid-template-columns: var(--zh-sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
   transition: grid-template-columns var(--zh-transition-normal);
 
   &--collapsed {
-    grid-template-columns: var(--zh-sidebar-collapsed-width) 1fr;
+    grid-template-columns: var(--zh-sidebar-collapsed-width) minmax(0, 1fr);
   }
 
   // Onboarding mode: dim sidebar and disable pointer events
@@ -52,6 +57,8 @@
 
   &__title {
     flex: 1;
+    // The logo may shrink so the avatar stays on screen at 360px
+    min-width: 0;
     font-weight: 800;
     font-size: var(--zh-font-size-lg);
     color: var(--zh-primary);
@@ -63,7 +70,9 @@
   &__logo-img {
     height: 64px;
     width: auto;
+    max-width: 100%;
     object-fit: contain;
+    object-position: left center;
   }
 
   &__actions {
@@ -602,7 +611,10 @@
 
 @media (max-width: 959px) {
   .admin-layout {
-    grid-template-columns: 1fr;
+    // Above the 64px bottom nav and the phone's safe area
+    --zh-floating-action-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--zh-space-sm));
+
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--zh-toolbar-height) 1fr;
   }
 
@@ -610,11 +622,12 @@
     display: flex;
   }
 
+  // The open menu and its scrim cover the floating assistant (z-index 900) too
   .admin-sidebar {
     position: fixed;
     left: -100%;
     top: 0;
-    z-index: 200;
+    z-index: 960;
     width: var(--zh-sidebar-width);
     transition: left var(--zh-transition-normal);
 
@@ -628,7 +641,7 @@
     position: fixed;
     inset: 0;
     background: var(--zh-surface-overlay);
-    z-index: 199;
+    z-index: 959;
   }
 
   .admin-main {
@@ -651,7 +664,9 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
 
     &__item {
-      flex: 1;
+      // Five items share 360px: each may shrink below its label, which then ends in an ellipsis
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -699,8 +714,15 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 64px;
+      max-width: min(64px, 100%);
     }
+  }
+}
+
+@media (max-width: 599px) {
+  .admin-layout {
+    --zh-admin-page-padding: 0;
+    --zh-admin-panel-padding: var(--zh-space-md);
   }
 }
 

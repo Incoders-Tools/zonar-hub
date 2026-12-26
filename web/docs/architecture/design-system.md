@@ -98,6 +98,25 @@ Check it with a real viewport: headless Chrome's `--window-size` cannot go below
 screenshot is a crop of a 500 px layout. Use a device-metrics override (DevTools device mode, or CDP
 `Emulation.setDeviceMetricsOverride`) instead.
 
+## The rest of the app on phones
+
+Every route passes the same check at 360, 390, 768 and 1366 px: `scrollWidth <= innerWidth` and `innerWidth` equal to
+the device width (with a mobile viewport Chrome zooms out instead of scrolling, so a 360 px page that is 382 px wide
+reports `innerWidth` 382). Shared pieces carry the rules, so a new screen gets them for free:
+
+- Admin layout: below 960 px a bottom nav of five items that may shrink (labels end in an ellipsis), a logo that
+  shrinks before the avatar leaves the screen, and the open menu above the floating assistant. It sets
+  `--zh-floating-action-bottom` so floating buttons sit above the bottom nav.
+- Page spacing: `.admin-main` pads the page. Pages read `--zh-admin-page-padding` for their own padding and
+  `--zh-admin-panel-padding` for their inline form panels; below 600 px they are `0` and `--zh-space-md`, so fields
+  are not squeezed by three nested paddings. New pages use the same variables instead of a fixed padding.
+- Lists: `zh-collection-view` opens as cards on a phone unless the person chose the table before.
+- Editable rows: `app-child-collection-grid` stacks each row as labelled fields below 600 px.
+- Form dialogs: the mixins `dialog-overlay-phone` and `dialog-panel-phone` make a dialog fill a phone screen; mark its
+  panel `data-dialog-panel` so the `app-form-shell` inside drops its own card.
+- Text: `body` sets `overflow-wrap: break-word`, so a long email or URL wraps instead of widening the page.
+- Player area: below 600 px the header puts its links on a second row with 44 px targets.
+
 ## Schedule timeline
 
 `zh-schedule-timeline` (`shared/components/schedule-timeline`) shows one day of court bookings: a lane per court, the open windows lit and closed hours hatched like an unlit court, each match a button block with the round tone as a left stripe (`--zh-draw-zone-a..d`), a lock icon when locked and a warning outline when flagged. Below 720px it becomes an agenda list. Use it for any day-by-court view instead of a new grid.

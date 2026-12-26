@@ -100,6 +100,26 @@ describe('ChildCollectionGridComponent', () => {
       expect(rows.length).toBe(2);
     });
 
+    // Phones stack each row as labelled fields (round 4 S3): every cell and field carries its column label.
+    it('labels every field cell and control with its column header', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const table = root.querySelector('.child-grid__table--edit');
+      expect(table).withContext('edit table class').toBeTruthy();
+      const headers = Array.from(root.querySelectorAll<HTMLElement>('.child-grid__table--edit thead .child-grid__th'))
+        .map(th => th.textContent!.replace('*', '').trim())
+        .filter(text => text.length > 0);
+      expect(headers.length).toBe(2);
+
+      const rows = Array.from(root.querySelectorAll<HTMLElement>('.child-grid__table--edit tbody .child-grid__row'));
+      for (const row of rows) {
+        const cells = Array.from(row.querySelectorAll<HTMLElement>('.child-grid__td--field'));
+        expect(cells.map(cell => cell.getAttribute('data-label'))).toEqual(headers);
+        const inputs = Array.from(row.querySelectorAll<HTMLInputElement>('.child-grid__input'));
+        expect(inputs.map(input => input.getAttribute('aria-label'))).toEqual(headers);
+        expect(row.querySelector('.child-grid__btn-remove')?.getAttribute('aria-label')).toBeTruthy();
+      }
+    });
+
     it('should add a row', () => {
       component.addRow();
       expect(formArray.length).toBe(3);
