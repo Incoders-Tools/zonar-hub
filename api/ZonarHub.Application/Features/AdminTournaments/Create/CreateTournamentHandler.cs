@@ -12,6 +12,7 @@ public sealed class CreateTournamentHandler
     : IRequestHandler<CreateTournamentCommand, Result<TournamentResponse>>
 {
     private readonly TournamentOrganizationAccess _access;
+    private readonly TournamentPlanGuard _planGuard;
     private readonly ITournamentAdminRepository _tournaments;
     private readonly IGenderRepository _genders;
     private readonly ITournamentModalityRepository _modalities;
@@ -27,6 +28,7 @@ public sealed class CreateTournamentHandler
         IClock clock)
     {
         _access = new TournamentOrganizationAccess(currentUser, users, organizations);
+        _planGuard = new TournamentPlanGuard(_access, organizations, tournaments);
         _tournaments = tournaments;
         _genders = genders;
         _modalities = modalities;
@@ -86,6 +88,16 @@ public sealed class CreateTournamentHandler
         if (teamSize.IsFailure)
         {
             return Result.Failure<TournamentResponse>(teamSize.Error);
+        }
+
+        if (!TournamentPlanGuard.IsCancelled(request.Status))
+        {
+            var plan = await _planGuard.CheckAsync(
+                request.OrganizationId, null, request.StartDate, request.EndDate, cancellationToken);
+            if (plan.IsFailure)
+            {
+                return Result.Failure<TournamentResponse>(plan.Error);
+            }
         }
 
         var nowUtc = _clock.UtcNow;

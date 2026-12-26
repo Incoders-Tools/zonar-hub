@@ -2,9 +2,11 @@
 
 ## Purpose
 
-One match of a draw: two pair rows with seed, names (surnames uppercase, one per line), per-set games right-aligned, winner check, `BYE` rows and translated placeholders for pending slots, plus a status / court line once a result exists and, when the match is scheduled, a slim schedule line on top (`Sáb 26/12 · 18:30 · Cancha 2`, `odd/tasks/match-scheduling.md` S5). Building block of `app-tournament-bracket`; the admin results screen (`admin-results-page`) also renders it, with views built by `buildDrawView`.
+One match of a draw: two participant rows with seed, name on one line (the team name for team draws, never its members; pair surnames uppercase joined by ` / `; long names truncate with a `title` tooltip) and winner check, then the set-per-row score block below the names (`app-draw-set-scores`, `odd/tasks/production-review-round-4.md` S9: `Set 1   7 – 6  (12–10)`, `Set 2   6 – 4`, tie-break in parentheses, no superscripts; the live set of a match in progress marked), `BYE` rows and translated placeholders for pending slots, plus a status / court line once a result exists and, when the match is scheduled, a slim schedule line on top (`Sáb 26/12 · 18:30 · Cancha 2`, `odd/tasks/match-scheduling.md` S5). Building block of `app-tournament-bracket`; the admin results screen (`admin-results-page`) also renders it, with views built by `buildDrawView`.
 
-Goals draws (`odd/tasks/standings-statistics.md` S3) show one goals figure per side instead of set games (`match-card__goals`, bold for the winner), the shoot-out goals as a superscript (`match-card__penalties`) with `(4–3 pen.)` in the status line, and a level result as an outlined "Empate" tag (`match-card__draw`; in the compact overview card a small line under the rows) with no winner or loser row. A match in progress shows its live goals. Sets draws are unchanged.
+Goals draws (`odd/tasks/standings-statistics.md` S3) show one goals figure per side instead of set games (`match-card__goals`, bold for the winner), the shoot-out goals as a superscript (`match-card__penalties`) with `(4–3 pen.)` in the status line, and a level result as an outlined "Empate" tag (`match-card__draw`; in the compact overview card a small line under the rows) with no winner or loser row. A match in progress shows its live goals. Goals draws never show set or game cells (round 4 S1), even when a payload carries sets.
+
+Rows stay tight (32px minimum each; the card button stays above a 40px touch target), a notch tighter on phones.
 
 ## Inputs
 
@@ -12,7 +14,7 @@ Goals draws (`odd/tasks/standings-statistics.md` S3) show one goals figure per s
 |---|---|---|---|
 | `match` | `DrawMatchView` | required | Prepared by `buildDrawView` (all text already translated). |
 | `activatable` | `boolean` | `true` | Renders a `button`; bye matches always render as `article`. |
-| `compact` | `boolean` | `false` | Overview card (S1): tighter rows and smaller text, no status / court line, the result entry reduced to its icon (the state stays in the `aria-label`). Seeds, set scores, the winner check and the schedule line (without its icon, full text in a `title` tooltip) stay. |
+| `compact` | `boolean` | `false` | Overview card (S1): tighter rows and smaller text, no status / court line, the result entry reduced to its icon (the state stays in the `aria-label`). Seeds, the set-per-row block (compact), the winner check and the schedule line (without its icon, full text in a `title` tooltip) stay. |
 | `resultEntry` | `boolean` | `false` | Admin result entry (S2): adds the entry line and state. `enter` (both participants known, status `scheduled`): "Cargar resultado", accent border (`match-card--awaiting-result`). `edit` (a non-scheduled result): "Editar resultado". `waiting` (a side is still a placeholder): "Esperando rivales", no hover lift, `cursor: help`. Byes get nothing. |
 
 ## Outputs
@@ -23,11 +25,11 @@ Goals draws (`odd/tasks/standings-statistics.md` S3) show one goals figure per s
 
 ## Dependencies
 
-`MatIcon` (`check`, `event`, Material Symbols), `TranslatePipe`, `NgTemplateOutlet`, `I18nService` (active locale of the schedule line), `formatMatchSchedule` / `spokenMatchSchedule` (`../match-schedule.format.ts`).
+`app-draw-set-scores`, `MatIcon` (`check`, `event`, Material Symbols), `TranslatePipe`, `NgTemplateOutlet`, `I18nService` (active locale of the schedule line), `formatMatchSchedule` / `spokenMatchSchedule` (`../match-schedule.format.ts`).
 
 ## States
 
-Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court); with or without a schedule (`match.schedule`, null when the payload has none: admin drafts, unscheduled matches, byes). The result court is shown only when it differs from the scheduled court; with `resultEntry`, the entry states above (`data-entry` on the button).
+Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court); with or without a schedule (`match.schedule`, null when the payload has none: admin drafts, unscheduled matches, byes). The result court is shown only when it differs from the scheduled court; with `resultEntry`, the entry states above (`data-entry` on the button). The names of a participant side carry `data-draw-slot="<participantId>"`, the slot the draw animation (`zh-draw-shuffle`, round 4 S5) lands its paper on; bye and pending sides carry none.
 
 ## Accessibility notes
 

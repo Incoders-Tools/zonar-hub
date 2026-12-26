@@ -57,6 +57,12 @@ Status rules: completed needs a decided score whose winner is the chosen side; i
 
 The first issue is shown under the form (prefixed with the set label for set issues) with the translated `draws.errors.results.*` message, the same text the API error would show.
 
+## Layout (S7, S8)
+
+- Status and winner options are radio cards in an equal-column grid with one gap (`--zh-space-sm`) in both directions; the columns follow the dialog width (container `match-result`), not the viewport: the five statuses sit 2 + 2 + 1 below 20rem, 3 + 2 from 20rem and in one row from 32rem; the two winner options stack below 20rem. The native radio is visually hidden inside the card.
+- Selected: primary border plus a 1px inset ring (`box-shadow: inset`) on the selected surface; no margin, no outward growth. Keyboard focus (`:has(:focus-visible)`, not on click) draws a 2px outline 1px away, which stays inside half of the gap, so a selected or focused card never covers its neighbour.
+- Sets and goals grid: the column headers show the full side names, one player per line for a pair (`nameLines` splits `"A / B"`, the slash stays in the text), wrapping instead of an ellipsis. From 26rem the row label (Set 1, Set 2, Super tie-break, Tie-break) is a left column; below it sits above the two inputs. The set and tie-break inputs share the header columns in both layouts.
+
 ## States
 
 - Editing (valid / invalid with the issue and the disabled-save hint).

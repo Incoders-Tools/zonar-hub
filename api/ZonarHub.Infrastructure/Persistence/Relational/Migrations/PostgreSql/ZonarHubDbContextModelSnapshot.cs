@@ -936,6 +936,12 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .HasColumnType("text")
                         .HasColumnName("logo_url");
 
+                    b.Property<Guid>("PlanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValue(new Guid("8c1f3a52-6d0e-4b7a-9f21-3e5d7a9b0c14"))
+                        .HasColumnName("plan_id");
+
                     b.Property<bool>("PublicProfileEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("public_profile_enabled");
@@ -978,6 +984,8 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
 
                     b.HasIndex(new[] { "IsActive" }, "idx_organizations_is_active");
 
+                    b.HasIndex(new[] { "PlanId" }, "idx_organizations_plan_id");
+
                     b.HasIndex(new[] { "TenantId", "IsActive" }, "idx_organizations_tenant_active");
 
                     b.HasIndex(new[] { "TenantId" }, "idx_organizations_tenant_id");
@@ -1013,6 +1021,48 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                     b.ToTable("organization_sports", (string)null);
 
                     b.HasAnnotation("ZonarHub:DataClass", "Tenant");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.PlanRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("key");
+
+                    b.Property<int?>("MaxTournamentsPerMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_tournaments_per_month");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("plans_pkey");
+
+                    b.HasIndex(new[] { "Key" }, "ux_plans_key")
+                        .IsUnique();
+
+                    b.ToTable("plans", (string)null);
+
+                    b.HasAnnotation("ZonarHub:DataClass", "System");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("8c1f3a52-6d0e-4b7a-9f21-3e5d7a9b0c14"),
+                            Key = "initial",
+                            MaxTournamentsPerMonth = 1,
+                            Name = "Inicial"
+                        });
                 });
 
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.PlayerRow", b =>
@@ -3333,6 +3383,16 @@ namespace ZonarHub.Infrastructure.Persistence.Relational.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_organization_api_keys_organization");
+                });
+
+            modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationRow", b =>
+                {
+                    b.HasOne("ZonarHub.Infrastructure.Persistence.Relational.Rows.PlanRow", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizations_plan");
                 });
 
             modelBuilder.Entity("ZonarHub.Infrastructure.Persistence.Relational.Rows.OrganizationSportRow", b =>

@@ -83,10 +83,35 @@ import { AuthService } from '../../core/auth/auth.service';
       margin: 0 auto;
       padding: var(--zh-space-xl) var(--zh-space-md);
     }
+    /* Phones (round 4 S3): the links take a second row of the header with 44px targets and the logout button stays
+       on the logo row, instead of pushing the page sideways at 360px. */
     @media (max-width: 599px) {
+      .player-header__inner {
+        position: relative;
+        flex-wrap: wrap;
+        height: auto;
+        min-height: var(--zh-toolbar-height);
+        padding-block: var(--zh-space-xs);
+        row-gap: var(--zh-space-2xs, 4px);
+      }
+      .player-header__logo {
+        min-height: 44px;
+      }
       .player-header__nav {
-        gap: var(--zh-space-sm);
-        font-size: var(--zh-font-size-xs);
+        flex: 1 0 100%;
+        gap: var(--zh-space-lg);
+      }
+      .player-header__logout {
+        position: absolute;
+        top: var(--zh-space-xs);
+        right: var(--zh-space-md);
+      }
+      .player-header__nav a,
+      .player-header__logout {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        white-space: nowrap;
       }
     }
   `]

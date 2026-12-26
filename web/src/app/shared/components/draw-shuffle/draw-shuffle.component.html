@@ -1,0 +1,22 @@
+<div class="zh-draw-shuffle" data-draw-shuffle [hidden]="!running()">
+  <!-- Flying papers: fixed to the viewport, above the grid, never catching clicks -->
+  <div class="zh-draw-shuffle__layer" #layer aria-hidden="true"></div>
+
+  <section class="zh-draw-shuffle__panel" #panel role="region" [attr.aria-label]="'drawShuffle.region' | t">
+    <div class="zh-draw-shuffle__bowl" #bowl aria-hidden="true">
+      <span class="zh-draw-shuffle__rim"></span>
+      <div class="zh-draw-shuffle__pool" #pool></div>
+      <span class="zh-draw-shuffle__glass"></span>
+    </div>
+    <div class="zh-draw-shuffle__footer">
+      <div class="zh-draw-shuffle__text">
+        <p class="zh-draw-shuffle__status" aria-live="polite">{{ status() }}</p>
+        <span class="zh-draw-shuffle__count">{{ countText() }}</span>
+      </div>
+      <button type="button" class="zh-draw-shuffle__skip" data-action="skip-draw"
+        [attr.aria-label]="'drawShuffle.skipLabel' | t" (click)="skip()">
+        {{ 'drawShuffle.skip' | t }}
+      </button>
+    </div>
+  </section>
+</div>

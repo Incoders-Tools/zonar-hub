@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Plans;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 
 namespace ZonarHub.Infrastructure.Persistence.Relational.Repositories.Tenancy;
@@ -13,8 +14,8 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
 {
     public async Task<Organization?> GetByIdAsync(OrganizationId id, CancellationToken cancellationToken = default)
     {
-        var row = await context.Organizations.AsNoTracking()
-            .FirstOrDefaultAsync(o => o.Id == id.Value, cancellationToken);
+        var row = await WithPlan(context.Organizations.AsNoTracking().Where(o => o.Id == id.Value))
+            .FirstOrDefaultAsync(cancellationToken);
         return row is null ? null : ToDomain(row);
     }
 
@@ -24,8 +25,9 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
         CancellationToken cancellationToken = default)
     {
         var name = displayName.Trim().ToLowerInvariant();
-        var row = await context.Organizations.AsNoTracking()
-            .FirstOrDefaultAsync(o => o.TenantId == tenantId && o.DisplayName.ToLower() == name, cancellationToken);
+        var row = await WithPlan(context.Organizations.AsNoTracking()
+                .Where(o => o.TenantId == tenantId && o.DisplayName.ToLower() == name))
+            .FirstOrDefaultAsync(cancellationToken);
         return row is null ? null : ToDomain(row);
     }
 
@@ -60,9 +62,9 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
         }
 
         var totalCount = await rows.CountAsync(cancellationToken);
-        var page = await rows
-            .OrderBy(o => o.CreatedAtUtc)
-            .ThenBy(o => o.Id)
+        var page = await WithPlan(rows)
+            .OrderBy(x => x.Organization.CreatedAtUtc)
+            .ThenBy(x => x.Organization.Id)
             .Skip(Math.Max(0, query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .ToListAsync(cancellationToken);
@@ -94,7 +96,17 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
         TrackedRows.Remove(context, new OrganizationRow { Id = id }, row => row.Id == id);
     }
 
-    private static Organization ToDomain(OrganizationRow row) => Organization.Reconstitute(
+    /// <summary>Each organization with its plan (every organization has one: <c>plan_id</c> is a required foreign key).</summary>
+    private IQueryable<OrganizationWithPlan> WithPlan(IQueryable<OrganizationRow> organizations) =>
+        organizations.Join(
+            context.Plans.AsNoTracking(),
+            o => o.PlanId,
+            p => p.Id,
+            (o, p) => new OrganizationWithPlan { Organization = o, Plan = p });
+
+    private static Organization ToDomain(OrganizationWithPlan source) => ToDomain(source.Organization, source.Plan);
+
+    private static Organization ToDomain(OrganizationRow row, PlanRow plan) => Organization.Reconstitute(
         new OrganizationId(row.Id),
         row.TenantId,
         row.DisplayName,
@@ -114,7 +126,8 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
             row.TiktokUrl,
             row.YoutubeUrl,
             row.WhatsappPhone,
-            row.ContactEmail));
+            row.ContactEmail),
+        Plan.Reconstitute(new PlanId(plan.Id), plan.Key, plan.Name, plan.MaxTournamentsPerMonth));
 
     private static OrganizationRow ToRow(Organization organization) => new()
     {
@@ -126,6 +139,7 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
         Type = organization.Type.ToString().ToLowerInvariant(),
         LogoUrl = organization.LogoUrl,
         IsActive = organization.IsActive,
+        PlanId = organization.Plan.Id.Value,
         CreatedByUserId = organization.CreatedByUserId,
         CreatedAtUtc = organization.CreatedAtUtc,
         UpdatedAtUtc = organization.UpdatedAtUtc,
@@ -138,4 +152,11 @@ internal sealed class OrganizationRepository(ZonarHubDbContext context) : IOrgan
         WhatsappPhone = organization.PublicProfile.WhatsappPhone,
         ContactEmail = organization.PublicProfile.ContactEmail,
     };
+}
+
+internal sealed class OrganizationWithPlan
+{
+    public OrganizationRow Organization { get; init; } = null!;
+
+    public PlanRow Plan { get; init; } = null!;
 }

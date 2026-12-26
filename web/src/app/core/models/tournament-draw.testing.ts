@@ -389,6 +389,54 @@ export function buildGoalsRoundRobinDraw(): TournamentDraw {
   });
 }
 
+const DEMO_TEAMS: Array<{ name: string; members: string[] }> = [
+  { name: 'Los Halcones', members: ['Gonzalo Ortiz (Demo)', 'Federico Silva (Demo)', 'Juan Ignacio Rojas (Demo)', 'Franco Sosa (Demo)', 'Ezequiel González (Demo)', 'Sofía Fernández (Demo)'] },
+  { name: 'Real Potrero', members: ['Santiago López (Demo)', 'Joaquín Martínez (Demo)', 'Matías García (Demo)', 'Facundo Pérez (Demo)', 'Nicolás Romero (Demo)', 'Agustina Sánchez (Demo)'] },
+  { name: 'Atlético Barrio', members: ['Tomás Díaz (Demo)', 'Agustín Álvarez (Demo)', 'Gonzalo Torres (Demo)', 'Federico Ruiz (Demo)', 'Juan Ignacio Ramírez (Demo)', 'Belén Flores (Demo)'] },
+  { name: 'Deportivo Esquina', members: ['Lucas Benítez (Demo)', 'Bruno Acosta (Demo)', 'Martín Medina (Demo)', 'Pablo Herrera (Demo)', 'Diego Aguirre (Demo)', 'Camila Pereyra (Demo)'] }
+];
+
+/**
+ * Teams round robin of 4 (production review round 4 S1), shaped like the production demo: goals scoring, team
+ * participants whose members carry long names ending in "(Demo)". Matchday 1: p1 beats p4 3–1, p2 and p3 draw 0–0;
+ * matchday 2: p1 v p3 in progress 1–0.
+ */
+export function buildTeamRoundRobinDraw(): TournamentDraw {
+  const participants = DEMO_TEAMS.map((team, index) => ({ id: `p${index + 1}`, displayName: team.name, members: team.members, seedRank: index + 1 }));
+  const rounds = buildRoundRobinRounds(participants.map(participant => participant.id), 'RR');
+  const goalsStanding = (participantId: string, position: number, values: Partial<DrawStanding>) =>
+    standing(participantId, position, { drawn: 0, goalsFor: 0, goalsAgainst: 0, points: 0, ...values });
+  const standings: DrawStanding[] = [
+    goalsStanding('p1', 1, { played: 1, won: 1, goalsFor: 3, goalsAgainst: 1, points: 3 }),
+    goalsStanding('p2', 2, { played: 1, drawn: 1, points: 1 }),
+    goalsStanding('p3', 3, { played: 1, drawn: 1, points: 1 }),
+    goalsStanding('p4', 4, { played: 1, lost: 1, goalsFor: 1, goalsAgainst: 3 })
+  ];
+  const draw = buildDraw({
+    format: 'roundRobin',
+    participationFormat: 'team',
+    options: GOALS_OPTIONS,
+    participants,
+    phases: [{ id: 'RR', kind: 'roundRobin', groups: [{ id: 'RR', participantIds: participants.map(p => p.id), standings }], rounds }]
+  });
+  return withResults(draw, {
+    'RR-R1-M1': buildMatchResult({ status: 'completed', winnerSide: 'home', goals: { home: 3, away: 1 } }),
+    'RR-R1-M2': buildMatchResult({ status: 'completed', winnerSide: null, goals: { home: 0, away: 0 } }),
+    'RR-R2-M1': buildMatchResult({ status: 'inProgress', goals: { home: 1, away: 0 }, startedAt: '2026-11-20T18:00:00Z' })
+  });
+}
+
+/**
+ * Final of 2 pairs (production review round 4 S9): the home pair wins 7–6 with a 12–10 tie-break, then 6–4.
+ */
+export function buildTiebreakFinalDraw(): TournamentDraw {
+  const draw = buildKnockoutDraw(2);
+  draw.participants[0] = { ...draw.participants[0], displayName: 'Fernández / Romero', members: ['Martín Fernández', 'Nicolás Romero'] };
+  return withResults(draw, {
+    'KO-R1-M1': buildMatchResult({ status: 'completed', sets: sets([7, 6, 12, 10], [6, 4]), winnerSide: 'home' })
+  });
+}
+
 /**
  * Goals knockout of 4 teams: semifinal 1 level 2–2, home wins 4–3 on penalties; semifinal 2 away wins 0–3; the final is
  * pending. Statistics rows count both semifinals, ordered by points, goal difference and goals for.

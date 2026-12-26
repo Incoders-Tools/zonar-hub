@@ -1,5 +1,5 @@
 <div class="schedule-match__overlay" (click)="cancel()">
-  <div class="schedule-match__panel" role="dialog" aria-modal="true" [attr.aria-labelledby]="idPrefix + '-title'"
+  <div class="schedule-match__panel" data-dialog-panel role="dialog" aria-modal="true" [attr.aria-labelledby]="idPrefix + '-title'"
     (click)="$event.stopPropagation()" (keydown.escape)="cancel()">
     <app-form-shell titleKey="adminSchedule.dialog.title">
       <div class="schedule-match__match" [id]="idPrefix + '-title'">

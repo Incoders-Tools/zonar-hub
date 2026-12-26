@@ -37,6 +37,9 @@ import { PublicTournamentLinkService } from '../../../../../core/services/public
 /** Values of the category tolerance select; the API accepts integers 0–3. */
 const CATEGORY_TOLERANCES = [0, 1, 2, 3] as const;
 
+/** Save refusal of a tournament whose dates touch a month already at the organization plan's limit (round 4 S6). */
+const PLAN_MONTH_LIMIT_KEY = 'tournaments.errors.plan_month_limit';
+
 /** Empty input or a number: what a number input gives the form control. */
 function toSize(value: unknown): number | null {
   return value == null || value === '' ? null : Number(value);
@@ -212,6 +215,15 @@ export class TournamentsFormComponent implements OnInit, OnChanges {
   matchDurationErrorKey(): string {
     const control = this.form.get('matchDurationMinutes');
     return control?.invalid && (this.submitted || control.dirty) ? 'admin.tournaments.error.matchDurationRange' : '';
+  }
+
+  /**
+   * Translation key of the plan month limit refusal (`409 tournaments.plan_month_limit`, round 4 S6) once this form
+   * tried a save the API refused for it; empty otherwise. The rule needs the organization's other tournaments, so only
+   * the API checks it.
+   */
+  planMonthLimitErrorKey(): string {
+    return this.submitted && this.facade.error() === PLAN_MONTH_LIMIT_KEY ? PLAN_MONTH_LIMIT_KEY : '';
   }
 
   /**

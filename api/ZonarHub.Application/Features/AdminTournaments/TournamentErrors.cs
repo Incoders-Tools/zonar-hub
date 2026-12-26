@@ -46,6 +46,14 @@ public static class AdminTournamentErrors
         "tournaments.invalid_match_duration",
         "tournaments.errors.invalid_match_duration");
 
+    /// <summary>
+    /// Creating, moving or un-cancelling the tournament would put a calendar month of its dates at the organization
+    /// plan's monthly tournament limit (<see cref="ZonarHub.Domain.Plans.PlanMonthLimit"/>).
+    /// </summary>
+    public static readonly Error PlanMonthLimit = Error.Conflict(
+        "tournaments.plan_month_limit",
+        "tournaments.errors.plan_month_limit");
+
     /// <summary>The gender exists but does not apply to tournaments (the seeded <c>unspecified</c>).</summary>
     public static readonly Error GenderNotAllowed = Error.Validation(
         "tournaments.gender_not_allowed",

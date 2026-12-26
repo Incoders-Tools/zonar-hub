@@ -40,6 +40,7 @@ function createFacadeStub() {
     getGenderLabel: () => 'Mixto',
     getCategoryName: () => '',
     saveTournament: jasmine.createSpy('saveTournament').and.resolveTo(true),
+    error: signal<string | null>(null),
     eligibilityProfiles: signal([
       { id: 'ep-1', name: 'Damas', key: '', description: null, sortOrder: null, isActive: true, createdAt: '', updatedAt: '' },
       { id: 'ep-2', name: 'Mixto', key: '', description: null, sortOrder: null, isActive: false, createdAt: '', updatedAt: '' }
@@ -384,6 +385,57 @@ describe('TournamentsFormComponent public visibility', () => {
       await submit();
       expect(facade.saveTournament.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ matchDurationMinutes: 300 }));
       expect(durationError()).toBeUndefined();
+    });
+  });
+
+  describe('plan month limit (round 4 S6)', () => {
+    const planError = () => host().querySelector('[data-error="plan-month-limit"]')?.textContent?.trim();
+    const refuseMonth = (stub: ReturnType<typeof createFacadeStub>) => {
+      stub.saveTournament.and.callFake(async () => {
+        stub.error.set('tournaments.errors.plan_month_limit');
+        return false;
+      });
+    };
+
+    it('shows the plan message in the form when the save is refused for the month, and keeps the form open', async () => {
+      await render(baseTournament, refuseMonth);
+      const saved = jasmine.createSpy('saved');
+      fixture.componentInstance.saved.subscribe(saved);
+
+      await submit();
+      fixture.detectChanges();
+
+      expect(planError()).toBe('Tu plan permite 1 torneo por mes y ese mes ya tiene un torneo.');
+      expect(host().querySelector('[data-error="plan-month-limit"]')?.getAttribute('role')).toBe('alert');
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('translates the plan message in English and Portuguese', async () => {
+      await render(baseTournament, refuseMonth);
+      const i18n = TestBed.inject(I18nService);
+      await submit();
+
+      i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(planError()).toBe('Your plan allows 1 tournament per month and that month already has one.');
+
+      i18n.setLocale('pt');
+      fixture.detectChanges();
+      expect(planError()).toBe('Seu plano permite 1 torneio por mês e esse mês já tem um torneio.');
+      i18n.setLocale('es');
+    });
+
+    it('shows nothing before a save, nor for another refusal', async () => {
+      await render(baseTournament, stub => stub.error.set('tournaments.errors.plan_month_limit'));
+      expect(planError()).toBeUndefined();
+
+      facade.saveTournament.and.callFake(async () => {
+        facade.error.set('tournaments.errors.invalid_team_size');
+        return false;
+      });
+      await submit();
+      fixture.detectChanges();
+      expect(planError()).toBeUndefined();
     });
   });
 

@@ -81,7 +81,7 @@ describe('TournamentDetailPageComponent', () => {
   };
 
   beforeEach(async () => {
-    // The Cuadros tab shows the remembered draw view mode: start without one, whatever ran before.
+    // A remembered draw view mode is never restored (round 4 S4); start without one, whatever ran before.
     localStorage.removeItem(DRAW_VIEW_MODE_STORAGE_KEY);
     visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
@@ -467,6 +467,66 @@ describe('TournamentDetailPageComponent', () => {
       queryParamMap$.next(convertToParamMap({ tab: 'bracket' }));
       fixture.detectChanges();
       expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+
+      fixture.destroy();
+    }));
+
+    it('opens on Cuadros in the Cuadro mode on every visit, ignoring a remembered Completo (round 4 S4)', fakeAsync(() => {
+      localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'overview');
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+
+      expect(component.activeTab()).toBe('bracket');
+      expect(element.querySelector('#tournament-tab-bracket')?.getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelector('.draw-view__mode-btn[aria-pressed="true"]')?.getAttribute('data-mode')).toBe('bracket');
+      expect(element.querySelector('.draw-view__overview-tools')).toBeNull();
+      expect(element.querySelector('[data-draw-fullscreen-root]')?.getAttribute('data-fullscreen')).toBeNull();
+
+      fixture.destroy();
+    }));
+
+    it('still opens on Resultados with ?tab=results, and Cuadros then shows the Cuadro mode (round 4 S4)', fakeAsync(() => {
+      localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'overview');
+      queryParamMap$.next(convertToParamMap({ tab: 'results' }));
+      create();
+      loadTournament();
+      respondDraw(buildEightPairKnockoutDraw());
+
+      const pressed = () => element.querySelector('.draw-view__mode-btn[aria-pressed="true"]')?.getAttribute('data-mode');
+      expect(element.querySelector('#tournament-tab-results')?.getAttribute('aria-selected')).toBe('true');
+      expect(pressed()).toBe('list');
+
+      element.querySelector<HTMLButtonElement>('#tournament-tab-bracket')!.click();
+      fixture.detectChanges();
+      expect(pressed()).toBe('bracket');
+
+      fixture.destroy();
+    }));
+
+    it('fits the four tabs on a phone with a short Agenda label for Programación (round 4 S3)', fakeAsync(() => {
+      create();
+      loadTournament();
+      respondDraw(null);
+
+      expect(text('#tournament-tab-schedule .tournament-tabs__label')).toBe('Programación');
+      expect(text('#tournament-tab-schedule .tournament-tabs__label--short')).toBe('Agenda');
+      expect(element.querySelector('#tournament-tab-bracket .tournament-tabs__label--short')).toBeNull();
+
+      const phoneRules = Array.from(document.styleSheets)
+        .flatMap(sheet => {
+          try {
+            return Array.from(sheet.cssRules);
+          } catch {
+            return [];
+          }
+        })
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes('max-width: 599px'))
+        .flatMap(rule => Array.from(rule.cssRules) as CSSStyleRule[]);
+      const hidden = (selectorPart: string) =>
+        phoneRules.some(rule => rule.selectorText?.includes(selectorPart) && rule.style.getPropertyValue('display') === 'none');
+      expect(hidden('.tournament-tabs__label--has-short')).withContext('full label hidden on phones').toBeTrue();
+      expect(getComputedStyle(element.querySelector<HTMLElement>('.tournament-tabs')!).display).toBe('grid');
 
       fixture.destroy();
     }));

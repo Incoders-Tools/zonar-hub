@@ -108,6 +108,8 @@ public class OrganizationsPublicProfileEndpointTests
 
         Assert.Equal("+12345678", root.GetProperty("whatsappPhone").GetString());
         Assert.Equal("a@b.io", root.GetProperty("contactEmail").GetString());
+        Assert.Equal("initial", root.GetProperty("planKey").GetString());
+        Assert.Equal("Inicial", root.GetProperty("planName").GetString());
     }
 
     private sealed class CapturingSender : ISender

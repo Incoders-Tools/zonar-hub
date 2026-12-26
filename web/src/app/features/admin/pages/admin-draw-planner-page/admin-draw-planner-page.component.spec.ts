@@ -25,6 +25,7 @@ import { TournamentBracketComponent } from '../../../../shared/components/tourna
 import { DRAW_VIEW_MODE_STORAGE_KEY } from '../../../../shared/components/tournament-bracket/draw-overview.rules';
 import { By } from '@angular/platform-browser';
 import { zhSelectOptions, zhSelectTrigger } from '../../../../shared/components/zh-select/zh-select.testing';
+import { DrawShuffleComponent, DrawShuffleRun } from '../../../../shared/components/draw-shuffle/draw-shuffle.component';
 
 const tournament = {
   id: 't-1', organizationId: 'org-1', name: 'Copa Verano', complexId: 'c-1', complexName: 'Arena', categoryId: '',
@@ -384,6 +385,104 @@ describe('AdminDrawPlannerPageComponent', () => {
     await render();
 
     expect(component.form.controls.participationFormat.value).toBe('individual');
+  });
+
+  describe('animated draw (round 4 S5)', () => {
+    function overlay(): HTMLElement | null {
+      return element.querySelector('[data-draw-shuffle]');
+    }
+
+    function cardNames(): HTMLElement[] {
+      return Array.from(element.querySelectorAll<HTMLElement>('.draw-admin__result app-tournament-bracket .match-card [title]'))
+        .filter(name => draftDraw().participants.some(participant => participant.displayName === name.title));
+    }
+
+    async function previewFourPairs(): Promise<void> {
+      drawRepo.preview.and.resolveTo(draftDraw());
+      await render();
+      fillPairs([['Ana', 'Bea'], ['Caro', 'Dani'], ['Eva', 'Flor'], ['Gala', 'Hebe']]);
+      await click('preview');
+    }
+
+    it('draws the new preview paper by paper into the bracket slots, in slot order', async () => {
+      const play = spyOn(DrawShuffleComponent.prototype, 'play').and.callThrough();
+      await previewFourPairs();
+
+      expect(play).toHaveBeenCalledTimes(1);
+      const run = play.calls.mostRecent().args[0] as DrawShuffleRun;
+      // 4-pair knockout in standard seeding order: 1 v 4, 2 v 3
+      expect(run.papers.map(paper => paper.id)).toEqual(['p1', 'p4', 'p2', 'p3']);
+      expect(run.papers.map(paper => paper.label)).toEqual(['Gómez / Pérez', 'Torres / Molina', 'Fernández / Ruiz', 'Sosa / Díaz']);
+      expect(run.papers[1].announcement).toBe('Torres / Molina al partido 1');
+      const slot = run.target(run.papers[0], new Set());
+      expect(slot?.closest('.draw-admin__result app-tournament-bracket .match-card')).not.toBeNull();
+      expect(slot?.title).toBe('Gómez / Pérez');
+
+      expect(overlay()?.hidden).toBeFalse();
+      expect(text('.zh-draw-shuffle__status')).toBe('Mezclando…');
+      expect(cardNames().length).toBe(4);
+      expect(cardNames().every(name => name.style.opacity === '0')).toBeTrue();
+    });
+
+    it('"Saltar" shows the final grid at once', async () => {
+      await previewFourPairs();
+
+      await click('skip-draw');
+
+      expect(overlay()?.hidden).toBeTrue();
+      expect(document.querySelectorAll('.zh-draw-shuffle__paper').length).toBe(0);
+      expect(cardNames().every(name => name.style.opacity === '')).toBeTrue();
+    });
+
+    it('never blocks saving: saving while the draw plays ends the animation', async () => {
+      drawRepo.saveDraft.and.resolveTo(draftDraw());
+      await previewFourPairs();
+      expect(overlay()?.hidden).toBeFalse();
+      expect(action('save')?.disabled).toBeFalse();
+
+      await click('save');
+
+      expect(drawRepo.saveDraft).toHaveBeenCalledTimes(1);
+      expect(overlay()?.hidden).toBeTrue();
+      expect(cardNames().every(name => name.style.opacity === '')).toBeTrue();
+    });
+
+    it('"Ver sorteo" replays the draw', async () => {
+      const play = spyOn(DrawShuffleComponent.prototype, 'play').and.callThrough();
+      await previewFourPairs();
+      await click('skip-draw');
+      expect(action('replay-draw')?.textContent).toContain('Ver sorteo');
+
+      await click('replay-draw');
+
+      expect(play).toHaveBeenCalledTimes(2);
+      expect(overlay()?.hidden).toBeFalse();
+      expect(action('replay-draw')?.disabled).toBeTrue();
+    });
+
+    it('shows the final grid immediately under reduced motion and offers no replay', async () => {
+      const realMatchMedia = window.matchMedia.bind(window);
+      const noop = () => undefined;
+      spyOn(window, 'matchMedia').and.callFake((query: string) => (query.includes('prefers-reduced-motion')
+        ? ({ matches: true, media: query, addListener: noop, removeListener: noop, addEventListener: noop, removeEventListener: noop }) as unknown as MediaQueryList
+        : realMatchMedia(query)));
+      await previewFourPairs();
+
+      expect(overlay()?.hidden).toBeTrue();
+      expect(action('replay-draw')).toBeNull();
+      expect(cardNames().length).toBe(4);
+      expect(cardNames().every(name => name.style.opacity === '')).toBeTrue();
+    });
+
+    it('plays a saved draw on demand, without a preview', async () => {
+      drawRepo.get.and.resolveTo(draftDraw());
+      await render();
+      expect(overlay()?.hidden).toBeTrue();
+
+      await click('replay-draw');
+
+      expect(overlay()?.hidden).toBeFalse();
+    });
   });
 
   describe('action emphasis (S8)', () => {

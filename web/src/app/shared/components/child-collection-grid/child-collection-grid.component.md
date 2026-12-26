@@ -39,6 +39,13 @@ Shared reusable component for rendering editable child collections or selectable
 - `checkbox`: Checkbox
 - `display`: Read-only text
 
+## Phones (edit mode)
+The edit table has the class `child-grid__table--edit`. Each field cell (`child-grid__td--field`) carries its column label in
+`data-label`, and each control has it as `aria-label` (the remove button has `removeLabelKey` as `aria-label`). Below
+600px the header row is visually hidden and every row stacks its fields, one per line with the label above, between
+the drag handle and the remove button (controls and the remove button at least 40px tall), so no field is squeezed
+into a sideways-scrolling column (`odd/tasks/production-review-round-4.md` S3).
+
 ## Usage Examples
 
 ### Select mode (e.g., tournament courts)

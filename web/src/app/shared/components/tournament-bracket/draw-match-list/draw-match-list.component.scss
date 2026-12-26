@@ -40,7 +40,8 @@
 
   &__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    // Same narrowest card as the bracket's matchday grid (round 4 S2); one column on a phone.
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--draw-card-min, 17rem)), 1fr));
     gap: var(--zh-space-sm);
     margin: 0;
     padding: 0;

@@ -426,14 +426,23 @@
       }
 
       <!-- Generated draw -->
-      <section class="draw-admin__result" aria-labelledby="draw-admin-result-title">
+      <section class="draw-admin__result" #drawResult aria-labelledby="draw-admin-result-title">
         <div class="draw-admin__section-header">
           <h2 class="draw-admin__section-title" id="draw-admin-result-title">{{ 'adminDraw.result.title' | t }}</h2>
-          @if (isPreview()) {
-            <button type="button" class="draw-admin__secondary-btn" data-action="discard-preview" (click)="discardPreview()">
-              {{ 'adminDraw.actions.discardPreview' | t }}
-            </button>
-          }
+          <div class="draw-admin__result-actions">
+            <!-- Animated draw (round 4 S5): replays the shuffle and the papers flying into their slots -->
+            @if (shownDraw() && drawMotionAllowed) {
+              <button type="button" class="draw-admin__secondary-btn draw-admin__replay-btn" data-action="replay-draw"
+                [title]="'adminDraw.animation.replayHint' | t" [disabled]="drawAnimating()" (click)="playDraw()">
+                <mat-icon aria-hidden="true">casino</mat-icon>{{ 'adminDraw.animation.replay' | t }}
+              </button>
+            }
+            @if (isPreview()) {
+              <button type="button" class="draw-admin__secondary-btn" data-action="discard-preview" (click)="discardPreview()">
+                {{ 'adminDraw.actions.discardPreview' | t }}
+              </button>
+            }
+          </div>
         </div>
         @if (shownDraw(); as shown) {
           <p class="draw-admin__result-label" [class.draw-admin__result-label--preview]="isPreview()">
@@ -470,6 +479,9 @@
           <app-empty-state message="adminDraw.result.empty" />
         }
       </section>
+
+      <!-- Bowl and flying papers of the animated draw; docked over the page, never blocking its actions -->
+      <zh-draw-shuffle (finished)="onDrawShuffleFinished()" />
     </div>
     }
   }

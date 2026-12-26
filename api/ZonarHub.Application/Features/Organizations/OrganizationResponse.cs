@@ -2,6 +2,8 @@ using ZonarHub.Domain.Organizations;
 
 namespace ZonarHub.Application.Features.Organizations;
 
+/// <param name="PlanKey">Key of the organization's plan (read-only; for example <c>initial</c>).</param>
+/// <param name="PlanName">Display name of the organization's plan (read-only; for example <c>Inicial</c>).</param>
 public sealed record OrganizationResponse(
     Guid Id,
     Guid TenantId,
@@ -21,7 +23,9 @@ public sealed record OrganizationResponse(
     string? TiktokUrl,
     string? YoutubeUrl,
     string? WhatsappPhone,
-    string? ContactEmail)
+    string? ContactEmail,
+    string PlanKey,
+    string PlanName)
 {
     public static OrganizationResponse FromDomain(Organization org) =>
         new(
@@ -43,5 +47,7 @@ public sealed record OrganizationResponse(
             org.PublicProfile.TiktokUrl,
             org.PublicProfile.YoutubeUrl,
             org.PublicProfile.WhatsappPhone,
-            org.PublicProfile.ContactEmail);
+            org.PublicProfile.ContactEmail,
+            org.Plan.Key,
+            org.Plan.Name);
 }

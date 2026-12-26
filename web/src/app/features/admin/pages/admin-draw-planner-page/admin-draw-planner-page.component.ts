@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,6 +21,12 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 import { TournamentBracketComponent } from '../../../../shared/components/tournament-bracket/tournament-bracket.component';
 import { MatchResultDialogComponent } from './match-result-dialog/match-result-dialog.component';
 import { DrawSchedulePanelComponent } from './draw-schedule-panel/draw-schedule-panel.component';
+import { DrawShuffleComponent } from '../../../../shared/components/draw-shuffle/draw-shuffle.component';
+import {
+  drawShuffleMotionAllowed,
+  drawShufflePapers,
+  findDrawSlotTarget
+} from '../../../../shared/components/draw-shuffle/draw-shuffle.sequence';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { DrawPlannerService } from '../../../../core/services/draw-planner.service';
 import { TournamentService } from '../../../../core/services/tournament.service';
@@ -161,7 +167,8 @@ function participationFormatFor(tournament: Tournament | null): DrawParticipatio
     StatusBadgeComponent,
     TournamentBracketComponent,
     MatchResultDialogComponent,
-    DrawSchedulePanelComponent
+    DrawSchedulePanelComponent,
+    DrawShuffleComponent
   ],
   providers: [DrawPlannerService],
   templateUrl: './admin-draw-planner-page.component.html',
@@ -176,6 +183,16 @@ export class AdminDrawPlannerPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+
+  /** Animated draw (round 4 S5): the bowl and the papers flying into the grid's slots. */
+  private readonly drawShuffle = viewChild(DrawShuffleComponent);
+  private readonly drawResult = viewChild<ElementRef<HTMLElement>>('drawResult');
+  /** Draw whose animation is playing; another shown draw (saved, discarded, reloaded) ends it at once. */
+  private animatedDraw: TournamentDraw | null = null;
+  /** Under `prefers-reduced-motion` the grid always shows at once and "Ver sorteo" is not offered. */
+  readonly drawMotionAllowed = drawShuffleMotionAllowed();
+  readonly drawAnimating = computed(() => this.drawShuffle()?.running() ?? false);
 
   readonly minParticipants = DRAW_MIN_PARTICIPANTS;
   readonly maxParticipants = DRAW_MAX_PARTICIPANTS;
@@ -352,6 +369,7 @@ export class AdminDrawPlannerPageComponent {
     },
     { titleKey: 'adminDraw.help.import.title', contentKey: 'adminDraw.help.import.content' },
     { titleKey: 'adminDraw.help.states.title', contentKey: 'adminDraw.help.states.content' },
+    { titleKey: 'adminDraw.help.animation.title', contentKey: 'adminDraw.help.animation.content' },
     { titleKey: 'adminDraw.help.results.title', contentKey: 'adminDraw.help.results.content' },
     {
       titleKey: 'adminDraw.help.resultEntry.title',
@@ -397,6 +415,37 @@ export class AdminDrawPlannerPageComponent {
       }
     });
     this.destroyRef.onDestroy(() => this.stopProgress());
+    effect(() => {
+      const shown = this.shownDraw();
+      untracked(() => {
+        if (this.animatedDraw && shown !== this.animatedDraw) {
+          this.animatedDraw = null;
+          this.drawShuffle()?.skip();
+        }
+      });
+    });
+  }
+
+  /**
+   * Plays the animated draw over the rendered grid ("Ver sorteo" and after every preview): papers in slot order, each
+   * flying to its slot (a `data-draw-slot`, a match-card name or a table row of the result section). Never blocks
+   * saving; under reduced motion the component ends at once.
+   */
+  playDraw(): void {
+    const draw = this.shownDraw();
+    const root = this.drawResult()?.nativeElement;
+    const shuffle = this.drawShuffle();
+    if (!draw || !root || !shuffle) return;
+    this.animatedDraw = draw;
+    shuffle.play({
+      seed: draw.seed ?? '',
+      papers: drawShufflePapers(draw, key => this.t(key)),
+      target: (paper, used) => findDrawSlotTarget(root, paper, used)
+    });
+  }
+
+  onDrawShuffleFinished(): void {
+    this.animatedDraw = null;
   }
 
   get participants(): FormArray<ParticipantRow> {
@@ -520,6 +569,7 @@ export class AdminDrawPlannerPageComponent {
       const preview = await this.planner.generatePreview(this.buildRequest());
       // Keep the seed the API used, so saving reproduces exactly the previewed draw.
       this.form.controls.seed.setValue(preview.seed ?? this.form.controls.seed.value);
+      this.playDrawAfterRender();
     });
   }
 
@@ -530,6 +580,7 @@ export class AdminDrawPlannerPageComponent {
     await this.run('regenerate', async () => {
       const preview = await this.planner.generatePreview(this.buildRequest());
       this.form.controls.seed.setValue(preview.seed ?? '');
+      this.playDrawAfterRender();
     });
   }
 
@@ -640,6 +691,11 @@ export class AdminDrawPlannerPageComponent {
   isFieldInvalid(name: 'seed' | 'legs' | 'groupCount' | 'groupSize' | 'qualifiersPerGroup'): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  /** The new preview is drawn once the grid is rendered, so the papers know where their slots are. */
+  private playDrawAfterRender(): void {
+    afterNextRender({ read: () => this.playDraw() }, { injector: this.injector });
   }
 
   private setParticipantsExpanded(expanded: boolean): void {

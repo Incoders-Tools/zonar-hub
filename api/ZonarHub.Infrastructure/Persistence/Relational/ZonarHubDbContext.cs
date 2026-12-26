@@ -14,6 +14,9 @@ public sealed class ZonarHubDbContext(DbContextOptions<ZonarHubDbContext> option
     /// <summary><c>organizations</c>.</summary>
     public DbSet<OrganizationRow> Organizations => Set<OrganizationRow>();
 
+    /// <summary><c>plans</c>.</summary>
+    public DbSet<PlanRow> Plans => Set<PlanRow>();
+
     /// <summary><c>sports</c>.</summary>
     public DbSet<SportRow> Sports => Set<SportRow>();
 

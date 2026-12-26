@@ -179,7 +179,11 @@
                   aria-controls="tournament-tabpanel"
                   (click)="setTab(tab.id)">
             <mat-icon aria-hidden="true">{{ tab.icon }}</mat-icon>
-            <span>{{ tab.labelKey | t }}</span>
+            <span class="tournament-tabs__label" [class.tournament-tabs__label--has-short]="!!tab.shortLabelKey">{{ tab.labelKey | t }}</span>
+            @if (tab.shortLabelKey) {
+              <!-- A phone shows the short label instead (round 4 S3), so the four tabs fit 360 px -->
+              <span class="tournament-tabs__label tournament-tabs__label--short">{{ tab.shortLabelKey | t }}</span>
+            }
           </button>
         }
       </nav>

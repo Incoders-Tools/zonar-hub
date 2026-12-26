@@ -74,11 +74,61 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
   panel's sort builder for multi-criteria order; the host passes the first criterion as `sortState`.
 - Standings and tournament statistics use `app-draw-standings-table` (`shared/components/tournament-bracket`), not
   `app-data-table`: API order, abbreviated headers with `abbr` titles, signed differences (`+3`, `0`, `−2`), sideways
-  scroll with the number and participant columns sticky. Goals tables tint the points column with `--zh-primary-soft`.
+  scroll with the number and participant columns sticky (`scroll` false in the Completo overview: the table takes the width
+  it needs). Goals tables tint the points column with `--zh-primary-soft`.
+
+## Draw matches
+
+- Match cards (`app-draw-match-card`) show one line per side: the team name for team draws (never the members), pair
+  surnames joined by ` / `. Goals draws show one goals figure per side and never set or game cells.
+- Set scores use `app-draw-set-scores` everywhere (cards and detail): one row per set below the names,
+  `Set 1   7 – 6  (12–10)`, tie-break points in parentheses at the same size, never superscripts.
+- Matchdays, rounds and group matches flow in a responsive grid, `repeat(auto-fill, minmax(min(100%, var(--draw-card-min)), 1fr))`
+  with `--draw-card-min` 17rem: as many columns as fit, one on a phone.
+
+## Public tournament page on phones
+
+Most visitors read a tournament on a phone, so its page is built from 360 px up and never scrolls sideways at 360, 390
+or 768 px (`scrollWidth <= innerWidth`): a fluid hero title, the facts strip and the registration panel full width,
+four tabs in one segmented track (short labels below 600 px), the draw's view toggle full width with 44 px buttons, and
+no zoom or Pantalla completa tools on phones. Every visit opens on Cuadros in the Cuadro mode; Completo and Pantalla
+completa only on the visitor's click. Wide tables scroll inside their own container, never the page.
+
+Check it with a real viewport: headless Chrome's `--window-size` cannot go below about 500 px, so a narrower
+screenshot is a crop of a 500 px layout. Use a device-metrics override (DevTools device mode, or CDP
+`Emulation.setDeviceMetricsOverride`) instead.
+
+## The rest of the app on phones
+
+Every route passes the same check at 360, 390, 768 and 1366 px: `scrollWidth <= innerWidth` and `innerWidth` equal to
+the device width (with a mobile viewport Chrome zooms out instead of scrolling, so a 360 px page that is 382 px wide
+reports `innerWidth` 382). Shared pieces carry the rules, so a new screen gets them for free:
+
+- Admin layout: below 960 px a bottom nav of five items that may shrink (labels end in an ellipsis), a logo that
+  shrinks before the avatar leaves the screen, and the open menu above the floating assistant. It sets
+  `--zh-floating-action-bottom` so floating buttons sit above the bottom nav.
+- Page spacing: `.admin-main` pads the page. Pages read `--zh-admin-page-padding` for their own padding and
+  `--zh-admin-panel-padding` for their inline form panels; below 600 px they are `0` and `--zh-space-md`, so fields
+  are not squeezed by three nested paddings. New pages use the same variables instead of a fixed padding.
+- Lists: `zh-collection-view` opens as cards on a phone unless the person chose the table before.
+- Editable rows: `app-child-collection-grid` stacks each row as labelled fields below 600 px.
+- Form dialogs: the mixins `dialog-overlay-phone` and `dialog-panel-phone` make a dialog fill a phone screen; mark its
+  panel `data-dialog-panel` so the `app-form-shell` inside drops its own card.
+- Text: `body` sets `overflow-wrap: break-word`, so a long email or URL wraps instead of widening the page.
+- Player area: below 600 px the header puts its links on a second row with 44 px targets.
 
 ## Schedule timeline
 
 `zh-schedule-timeline` (`shared/components/schedule-timeline`) shows one day of court bookings: a lane per court, the open windows lit and closed hours hatched like an unlit court, each match a button block with the round tone as a left stripe (`--zh-draw-zone-a..d`), a lock icon when locked and a warning outline when flagged. Below 720px it becomes an agenda list. Use it for any day-by-court view instead of a new grid.
+
+## Draw animation
+
+`zh-draw-shuffle` (`shared/components/draw-shuffle`) is the one orchestrated motion moment of the backoffice: after a
+draw preview, folded papers shuffle in a small floodlit glass bowl (the public court hue) docked at the bottom right, then
+fly one by one into their slots (FLIP with the Web Animations API, transforms and opacity only, at most 12 s). It answers
+the organizer's action, offers "Saltar" and "Ver sorteo", never blocks the page and does not run under
+`prefers-reduced-motion`. Slots are found by `data-draw-slot="<participantId>"`, else by the match-card name title or the
+table row header. No animation library.
 
 ## Backoffice dashboard
 

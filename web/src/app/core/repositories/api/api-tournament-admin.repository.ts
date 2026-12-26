@@ -111,6 +111,8 @@ function tournamentErrorKey(error: unknown): string {
   if (code === 'tournaments.gender_not_allowed') return 'tournaments.errors.gender_not_allowed';
   if (code === 'tournaments.invalid_team_size') return 'tournaments.errors.invalid_team_size';
   if (code === 'tournaments.invalid_match_duration') return 'tournaments.errors.invalid_match_duration';
+  // 409: a calendar month of the dates is already at the organization plan's limit (round 4 S6)
+  if (code === 'tournaments.plan_month_limit') return 'tournaments.errors.plan_month_limit';
   return code === 'tournaments.invalid_category_tolerance' ? 'tournaments.errors.invalid_category_tolerance' : code;
 }
 

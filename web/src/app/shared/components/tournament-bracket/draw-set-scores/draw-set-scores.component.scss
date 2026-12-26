@@ -1,0 +1,97 @@
+@use '../../../../../styles/mixins';
+
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+// One row per set; the three columns line up across rows (subgrid), so games and tie-breaks read as a small table.
+.set-scores {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  column-gap: var(--zh-space-md);
+  row-gap: var(--zh-space-2xs);
+  color: var(--zh-text-secondary);
+  font-size: var(--zh-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+
+  &__row,
+  &__visual {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+  }
+
+  &__row {
+    position: relative;
+  }
+
+  &__label {
+    color: var(--zh-text-muted);
+    font-size: var(--zh-font-size-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &__games {
+    white-space: nowrap;
+  }
+
+  &__game {
+    display: inline-block;
+    min-inline-size: 1ch;
+    text-align: center;
+
+    &--won {
+      color: var(--zh-text-primary);
+      font-weight: 800;
+    }
+  }
+
+  &__dash {
+    white-space: pre;
+  }
+
+  // Same size as the games, home – away, in parentheses: never a superscript (S9).
+  &__tiebreak {
+    color: var(--zh-text-secondary);
+    white-space: nowrap;
+  }
+
+  // The set being played: a soft live marker before its label.
+  &__row--live &__label {
+    color: var(--zh-warning);
+  }
+
+  &__row--live &__label::before {
+    content: '';
+    display: inline-block;
+    inline-size: 0.45em;
+    block-size: 0.45em;
+    margin-inline-end: var(--zh-space-xs);
+    border-radius: var(--zh-radius-full);
+    background: currentColor;
+    vertical-align: 0.1em;
+  }
+
+  &__sr-only {
+    @include mixins.visually-hidden;
+  }
+
+  &--compact {
+    column-gap: var(--zh-space-sm);
+    row-gap: 0;
+    font-size: var(--zh-font-size-xs);
+    line-height: 1.3;
+  }
+
+  &--compact &__label {
+    font-size: var(--zh-font-size-2xs);
+  }
+
+  @include mixins.mobile {
+    column-gap: var(--zh-space-sm);
+  }
+}

@@ -1,5 +1,5 @@
 .tournament-rules-page {
-  padding: var(--zh-space-lg);
+  padding: var(--zh-admin-page-padding, var(--zh-space-lg));
   max-width: 1200px;
   margin: 0 auto;
 
@@ -38,7 +38,7 @@
     background: var(--zh-surface-elevated);
     border: 1px solid var(--zh-border-subtle);
     border-radius: var(--zh-radius-lg);
-    padding: var(--zh-space-lg);
+    padding: var(--zh-admin-panel-padding, var(--zh-space-lg));
     margin-bottom: var(--zh-space-lg);
     box-shadow: var(--zh-elevation-sm);
   }
@@ -189,7 +189,7 @@
 
 @media (max-width: 599px) {
   .tournament-rules-page {
-    padding: var(--zh-space-md);
+    padding: var(--zh-admin-page-padding, var(--zh-space-md));
 
     &__title-row {
       flex-direction: column;

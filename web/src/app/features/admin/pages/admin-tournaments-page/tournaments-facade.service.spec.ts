@@ -204,6 +204,15 @@ describe('TournamentsFacadeService.getModalitiesForSport', () => {
       expect(notification.error).toHaveBeenCalledOnceWith('tournaments.errors.invalid_team_size');
     });
 
+    it('explains a refused month with the plan limit translation key (round 4 S6)', async () => {
+      tournamentRepoSpy.update.and.rejectWith(new Error('tournaments.errors.plan_month_limit'));
+
+      expect(await service.saveTournament(tournament)).toBeFalse();
+
+      expect(notification.error).toHaveBeenCalledOnceWith('tournaments.errors.plan_month_limit');
+      expect(service.error()).toBe('tournaments.errors.plan_month_limit');
+    });
+
     it('shows the generic error toast for other failures', async () => {
       tournamentRepoSpy.update.and.rejectWith(new Error('common.networkUnavailable'));
 
