@@ -154,6 +154,18 @@ describe('ApiTournamentAdminRepository public visibility contract', () => {
     await expectAsync(unset).toBeRejectedWithError('tournaments.errors.invalid_match_duration');
   });
 
+  it('maps the plan month limit refusal of a create and an update to its translation key (round 4 S6)', async () => {
+    const created = repository.create(createInput());
+    http.expectOne('/api/admin/tournaments')
+      .flush({ title: 'Conflict', status: 409, code: 'tournaments.plan_month_limit' }, { status: 409, statusText: 'Conflict' });
+    await expectAsync(created).toBeRejectedWithError('tournaments.errors.plan_month_limit');
+
+    const updated = repository.update('t-1', { startDate: '2030-12-10' });
+    http.expectOne('/api/admin/tournaments/t-1')
+      .flush({ title: 'Conflict', status: 409, code: 'tournaments.plan_month_limit' }, { status: 409, statusText: 'Conflict' });
+    await expectAsync(updated).toBeRejectedWithError('tournaments.errors.plan_month_limit');
+  });
+
   it('maps the team size and reads no limit when the response predates it (teams S4)', async () => {
     const result = repository.getAll();
     http.expectOne('/api/admin/tournaments?organizationId=org-1').flush({

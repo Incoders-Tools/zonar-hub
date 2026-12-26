@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ZonarHub.Application.Abstractions;
 using ZonarHub.Domain.Organizations;
+using ZonarHub.Domain.Plans;
+using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 using static ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Tenancy.TenancyData;
 
 namespace ZonarHub.Tests.Infrastructure.Persistence.Relational.Repositories.Tenancy;
@@ -44,6 +46,46 @@ public sealed class OrganizationRepositoryTests(PostgreSqlFixture fixture) : IAs
         Assert.Equal(TenancyTestHost.Now, stored.UpdatedAtUtc);
         Assert.Equal(profile, stored.PublicProfile);
         Assert.Equal("academia", await _host.QueryAsync(c => c.Organizations.Where(o => o.Id == organization.Id.Value).Select(o => o.Type).SingleAsync()));
+        Assert.Equal(("initial", "Inicial", (int?)1), (stored.Plan.Key, stored.Plan.Name, stored.Plan.MaxTournamentsPerMonth));
+        Assert.Equal(Plan.InitialId.Value, await _host.QueryAsync(c => c.Organizations.Where(o => o.Id == organization.Id.Value).Select(o => o.PlanId).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task RowInsertedWithoutAPlan_GetsTheInitialPlanFromTheColumnDefault()
+    {
+        var row = OrganizationRow(Guid.NewGuid());
+        row.PlanId = Guid.Empty;
+        await _host.InsertAsync(row);
+        using var scope = _host.NewScope();
+
+        var organization = await scope.Get<IOrganizationRepository>().GetByIdAsync(new OrganizationId(row.Id));
+
+        Assert.Equal(Plan.InitialId, organization!.Plan.Id);
+    }
+
+    [Fact]
+    public async Task EveryRead_ReturnsTheOrganizationsOwnPlan_AndAnUpdateKeepsIt()
+    {
+        var pro = new PlanRow { Id = Guid.NewGuid(), Key = "pro-" + Guid.NewGuid().ToString("N"), Name = "Pro", MaxTournamentsPerMonth = null };
+        var tenant = Guid.NewGuid();
+        var row = OrganizationRow(tenant, "Pro Club");
+        row.PlanId = pro.Id;
+        await _host.InsertAsync(pro);
+        await _host.InsertAsync(row);
+        using var scope = _host.NewScope();
+        var repository = scope.Get<IOrganizationRepository>();
+
+        var byId = await repository.GetByIdAsync(new OrganizationId(row.Id));
+        var byName = await repository.GetByTenantAndDisplayNameAsync(tenant, "pro club");
+        var listed = Assert.Single((await repository.ListAsync(new OrganizationQuery(tenant, null, null, null, 1, 10))).Items);
+
+        Assert.All(new[] { byId!, byName!, listed }, o => Assert.Equal((pro.Key, "Pro", (int?)null), (o.Plan.Key, o.Plan.Name, o.Plan.MaxTournamentsPerMonth)));
+        Assert.Equal(new PlanId(pro.Id), byId!.Plan.Id);
+
+        byId.Update("Renamed", null, null, OrganizationType.Estandar, null, true, TenancyTestHost.Now.AddDays(1));
+        repository.Update(byId);
+        await scope.SaveAsync();
+        Assert.Equal(pro.Id, await _host.QueryAsync(c => c.Organizations.Where(o => o.Id == row.Id).Select(o => o.PlanId).SingleAsync()));
     }
 
     [Fact]

@@ -154,6 +154,18 @@ internal static class CatalogSeeds
         Tool("tool_billing", "billing", "module_system", "admin.billing", "/admin/billing", 12),
     ];
 
+    /// <summary>The plans catalog: the initial plan (one tournament per calendar month) every organization starts with.</summary>
+    internal static readonly IReadOnlyList<PlanRow> Plans =
+    [
+        new PlanRow
+        {
+            Id = ZonarHub.Domain.Plans.Plan.Initial.Id.Value,
+            Key = ZonarHub.Domain.Plans.Plan.Initial.Key,
+            Name = ZonarHub.Domain.Plans.Plan.Initial.Name,
+            MaxTournamentsPerMonth = ZonarHub.Domain.Plans.Plan.Initial.MaxTournamentsPerMonth,
+        },
+    ];
+
     internal static readonly IReadOnlyList<TournamentStatusRow> TournamentStatuses =
     [
         Status(

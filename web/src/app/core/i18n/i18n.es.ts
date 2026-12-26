@@ -3482,6 +3482,7 @@ export const ES_TRANSLATIONS: TranslationDictionary = {
   'tournaments.errors.gender_not_allowed': 'Ese género no se puede asignar a un torneo.',
   'tournaments.errors.invalid_team_size': 'El tamaño de equipo no es válido: de 1 a 50 integrantes y el mínimo no puede superar al máximo.',
   'tournaments.errors.invalid_match_duration': 'La duración del partido debe ser de 15 a 300 minutos.',
+  'tournaments.errors.plan_month_limit': 'Tu plan permite 1 torneo por mes y ese mes ya tiene un torneo.',
   'schedule.errors.invalid_slots': 'Las franjas no son válidas: revisá las canchas, los días, los horarios y las superposiciones.',
   'schedule.errors.unexpected': 'No se pudo actualizar el cronograma. Intentá de nuevo.',
   'schedule.errors.unknown_match': 'El partido ya no está en el cuadro. Recargá la página.',

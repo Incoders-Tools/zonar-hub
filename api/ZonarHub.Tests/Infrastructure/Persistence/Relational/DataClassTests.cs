@@ -24,6 +24,7 @@ public sealed class DataClassTests
         ["tenants"] = DataClass.Tenant,
         ["users"] = DataClass.Tenant,
         ["organizations"] = DataClass.Tenant,
+        ["plans"] = DataClass.System,
         ["user_organization_assignments"] = DataClass.Tenant,
         ["user_organization_permissions"] = DataClass.Tenant,
         ["organization_sports"] = DataClass.Tenant,

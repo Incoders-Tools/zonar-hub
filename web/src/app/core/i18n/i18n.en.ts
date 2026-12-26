@@ -3460,6 +3460,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'tournaments.errors.gender_not_allowed': 'That gender cannot be assigned to a tournament.',
   'tournaments.errors.invalid_team_size': 'The team size is not valid: 1 to 50 members, and the minimum cannot exceed the maximum.',
   'tournaments.errors.invalid_match_duration': 'The match length must be from 15 to 300 minutes.',
+  'tournaments.errors.plan_month_limit': 'Your plan allows 1 tournament per month and that month already has one.',
   'schedule.errors.invalid_slots': 'The court slots are not valid: check the courts, days, times and overlaps.',
   'schedule.errors.unexpected': 'The schedule could not be updated. Try again.',
   'schedule.errors.unknown_match': 'The match is no longer in the draw. Reload the page.',

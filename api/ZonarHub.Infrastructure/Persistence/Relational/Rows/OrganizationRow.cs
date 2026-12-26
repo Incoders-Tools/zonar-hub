@@ -21,6 +21,9 @@ public sealed class OrganizationRow
 
     public bool IsActive { get; set; }
 
+    /// <summary>The organization's plan (<c>plans</c>); an insert without one gets the initial plan from the column default.</summary>
+    public Guid PlanId { get; set; }
+
     public Guid CreatedByUserId { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

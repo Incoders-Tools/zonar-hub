@@ -26,6 +26,10 @@ export interface Organization {
   youtubeUrl?: string;
   whatsappPhone?: string;
   contactEmail?: string;
+  /** Read-only key of the organization's plan (for example `initial`); absent in responses that predate plans. */
+  planKey?: string;
+  /** Read-only display name of the organization's plan (for example `Inicial`). */
+  planName?: string;
 }
 
 export interface UserOrganization {

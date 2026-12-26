@@ -3461,6 +3461,7 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'tournaments.errors.gender_not_allowed': 'Esse gênero não pode ser atribuído a um torneio.',
   'tournaments.errors.invalid_team_size': 'O tamanho de equipe não é válido: de 1 a 50 integrantes, e o mínimo não pode passar do máximo.',
   'tournaments.errors.invalid_match_duration': 'A duração da partida deve ser de 15 a 300 minutos.',
+  'tournaments.errors.plan_month_limit': 'Seu plano permite 1 torneio por mês e esse mês já tem um torneio.',
   'schedule.errors.invalid_slots': 'As faixas não são válidas: confira as quadras, os dias, os horários e as sobreposições.',
   'schedule.errors.unexpected': 'Não foi possível atualizar o cronograma. Tente de novo.',
   'schedule.errors.unknown_match': 'A partida não está mais na chave. Recarregue a página.',

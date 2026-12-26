@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ZonarHub.Domain.Plans;
 using ZonarHub.Infrastructure.Persistence.Relational.Rows;
 
 namespace ZonarHub.Infrastructure.Persistence.Relational.Configurations;
@@ -31,9 +32,18 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(x => x.WhatsappPhone).HasColumnName("whatsapp_phone").HasMaxLength(17);
         builder.Property(x => x.ContactEmail).HasColumnName("contact_email").HasMaxLength(254);
 
+        // The default assigns the initial plan to the rows that exist when the column is added and to any insert
+        // without a plan; the domain always sets one.
+        builder.Property(x => x.PlanId).HasColumnName("plan_id").HasDefaultValue(Plan.InitialId.Value);
+        builder.HasOne<PlanRow>().WithMany()
+            .HasForeignKey(x => x.PlanId)
+            .HasConstraintName("fk_organizations_plan")
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(x => x.TenantId, "idx_organizations_tenant_id");
         builder.HasIndex(x => x.Type, "idx_organizations_type");
         builder.HasIndex(x => x.IsActive, "idx_organizations_is_active");
         builder.HasIndex(x => new { x.TenantId, x.IsActive }, "idx_organizations_tenant_active");
+        builder.HasIndex(x => x.PlanId, "idx_organizations_plan_id");
     }
 }

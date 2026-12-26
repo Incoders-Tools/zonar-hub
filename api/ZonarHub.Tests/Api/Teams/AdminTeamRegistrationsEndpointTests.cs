@@ -239,7 +239,8 @@ public class AdminTeamRegistrationsEndpointTests
         var org = await h.OwnOrganizationAsync();
 
         var teams = await CreateTournamentAsync(h, org, TeamsModality, 5, 8);
-        var doubles = await CreateTournamentAsync(h, org, DoublesModality, 5, 8);
+        // Another month: the organization's initial plan allows one tournament per calendar month.
+        var doubles = await CreateTournamentAsync(h, org, DoublesModality, 5, 8, month: 2);
 
         Assert.Equal((5, 8), (Created(teams).TeamMinMembers, Created(teams).TeamMaxMembers));
         Assert.Equal(((int?)null, (int?)null), (Created(doubles).TeamMinMembers, Created(doubles).TeamMaxMembers));
@@ -257,11 +258,11 @@ public class AdminTeamRegistrationsEndpointTests
 
     private static TournamentResponse Created(IResult result) => Assert.IsType<Created<TournamentResponse>>(result).Value!;
 
-    private static Task<IResult> CreateTournamentAsync(RegistrationsTestHarness h, Guid org, Guid modality, int? min, int? max) =>
+    private static Task<IResult> CreateTournamentAsync(RegistrationsTestHarness h, Guid org, Guid modality, int? min, int? max, int month = 1) =>
         AdminTournamentsEndpointsExtensions.CreateAsync(
             new CreateTournamentRequest(
                 org, "Liga", null, null, Futbol, null, null, modality, null, null, null,
-                new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 12), null, null, 8, null, null, null, null, null, null, null, null, null,
+                new DateOnly(2027, month, 10), new DateOnly(2027, month, 12), null, null, 8, null, null, null, null, null, null, null, null, null,
                 true, [], TeamMinMembers: min, TeamMaxMembers: max),
             h.Sender,
             CancellationToken.None);

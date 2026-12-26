@@ -182,11 +182,19 @@ internal sealed class RecordingTournamentAdminRepository(DateTime nowUtc) : ITou
     /// <summary>Every public slug offered to AddAsync/UpdateAsync, including the rejected ones.</summary>
     public List<string?> AttemptedPublicSlugs { get; } = [];
 
-    public TournamentAdminDto Seed(Guid organizationId, string name, bool isPublic = false, string? publicSlug = null)
+    /// <summary>Stores a tournament from 2026-06-01 to 2026-06-02 unless other dates are given.</summary>
+    public TournamentAdminDto Seed(
+        Guid organizationId,
+        string name,
+        bool isPublic = false,
+        string? publicSlug = null,
+        DateOnly? startDate = null,
+        DateOnly? endDate = null,
+        string? status = null)
     {
         var row = new TournamentAdminDto(
-            Guid.NewGuid(), organizationId, name, null, null, Guid.NewGuid(), null, null, null, null, null, null,
-            new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 2), null, null, null, null, null, null, null,
+            Guid.NewGuid(), organizationId, name, null, null, Guid.NewGuid(), null, null, null, null, null, status,
+            startDate ?? new DateOnly(2026, 6, 1), endDate ?? new DateOnly(2026, 6, 2), null, null, null, null, null, null, null,
             null, null, null, null, null, true, [], nowUtc, nowUtc, isPublic, publicSlug);
         _rows.Add(row);
         return row;
