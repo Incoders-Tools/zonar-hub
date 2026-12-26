@@ -40,7 +40,7 @@
       @for (row of rows(); track row.participantId) {
         <tr [class.standings__row--highlighted]="row.isHighlighted">
           <td class="standings__num standings__position standings__sticky-num">{{ row.position }}</td>
-          <th scope="row" class="standings__pair standings__sticky-name">{{ row.name }}</th>
+          <th scope="row" class="standings__pair standings__sticky-name" [attr.data-draw-slot]="row.participantId">{{ row.name }}</th>
           <td class="standings__num">{{ row.played }}</td>
           <td class="standings__num">{{ row.won }}</td>
           @if (scoringKind() === 'goals') {

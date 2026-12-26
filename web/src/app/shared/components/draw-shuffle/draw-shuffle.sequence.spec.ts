@@ -1,7 +1,13 @@
+import { TestBed } from '@angular/core/testing';
 import { TRANSLATIONS } from '../../../core/i18n/i18n.translations';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { DrawMatchCardComponent } from '../tournament-bracket/draw-match-card/draw-match-card.component';
+import { DrawStandingsTableComponent } from '../tournament-bracket/draw-standings-table/draw-standings-table.component';
+import { DrawKnockoutPhaseView, DrawRoundRobinPhaseView, buildDrawView } from '../tournament-bracket/draw-view.model';
 import { DrawParticipant, TournamentDraw } from '../../../core/models';
 import {
   buildDraw,
+  buildEightPairKnockoutDraw,
   buildFivePairRoundRobinDraw,
   buildGroupsThenKnockoutDraw,
   buildKnockoutDraw,
@@ -146,5 +152,41 @@ describe('findDrawSlotTarget', () => {
 
     expect(findDrawSlotTarget(root, paper, new Set([first]))?.id).toBe('b');
     expect(findDrawSlotTarget(document.createElement('div'), paper, new Set())).toBeNull();
+  });
+});
+
+describe('findDrawSlotTarget on the rendered bracket (round 4 S5)', () => {
+  const translate = (key: string) => TestBed.inject(I18nService).translate(key);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [DrawMatchCardComponent, DrawStandingsTableComponent] }).compileComponents();
+  });
+
+  it('finds a match-card participant by its data-draw-slot, whatever its label', () => {
+    const match = (buildDrawView(buildEightPairKnockoutDraw(), translate).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0];
+    const fixture = TestBed.createComponent(DrawMatchCardComponent);
+    fixture.componentRef.setInput('match', match);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+
+    const away = findDrawSlotTarget(root, { id: match.away.participantId!, label: 'label not in the grid', announcement: '' }, new Set());
+    expect(away).not.toBeNull();
+    expect(away!.classList).toContain('match-card__names');
+    expect(away!.closest('.match-card__row')).toBe(root.querySelectorAll('.match-card__row')[1]);
+  });
+
+  it('finds a standings row header by its data-draw-slot, whatever its label', () => {
+    const view = buildDrawView(buildFivePairRoundRobinDraw(), translate).phases[0] as DrawRoundRobinPhaseView;
+    const rows = view.standings;
+    const fixture = TestBed.createComponent(DrawStandingsTableComponent);
+    fixture.componentRef.setInput('caption', 'Posiciones');
+    fixture.componentRef.setInput('rows', rows);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+
+    const last = rows[rows.length - 1];
+    const target = findDrawSlotTarget(root, { id: last.participantId, label: 'label not in the grid', announcement: '' }, new Set());
+    expect(target?.tagName).toBe('TH');
+    expect(target?.textContent?.trim()).toBe(last.name);
   });
 });

@@ -53,7 +53,7 @@ None (read-only).
 - The refresh note has `role="status"`, so screen readers announce it once. The "updated at" label is not a live region, to avoid an announcement every 30 s.
 - Retry is a real `button` with a visible focus ring.
 - Icons are `aria-hidden`.
-- Phones (below 600 px, round 4 S3): the status row aligns to the start, the bracket's view toggle spans the width with buttons at least 44 px tall, and the overview zoom and Pantalla completa tools are hidden (a phone pinches to zoom) unless the view is already fullscreen, so its exit stays reachable. These rules reach into `app-tournament-bracket` with `::ng-deep` under `.public-draw-panel`, so the backoffice keeps its toolbar.
+- Phones (below 600 px, round 4 S3): the status row aligns to the start, the bracket's view toggle spans the width with buttons at least 44 px tall, and the overview zoom controls are hidden (a phone pinches to zoom) unless the view is already fullscreen. Pantalla completa stays visible in Completo as a compact button (icon and label, at least 44 px tall) below the view toggle, so the visitor can choose it (round 4 S4); it is never entered automatically. These rules reach into `app-tournament-bracket` with `::ng-deep` under `.public-draw-panel`, so the backoffice keeps its toolbar.
 
 ## i18n
 

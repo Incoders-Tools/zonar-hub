@@ -14,13 +14,11 @@ import { HelpButtonComponent, HelpSection } from '../../../../shared/components/
 import { Tournament } from '../../../../core/models';
 import { TournamentsFacadeService, TournamentFilters } from './tournaments-facade.service';
 import { TournamentsFormComponent } from './tournaments-form/tournaments-form.component';
-import { TenantContextService } from '../../../../core/services/tenant-context.service';
 import { ActiveOrganizationService } from '../../../../core/services/active-organization.service';
 import { SocialSharePreviewComponent, SocialSharePayload } from '../../../../shared/components/social-share-preview/social-share-preview.component';
 import { formatDateRange } from '../../../../shared/components/social-share-preview/social-share-layout';
 import { FormatDatePipe } from '../../../../shared/pipes/format-date.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { PublicTournamentLinkService } from '../../../../core/services/public-tournament-link.service';
 import { PermissionService } from '../../../../core/auth/permission.service';
 
@@ -76,8 +74,6 @@ interface TournamentRow extends Record<string, unknown> {
 })
 export class AdminTournamentsPageComponent implements OnInit {
   readonly facade = inject(TournamentsFacadeService);
-  private readonly auth = inject(AuthService);
-  private readonly tenantContext = inject(TenantContextService);
   private readonly activeOrg = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
   private readonly publicLink = inject(PublicTournamentLinkService);
@@ -107,7 +103,6 @@ export class AdminTournamentsPageComponent implements OnInit {
   readonly selectedTournaments = signal<TournamentRow[]>([]);
   readonly highlightedRowId = signal<string | null>(null);
   readonly sharePayload = signal<SocialSharePayload | null>(null);
-  readonly showPlanEnforcement = signal(false);
 
   readonly columns: DataTableColumn[] = [
     { key: 'name', labelKey: 'admin.tournaments.column.name', sortable: true },
@@ -235,30 +230,13 @@ export class AdminTournamentsPageComponent implements OnInit {
     }
   }
 
+  /**
+   * Always opens the create form: the server enforces the organization's plan (1 tournament per calendar month on the
+   * initial plan) and the form shows its `tournaments.plan_month_limit` refusal (S6).
+   */
   openCreate(): void {
-    if (this.auth.isSystemAdmin()) {
-      this.editingTournament.set(null);
-      this.showFormPanel.set(true);
-      return;
-    }
-
-    const plan = this.tenantContext.planType();
-    const needsEnforcement = !plan || plan === 'starter';
-    if (needsEnforcement && this.facade.entities().length >= 1) {
-      this.showPlanEnforcement.set(true);
-      return;
-    }
     this.editingTournament.set(null);
     this.showFormPanel.set(true);
-  }
-
-  dismissPlanEnforcement(): void {
-    this.showPlanEnforcement.set(false);
-  }
-
-  goToBilling(): void {
-    this.showPlanEnforcement.set(false);
-    this.router.navigate(['/admin/billing']);
   }
 
   openEdit(row: TournamentRow): void {

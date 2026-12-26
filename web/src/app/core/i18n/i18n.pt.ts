@@ -1358,12 +1358,6 @@ export const PT_TRANSLATIONS: TranslationDictionary = {
   'billing.toast.defaultChanged': 'Método de pagamento padrão atualizado',
   'billing.chatbot.upgradeMessage': 'Olá, gostaria de informações sobre o plano Enterprise para minha organização.',
 
-  // ---- Plan enforcement ----
-  'plan.enforcement.title': 'Limite do plano atingido',
-  'plan.enforcement.description': 'Seu plano atual permite apenas 1 torneio. Melhore seu plano para criar mais.',
-  'plan.enforcement.selectPlan': 'Selecionar plano',
-  'plan.enforcement.dismiss': 'Agora não',
-
   // ---- Onboarding ----
   'onboarding.title': 'Configuração Inicial',
   'onboarding.subtitle': 'Configure seu espaço em poucos passos: sede, quadras, esportes e primeiro torneio',

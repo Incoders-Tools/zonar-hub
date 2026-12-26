@@ -75,6 +75,30 @@ describe('DrawMatchCardComponent', () => {
     expect(home.querySelector('.match-card__winner-icon')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  describe('draw animation slots (production review round 4 S5)', () => {
+    const slots = () => Array.from(element.querySelectorAll<HTMLElement>('[data-draw-slot]'));
+
+    it('marks the name of each participant side with its participant id', () => {
+      const match = knockoutMatch(0, 0);
+      render(match);
+
+      expect(match.home.participantId).toBeTruthy();
+      expect(match.away.participantId).toBeTruthy();
+      expect(slots().map(slot => slot.getAttribute('data-draw-slot'))).toEqual([match.home.participantId!, match.away.participantId!]);
+      expect(slots().every(slot => slot.classList.contains('match-card__names'))).toBeTrue();
+    });
+
+    it('marks no slot on a bye side', () => {
+      const match = (buildDrawView(buildSixPairByeKnockoutDraw(), t).phases[0] as DrawKnockoutPhaseView).rounds[0].matches[0];
+      render(match);
+
+      const participants = [match.home, match.away].filter(side => side.state === 'participant');
+      expect(participants.length).toBe(1);
+      expect(slots().map(slot => slot.getAttribute('data-draw-slot'))).toEqual([participants[0].participantId!]);
+      expect(element.querySelector('.match-card__bye')?.hasAttribute('data-draw-slot')).toBeFalse();
+    });
+  });
+
   describe('set-per-row score block (production review round 4 S9)', () => {
     const visual = () => Array.from(element.querySelectorAll('.set-scores__row')).map(row => text(row.querySelector('.set-scores__visual')));
     const spoken = () => Array.from(element.querySelectorAll('.set-scores__row')).map(row => text(row.querySelector('.set-scores__sr-only')));

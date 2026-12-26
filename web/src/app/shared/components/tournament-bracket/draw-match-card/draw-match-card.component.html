@@ -47,7 +47,8 @@
       @switch (side.state) {
         @case ('participant') {
           <span class="match-card__seed" [class.match-card__seed--empty]="!side.seedRank">{{ side.seedRank ?? '' }}</span>
-          <span class="match-card__names" [title]="side.name">
+          <!-- Slot of the draw animation (round 4 S5): the paper of this participant lands here -->
+          <span class="match-card__names" [title]="side.name" [attr.data-draw-slot]="side.participantId">
             @for (line of side.lines; track $index) {
               <span class="match-card__name">{{ line }}</span>
             }

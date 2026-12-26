@@ -1358,12 +1358,6 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'billing.toast.defaultChanged': 'Default payment method updated',
   'billing.chatbot.upgradeMessage': 'Hi, I\'m interested in upgrading my plan. Could you give me more information about Enterprise options?',
 
-  // ---- Plan Enforcement ----
-  'plan.enforcement.title': 'Plan limit reached',
-  'plan.enforcement.description': 'Your current plan allows up to 1 tournament. To create more tournaments, select a subscription plan.',
-  'plan.enforcement.selectPlan': 'Select plan',
-  'plan.enforcement.dismiss': 'Got it',
-
   // ---- Onboarding ----
   'onboarding.title': 'Initial Setup',
   'onboarding.subtitle': 'Set up your space in a few steps: venue, courts, sports and first tournament',

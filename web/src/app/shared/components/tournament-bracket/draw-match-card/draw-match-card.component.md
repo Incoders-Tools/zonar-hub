@@ -29,7 +29,7 @@ Rows stay tight (32px minimum each; the card button stays above a 40px touch tar
 
 ## States
 
-Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court); with or without a schedule (`match.schedule`, null when the payload has none: admin drafts, unscheduled matches, byes). The result court is shown only when it differs from the scheduled court; with `resultEntry`, the entry states above (`data-entry` on the button).
+Participant, bye and pending rows; winner / loser rows; highlighted participant (inline marker and card border); with or without result meta (status chip text, court); with or without a schedule (`match.schedule`, null when the payload has none: admin drafts, unscheduled matches, byes). The result court is shown only when it differs from the scheduled court; with `resultEntry`, the entry states above (`data-entry` on the button). The names of a participant side carry `data-draw-slot="<participantId>"`, the slot the draw animation (`zh-draw-shuffle`, round 4 S5) lands its paper on; bye and pending sides carry none.
 
 ## Accessibility notes
 

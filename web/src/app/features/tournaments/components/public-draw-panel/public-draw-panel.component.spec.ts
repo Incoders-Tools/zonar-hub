@@ -171,7 +171,7 @@ describe('PublicDrawPanelComponent', () => {
     expect(pressed()).toBe('overview');
   });
 
-  it('wraps the draw toolbar and hides the zoom and Pantalla completa tools on phones outside fullscreen (round 4 S3)', () => {
+  it('wraps the draw toolbar, hides the zoom on phones outside fullscreen and keeps Pantalla completa on demand (round 4 S3, S4)', () => {
     const phoneRules = Array.from(document.styleSheets)
       .flatMap(sheet => {
         try {
@@ -185,7 +185,15 @@ describe('PublicDrawPanelComponent', () => {
     const declaration = (selectorPart: string, property: string) =>
       phoneRules.find(rule => rule.selectorText?.includes(selectorPart) && rule.style.getPropertyValue(property))?.style.getPropertyValue(property);
 
-    expect(declaration('.draw-view:not(.draw-view--fullscreen) .draw-view__overview-tools', 'display')).toBe('none');
+    const tools = '.draw-view:not(.draw-view--fullscreen) .draw-view__overview-tools';
+    expect(declaration(`${tools} [data-action^="zoom"]`, 'display')).toBe('none');
+    expect(declaration(`${tools} .draw-view__zoom-level`, 'display')).toBe('none');
+    // The tool group itself stays: only its zoom controls go, Pantalla completa remains a thumb-sized button (S4)
+    expect(phoneRules.some(rule => /\.draw-view__overview-tools\s*$/.test(rule.selectorText ?? '') && rule.style.getPropertyValue('display') === 'none'))
+      .toBeFalse();
+    expect(phoneRules.some(rule => /\[data-action="fullscreen"\]/.test(rule.selectorText ?? '') && rule.style.getPropertyValue('display') === 'none'))
+      .toBeFalse();
+    expect(declaration('.draw-view__tool-btn[data-action="fullscreen"]', 'min-block-size')).toBe('44px');
     expect(declaration('.draw-view__mode-toggle', 'inline-size')).toBe('100%');
     expect(declaration('.draw-view__mode-btn', 'min-block-size')).toBe('44px');
 
@@ -195,6 +203,11 @@ describe('PublicDrawPanelComponent', () => {
     const toolbar = element.querySelector<HTMLElement>('.draw-view__toolbar')!;
     expect(getComputedStyle(toolbar).flexWrap).toBe('wrap');
     expect(getComputedStyle(element.querySelector<HTMLElement>('.public-draw-panel__status')!).flexWrap).toBe('wrap');
+
+    element.querySelector<HTMLButtonElement>('.draw-view__mode-btn[data-mode="overview"]')!.click();
+    fixture.detectChanges();
+    const fullscreen = element.querySelector<HTMLButtonElement>('.draw-view__tool-btn[data-action="fullscreen"]');
+    expect(fullscreen?.textContent?.trim()).toContain('Pantalla completa');
   });
 
   it('shows the tournament statistics below the draw only when the host asks for them (standings statistics S2)', () => {

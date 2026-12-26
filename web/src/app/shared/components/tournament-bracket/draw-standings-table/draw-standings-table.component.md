@@ -36,7 +36,7 @@ None.
 
 ## States
 
-Normal rows and a highlighted row (`highlightParticipantId` of the parent). An empty `rows` array renders headers only; the parents hide the table (round robin) or show an empty state (statistics) instead.
+Normal rows and a highlighted row (`highlightParticipantId` of the parent). Each row header carries `data-draw-slot="<participantId>"`, the slot of the draw animation (`zh-draw-shuffle`, round 4 S5). An empty `rows` array renders headers only; the parents hide the table (round robin) or show an empty state (statistics) instead.
 
 ## Accessibility notes
 
