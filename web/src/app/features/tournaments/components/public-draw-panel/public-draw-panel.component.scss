@@ -57,3 +57,35 @@
     }
   }
 }
+
+// Phones (round 4 S3): the public page is read on a phone 9 times out of 10. The view toggle of the shared bracket
+// spans the width with thumb-sized buttons; zoom and Pantalla completa are left out, since a phone pinches to zoom,
+// unless the visitor is already in fullscreen and needs its exit. Scoped to this panel, so the backoffice keeps them.
+@include mixins.mobile {
+  .public-draw-panel__status {
+    justify-content: flex-start;
+  }
+
+  // The panel class outranks the bracket's own (class + attribute) rules whatever order the styles load in.
+  .public-draw-panel ::ng-deep {
+    .draw-view:not(.draw-view--fullscreen) .draw-view__overview-tools {
+      display: none;
+    }
+
+    .draw-view__toolbar {
+      justify-content: stretch;
+    }
+
+    .draw-view__mode-toggle {
+      display: flex;
+      inline-size: 100%;
+    }
+
+    .draw-view__mode-btn {
+      flex: 1 1 0;
+      justify-content: center;
+      min-block-size: 44px;
+      min-inline-size: 0;
+    }
+  }
+}

@@ -86,6 +86,18 @@ leaving, the chevron turning, the check mark appearing. Nothing moves on its own
 - Matchdays, rounds and group matches flow in a responsive grid, `repeat(auto-fill, minmax(min(100%, var(--draw-card-min)), 1fr))`
   with `--draw-card-min` 17rem: as many columns as fit, one on a phone.
 
+## Public tournament page on phones
+
+Most visitors read a tournament on a phone, so its page is built from 360 px up and never scrolls sideways at 360, 390
+or 768 px (`scrollWidth <= innerWidth`): a fluid hero title, the facts strip and the registration panel full width,
+four tabs in one segmented track (short labels below 600 px), the draw's view toggle full width with 44 px buttons, and
+no zoom or Pantalla completa tools on phones. Every visit opens on Cuadros in the Cuadro mode; Completo and Pantalla
+completa only on the visitor's click. Wide tables scroll inside their own container, never the page.
+
+Check it with a real viewport: headless Chrome's `--window-size` cannot go below about 500 px, so a narrower
+screenshot is a crop of a 500 px layout. Use a device-metrics override (DevTools device mode, or CDP
+`Emulation.setDeviceMetricsOverride`) instead.
+
 ## Schedule timeline
 
 `zh-schedule-timeline` (`shared/components/schedule-timeline`) shows one day of court bookings: a lane per court, the open windows lit and closed hours hatched like an unlit court, each match a button block with the round tone as a left stripe (`--zh-draw-zone-a..d`), a lock icon when locked and a warning outline when flagged. Below 720px it becomes an agenda list. Use it for any day-by-court view instead of a new grid.

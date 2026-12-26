@@ -291,6 +291,8 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'tournaments.tab.pairs': 'Pairs',
   'tournaments.tab.participants': 'Participants',
   'tournaments.tab.schedule': 'Schedule',
+  'tournaments.tab.scheduleShort': 'Schedule',
+  'tournaments.tab.participantsShort': 'Entries',
   'tournaments.bracket.notAvailable': 'Bracket not yet available.',
   'tournaments.results.notAvailable': 'Results not yet available.',
   'tournaments.results.played': 'Played',

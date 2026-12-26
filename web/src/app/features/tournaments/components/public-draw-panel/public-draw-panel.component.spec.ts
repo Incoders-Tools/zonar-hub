@@ -127,7 +127,7 @@ describe('PublicDrawPanelComponent', () => {
     expect(element.querySelector('app-tournament-bracket [data-match-id="KO-R1-M1"]')).not.toBeNull();
   });
 
-  it('shows the remembered mode without a requested one, and a requested mode does not replace it (S1)', () => {
+  it('opens in the Cuadro mode without a requested one, ignoring a remembered Completo (round 4 S4)', () => {
     localStorage.setItem(DRAW_VIEW_MODE_STORAGE_KEY, 'overview');
     live.state.set('loaded');
     live.draw.set(buildEightPairKnockoutDraw());
@@ -135,16 +135,66 @@ describe('PublicDrawPanelComponent', () => {
     fixture.detectChanges();
 
     const pressed = () => element.querySelector('.draw-view__mode-btn[aria-pressed="true"]')?.getAttribute('data-mode');
-    expect(pressed()).toBe('overview');
+    expect(pressed()).toBe('bracket');
+    expect(element.querySelector('.draw-view__overview-tools')).toBeNull();
+    expect(element.querySelector('[data-draw-fullscreen-root]')?.getAttribute('data-fullscreen')).toBeNull();
 
     fixture.componentInstance.mode.set('list');
     fixture.detectChanges();
     expect(pressed()).toBe('list');
+
+    fixture.componentInstance.mode.set(null);
+    fixture.detectChanges();
+    expect(pressed()).toBe('bracket');
     expect(localStorage.getItem(DRAW_VIEW_MODE_STORAGE_KEY)).toBe('overview');
+  });
+
+  it('keeps the mode the visitor picks during the visit while the host imposes another one (round 4 S4)', () => {
+    live.state.set('loaded');
+    live.draw.set(buildEightPairKnockoutDraw());
+    fixture.componentInstance.mode.set(null);
+    fixture.detectChanges();
+
+    const pressed = () => element.querySelector('.draw-view__mode-btn[aria-pressed="true"]')?.getAttribute('data-mode');
+    element.querySelector<HTMLButtonElement>('.draw-view__mode-btn[data-mode="overview"]')!.click();
+    fixture.detectChanges();
+    expect(pressed()).toBe('overview');
+    // Pantalla completa stays a click away: choosing Completo never enters it.
+    expect(element.querySelector('[data-draw-fullscreen-root]')?.getAttribute('data-fullscreen')).toBeNull();
+
+    fixture.componentInstance.mode.set('list');
+    fixture.detectChanges();
+    expect(pressed()).toBe('list');
 
     fixture.componentInstance.mode.set(null);
     fixture.detectChanges();
     expect(pressed()).toBe('overview');
+  });
+
+  it('wraps the draw toolbar and hides the zoom and Pantalla completa tools on phones outside fullscreen (round 4 S3)', () => {
+    const phoneRules = Array.from(document.styleSheets)
+      .flatMap(sheet => {
+        try {
+          return Array.from(sheet.cssRules);
+        } catch {
+          return [];
+        }
+      })
+      .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes('max-width: 599px'))
+      .flatMap(rule => Array.from(rule.cssRules) as CSSStyleRule[]);
+    const declaration = (selectorPart: string, property: string) =>
+      phoneRules.find(rule => rule.selectorText?.includes(selectorPart) && rule.style.getPropertyValue(property))?.style.getPropertyValue(property);
+
+    expect(declaration('.draw-view:not(.draw-view--fullscreen) .draw-view__overview-tools', 'display')).toBe('none');
+    expect(declaration('.draw-view__mode-toggle', 'inline-size')).toBe('100%');
+    expect(declaration('.draw-view__mode-btn', 'min-block-size')).toBe('44px');
+
+    live.state.set('loaded');
+    live.draw.set(buildEightPairKnockoutDraw());
+    fixture.detectChanges();
+    const toolbar = element.querySelector<HTMLElement>('.draw-view__toolbar')!;
+    expect(getComputedStyle(toolbar).flexWrap).toBe('wrap');
+    expect(getComputedStyle(element.querySelector<HTMLElement>('.public-draw-panel__status')!).flexWrap).toBe('wrap');
   });
 
   it('shows the tournament statistics below the draw only when the host asks for them (standings statistics S2)', () => {

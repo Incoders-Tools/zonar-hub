@@ -56,6 +56,8 @@ interface TournamentTabDefinition {
   id: TournamentTab;
   icon: string;
   labelKey: string;
+  /** Label a phone shows instead, when the full one does not fit a quarter of 360 px (round 4 S3). */
+  shortLabelKey?: string;
   comingSoonKey: string;
 }
 
@@ -70,7 +72,8 @@ interface TournamentTabDefinition {
  * the waitlist hint while the window is open, the reason while it is closed, nothing when the info cannot be read; a
  * countdown says when the window closes or opens, and a link leads to the confirmed pairs (round 4 S3).
  * The `tab` query parameter (`?tab=bracket|results|schedule|participants`) selects the tab, so the published-draw link of the
- * backoffice lands on Cuadros; an unknown value keeps the current tab.
+ * backoffice lands on Cuadros; an unknown value keeps the current tab. Without it every visit opens on Cuadros in the
+ * Cuadro mode (round 4 S4): Completo and Pantalla completa only on the visitor's click.
  */
 @Component({
   selector: 'app-tournament-detail-page',
@@ -144,8 +147,14 @@ export class TournamentDetailPageComponent implements OnInit {
   readonly tabs: TournamentTabDefinition[] = [
     { id: 'bracket', icon: 'account_tree', labelKey: 'tournaments.tab.bracket', comingSoonKey: 'publicTournaments.comingSoon.bracket' },
     { id: 'results', icon: 'scoreboard', labelKey: 'tournaments.tab.results', comingSoonKey: 'publicTournaments.comingSoon.results' },
-    { id: 'schedule', icon: 'event_note', labelKey: 'tournaments.tab.schedule', comingSoonKey: 'publicTournaments.schedule.empty' },
-    { id: 'participants', icon: 'groups', labelKey: 'tournaments.tab.participants', comingSoonKey: 'publicTournaments.comingSoon.participants' }
+    {
+      id: 'schedule', icon: 'event_note', labelKey: 'tournaments.tab.schedule', shortLabelKey: 'tournaments.tab.scheduleShort',
+      comingSoonKey: 'publicTournaments.schedule.empty'
+    },
+    {
+      id: 'participants', icon: 'groups', labelKey: 'tournaments.tab.participants', shortLabelKey: 'tournaments.tab.participantsShort',
+      comingSoonKey: 'publicTournaments.comingSoon.participants'
+    }
   ];
 
   readonly activeTabDefinition = computed(() => this.tabs.find(tab => tab.id === this.activeTab()) ?? this.tabs[0]);
