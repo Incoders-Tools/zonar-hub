@@ -102,6 +102,15 @@ screenshot is a crop of a 500 px layout. Use a device-metrics override (DevTools
 
 `zh-schedule-timeline` (`shared/components/schedule-timeline`) shows one day of court bookings: a lane per court, the open windows lit and closed hours hatched like an unlit court, each match a button block with the round tone as a left stripe (`--zh-draw-zone-a..d`), a lock icon when locked and a warning outline when flagged. Below 720px it becomes an agenda list. Use it for any day-by-court view instead of a new grid.
 
+## Draw animation
+
+`zh-draw-shuffle` (`shared/components/draw-shuffle`) is the one orchestrated motion moment of the backoffice: after a
+draw preview, folded papers shuffle in a small floodlit glass bowl (the public court hue) docked at the bottom right, then
+fly one by one into their slots (FLIP with the Web Animations API, transforms and opacity only, at most 12 s). It answers
+the organizer's action, offers "Saltar" and "Ver sorteo", never blocks the page and does not run under
+`prefers-reduced-motion`. Slots are found by `data-draw-slot="<participantId>"`, else by the match-card name title or the
+table row header. No animation library.
+
 ## Backoffice dashboard
 
 The admin dashboard header reuses the public floodlit court (`--zh-public-hero-*`, court lines, lime ball for the

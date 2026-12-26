@@ -491,6 +491,24 @@
     gap: var(--zh-space-md);
   }
 
+  &__result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--zh-space-sm);
+  }
+
+  &__replay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--zh-space-xs);
+
+    mat-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      font-size: 1.125rem;
+    }
+  }
+
   &__result-label {
     margin: 0;
     font-size: var(--zh-font-size-sm);
