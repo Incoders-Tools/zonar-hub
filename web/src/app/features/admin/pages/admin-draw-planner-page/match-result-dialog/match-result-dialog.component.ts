@@ -217,6 +217,11 @@ export class MatchResultDialogComponent implements OnInit {
       : this.i18n.translate('adminDraw.resultDialog.setLabel').replace('{n}', String(index + 1));
   }
 
+  /** Header lines of a side (S8): one per player of a pair ("Ana / Bea"), the whole name of a team or a player. */
+  nameLines(name: string): string[] {
+    return name.split(' / ').map(part => part.trim()).filter(part => part.length > 0);
+  }
+
   showsTiebreak(index: number): boolean {
     const row = this.value().sets[index];
     return !!row && setShowsTiebreak(row, index, this.rules());

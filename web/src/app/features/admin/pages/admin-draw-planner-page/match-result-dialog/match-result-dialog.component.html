@@ -17,11 +17,11 @@
       <form class="match-result__form" [formGroup]="form" (ngSubmit)="submit()">
         <fieldset class="match-result__fieldset" data-field="status">
           <legend>{{ 'adminDraw.resultDialog.fields.status' | t }}</legend>
-          <div class="match-result__choices">
+          <div class="match-result__choices match-result__choices--status">
             @for (option of statuses; track option) {
               <label class="match-result__choice" [class.match-result__choice--active]="status() === option">
-                <input type="radio" formControlName="status" [value]="option" [attr.value]="option" />
-                {{ ('bracket.status.' + option) | t }}
+                <input class="match-result__radio" type="radio" formControlName="status" [value]="option" [attr.value]="option" />
+                <span class="match-result__choice-text">{{ ('bracket.status.' + option) | t }}</span>
               </label>
             }
           </div>
@@ -31,14 +31,14 @@
         @if (needsWinner()) {
           <fieldset class="match-result__fieldset" data-field="winner">
             <legend>{{ 'adminDraw.resultDialog.fields.winner' | t }} *</legend>
-            <div class="match-result__choices">
+            <div class="match-result__choices match-result__choices--sides">
               <label class="match-result__choice" [class.match-result__choice--active]="form.controls.winnerSide.value === 'home'">
-                <input type="radio" formControlName="winnerSide" value="home" />
-                {{ homeName() }}
+                <input class="match-result__radio" type="radio" formControlName="winnerSide" value="home" />
+                <span class="match-result__choice-text">{{ homeName() }}</span>
               </label>
               <label class="match-result__choice" [class.match-result__choice--active]="form.controls.winnerSide.value === 'away'">
-                <input type="radio" formControlName="winnerSide" value="away" />
-                {{ awayName() }}
+                <input class="match-result__radio" type="radio" formControlName="winnerSide" value="away" />
+                <span class="match-result__choice-text">{{ awayName() }}</span>
               </label>
             </div>
           </fieldset>
@@ -50,9 +50,17 @@
             <legend>{{ 'adminDraw.resultDialog.fields.goals' | t }}</legend>
             <p class="match-result__field-hint">{{ 'adminDraw.resultDialog.goalsHint' | t }}</p>
             <div class="match-result__sets">
-              <span class="match-result__sets-head" aria-hidden="true"></span>
-              <span class="match-result__sets-head" aria-hidden="true">{{ homeName() }}</span>
-              <span class="match-result__sets-head" aria-hidden="true">{{ awayName() }}</span>
+              <span class="match-result__sets-head match-result__sets-head--corner" aria-hidden="true"></span>
+              <span class="match-result__sets-head" data-head="home" aria-hidden="true">
+                @for (player of nameLines(homeName()); track $index) {
+                  <span class="match-result__sets-player">{{ player }}@if (!$last) {<span class="match-result__sets-sep"> / </span>}</span>
+                }
+              </span>
+              <span class="match-result__sets-head" data-head="away" aria-hidden="true">
+                @for (player of nameLines(awayName()); track $index) {
+                  <span class="match-result__sets-player">{{ player }}@if (!$last) {<span class="match-result__sets-sep"> / </span>}</span>
+                }
+              </span>
               <div class="match-result__set">
                 <span class="match-result__set-label">{{ 'adminDraw.resultDialog.fields.goals' | t }}</span>
                 <input class="match-result__number" type="number" min="0" max="99" inputmode="numeric" formControlName="home"
@@ -90,9 +98,17 @@
               <p class="match-result__field-hint">{{ 'adminDraw.resultDialog.superTiebreakHint' | t }}</p>
             }
             <div class="match-result__sets">
-              <span class="match-result__sets-head" aria-hidden="true"></span>
-              <span class="match-result__sets-head" aria-hidden="true">{{ homeName() }}</span>
-              <span class="match-result__sets-head" aria-hidden="true">{{ awayName() }}</span>
+              <span class="match-result__sets-head match-result__sets-head--corner" aria-hidden="true"></span>
+              <span class="match-result__sets-head" data-head="home" aria-hidden="true">
+                @for (player of nameLines(homeName()); track $index) {
+                  <span class="match-result__sets-player">{{ player }}@if (!$last) {<span class="match-result__sets-sep"> / </span>}</span>
+                }
+              </span>
+              <span class="match-result__sets-head" data-head="away" aria-hidden="true">
+                @for (player of nameLines(awayName()); track $index) {
+                  <span class="match-result__sets-player">{{ player }}@if (!$last) {<span class="match-result__sets-sep"> / </span>}</span>
+                }
+              </span>
               @for (row of setRows; track $index; let index = $index) {
                 <div class="match-result__set" [attr.data-set]="index" [formGroupName]="index">
                   <span class="match-result__set-label">{{ setLabel(index) }}</span>

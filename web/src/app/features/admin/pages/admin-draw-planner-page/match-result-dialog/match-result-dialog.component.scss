@@ -39,7 +39,9 @@
     color: var(--zh-text-muted);
   }
 
+  // The choice and sets layouts follow the dialog width (container queries below), not the viewport.
   &__form {
+    container: match-result / inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--zh-space-md);
@@ -58,50 +60,93 @@
     }
   }
 
+  // Equal grid columns that line up across rows (S7). The selected ring is inset and the focus ring stays inside
+  // half of the gap, so a selected or focused option never covers its neighbour.
   &__choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--zh-space-xs);
+    --match-result-choice-columns: 1;
+
+    display: grid;
+    grid-template-columns: repeat(var(--match-result-choice-columns), minmax(0, 1fr));
+    gap: var(--zh-space-sm);
+
+    // Five statuses: 2 + 2 + 1 on a narrow phone, 3 + 2 on a wider one, one row in the full dialog.
+    &--status {
+      --match-result-choice-columns: 2;
+    }
   }
 
   &__choice {
-    display: inline-flex;
+    position: relative;
+    display: flex;
     align-items: center;
-    gap: var(--zh-space-xs);
+    justify-content: center;
+    min-width: 0;
     min-height: 44px;
-    padding: 0 var(--zh-space-md);
+    margin: 0;
+    padding: var(--zh-space-xs) var(--zh-space-sm);
     border: 1px solid var(--zh-border-subtle);
     border-radius: var(--zh-radius-md);
+    background: var(--zh-surface-elevated);
     font-size: var(--zh-font-size-sm);
+    line-height: 1.25;
     color: var(--zh-text-primary);
+    text-align: center;
     cursor: pointer;
+    @include control-transition;
 
-    &--active {
-      border-color: var(--zh-primary);
-      background: var(--zh-surface-muted);
+    &:hover {
+      border-color: var(--zh-border-strong);
     }
 
-    &:focus-within {
-      outline: 2px solid var(--zh-primary);
-      outline-offset: 2px;
+    &--active,
+    &--active:hover {
+      border-color: var(--zh-primary);
+      background: var(--zh-surface-selected);
+      box-shadow: inset 0 0 0 1px var(--zh-primary);
+      font-weight: 600;
+    }
+
+    // Keyboard focus only (a click does not draw it); 1px offset + 2px width fits half of the 8px gap.
+    &:has(.match-result__radio:focus-visible) {
+      outline: 2px solid var(--zh-border-focus);
+      outline-offset: 1px;
     }
   }
 
+  // The card is the radio: the native input stays in the accessibility tree and takes keyboard focus.
+  &__radio {
+    @include visually-hidden;
+  }
+
+  &__choice-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // Sets and goals grid (S8). On a phone the row label sits above the two inputs; from 26rem it is a column on the
+  // left. The headers wrap (one player per line) so the full pair names show, never an ellipsis.
   &__sets {
     display: grid;
-    grid-template-columns: minmax(7rem, auto) repeat(2, minmax(4rem, 6rem));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--zh-space-xs) var(--zh-space-sm);
     align-items: center;
     margin-top: var(--zh-space-sm);
   }
 
   &__sets-head {
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-self: end;
+    min-width: 0;
     font-size: var(--zh-font-size-xs);
     font-weight: 600;
+    line-height: 1.3;
     color: var(--zh-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+
+    &--corner {
+      display: none;
+    }
   }
 
   &__set {
@@ -109,6 +154,7 @@
   }
 
   &__set-label {
+    grid-column: 1 / -1;
     font-size: var(--zh-font-size-sm);
     color: var(--zh-text-secondary);
 
@@ -224,5 +270,35 @@
 
   &__clear {
     margin-right: auto;
+  }
+}
+
+@container match-result (min-width: 20rem) {
+  .match-result__choices {
+    --match-result-choice-columns: 2;
+  }
+
+  .match-result__choices--status {
+    --match-result-choice-columns: 3;
+  }
+}
+
+@container match-result (min-width: 26rem) {
+  .match-result__sets {
+    grid-template-columns: minmax(6rem, max-content) repeat(2, minmax(5rem, 12rem));
+  }
+
+  .match-result__sets-head--corner {
+    display: block;
+  }
+
+  .match-result__set-label {
+    grid-column: auto;
+  }
+}
+
+@container match-result (min-width: 32rem) {
+  .match-result__choices--status {
+    --match-result-choice-columns: 5;
   }
 }

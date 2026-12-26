@@ -1,0 +1,13 @@
+@if (update.visible()) {
+  <div class="app-update-banner" role="status" aria-live="polite">
+    <mat-icon class="app-update-banner__icon" aria-hidden="true">system_update_alt</mat-icon>
+    <span class="app-update-banner__message">{{ 'appUpdate.message' | t }}</span>
+    <button type="button" class="app-update-banner__action" data-action="app-update-reload" (click)="update.reloadNow()">
+      {{ 'appUpdate.action' | t }}
+    </button>
+    <button type="button" class="app-update-banner__dismiss" data-action="app-update-dismiss"
+      [attr.aria-label]="'appUpdate.dismiss' | t" (click)="update.dismiss()">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+}

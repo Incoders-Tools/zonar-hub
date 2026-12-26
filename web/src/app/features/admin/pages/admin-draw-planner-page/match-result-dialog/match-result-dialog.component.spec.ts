@@ -537,6 +537,166 @@ describe('MatchResultDialogComponent', () => {
     });
   });
 
+  describe('layout (S7, S8)', () => {
+    // Karma loads no global stylesheet: the design tokens the layout uses (src/styles/_tokens.scss) are set here.
+    let tokens: HTMLStyleElement;
+
+    beforeEach(() => {
+      tokens = document.createElement('style');
+      tokens.textContent = `:root {
+        --zh-space-2xs: 2px; --zh-space-xs: 4px; --zh-space-sm: 8px; --zh-space-md: 16px; --zh-space-lg: 24px;
+        --zh-font-size-xs: 0.75rem; --zh-font-size-sm: 0.875rem;
+        --zh-radius-sm: 6px; --zh-radius-md: 10px; --zh-radius-lg: 16px;
+        --zh-border-subtle: #d4dece; --zh-border-strong: #b8c9b0; --zh-border-focus: #1b6b3a; --zh-primary: #1b6b3a;
+        --zh-surface-selected: rgba(27, 107, 58, 0.1); --zh-surface-elevated: #ffffff; --zh-surface-bg: #f7f9f4;
+        --zh-text-primary: #1a2e1a; --zh-text-secondary: #4a6349; --zh-text-muted: #7a957a;
+      }`;
+      document.head.appendChild(tokens);
+    });
+
+    afterEach(() => tokens.remove());
+
+    function rect(el: Element): DOMRect {
+      return el.getBoundingClientRect();
+    }
+
+    function overlaps(a: DOMRect, b: DOMRect): boolean {
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    }
+
+    /** Narrows the dialog like a 360 px phone (overlay and panel padding leave about 280 px of content). */
+    function narrow(width = '328px'): void {
+      element.querySelector<HTMLElement>('.match-result__panel')!.style.maxWidth = width;
+      fixture.detectChanges();
+    }
+
+    function statusCards(): HTMLElement[] {
+      return Array.from(element.querySelectorAll<HTMLElement>('[data-field="status"] .match-result__choice'));
+    }
+
+    function rows(cards: HTMLElement[]): number[] {
+      const tops = [...new Set(cards.map(card => Math.round(rect(card).top)))].sort((a, b) => a - b);
+      return tops.map(top => cards.filter(card => Math.round(rect(card).top) === top).length);
+    }
+
+    function expectNoOverlap(cards: HTMLElement[]): void {
+      for (let i = 0; i < cards.length; i++) {
+        for (let j = i + 1; j < cards.length; j++) {
+          expect(overlaps(rect(cards[i]), rect(cards[j]))).withContext(`cards ${i} and ${j}`).toBeFalse();
+        }
+      }
+    }
+
+    it('marks the selected status with an inset ring that never reaches the next option', () => {
+      render(buildEightPairKnockoutDraw(), 'KO-R1-M1');
+      const choices = element.querySelector<HTMLElement>('[data-field="status"] .match-result__choices')!;
+      const active = element.querySelector<HTMLElement>('[data-field="status"] .match-result__choice--active')!;
+      const gaps = getComputedStyle(choices);
+      const rowGap = parseFloat(gaps.rowGap);
+      const columnGap = parseFloat(gaps.columnGap);
+      expect(rowGap).withContext('row gap').toBeGreaterThanOrEqual(8);
+      expect(columnGap).withContext('consistent gap').toBe(rowGap);
+
+      const style = getComputedStyle(active);
+      expect(style.boxShadow).withContext('selected ring is inset').toContain('inset');
+      expect(style.borderTopWidth).toBe('1px');
+      expect([style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]).toEqual(['0px', '0px', '0px', '0px']);
+
+      // The keyboard focus ring stays inside half of the gap.
+      active.querySelector<HTMLInputElement>('input')!.focus();
+      const focused = getComputedStyle(active);
+      expect(focused.outlineStyle).withContext('focus ring drawn').toBe('solid');
+      expect(parseFloat(focused.outlineOffset) + parseFloat(focused.outlineWidth)).toBeLessThanOrEqual(columnGap / 2);
+      expectNoOverlap(statusCards());
+    });
+
+    /** Grid columns: every card has the same width and the cards of later rows line up under the first row. */
+    function expectEvenColumns(cards: HTMLElement[]): void {
+      const widths = cards.map(card => Math.round(rect(card).width));
+      expect(new Set(widths).size).withContext(`widths ${widths}`).toBe(1);
+      const firstRow = cards.filter(card => Math.round(rect(card).top) === Math.round(rect(cards[0]).top));
+      const columns = firstRow.map(card => Math.round(rect(card).left));
+      for (const card of cards) expect(columns).toContain(Math.round(rect(card).left));
+    }
+
+    it('fits the five statuses in one row when wide and in even rows on a phone', () => {
+      render(buildEightPairKnockoutDraw(), 'KO-R1-M1');
+      expect(statusCards().length).toBe(5);
+      expect(rows(statusCards())).toEqual([5]);
+      expectEvenColumns(statusCards());
+      expectNoOverlap(statusCards());
+
+      narrow();
+      const phone = rows(statusCards());
+      expect([[3, 2], [2, 2, 1]]).toContain(phone);
+      expectEvenColumns(statusCards());
+      expectNoOverlap(statusCards());
+      for (const card of statusCards()) {
+        expect(card.scrollWidth).withContext(card.textContent!.trim()).toBeLessThanOrEqual(card.clientWidth + 1);
+      }
+    });
+
+    describe('sets header', () => {
+      const HOME = 'Martín Fernández / Nicolás Romero';
+      const AWAY = 'Sebastián Gutiérrez / Maximiliano Domínguez';
+
+      function longNamesDraw(): TournamentDraw {
+        const draw = buildEightPairKnockoutDraw();
+        draw.participants[0] = { ...draw.participants[0], displayName: HOME };
+        draw.participants[7] = { ...draw.participants[7], displayName: AWAY };
+        return draw;
+      }
+
+      function heads(): HTMLElement[] {
+        return Array.from(element.querySelectorAll<HTMLElement>('[data-field="sets"] [data-head]'));
+      }
+
+      function expectFullNames(): void {
+        const [home, away] = heads();
+        expect(home.getAttribute('data-head')).toBe('home');
+        expect(home.textContent!.replace(/\s+/g, ' ').trim()).toBe('Martín Fernández / Nicolás Romero');
+        expect(away.textContent!.replace(/\s+/g, ' ').trim()).toBe('Sebastián Gutiérrez / Maximiliano Domínguez');
+        for (const head of [home, away]) {
+          const style = getComputedStyle(head);
+          expect(style.textOverflow).not.toBe('ellipsis');
+          expect(style.whiteSpace).not.toBe('nowrap');
+          expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth + 1);
+          // One player per line.
+          expect(head.querySelectorAll('.match-result__sets-player').length).toBe(2);
+        }
+      }
+
+      function expectAligned(): void {
+        const [home, away] = heads().map(rect);
+        const column = (side: string) => Array.from(element.querySelectorAll<HTMLElement>(
+          `[data-field="sets"] input[data-side="${side}"], [data-field="sets"] input[data-tiebreak="${side}"]`)).map(rect);
+        for (const input of column('home')) expect(Math.round(input.left)).toBe(Math.round(home.left));
+        for (const input of column('away')) expect(Math.round(input.left)).toBe(Math.round(away.left));
+      }
+
+      it('shows the full pair names, one player per line, above aligned set and tie-break inputs', () => {
+        render(longNamesDraw(), 'KO-R1-M1');
+        setStatus('completed');
+        setGames(0, 7, 6);
+        expect(element.querySelector('[data-set="0"] input[data-tiebreak="home"]')).not.toBeNull();
+        expectFullNames();
+        expectAligned();
+      });
+
+      it('stacks the set label above the inputs on a phone and keeps the full names', () => {
+        render(longNamesDraw(), 'KO-R1-M1');
+        narrow();
+        setStatus('completed');
+        setGames(0, 7, 6);
+        expectFullNames();
+        expectAligned();
+        const label = rect(element.querySelector('[data-set="0"] .match-result__set-label')!);
+        const input = rect(element.querySelector('[data-set="0"] input[data-side="home"]')!);
+        expect(label.bottom).toBeLessThanOrEqual(input.top + 1);
+      });
+    });
+  });
+
   it('emits cancelled from the cancel button and the Escape key', () => {
     render(buildEightPairKnockoutDraw(), 'KO-R1-M1');
     element.querySelector<HTMLButtonElement>('[data-action="cancel-result"] button')!.click();
