@@ -1,16 +1,26 @@
 # Buyer Persona: Zonar Hub
 
-> **Status: hypothesis draft (2026-12-28). 0 interviews.** Every answer below is a guess to validate or discard in problem interviews. Mark a field **validated** only with interview evidence. Template and definitions: handbook `templates/buyer-persona.md` and `handbook/go-to-market.md`.
+> **Status: partially validated (2026-12-28).** The owner reports completed organizer interviews; the number of interviews and the segments interviewed are not recorded yet. Fields marked **validated** come from those interviews; everything else is still a hypothesis. Template and definitions: handbook `templates/buyer-persona.md` and `handbook/go-to-market.md`.
 
 ## Product
 
 - **Product:** Zonar Hub, the tournament builder for any competition with rules.
 - **Last updated:** 2026-12-28
-- **Evidence:** none yet. Sources so far: the product [README](../../README.md) and the owner's description.
+- **Evidence:** owner's organizer interviews (summary in [interview findings](#interview-findings)); the product [README](../../README.md); the owner's description. Record the interview count and segments when available.
 
-## Value proposition (hypothesis)
+## Interview findings
 
-> For **tournament organizers** who **manage registrations, draws, courts, players' availability, and results by hand in spreadsheets and group chats**, **Zonar Hub** lets them **run the whole tournament from registration to final, with the draw and standings built automatically as they load data**, unlike **spreadsheets, WhatsApp groups, and hand-drawn brackets**.
+Source: owner's interviews with tournament organizers, reported 2026-12-28.
+
+1. **Organizers run tournaments on spreadsheets** ("planillas"). The people who keep them are called **"planilleros"**. Use this word in copy and searches.
+2. **Building the grid is hard** because of court and player availability.
+3. **Keeping the grid up to date is tedious**: after building it, they keep updating it as matches are played.
+4. **They also update social media** with the tournament status, as a second, manual job on top of the spreadsheet.
+5. **Opportunity:** a grid that can be captured as an image (screenshot or export) ready for social media would remove that second job.
+
+## Value proposition (validated pains, wording to test)
+
+> For **tournament organizers and planilleros** who **build grids around court and player availability, keep spreadsheets updated match after match, and post the tournament status on social media by hand**, **Zonar Hub** lets them **load results once and get the grid, standings, and a ready-to-share image updated automatically**, unlike **spreadsheets, WhatsApp groups, and hand-made social posts**.
 
 ## Segments to test
 
@@ -37,15 +47,15 @@ The README names organizers and clubs, venues and sports complexes, and players 
 
 | Field | Answer |
 |-------|--------|
-| Role / who they are | The person who sets up the tournament, takes registrations, builds the draw, assigns courts and times, and publishes results |
+| Role / who they are | **Validated:** the organizer or "planillero" who keeps the tournament spreadsheet; builds the grid, assigns courts and times, updates results, and posts the status on social media |
 | User, buyer, or both | Both for independent organizers; for clubs the buyer may be the owner or manager |
 | Job to be done | "Run my tournament from registration to final without spending my nights on spreadsheets and messages" |
-| Top three pains (in their words) | To hear in interviews. Guesses: collecting registrations and payments from chats; building fair zones and brackets by hand; rescheduling matches when courts or players are unavailable |
-| Current workaround | Spreadsheets, WhatsApp groups, paper, generic apps |
+| Top three pains (in their words) | **Validated:** (1) building the grid around court and player availability; (2) updating the spreadsheet grid as the tournament advances; (3) updating social media with the tournament status. Still a guess: collecting registrations and payments from chats |
+| Current workaround | **Validated:** spreadsheets ("planillas") plus manual social media posts. Still a guess: WhatsApp groups, paper, generic apps |
 | What triggers them to look for a solution now | Season start; a tournament with more entries than usual; complaints about mistakes or delays in results |
 | Objections before buying | Price; learning time; "players will not sign up in another app"; trust in an automatic draw; losing control of adjustments |
 | Willingness to pay | Unknown. Ask how they charge players and what a tournament earns |
-| What success looks like for them | Fewer messages and hours; no draw or schedule mistakes; players follow results by themselves |
+| What success looks like for them | Fewer hours updating spreadsheets and posts; no draw or schedule mistakes; players follow results by themselves; a shareable image of the tournament status in one step |
 
 ## Where to find them (hypotheses)
 
@@ -60,14 +70,15 @@ The README names organizers and clubs, venues and sports complexes, and players 
 | Competitor reviews | Tournament and club management apps the organizers mention in interviews |
 | In person | Clubs and venues on tournament days |
 
-**Problem-signal search phrases** (Spanish, to test): "cómo armar un torneo de pádel", "planilla excel torneo", "armar zonas y cruces", "fixture torneo amateur", "app para organizar torneos", "cuadro de torneo eliminatorio".
+**Problem-signal search phrases** (Spanish, to test): "planillero torneo", "planilla de torneo", "cómo armar un torneo de pádel", "planilla excel torneo", "armar zonas y cruces", "fixture torneo amateur", "app para organizar torneos", "cuadro de torneo eliminatorio".
 
 ## Acquisition hypotheses to test
 
 | Hypothesis | Notes |
 |------------|-------|
 | **Free draw generator → paid management** | Issue #1 already describes a free public draw generator ("build my grilla for free") that gives away construction and keeps management in the paid backoffice. This is the handbook's free-tool funnel; measure generator users → sign-ups → paying organizers |
-| **Results bot as differentiator** | A planned Telegram or WhatsApp bot to load match results by voice or text. Ask organizers how they collect results today before building it |
+| **Shareable grid image** | Interviews show organizers post the tournament status on social media by hand. An image of the grid ready for social media both saves that job and puts Zonar Hub in front of every follower of the tournament; add a discreet "made with Zonar Hub" mark and measure visits from it |
+| **Results bot as differentiator** | A planned Telegram or WhatsApp bot to load match results by voice or text. It attacks the validated "keep the spreadsheet updated" pain; ask how results reach the planillero today (chat, paper, phone) to choose the channel |
 | **Players as a distribution loop** | Every tournament has a public page that players share; test a "Organize your own tournament with Zonar Hub" CTA on it |
 | **Concierge setup for first clubs** | Set up the first tournaments ourselves to learn onboarding |
 
@@ -83,8 +94,10 @@ Use the handbook's problem interview script, replacing *[job]* with "organize a 
 
 ## Validation status
 
-- [ ] 10+ interviews with segment A or B organizers.
+- [x] Organizer interviews done (owner, 2026-12-28).
+- [ ] Interview count and segments recorded (target: 10+ with segment A or B organizers).
 - [ ] One segment chosen as primary, with evidence.
-- [ ] Top pains repeat across interviews, recorded in their own words.
+- [x] Top pains identified in organizers' own words (planillas, planilleros, updating grids and social media).
+- [ ] Top pains confirmed as repeating across a recorded number of interviews.
 - [ ] At least a few organizers asked for access or offered to pay.
 - [ ] Persona reviewed after the private beta.

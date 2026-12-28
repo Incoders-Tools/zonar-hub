@@ -16,7 +16,7 @@ Repository: `Incoders-Tools/incoders-engineering-handbook`.
 
 | File | Status |
 |------|--------|
-| [buyer-persona.md](buyer-persona.md) | Hypothesis draft, 0 interviews |
+| [buyer-persona.md](buyer-persona.md) | Partially validated by the owner's organizer interviews |
 
 Add here as the launch advances:
 
